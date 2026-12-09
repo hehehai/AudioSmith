@@ -8,6 +8,7 @@ package dictation
 
 import (
 	"os"
+	"runtime"
 	"sync"
 	"time"
 	"unsafe"
@@ -137,7 +138,11 @@ func constant(lib uintptr, name string) uintptr {
 
 // pooled runs fn inside an autorelease pool: AppKit's autoreleased
 // objects made on a goroutine's thread are freed at its end.
+// An autorelease pool belongs to its OS thread, so lock the goroutine to it
+// for the pool's lifetime.
 func pooled(fn func()) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	p := mac.poolPush()
 	defer mac.poolPop(p)
 	fn()

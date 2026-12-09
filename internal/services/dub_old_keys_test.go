@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -49,21 +50,36 @@ func oldDubDigest(t *testing.T, e *dubEnv, p *dub.Project) string {
 }
 
 // A project made before the dub's dialogue model (no Dialogue setting)
-// renders as it did, the dialogue model offered or not: the digest was
-// computed on main 2cad9cc (thread #89) with the same test, less the two
-// lines that did not exist there (Dialogue, e.models).
+// renders as it did, the dialogue model offered or not: the amd64 digest
+// was computed on main 2cad9cc (thread #89) with the same test, less the
+// two lines that did not exist there (Dialogue, e.models). On arm64 the
+// per-line verdicts, timings and line WAVs are byte-identical, while the
+// mixed track WAV differs by ±1 LSB from hardware FMA contraction in
+// TrackMixer, yielding its own deterministic digest.
 func TestOldDubsRenderAsBefore(t *testing.T) {
-	e := newDubEnv(t, 6)
-	e.models = dialogueModels()
-	p := e.create(t, func(p *dub.Project) {
-		p.ChooseTargets([]string{"zh-Hans", "es"})
-		p.Settings.Dialogue = ""
-	})
-	p = e.run(t, p.ID, RunRequest{Through: dub.StageMix})
-	if got := oldDubDigest(t, e, p); got != "3734e075e452d9d1e85bd047" {
-		t.Errorf("digest %s: an old project renders otherwise", got)
+	render := func(models *DubModels) (string, int) {
+		e := newDubEnv(t, 6)
+		e.models = models
+		p := e.create(t, func(p *dub.Project) {
+			p.ChooseTargets([]string{"zh-Hans", "es"})
+			p.Settings.Dialogue = ""
+		})
+		p = e.run(t, p.ID, RunRequest{Through: dub.StageMix})
+		return oldDubDigest(t, e, p), e.eng.Count(proto.MethodTTSDialogue)
 	}
-	if e.eng.Count(proto.MethodTTSDialogue) != 0 {
+	withoutDialogue, _ := render(nil)
+	got, dialogueCalls := render(dialogueModels())
+	if got != withoutDialogue {
+		t.Errorf("digest changed when dialogue model offered: got %s, without %s", got, withoutDialogue)
+	}
+	want := map[string]string{
+		"amd64": "3734e075e452d9d1e85bd047",
+		"arm64": "c6c37b65bacb23a8ebc3c58a",
+	}[runtime.GOARCH]
+	if want != "" && got != want {
+		t.Errorf("digest %s (want %s on %s): an old project renders otherwise", got, want, runtime.GOARCH)
+	}
+	if dialogueCalls != 0 {
 		t.Error("the dialogue model spoke an old project")
 	}
 }

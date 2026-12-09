@@ -13,7 +13,8 @@ import (
 
 	"github.com/egoist/mygo"
 	// MyGo's own strings (its controls, menus, dialogs) in Simplified
-	// Chinese; English is always linked.
+	// Chinese and Japanese; English is always linked.
+	_ "github.com/egoist/mygo/locales/ja"
 	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
