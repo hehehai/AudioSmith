@@ -84,6 +84,7 @@ func TestStudioNeedsReference(t *testing.T) {
 
 	// A reference clip: Generate works and sends it.
 	a.refAudio, a.refText = "/tmp/ref.wav", "Reference words."
+	a.bump()
 	tt.Frame()
 	if !a.canGenerate() || tt.HasText(want) {
 		t.Fatalf("still refused with a clip: %q", tt.Texts())
@@ -125,12 +126,14 @@ func TestStudioNeedsReferenceSavedVoice(t *testing.T) {
 
 	// The designed voice (no clip): still refused.
 	a.studioVoice = designed.ID
+	a.bump()
 	tt.Frame()
 	if a.canGenerate() {
 		t.Error("Generate allowed with a voice without a clip")
 	}
 	// The cloned voice: it generates with its reference.
 	a.studioVoice = clone.ID
+	a.bump()
 	tt.Frame()
 	if !a.canGenerate() {
 		t.Fatalf("refused with a saved cloned voice: %q", tt.Texts())

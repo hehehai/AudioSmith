@@ -68,7 +68,7 @@ func (a *app) homeLibDelete(it store.LibraryItem, title string) (func(), string)
 
 // homeAsk asks before a row of Recent is deleted; once said, the row
 // leaves the list at once (the library's next read has the truth).
-func (a *app) homeAsk(c *ui.Context) {
+func (a *app) homeAsk() {
 	hp := &a.homeUI
 	if !hp.askOpen {
 		return
@@ -76,9 +76,15 @@ func (a *app) homeAsk(c *ui.Context) {
 	it := hp.ask
 	name := core.TruncateName(strings.Join(strings.Fields(it.title), " "), 40) // a take's title is its whole script
 	note := firstOf(it.delNote, i18n.T("This cannot be undone."))
-	if ui.AlertDialog(c.Key("home-ask"), &hp.askOpen, i18n.T("Delete “%s”?", name), note, i18n.T("Cancel"), i18n.T("Delete")) == 1 && it.del != nil {
-		a.homeDelete(it)
-	}
+	ui.AlertDialog(usePtr(a, &hp.askOpen), i18n.T("Delete “%s”?", name), note,
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+			if it.del != nil {
+				a.homeDelete(it)
+				a.bump()
+			}
+		}},
+	)
 }
 
 // homeDelete deletes a row of Recent (asked already).

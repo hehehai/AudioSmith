@@ -26,14 +26,14 @@ func callsPageTitle(path string) (string, bool) {
 
 // callsRoute builds /calls, /calls/setup and /integrations/twilio (before
 // the Integrations page's own route).
-func (a *app) callsRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) callsRoute(r *ui.Route) bool {
 	switch {
 	case r.Match("/calls"):
 		r.Title(i18n.T("Calls"))
-		a.callsPage(c)
+		a.callsPage()
 	case r.Match("/calls/setup"), r.Match("/integrations/twilio"):
 		r.Title(i18n.T("Twilio setup"))
-		a.twilioPage(c)
+		a.twilioPage()
 	default:
 		return false
 	}

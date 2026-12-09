@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -24,8 +25,9 @@ import (
 // take: play, what it is, Save ▾ (the book, chapters, cue sheet, stems)
 // and ⋯ (Show in Finder); then the loudness checks and (Audiobook) the
 // read-along player.
-func (a *app) lfOutputs(c *ui.Context, p *lfPage) {
-	t := c.Theme()
+func (a *app) lfOutputs(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	r := a.lfRenders[p.render]
 	if r == nil || r.rec.State != core.RenderDone || r.body.Output == nil {
@@ -33,43 +35,51 @@ func (a *app) lfOutputs(c *ui.Context, p *lfPage) {
 	}
 	out := r.body.Output
 	id := "book:" + r.rec.ID
-	card(c.Key("lf-out")).Padding(px(t, sp3), px(t, sp4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp3)).AlignItems(ui.Center).Children(func() {
-			if playButton(c.Key("out-play"), a.pl.Playing(id), false, 36).Clicked() {
+	card().Style(style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center)).Children(func() {
+			playButton(a.pl.Playing(id), false, 36).OnClick(func() {
+				defer a.bump()
 				if err := a.pl.Toggle(id, out.Book); err != nil {
 					a.toastWarn(i18n.T("Can't play: %v", err))
 				}
-			}
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
+			})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
 				title := i18n.T("Story ready")
 				if r.rec.Kind == core.ProjectAudiobook {
 					title = i18n.T("Audiobook ready")
 				}
-				ui.Text(c, title).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				meta := lfClock(time.Duration(out.Seconds*float64(time.Second))) + " · " + humanBytes(out.Bytes)
 				if n := doneCached(&r.body); n > 0 {
 					meta += " · " + i18n.N(n, "Reused %d already-rendered chapter.", "Reused %d already-rendered chapters.", n)
 				}
-				truncText(c, meta).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+				truncText(meta).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 			})
-			dropButton(c.Key("out-save"), icons.Export, i18n.T("Save")).Shrink(0).Menu(func(m *ui.Menu) {
+			dropButton(icons.Export, i18n.T("Save")).Style(style.NoShrink(true)).Menu(func(m *ui.Menu) {
 				m.Submenu(i18n.T("Whole book"), func(m *ui.Menu) {
-					if out.Encoded != "" && m.Item(i18n.T("M4B audiobook")).Chosen() {
-						a.saveOutput(r, "book", out.Encoded, "m4b", 0)
+					if out.Encoded != "" {
+						enc := out.Encoded
+						m.Item(i18n.T("M4B audiobook")).OnClick(func() {
+							defer a.bump()
+							a.saveOutput(r, "book", enc, "m4b", 0)
+						})
 					}
 					for _, bits := range bitDepths {
-						if m.Item(i18n.T("WAV, %s", bitsLabel(bits))).Chosen() {
+						m.Item(i18n.T("WAV, %s", bitsLabel(bits))).OnClick(func() {
+							defer a.bump()
 							a.saveOutput(r, "book", out.Book, "wav", bits)
-						}
+						})
 					}
 					a.ffmpegBookItems(m, r) // M7a: MP3/Opus with chapters (ffmpeg_formats.go)
 				})
-				if m.Item(i18n.T("One WAV per chapter")).Chosen() {
+				m.Item(i18n.T("One WAV per chapter")).OnClick(func() {
+					defer a.bump()
 					a.saveChapters(r)
-				}
-				if m.Item(i18n.T("Chapter times (.txt)")).Chosen() {
+				})
+				m.Item(i18n.T("Chapter times (.txt)")).OnClick(func() {
+					defer a.bump()
 					a.saveOutput(r, "cues", out.Cues, "txt", 0)
-				}
+				})
 				if len(out.Stems) > 0 {
 					m.Submenu(i18n.T("Stems"), func(m *ui.Menu) {
 						for _, s := range out.Stems {
@@ -77,39 +87,43 @@ func (a *app) lfOutputs(c *ui.Context, p *lfPage) {
 							if name == "" {
 								name = i18n.T("Narrator")
 							}
-							if m.Item(name).Chosen() {
+							m.Item(name).OnClick(func() {
+								defer a.bump()
 								a.saveOutput(r, "stem", s.File, "wav", 0)
-							}
+							})
 							a.ffmpegStemItems(m, r, s, name) // M7a: ffmpeg_formats.go
 						}
 					})
 				}
 			})
-			moreMenu(c.Key("out-more"), "", func(m *ui.Menu) {
-				if m.Item(i18n.T("Show in Finder")).Chosen() {
+			moreMenu("", func(m *ui.Menu) {
+				m.Item(i18n.T("Show in Finder")).OnClick(func() {
+					defer a.bump()
 					mygo.Shell.ShowItemInFolder(out.Book)
-				}
+				})
 			})
 		})
 		if a.pl.Current() == id {
 			if a.pl.Playing(id) {
-				afterShown(c, 200*time.Millisecond) // the slider follows
+				afterShown(200*time.Millisecond, a.bump) // the slider follows
 			}
 			prog := float64(a.pl.Progress(id))
-			if ui.Slider(c.Key("out-seek"), &prog, 0, 1).Label(i18n.T("Position")).Changed() {
+			ui.Slider(usePtr(a, &prog), 0, 1).Key("out-seek").Label(i18n.T("Position")).OnChange(func() {
+				a.pullPtr(&prog)
+				defer a.bump()
 				a.pl.Seek(id, float32(prog))
-			}
-		}
-		if out.EncodeError != "" {
-			ui.Row(c).Gap(px(t, 6)).Children(func() {
-				iconMark(c, icons.DangerTriangle, t.Warning, "")
-				caption(c, i18n.T("No M4B: %s", out.EncodeError)).TextColor(t.Warning).Grow(1).MinWidth(0)
 			})
 		}
-		a.loudnessReport(c, p, r)
-		a.renderCredits(c, r.body.Summary.Credits) // voicevox_longform.go (thread #171)
+		if out.EncodeError != "" {
+			ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+				iconMark(icons.DangerTriangle, style.Palette.Warning, "")
+				caption(i18n.T("No M4B: %s", out.EncodeError)).Style(style.TextColor(style.Palette.Warning), style.Grow(1), style.MinWidth(0))
+			})
+		}
+		a.loudnessReport(p, r)
+		a.renderCredits(r.body.Summary.Credits) // voicevox_longform.go (thread #171)
 		if r.rec.Kind == core.ProjectAudiobook {
-			a.readAlongView(c, p, r)
+			a.readAlongView(p, r)
 		}
 	})
 }
@@ -127,13 +141,14 @@ func doneCached(b *services.RenderBody) int {
 
 // loudnessReport shows the book's loudness against its target and each
 // chapter's checks.
-func (a *app) loudnessReport(c *ui.Context, p *lfPage, r *lfRender) {
-	t := c.Theme()
+func (a *app) loudnessReport(p *lfPage, r *lfRender) {
+	c := ui.Current()
+	t := curTheme(c)
 	out := r.body.Output
 	rep := out.Loudness
 	line := i18n.T("%.1f LUFS · peak %.1f dBTP · LRA %.1f LU", rep.Integrated, rep.TruePeak, rep.Range)
 	if rep.Target == "" {
-		caption(c, line)
+		caption(line)
 		return
 	}
 	failed := 0
@@ -149,12 +164,14 @@ func (a *app) loudnessReport(c *ui.Context, p *lfPage, r *lfRender) {
 	}
 	var summary func()
 	if !p.narrow {
-		summary = func() { caption(c, line).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(line) }
+		summary = func() {
+			caption(line).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(line)
+		}
 	}
-	collapsible(c.Key("loud"), head, &open, summary, func() {
-		ui.Column(c).Gap(px(t, 4)).Children(func() {
+	collapsible(head, usePtr(a, &open), summary, func() {
+		ui.Column().Style(style.Gap(px(t, 4))).Children(func() {
 			if p.narrow {
-				caption(c, line)
+				caption(line)
 			}
 			for i, ch := range out.Chapters {
 				title := ch.Title
@@ -175,13 +192,13 @@ func (a *app) loudnessReport(c *ui.Context, p *lfPage, r *lfRender) {
 				if len(bad) > 0 {
 					text += " · " + strings.Join(bad, ", ")
 				}
-				ui.Row(c.Key("loud-" + strconv.Itoa(i))).Gap(px(t, sp2)).Children(func() {
+				ui.Row().Key("loud-" + strconv.Itoa(i)).Style(style.Gap(px(t, sp2))).Children(func() {
 					if ch.Report.Compliant {
-						iconMark(c, icons.CheckCircle, t.Success, "")
+						iconMark(icons.CheckCircle, style.Palette.Success, "")
 					} else {
-						iconMark(c, icons.CloseCircle, t.Danger, "")
+						iconMark(icons.CloseCircle, style.Palette.Danger, "")
 					}
-					ui.Text(c, text).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Grow(1).MinWidth(0)
+					ui.Text(text).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.Grow(1), style.MinWidth(0))
 				})
 			}
 		})

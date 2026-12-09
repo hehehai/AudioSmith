@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -80,51 +81,54 @@ func voiceMatches(v *core.Voice, q string) bool {
 }
 
 // voicesPage is /voices/mine.
-func (a *app) voicesPage(c *ui.Context) {
+func (a *app) voicesPage() {
+	c := ui.Current()
 	t := c.Theme()
-	pageHeaderBar(c, pageHead{
+	pageHeaderBar(pageHead{
 		title:  i18n.T("My voices"),
 		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices")},
 		tools: func(hn bool) {
 			if !hn {
-				headerFit(c, ui.Segmented(c.Key("voices-kind"), &a.voiceKind, voiceKinds()...)).Label(i18n.T("Kind")).Shrink(0)
+				headerFit(ui.Segmented(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
 			}
-			if iconButton(c.Key("voices-import"), icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).Clicked() {
+			iconButton(icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).OnClick(func() {
+				defer a.bump()
 				a.chooseVoiceFile()
-			}
+			})
 		},
 		more: func(m *ui.Menu) {
 			m.Submenu(i18n.T("Kind"), func(m *ui.Menu) {
 				for i, l := range voiceKinds() {
-					if m.Item(l).Checked(a.voiceKind == i).Chosen() {
+					m.Item(l).Checked(a.voiceKind == i).OnClick(func() {
+						defer a.bump()
 						a.voiceKind = i
-					}
+					})
 				}
 			})
 			if a.mineLangShown() {
 				m.Submenu(i18n.T("Language"), a.mineLangMenu)
 			}
 		},
-		primary: a.newVoiceButton(c),
+		primary: a.newVoiceButton(),
 	})
 	a.loadVoiceUses()
-	body := ui.Row(c.Key("voices-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
-	if files := body.DroppedFiles(); files != nil {
+	body := ui.Row().Key("voices-body").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).OnFileDrop(func(files []string) {
 		a.voicesDropped(files)
-	}
+		a.bump()
+	})
 	body.Children(func() {
-		narrow := a.pageWidth(c) < px(t, 720)
-		a.voicesTable(c, narrow)
+		narrow := a.pageWidth() < px(t, 720)
+		a.voicesTable(narrow)
 		var build func()
 		var item any
 		if a.edit != nil {
-			build, item = func() { a.voiceEditor(c) }, a.edit.id
+			build, item = func() { a.voiceEditor() }, a.edit.id
 		}
-		a.floating(c, floatPanel{key: "voice-editor", label: i18n.T("Voice details"), w: px(t, voiceDetailW), item: item,
+		a.floating(floatPanel{key: "voice-editor", label: i18n.T("Voice details"), w: px(t, voiceDetailW), item: item,
 			close: func() { a.edit = nil }}, a.edit != nil, build)
 	})
-	a.voiceDeleteAlert(c)
-	a.personaDialogs(c)
+	a.voiceDeleteAlert()
+	a.personaDialogs()
 }
 
 // voiceDateW is the Created column's width: a whole Chinese date
@@ -136,156 +140,185 @@ const voiceDateW = 126
 // its empty states: one ui.List, which builds only the rows in view
 // (perf review 11-02 H2); the filter and the empty states are its first
 // row when they show.
-func (a *app) voicesTable(c *ui.Context, narrow bool) {
-	t := c.Theme()
+func (a *app) voicesTable(narrow bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	vs := a.shownVoices()
 	head := 0
 	if a.voiceLang != "" || len(vs) == 0 {
 		head = 1
 	}
-	ui.List(c.Key("voices-scroll"), &a.lists.voices, head+len(vs)).Grow(1).MinWidth(0).MinHeight(0).Gap(px(t, sp2)).
-		Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).ItemKey(func(i int) any {
+	indices := make([]int, head+len(vs))
+	for i := range indices {
+		indices[i] = i
+	}
+	ui.List(indices, func(i int) any {
 		if i < head {
 			return toolListHead{}
 		}
 		return vs[i-head].ID
-	}).Rows(func(r ui.ListRow) {
-		if r.Index >= head {
-			a.voiceTableRow(c, &vs[r.Index-head], narrow)
+	}, func(i int, _ ui.ListRow) {
+		if i >= head {
+			a.voiceTableRow(&vs[i-head], narrow)
 			return
 		}
-		ui.Column(c.Key("head")).Gap(px(t, sp2)).Children(func() {
-			a.mineLangFilter(c)
+		ui.Column().Key("head").Style(style.Gap(px(t, sp2))).Children(func() {
+			a.mineLangFilter()
 			if len(vs) == 0 {
-				a.voicesEmpty(c)
+				a.voicesEmpty()
 			}
 		})
-	})
+	}).Key("voices-scroll").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Gap(px(t, sp2)), style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)))
 }
 
 // voicesEmpty is the table's empty states.
-func (a *app) voicesEmpty(c *ui.Context) {
-	t := c.Theme()
+func (a *app) voicesEmpty() {
+	c := ui.Current()
+	t := curTheme(c)
 	switch {
 	case !a.voicesLoaded:
-		ui.Column(c).Grow(1).Center().Padding(px(t, sp6)).Children(func() { caption(c, i18n.T("Loading…")) })
+		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Padding(px(t, sp6))).Children(func() { caption(i18n.T("Loading…")) })
 	case len(a.voices) > 0:
-		ghostRows(c, 3, icons.Magnifer, i18n.T("No matches"), "")
+		ghostRows(3, icons.Magnifer, i18n.T("No matches"), "")
 	default:
-		ghostRows(c, 4, icons.UserSpeakRounded, i18n.T("No saved voices yet"),
+		ghostRows(4, icons.UserSpeakRounded, i18n.T("No saved voices yet"),
 			i18n.T("Clone a voice from a recording, design one from a description, or save one from Discover."))
-		ui.Row(c.Key("voices-empty-acts")).Gap(px(t, sp2)).Justify(ui.Center).Children(func() {
-			if ui.Button(c.Key("empty-new"), i18n.T("New voice")).Clicked() {
+		ui.Row().Key("voices-empty-acts").Style(style.Gap(px(t, sp2)), style.Justify(style.Center)).Children(func() {
+			ui.Button(i18n.T("New voice")).Key("empty-new").OnClick(func() {
+				defer a.bump()
 				a.navigate("/voices/new")
-			}
-			if ghostButton(c.Key("empty-gallery"), i18n.T("Discover voices")+" ›").Clicked() {
+			})
+			ghostButton(i18n.T("Discover voices") + " ›").OnClick(func() {
+				defer a.bump()
 				a.navigate("/voices/discover")
-			}
+			})
 		})
 	}
 }
 
 // voiceTableRow is one saved voice.
-func (a *app) voiceTableRow(c *ui.Context, v *core.Voice, narrow bool) {
+func (a *app) voiceTableRow(v *core.Voice, narrow bool) {
 	e := a.edit
 	if a.mine.renaming == v.ID {
-		a.renameRow(c, v)
+		a.renameRow(v)
 		return
 	}
 	playing := a.savedPlaying(v)
 	st := rowState{selected: e != nil && e.id == v.ID, playing: playing}
 	id := v.ID
-	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }}
-	if voiceListRow(c, spec, func() {
-		voiceNameCell(c, v.Name, voiceLine(v), a.portrait(v), playing, func() { voiceMarks(c, v) })
+	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }, onClick: func() {
+		a.toggleVoiceDetail(id)
+		a.bump()
+	}}
+	voiceListRow(spec, func() {
+		voiceNameCell(v.Name, voiceLine(v), a.portrait(v), playing, func() { voiceMarks(v) })
 		// Badges: a click filters the table by the value (thread #129).
-		badgeCell(c, "kind", 92, func() { a.mineKindBadge(c, v) })
+		badgeCell("kind", 92, func() { a.mineKindBadge(v) })
 		if !narrow {
-			badgeCell(c, "lang", 100, func() { a.mineLangBadge(c, v) })
-			metaCell(c, icons.CalendarMinimalistic, i18n.T("Created"), i18n.Date(v.CreatedAt), voiceDateW)
+			badgeCell("lang", 100, func() { a.mineLangBadge(v) })
+			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), i18n.Date(v.CreatedAt), voiceDateW)
 			uses := ""
 			if n := a.mine.uses[v.ID]; n > 0 {
 				uses = i18n.N(n, "%d time", "%d times", n)
 			}
-			metaCell(c, icons.Repeat, i18n.T("Times used"), uses, 80)
+			metaCell(icons.Repeat, i18n.T("Times used"), uses, 80)
 		}
 	}, func() {
 		switch {
 		case a.voiceJob("sample", v.ID).running():
-			ui.Spinner(c).Label(i18n.T("Rendering the sample…"))
+			ui.Spinner().Label(i18n.T("Rendering the sample…"))
 		case a.refMaking(v.ID) != nil:
-			ui.Spinner(c).Label(i18n.T("Making a reference…")).Tooltip(i18n.T("Making a reference…"))
+			ui.Spinner().Label(i18n.T("Making a reference…")).Tooltip(i18n.T("Making a reference…"))
 		default:
-			if previewToggle(c, "play", playing).Clicked() {
+			previewToggle("play", playing).OnClick(func() {
+				defer a.bump()
 				a.previewSaved(v)
-			}
+			})
 		}
-		if useButton(c, "use", i18n.T("Use it in Text to speech")).Clicked() {
+		useButton("use", i18n.T("Use it in Text to speech")).OnClick(func() {
+			defer a.bump()
 			if v := a.findVoice(id); v != nil {
 				a.useVoiceInStudio(v)
 			}
-		}
-	}) {
-		a.toggleVoiceDetail(id)
-	}
+		})
+	})
 }
 
 // voiceRowMenu is a saved voice's ⋯: rename, duplicate, export, Stories
 // and Audiobook, references, delete; tip names it ("" More actions).
-func (a *app) voiceRowMenu(c *ui.Context, v *core.Voice, tip string) {
-	moreMenu(c.Key("voice-more"), tip, func(m *ui.Menu) { a.voiceMenuItems(m, v) })
+func (a *app) voiceRowMenu(v *core.Voice, tip string) {
+	moreMenu(tip, func(m *ui.Menu) { a.voiceMenuItems(m, v) })
 }
 
 // voiceMenuItems are a saved voice's ⋯ items, its row's context menu too.
 func (a *app) voiceMenuItems(m *ui.Menu, v *core.Voice) {
 	id := v.ID
-	if m.Item(i18n.T("Rename")).Chosen() {
+	m.Item(i18n.T("Rename")).OnClick(func() {
+		defer a.bump()
 		a.mine.renaming, a.mine.renameText = id, v.Name
-	}
-	if m.Item(i18n.T("Duplicate")).Chosen() {
+	})
+	m.Item(i18n.T("Duplicate")).OnClick(func() {
+		defer a.bump()
 		a.duplicateVoice(id)
-	}
-	if m.Item(i18n.T("Export voice file")).Chosen() {
+	})
+	m.Item(i18n.T("Export voice file")).OnClick(func() {
+		defer a.bump()
 		a.exportVoice(id, v.Kind == core.VoiceCloned, "")
-	}
+	})
 	m.Separator()
 	a.longformVoiceItems(m, func(then func(*core.Voice)) {
 		if v := a.findVoice(id); v != nil {
 			then(v)
 		}
 	})
-	if canMakeReference(v) && v.RefAudio == "" && m.Item(i18n.T("Make reference")).Disabled(a.refMaking(id) != nil).Chosen() {
-		if v := a.findVoice(id); v != nil {
-			a.makeReference(v, nil)
-		}
+	if canMakeReference(v) && v.RefAudio == "" {
+		m.Item(i18n.T("Make reference")).Disabled(a.refMaking(id) != nil).OnClick(func() {
+			defer a.bump()
+			if v := a.findVoice(id); v != nil {
+				a.makeReference(v, nil)
+			}
+		})
 	}
-	if canMakePortable(v) && m.Item(i18n.T("Make a portable copy (approximate)")).Chosen() {
-		if v := a.findVoice(id); v != nil {
-			a.makePortable(v)
-		}
+	if canMakePortable(v) {
+		m.Item(i18n.T("Make a portable copy (approximate)")).OnClick(func() {
+			defer a.bump()
+			if v := a.findVoice(id); v != nil {
+				a.makePortable(v)
+			}
+		})
 	}
 	m.Separator()
-	if m.Item(i18n.T("Delete")).Chosen() {
+	m.Item(i18n.T("Delete")).OnClick(func() {
+		defer a.bump()
 		a.askDeleteVoice(id)
-	}
+	})
 }
 
 // renameRow is a row being renamed: the name's field, Save, Cancel.
-func (a *app) renameRow(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) renameRow(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	s := &a.mine
-	listEditRow(c, "rename-"+v.ID, func() {
-		ui.Avatar(c, v.Name, a.portrait(v)).Size(px(t, listThumbD), px(t, listThumbD)).Shrink(0)
+	listEditRow("rename-"+v.ID, func() {
+		ui.Avatar(v.Name, a.portrait(v)).Style(style.Width(px(t, listThumbD)), style.Height(px(t, listThumbD)), style.NoShrink(true))
 	}, func() {
-		in := ui.TextInput(c.Key("rename"), &s.renameText).Label(i18n.T("Profile name")).Grow(1).MinWidth(0).AutoFocus()
+		vid := v.ID
+		saveRename := func() {
+			if strings.TrimSpace(s.renameText) == "" {
+				return
+			}
+			a.renameVoice(vid, s.renameText)
+			s.renaming = ""
+			a.bump()
+		}
+		cancelRename := func() {
+			s.renaming = ""
+			a.bump()
+		}
+		ui.TextInput(usePtr(a, &s.renameText)).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
 		ok := strings.TrimSpace(s.renameText) != ""
-		if (in.Submitted() || ui.Button(c.Key("rename-ok"), i18n.T("Save name")).Disabled(!ok).Clicked()) && ok {
-			a.renameVoice(v.ID, s.renameText)
-			s.renaming = ""
-		}
-		if ghostButton(c.Key("rename-cancel"), i18n.T("Cancel")).Clicked() || in.Shortcut(0, ui.KeyEscape) {
-			s.renaming = ""
-		}
+		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(saveRename)
+		ghostButton(i18n.T("Cancel")).OnClick(cancelRename)
 	})
 }
 
@@ -420,31 +453,33 @@ func voiceLine(v *core.Voice) string {
 
 // voiceMarks are a voice's Verified, Consent included and Locked marks:
 // icons whose tooltips name them.
-func voiceMarks(c *ui.Context, v *core.Voice) {
+func voiceMarks(v *core.Voice) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	if v.Verified() {
-		iconMark(c, icons.VerifiedCheck, t.Success, i18n.T("Verified"))
+		iconMark(icons.VerifiedCheck, style.Palette.Success, i18n.T("Verified"))
 	} else if v.Consent.State == core.ConsentIncluded {
-		iconMark(c, icons.ShieldCheck, k.Text3, i18n.T("Consent included")+": "+i18n.T("The imported file says the speaker consented. It is not verified here."))
+		iconMark(icons.ShieldCheck, k.Text3, i18n.T("Consent included")+": "+i18n.T("The imported file says the speaker consented. It is not verified here."))
 	}
 	if v.Locked {
-		iconMark(c, icons.LockKeyhole, k.Text2, i18n.T("Locked")+": "+i18n.T("The voice's identity is locked to a take and a seed"))
+		iconMark(icons.LockKeyhole, k.Text2, i18n.T("Locked")+": "+i18n.T("The voice's identity is locked to a take and a seed"))
 	}
 }
 
 // voiceBadges are a voice's Verified and Locked badges, as short status
 // marks (the detail).
-func voiceBadges(c *ui.Context, v *core.Voice) {
+func voiceBadges(v *core.Voice) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	if v.Verified() {
-		statusMark(c, icons.VerifiedCheck, t.Success, i18n.T("Verified"))
+		statusMark(icons.VerifiedCheck, style.Palette.Success, i18n.T("Verified"))
 	} else if v.Consent.State == core.ConsentIncluded {
-		statusMark(c, icons.ShieldCheck, k.Text2, i18n.T("Consent included")).Tooltip(i18n.T("The imported file says the speaker consented. It is not verified here."))
+		statusMark(icons.ShieldCheck, k.Text2, i18n.T("Consent included")).Tooltip(i18n.T("The imported file says the speaker consented. It is not verified here."))
 	}
 	if v.Locked {
-		statusMark(c, icons.LockKeyhole, k.Text2, i18n.T("Locked")).Tooltip(i18n.T("The voice's identity is locked to a take and a seed"))
+		statusMark(icons.LockKeyhole, k.Text2, i18n.T("Locked")).Tooltip(i18n.T("The voice's identity is locked to a take and a seed"))
 	}
 }
 

@@ -1,26 +1,21 @@
 package main
 
-// The tasks bell (0.5 F1; at the sidebar's foot since 0.5 H): how many
-// things go on, and a popover with them (the activity cards,
-// shell_activity.go: a click goes where each is managed, its button
-// stops it), "View all" (the Tasks page) and the recent notifications.
+// The tasks bell (0.5 F1; at the sidebar's foot since 0.5 H).
 
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
 
-// tasksBell is the bell at the sidebar's foot, beside Settings (rail: a
-// button of the rail's foot): the count of what goes on (red while
-// something needs the user), a dot for unread notifications; it opens the
-// tasks popover beside the sidebar.
-func (a *app) tasksBell(c *ui.Context, rail bool) {
-	t := c.Theme()
+func (a *app) tasksBell(rail bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	if a.actTick {
-		afterShown(c, time.Second) // a card counts time or goes soon
+		afterShown(time.Second, a.bump)
 	}
 	n := len(a.actCards)
 	unread := a.unreadNotices()
@@ -35,107 +30,122 @@ func (a *app) tasksBell(c *ui.Context, rail bool) {
 	case unread > 0:
 		label = i18n.N(unread, "Notifications: %d unread", "Notifications: %d unread", unread)
 	}
-	b := ghostBase(c.Key("bell")).Height(px(t, 28)).MinWidth(px(t, 28)).Padding(0, px(t, 6)).Gap(px(t, 4)).AlignItems(ui.Center).Justify(ui.Center).
-		Label(i18n.T("Tasks and notifications")).Tooltip(label).Checked(a.noticesOpen).Shrink(0)
+	b := ghostBase().Key("tasks-bell").Style(
+		s.Height(px(t, 28)),
+		s.MinWidth(px(t, 28)),
+		s.Padding(0, px(t, 6)),
+		s.Gap(px(t, 4)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.TextColor(k.Text2),
+		s.Hover(s.TextColor(k.Text)),
+	).Label(i18n.T("Tasks and notifications")).Tooltip(label).Checked(a.noticesOpen)
 	if rail {
-		b.Size(px(t, 36), px(t, 32)).Padding(0)
+		b.Style(s.Width(px(t, 36)), s.Height(px(t, 32)), s.Padding(0))
 	}
 	if a.noticesOpen {
-		b.Background(k.Pressed)
+		b.Style(s.Background(k.Pressed))
+	}
+	if n > 0 || unread > 0 {
+		b.Style(s.TextColor(k.Text))
 	}
 	b.Children(func() {
-		col := k.Text2
-		if n > 0 || unread > 0 || b.Hovered() {
-			col = k.Text
-		}
-		ui.Icon(c, bellIcon.Get(n > 0 || unread > 0)).Size(px(t, 16), px(t, 16)).TextColor(col)
+		ui.Icon(bellIcon.Get(n > 0 || unread > 0)).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 		switch {
-		case n > 0 && rail: // no room for the count: a dot, red when it needs the user
+		case n > 0 && rail:
 			face := k.Accent
 			if danger {
-				face = t.Danger
+				face = s.Palette.Danger
 			}
-			ui.Box(c).Absolute().Top(px(t, 4)).Right(px(t, 5)).Size(px(t, 7), px(t, 7)).Radius(px(t, 4)).Background(face)
+			ui.Box().Style(s.Position(s.Absolute), s.Top(px(t, 4)), s.Right(px(t, 5)), s.Width(px(t, 7)), s.Height(px(t, 7)), s.Radius(px(t, 4)), s.Background(face))
 		case n > 0:
 			face := k.Accent
 			if danger {
-				face = t.Danger
+				face = s.Palette.Danger
 			}
-			ui.Text(c, itoa(n)).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.OnInk).Padding(0, px(t, 5)).Radius(px(t, 8)).
-				Background(face).SingleLine().Label(label)
+			ui.Text(itoa(n)).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.OnInk), s.Padding(0, px(t, 5)), s.Radius(px(t, 8)), s.Background(face), s.SingleLine(true)).Label(label)
 		case unread > 0:
-			ui.Box(c).Absolute().Top(px(t, 4)).Right(px(t, 4)).Size(px(t, 7), px(t, 7)).Radius(px(t, 4)).Background(k.Accent)
+			ui.Box().Style(s.Position(s.Absolute), s.Top(px(t, 4)), s.Right(px(t, 4)), s.Width(px(t, 7)), s.Height(px(t, 7)), s.Radius(px(t, 4)), s.Background(k.Accent))
 		}
 	})
-	if b.Clicked() {
+	openSig := usePtr(a, &a.noticesOpen)
+	b.OnClick(func() {
 		a.noticesOpen = !a.noticesOpen
-	}
-	ui.PopoverBase(c, b, &a.noticesOpen, func(panel ui.Element) {
-		// Beside the sidebar, its foot at the bell's.
-		panel.AttachTo(b, ui.AnchorBottomEnd, ui.AnchorBottomStart).MarginStart(px(t, 8)).Padding(px(t, sp2)).
-			Label(i18n.T("Tasks and notifications"))
-		popoverShell(t, panel)
-		a.tasksPopover(c)
+		openSig.Set(a.noticesOpen)
+		a.bump()
 	})
+	ui.PopoverBase(b, openSig, func(panel ui.Element) {
+		panel.Style(s.Padding(px(t, sp2))).Label(i18n.T("Tasks and notifications"))
+		popoverShell(t, panel)
+		a.tasksPopover()
+	}, ui.Placement{Side: ui.SideRight, Align: s.End, Offset: px(t, 8)})
 }
 
-// tasksPopover is the bell's popover: what goes on (the activity cards,
-// as rows: a click goes where it is managed, its button stops it), "View
-// all" (the Tasks page), then the notifications.
-func (a *app) tasksPopover(c *ui.Context) {
-	t := c.Theme()
+func (a *app) tasksPopover() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	_, h := c.Size()
-	ui.Column(c.Key("tasks-popover")).Width(px(t, 380)).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Padding(0, px(t, 4)).Children(func() {
-			sectionHeading(c, i18n.T("In progress")).Grow(1)
-			all := ghostBase(c.Key("tasks-all")).Padding(px(t, 2), px(t, 6)).Label(i18n.T("View all"))
+	h := c.Size().Peek().Height
+	ui.Column().Key("tasks-popover").Style(s.Width(px(t, 380)), s.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Padding(0, px(t, 4))).Children(func() {
+			sectionHeading(i18n.T("In progress")).Style(s.Grow(1))
+			all := ghostBase().Key("view-all").Style(s.Padding(px(t, 2), px(t, 6))).Label(i18n.T("View all"))
 			all.Children(func() {
-				ui.Text(c, i18n.T("View all")+" ›").FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine()
+				ui.Text(i18n.T("View all")+" ›").Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true))
 			})
-			if all.Clicked() {
+			all.OnClick(func() {
+				defer a.bump()
 				a.noticesOpen = false
 				a.navigate("/tasks")
-			}
+			})
 		})
 		if len(a.actCards) == 0 {
-			ui.Text(c, i18n.T("Nothing is running.")).FontSize(px(t, fsCaption)).TextColor(k.Text3).Padding(px(t, 2), px(t, 4), px(t, sp1))
+			ui.Text(i18n.T("Nothing is running.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Padding(px(t, 2), px(t, 4), px(t, sp1)))
 		} else {
-			ui.Scroll(c).MaxHeight(min(px(t, 260), h*0.35)).Children(func() {
-				ui.Column(c).Gap(px(t, 2)).Role(ui.RoleList).Label(i18n.T("In progress")).Children(func() {
+			ui.ScrollView().Style(s.MaxHeight(min(px(t, 260), h*0.35))).Children(func() {
+				ui.Column().Style(s.Gap(px(t, 2))).Role(ui.RoleList).Label(i18n.T("In progress")).Children(func() {
 					for _, cd := range a.actCards {
-						a.bellTaskRow(c, cd)
+						a.bellTaskRow(cd)
 					}
 				})
 			})
 		}
-		ui.Divider(c)
-		a.noticeCentreIn(c, min(px(t, 300), h*0.35))
+		ui.Divider()
+		a.noticeCentreIn(min(px(t, 300), h*0.35))
 	})
 }
 
-// bellTaskRow is an activity card as a row of the bell's popover.
-func (a *app) bellTaskRow(c *ui.Context, cd actCard) {
-	t := c.Theme()
+func (a *app) bellTaskRow(cd actCard) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("task-" + cd.key)).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("task-"+cd.key).Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
 		label := cd.title
 		if cd.detail != "" {
 			label += " · " + cd.detail
 		}
-		b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, 6), px(t, 6)).Radius(px(t, radiusControl)).Label(label)
-		if b.Hovered() {
-			b.Background(k.Hover)
-		}
-		b.Children(func() { taskCardFace(c, cd, true) })
-		if b.Clicked() && cd.open != nil {
-			a.noticesOpen = false
-			cd.open()
-		}
-		if cd.action != nil {
-			if iconButton(c.Key("action"), cd.action.icon, cd.action.tip).Clicked() {
-				cd.action.run()
+		b := ui.ButtonBase().Key("open").Style(
+			s.Grow(1),
+			s.MinWidth(0),
+			s.Gap(px(t, sp2)),
+			s.Align(s.Center),
+			s.Padding(px(t, 6), px(t, 6)),
+			s.Radius(px(t, radiusControl)),
+			s.Hover(s.Background(k.Hover)),
+		).Label(label).OnClick(func() {
+			if cd.open != nil {
+				a.noticesOpen = false
+				cd.open()
+				a.bump()
 			}
+		})
+		b.Children(func() { taskCardFace(cd, true) })
+		if cd.action != nil {
+			iconButton(cd.action.icon, cd.action.tip).Key("action").OnClick(func() {
+				cd.action.run()
+				a.bump()
+			})
 		}
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
@@ -166,7 +167,7 @@ func TestDubPageEndToEnd(t *testing.T) {
 	if a.dubStaleCount("es") != 0 {
 		t.Errorf("stale %d", a.dubStaleCount("es"))
 	}
-	tt.SetSize(1500, 800) // the transport row in full: A/B segmented (dubTransportLevel)
+	tt.Resize(1500, 800) // the transport row in full: A/B segmented (dubTransportLevel)
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("Dub · 🇪🇸 Spanish") && !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Dub · ") }) {
@@ -208,6 +209,7 @@ func TestDubPageEndToEnd(t *testing.T) {
 	}
 	// Export WAV and SRT.
 	a.dubStep = dubStepExport
+	a.bump()
 	tt.Frame()
 	a.dubExport.format = dub.ExportWAV
 	a.dubExport.lang = "es"
@@ -244,6 +246,7 @@ func TestDubPastGlossaryCastAndBulk(t *testing.T) {
 	// Paste a numbered translation.
 	a.dubPaste.open = true
 	a.dubPaste.text = "1. Hola.\n2. ¿Qué tal?\n3. Bien.\n"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Numbered lines") || !tt.HasText("3 of 3 segments matched") {
 		t.Errorf("paste preview: %q", tt.Texts())
@@ -255,6 +258,7 @@ func TestDubPastGlossaryCastAndBulk(t *testing.T) {
 	// Glossary.
 	a.dubGloss.open = true
 	a.dubGloss.src, a.dubGloss.tgt = "AudioSmith", "AudioSmith"
+	a.bump()
 	tt.Frame()
 	d.click(t, "Add term")
 	if len(a.dub.Glossary) != 1 {
@@ -272,6 +276,7 @@ func TestDubPastGlossaryCastAndBulk(t *testing.T) {
 	}
 	// Cast: a preset for S1.
 	a.dubStep = dubStepCast
+	a.bump()
 	tt.Frame()
 	a.dubCast("S1", dub.PresetPrefix+"narrator")
 	if a.dub.Cast["S1"] != dub.PresetPrefix+"narrator" {
@@ -284,6 +289,7 @@ func TestDubPastGlossaryCastAndBulk(t *testing.T) {
 	// Every panel builds.
 	for step := dubStepSource; step <= dubStepExport; step++ {
 		a.dubStep = step
+		a.bump()
 		tt.Frame()
 	}
 }
@@ -338,23 +344,24 @@ func TestTimelineDragSnapAndKeys(t *testing.T) {
 		changed = append(changed, [3]float64{st, en, 0})
 	}, Select: func(string) {}, Seek: func(float64) {}}
 	// Drag block b by +0.5 s (50 px): no snap target near.
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, X: 350})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerMove, X: 400})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, X: 400})
+	now := time.Now()
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, X: 350}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerMove, X: 400}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, X: 400}, now)
 	if len(changed) != 1 || ids[0] != "b" || changed[0][0] != 3.5 || changed[0][1] != 4.5 {
 		t.Fatalf("move %v %v", ids, changed)
 	}
 	// Drag a's end to near 2.02 (an onset): it snaps.
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, X: 200})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerMove, X: 205})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, X: 205})
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, X: 200}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerMove, X: 205}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, X: 205}, now)
 	if len(changed) != 2 || changed[1][1] != 2.02 {
 		t.Errorf("snap %v", changed)
 	}
 	// Alt: no snap.
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, X: 200})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerMove, X: 205, Mods: ui.Alt})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, X: 205, Mods: ui.Alt})
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, X: 200}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerMove, X: 205, Mods: ui.Alt}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, X: 205, Mods: ui.Alt}, now)
 	if changed[2][1] != 2.05 {
 		t.Errorf("alt %v", changed[2])
 	}
@@ -362,13 +369,13 @@ func TestTimelineDragSnapAndKeys(t *testing.T) {
 	var nudged []string
 	ev.Nudge = func(id, edge string, delta float64) { nudged = append(nudged, id+":"+edge) }
 	s.sel = "a"
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyRight})
+	timelineKey(s, m, ev, ui.KeyEvent{Key: ui.KeyRight})
 	if s.sel != "b" {
 		t.Errorf("select %s", s.sel)
 	}
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEnter})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyRight, Mods: ui.Shift})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyLeft, Mods: ui.Alt})
+	timelineKey(s, m, ev, ui.KeyEvent{Key: ui.KeyEnter})
+	timelineKey(s, m, ev, ui.KeyEvent{Key: ui.KeyRight, Mods: ui.Shift})
+	timelineKey(s, m, ev, ui.KeyEvent{Key: ui.KeyLeft, Mods: ui.Alt})
 	if !slices.Equal(nudged, []string{"b:end", "b:move"}) {
 		t.Errorf("nudges %v", nudged)
 	}
@@ -411,6 +418,7 @@ func TestBatchPage(t *testing.T) {
 		t.Fatalf("done %d of %d", done, len(a.batch.items))
 	}
 	a.batch.tab = 1
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Completed (2)") {
 		t.Errorf("tabs %q", tt.Texts())

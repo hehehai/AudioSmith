@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/doc/textenc"
 	"github.com/hehehai/AudioSmith/internal/dub"
@@ -80,56 +81,64 @@ func (a *app) removeYtDlp() {
 }
 
 // dubbingSettings is Settings → Dubbing.
-func (a *app) dubbingSettings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubbingSettings() {
+	c := ui.Current()
+	t := curTheme(c)
 	d := a.prefs.Dubbing
-	settingGroup(c, i18n.T("Import from links"), func() {
-		settingNote(c, "ytdlp-intro", i18n.T("Dub a video from a YouTube (or other) link on the Dub page. It needs yt-dlp (about 35 MB, from GitHub or the ActNow mirror, verified). Links to this Mac or the local network, live streams and playlists are refused."))
+	settingGroup(i18n.T("Import from links"), func() {
+		settingNote("ytdlp-intro", i18n.T("Dub a video from a YouTube (or other) link on the Dub page. It needs yt-dlp (about 35 MB, from GitHub or the ActNow mirror, verified). Links to this Mac or the local network, live streams and playlists are refused."))
 		y := &a.ytdlp
 		switch {
 		case y.installing:
-			settingBlock(c, "ytdlp-progress", func() {
-				ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
+			settingBlock("ytdlp-progress", func() {
+				ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
 					frac := 0.0
 					if y.size > 0 {
 						frac = float64(y.done) / float64(y.size)
 					}
-					ui.Progress(c, frac).Grow(1)
-					caption(c, i18n.T("%.0f of %.0f MB", float64(y.done)/1e6, float64(y.size)/1e6)).SingleLine()
-					if ui.Button(c.Key("ytdlp-cancel"), i18n.T("Cancel")).Clicked() && y.cancel != nil {
-						y.cancel()
-					}
+					ui.ProgressBar(frac).Style(style.Grow(1))
+					caption(i18n.T("%.0f of %.0f MB", float64(y.done)/1e6, float64(y.size)/1e6)).Style(style.SingleLine(true))
+					ui.Button(i18n.T("Cancel")).Key("ytdlp-cancel").OnClick(func() {
+						defer a.bump()
+						if y.cancel != nil {
+							y.cancel()
+						}
+					})
 				})
 			})
 		case d.URLImport && d.YtDlp != "":
-			settingRowNote(c, "ytdlp-on", i18n.T("Importing from links is on"), i18n.T("yt-dlp %s · %s", dub.YtDlpVersion, shortPath(d.YtDlp)), func() {
-				if ui.Button(c.Key("ytdlp-remove"), i18n.T("Turn off and remove")).Clicked() {
+			settingRowNote("ytdlp-on", i18n.T("Importing from links is on"), i18n.T("yt-dlp %s · %s", dub.YtDlpVersion, shortPath(d.YtDlp)), func() {
+				ui.Button(i18n.T("Turn off and remove")).Key("ytdlp-remove").OnClick(func() {
+					defer a.bump()
 					a.removeYtDlp()
-				}
+				})
 			})
 		default:
-			settingRow(c, "ytdlp-off", i18n.T("Importing from links is off"), i18n.T("Turning it on downloads yt-dlp %s.", dub.YtDlpVersion), func() {
-				if primaryButton(c.Key("ytdlp-install"), i18n.T("Turn on")).Clicked() {
+			settingRow("ytdlp-off", i18n.T("Importing from links is off"), i18n.T("Turning it on downloads yt-dlp %s.", dub.YtDlpVersion), func() {
+				primaryButton(i18n.T("Turn on")).OnClick(func() {
+					defer a.bump()
 					a.installYtDlp()
-				}
+				})
 			})
 		}
 		if y.err != "" {
-			settingFoot(c, "ytdlp-err", func() {
-				ui.Row(c).Gap(px(t, 6)).Children(func() {
-					iconMark(c, icons.DangerCircle, t.Danger, "")
-					caption(c, y.err).TextColor(t.Danger).Grow(1).MinWidth(0)
+			settingFoot("ytdlp-err", func() {
+				ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+					iconMark(icons.DangerCircle, style.Palette.Danger, "")
+					caption(y.err).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 				})
 			})
 		}
 
 	})
-	settingGroup(c, i18n.T("New dubs"), func() {
+	settingGroup(i18n.T("New dubs"), func() {
 		review := !d.NoReview
-		settingRow(c, "dub-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), func() {
-			if ui.Switch(c.Key("dub-review"), &review).Label(i18n.T("Review after each step")).Changed() {
+		settingRow("dub-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), func() {
+			ui.Switch(usePtr(a, &review), "").Key("dub-review").Label(i18n.T("Review after each step")).OnChange(func() {
+				a.pullPtr(&review)
+				defer a.bump()
 				a.updateSettings(func(s *settings.Settings) { s.Dubbing.NoReview = !review })
-			}
+			})
 		})
 		models := dubTTSModels()
 		names := []string{i18n.T("Automatic")}
@@ -139,11 +148,13 @@ func (a *app) dubbingSettings(c *ui.Context) {
 			repos = append(repos, e.Repo)
 		}
 		cur := names[max(slices.Index(repos, d.Model), 0)]
-		settingRow(c, "dub-model", i18n.T("Voice model"), i18n.T("Automatic uses a downloaded model that clones voices."), func() {
-			if ui.Select(c.Key("dub-model"), &cur, names).Label(i18n.T("Voice model")).Changed() {
+		settingRow("dub-model", i18n.T("Voice model"), i18n.T("Automatic uses a downloaded model that clones voices."), func() {
+			ui.Select(usePtr(a, &cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
+				a.pullPtr(&cur)
+				defer a.bump()
 				repo := repos[slices.Index(names, cur)]
 				a.updateSettings(func(s *settings.Settings) { s.Dubbing.Model = repo })
-			}
+			})
 		})
 		// "" is the default (dub.DefaultTarget, switched for a video in that
 		// language); a language picked here is used as it is.
@@ -161,8 +172,10 @@ func (a *app) dubbingSettings(c *ui.Context) {
 			}
 		}
 		tcur := langNames[max(slices.Index(langs, target), 0)]
-		settingRow(c, "dub-target", i18n.T("Dub into"), dubAutoTargetHint(), func() {
-			if ui.Select(c.Key("dub-target"), &tcur, langNames).Label(i18n.T("Dub into")).Changed() {
+		settingRow("dub-target", i18n.T("Dub into"), dubAutoTargetHint(), func() {
+			ui.Select(usePtr(a, &tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
+				a.pullPtr(&tcur)
+				defer a.bump()
 				l := langs[slices.Index(langNames, tcur)]
 				a.updateSettings(func(s *settings.Settings) {
 					s.Dubbing.Targets = nil
@@ -170,7 +183,7 @@ func (a *app) dubbingSettings(c *ui.Context) {
 						s.Dubbing.Targets = []string{l}
 					}
 				})
-			}
+			})
 		})
 	})
 }

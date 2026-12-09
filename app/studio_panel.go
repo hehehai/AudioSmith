@@ -10,6 +10,7 @@ package main
 import (
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -41,25 +42,27 @@ const (
 
 // studioPanel is the panel: the tabs, then the chosen tab's content in a
 // scroll. drawer adds a close button (the panel over the script).
-func (a *app) studioPanel(c *ui.Context, drawer bool) {
+func (a *app) studioPanel(drawer bool) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).Padding(px(t, panelPad), px(t, panelPad), 0).Gap(px(t, sp2)).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row().Style(style.Padding(px(t, panelPad), px(t, panelPad), 0), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		// A segmented control, not underlined tabs (user, 10-31).
-		ui.Segmented(c.Key("studio-tabs"), &a.ttsUI.tab, i18n.T("Settings"), i18n.T("History")).Label(i18n.T("Text to speech panel")).Shrink(0)
-		ui.Box(c).Grow(1)
+		ui.Segmented(usePtr(a, &a.ttsUI.tab), i18n.T("Settings"), i18n.T("History")).Key("studio-tabs").Label(i18n.T("Text to speech panel")).Style(style.NoShrink(true))
+		ui.Box().Style(style.Grow(1))
 		if drawer {
-			if iconButton(c.Key("panel-close"), icons.Close, i18n.T("Close")).Clicked() {
+			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
+				defer a.bump()
 				a.composer.panel, a.composer.panelSet = false, true
-			}
+			})
 		}
 	})
-	ui.Scroll(c.Key("studio-panel-" + []string{"settings", "history"}[a.ttsUI.tab])).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).Padding(px(t, panelPad)).Gap(px(t, sp4)).Children(func() {
+	ui.ScrollView().Key("studio-panel-"+[]string{"settings", "history"}[a.ttsUI.tab]).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
 			if a.ttsUI.tab == studioTabHistory {
-				a.studioHistory(c)
+				a.studioHistory()
 				return
 			}
-			a.inspector(c)
+			a.inspector()
 		})
 	})
 }
@@ -69,6 +72,7 @@ func (a *app) studioPanel(c *ui.Context, drawer bool) {
 func (a *app) showStudioPanel(tab int) {
 	a.ttsUI.tab = tab
 	a.composer.panel, a.composer.panelSet = true, true
+	a.bump()
 }
 
 // openRecommend opens the voice picker with voices for the script first.
@@ -92,58 +96,61 @@ func (a *app) revoice(t *core.Take) {
 
 // voiceHeader is the Voice section's title row: 音色, and 「✦ 推荐」 on the
 // right.
-func (a *app) voiceHeader(c *ui.Context) {
-	t := c.Theme()
+func (a *app) voiceHeader() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("Voice")).FontWeight(600).Grow(1)
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+		ui.Text(i18n.T("Voice")).Style(style.FontWeight(600), style.Grow(1))
 		label := i18n.T("Recommend")
-		b := ghostBase(c.Key("recommend")).Padding(px(t, 2), px(t, 6)).Gap(px(t, 4)).AlignItems(ui.Center).Label(label).
+		b := ghostBase().Style(style.Padding(px(t, 2), px(t, 6)), style.Gap(px(t, 4)), style.Align(style.Center)).Label(label).
 			Tooltip(i18n.T("Voices for the script's language and use"))
 		b.Children(func() {
+			b.Style(style.TextColor(k.Text2), style.Hover(style.TextColor(k.Text)))
 			col := k.Text2
-			if b.Hovered() {
-				col = k.Text
-			}
-			ui.Icon(c, icons.Stars.Linear).Size(px(t, 13), px(t, 13)).TextColor(col)
-			ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(col).SingleLine()
+			ui.Icon(icons.Stars.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(col))
+			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.openRecommend()
-		}
+		})
 	})
 }
 
 // speedField is the speed: its name and value, the slider, and its ends.
-func (a *app) speedField(c *ui.Context) {
-	t := c.Theme()
+func (a *app) speedField() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Column(c.Key("speed-field")).Gap(px(t, 4)).Children(func() {
-		ui.Row(c).Children(func() {
-			ui.Text(c, i18n.T("Speed")).FontWeight(600).Grow(1)
-			ui.Text(c, strconv.FormatFloat(a.speed, 'f', 2, 64)+"×").FontSize(px(t, fsCaption)).TextColor(k.Text2)
+	ui.Column().Key("speed-field").Style(style.Gap(px(t, 4))).Children(func() {
+		ui.Row().Children(func() {
+			ui.Text(i18n.T("Speed")).Style(style.FontWeight(600), style.Grow(1))
+			ui.Text(strconv.FormatFloat(a.speed, 'f', 2, 64)+"×").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
-		snapped(ui.Slider(c.Key("speed"), &a.speed, 0.5, 2).Label(i18n.T("Speed")), &a.speed, 0.05)
-		ui.Row(c).Children(func() {
-			ui.Text(c, i18n.X("speed", "Slower")).FontSize(px(t, fsMicro)).TextColor(k.Text3).Grow(1)
-			ui.Text(c, i18n.X("speed", "Faster")).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+		snapped(ui.Slider(usePtr(a, &a.speed), 0.5, 2).Key("speed").Label(i18n.T("Speed")), &a.speed, 0.05)
+		ui.Row().Children(func() {
+			ui.Text(i18n.X("speed", "Slower")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Grow(1))
+			ui.Text(i18n.X("speed", "Faster")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 		})
 	})
 }
 
 // settingsRows are the rows under the speed: the script's language (when
 // the model takes one) and autoplay.
-func (a *app) settingsRows(c *ui.Context, p catalog.Entry) {
+func (a *app) settingsRows(p catalog.Entry) {
 	if p.Has(catalog.CapLanguage) || p.ID == "custom" {
-		formRow(c, "language-row", i18n.T("Language"), i18n.T("The language of the script; Auto-detect reads it from the text."), func() {
-			a.languagePicker(c)
+		formRow("language-row", i18n.T("Language"), i18n.T("The language of the script; Auto-detect reads it from the text."), func() {
+			a.languagePicker()
 		})
 	}
-	formRow(c, "autoplay-row", i18n.T("Play when ready"), i18n.T("Play each take when it is ready"), func() {
+	formRow("autoplay-row", i18n.T("Play when ready"), i18n.T("Play each take when it is ready"), func() {
 		on := a.autoplay
-		if ui.Switch(c.Key("autoplay"), &on).Label(i18n.T("Play when ready")).Changed() {
+		ui.Switch(usePtr(a, &on), "").Key("autoplay").Label(i18n.T("Play when ready")).OnChange(func() {
+			a.pullPtr(&on)
+			defer a.bump()
 			a.autoplay = on
 			a.updateSettings(func(s *settings.Settings) { s.Studio.Autoplay = on })
-		}
+		})
 	})
 }

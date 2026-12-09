@@ -5,15 +5,13 @@ package main
 // project's type, an asset's source, a dub's language — is a small
 // rounded chip on a faint fill, its icon (or a flag) and its text; a
 // click filters the whole list by it, and a click on the badge of the
-// filter already set clears it. It is a button inside the row's body
-// (MyGo gives a click to the innermost handler), so it never opens the
-// row. Under the pointer it takes the row actions' face (ActHover); while
-// its filter is set, the pressed one in full ink.
+// filter already set clears it.
 
 import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -21,11 +19,12 @@ import (
 
 // badgeSpec is a meta badge.
 type badgeSpec struct {
-	key   string
-	ic    icons.Icon // before the text (noIcon: none, a language's flag leads)
-	value string     // the text, the value filtered by
-	on    bool       // the list is filtered by this value now
-	small bool       // a card's badge: micro type, tighter
+	key     string
+	ic      icons.Icon // before the text (noIcon: none, a language's flag leads)
+	value   string     // the text, the value filtered by
+	on      bool       // the list is filtered by this value now
+	small   bool       // a card's badge: micro type, tighter
+	onClick func()
 }
 
 // badgeTip is a badge's tooltip and label: 「按『中文』筛选」, or
@@ -48,53 +47,64 @@ func noFlag(s string) string {
 	return s
 }
 
-// metaBadge is a badge; it reports a click. An empty value shows nothing.
-func metaBadge(c *ui.Context, s badgeSpec) bool {
+// metaBadge is a badge. An empty value shows nothing.
+func metaBadge(s badgeSpec) ui.Element {
 	if s.value == "" {
-		return false
+		return ui.Element{}
 	}
-	t := c.Theme()
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	tip := badgeTip(s.value, s.on)
 	padY, padX, fs, is := px(t, 2), px(t, 7), px(t, fsCaption), px(t, 12)
 	if s.small {
 		padY, padX, fs, is = px(t, 1), px(t, 5), px(t, fsMicro), px(t, 11)
 	}
-	b := ui.ButtonBase(c.Key(s.key)).Padding(padY, padX).Gap(px(t, 4)).AlignItems(ui.Center).Radius(px(t, 6)).
-		Label(tip).Tooltip(tip).Checked(s.on).MinWidth(0).Shrink(1)
-	switch {
-	case b.Pressed() || s.on:
-		b.Background(k.ActPressed)
-	case b.Hovered():
-		b.Background(k.ActHover)
-	default:
-		b.Background(k.BadgeFill)
-	}
+	bg := k.BadgeFill
 	col := k.Text2
-	if s.on || b.Hovered() {
+	if s.on {
+		bg = k.ActPressed
 		col = k.Text
+	}
+	b := ui.ButtonBase().Key(s.key).Style(
+		style.Padding(padY, padX),
+		style.Gap(px(t, 4)),
+		style.Align(style.Center),
+		style.Radius(px(t, 6)),
+		style.MinWidth(0),
+		style.Shrink(1),
+		style.Background(bg),
+		style.Hover(style.Background(k.ActHover)),
+		style.Pressed(style.Background(k.ActPressed)),
+	).Label(tip).Tooltip(tip).Checked(s.on)
+	if s.on {
+		b.Style(style.Hover(style.Background(k.ActPressed)))
+	}
+	if s.onClick != nil {
+		b.OnClick(s.onClick)
 	}
 	b.Children(func() {
 		if s.ic.Linear != nil {
-			ui.Icon(c, s.ic.Linear).Size(is, is).TextColor(k.Text3).Shrink(0)
+			ui.Icon(s.ic.Linear).Style(style.Width(is), style.Height(is), style.TextColor(k.Text3), style.NoShrink(true))
 		}
-		ui.Text(c, s.value).FontSize(fs).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Text(s.value).Style(style.FontSize(fs), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
-	return b.Clicked()
+	return b
 }
 
 // badgeCell is a row's meta column w DIPs wide holding badges (and a
 // countPill): the room stays when it is empty, so the columns line up.
-func badgeCell(c *ui.Context, key string, w float32, children func()) {
-	t := c.Theme()
-	ui.Row(c.Key(key)).Width(px(t, w)).Shrink(0).Gap(px(t, 4)).AlignItems(ui.Center).MinWidth(0).Children(children)
+func badgeCell(key string, w float32, children func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Key(key).Style(style.Width(px(t, w)), style.NoShrink(true), style.Gap(px(t, 4)), style.Align(style.Center), style.MinWidth(0)).Children(children)
 }
 
 // badgeMore is a badge cell's muted "+n" whose tooltip names all the
 // values (tip).
-func badgeMore(c *ui.Context, n int, tip string) {
+func badgeMore(n int, tip string) {
 	if n <= 0 {
 		return
 	}
-	ui.Box(c.Key("more")).Tooltip(tip).Label(tip).Shrink(0).Children(func() { countPill(c, n) })
+	ui.Box().Key("more").Tooltip(tip).Label(tip).Style(style.NoShrink(true)).Children(func() { countPill(n) })
 }

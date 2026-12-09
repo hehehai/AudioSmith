@@ -65,7 +65,7 @@ type fbTest struct {
 	wt   *ui.Tester
 }
 
-func (f *fbTest) frames() { settle(f.tt); settle(f.wt) }
+func (f *fbTest) frames() { f.a.bump(); settle(f.tt); settle(f.wt) }
 
 // connectTestFeedback connects a's feedback to site, the window headless.
 func connectTestFeedback(t *testing.T, a *app, site *feedbacktest.Site, logDir string) {
@@ -268,7 +268,7 @@ var fbFailures = []fbFailure{
 		openModels(f.a)
 		f.frames()
 		f.a.download(entry(t, "chatterbox-turbo-8bit"))
-		f.tt.SetSize(1100, 6000)
+		f.tt.Resize(1100, 6000)
 	}},
 	{"transcription", codeTranscribe, kindTranscribe, "Speech to text", func(t *testing.T, f *fbTest) {
 		f.a.navigate("/transcripts")

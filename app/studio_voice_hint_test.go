@@ -93,7 +93,7 @@ func TestStudioDefaultVoiceHint(t *testing.T) {
 	a.selectModel(base)
 	tt.Frame()
 
-	hint := func() bool { tt.Frame(); return tt.HasText(defaultVoiceHint) }
+	hint := func() bool { a.bump(); tt.Frame(); return tt.HasText(defaultVoiceHint) }
 
 	// No voice: the hint is true.
 	if !hint() || !a.canGenerate() {

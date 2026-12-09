@@ -7,9 +7,12 @@ package main
 // into MyGo's Theme, so that MyGo's widgets follow them; views read the
 // rest with tok(t).
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Radii, DIPs at 100 % (scale them with px).
+)
 
-// Radii, DIPs at 100 % (scale them with px).
 const (
 	radiusControl = 8  // buttons, inputs, list rows
 	radiusCard    = 12 // cards, dialogs, popovers
@@ -36,16 +39,16 @@ const (
 )
 
 // greys are the neutral scale, from the background (0) to the text (9).
-type greys [10]ui.Color
+type greys [10]s.Color
 
 var (
 	lightGreys = greys{
-		ui.Hex("#ffffff"), ui.Hex("#f7f7f7"), ui.Hex("#f2f2f2"), ui.Hex("#ebebeb"), ui.Hex("#e0e0e0"),
-		ui.Hex("#c7c7c7"), ui.Hex("#a3a3a3"), ui.Hex("#6e6e6e"), ui.Hex("#454545"), ui.Hex("#111111"),
+		s.Hex("#ffffff"), s.Hex("#f7f7f7"), s.Hex("#f2f2f2"), s.Hex("#ebebeb"), s.Hex("#e0e0e0"),
+		s.Hex("#c7c7c7"), s.Hex("#a3a3a3"), s.Hex("#6e6e6e"), s.Hex("#454545"), s.Hex("#111111"),
 	}
 	darkGreys = greys{
-		ui.Hex("#151515"), ui.Hex("#1c1c1c"), ui.Hex("#232323"), ui.Hex("#2b2b2b"), ui.Hex("#353535"),
-		ui.Hex("#4a4a4a"), ui.Hex("#6b6b6b"), ui.Hex("#a3a3a3"), ui.Hex("#d0d0d0"), ui.Hex("#f2f2f2"),
+		s.Hex("#151515"), s.Hex("#1c1c1c"), s.Hex("#232323"), s.Hex("#2b2b2b"), s.Hex("#353535"),
+		s.Hex("#4a4a4a"), s.Hex("#6b6b6b"), s.Hex("#a3a3a3"), s.Hex("#d0d0d0"), s.Hex("#f2f2f2"),
 	}
 )
 
@@ -68,57 +71,57 @@ var accentName = "teal"
 type tokens struct {
 	G greys
 	// Surfaces.
-	Bg      ui.Color // pages, dialogs
-	Sidebar ui.Color // the sidebar, the status bar
-	Subtle  ui.Color // a card's fill (cards have a fill or a hairline, not both)
-	Hover   ui.Color // ghost buttons and rows under the pointer
-	Pressed ui.Color // … pressed; the chosen row
-	Line    ui.Color // hairlines: dividers, card borders
+	Bg      s.Color // pages, dialogs
+	Sidebar s.Color // the sidebar, the status bar
+	Subtle  s.Color // a card's fill (cards have a fill or a hairline, not both)
+	Hover   s.Color // ghost buttons and rows under the pointer
+	Pressed s.Color // … pressed; the chosen row
+	Line    s.Color // hairlines: dividers, card borders
 	// The faces of what sits in a row or a card that has its own tint
 	// (thread #129): a button's under the pointer (ActHover) and pressed
 	// (ActPressed), a badge's at rest (BadgeFill). Translucent ink, so
 	// that they show darker (lighter in the dark) than whatever tint is
 	// under them: a row's Hover, Selected or AccentSoft.
-	ActHover, ActPressed, BadgeFill ui.Color
+	ActHover, ActPressed, BadgeFill s.Color
 	// Selected: rows selected among many (the logs' lines), the accent's
 	// tint, stronger than Hover; SelectedHover one under the pointer.
-	Selected, SelectedHover ui.Color
+	Selected, SelectedHover s.Color
 	// Text.
-	Text, Text2, Text3 ui.Color // primary, secondary, tertiary
+	Text, Text2, Text3 s.Color // primary, secondary, tertiary
 	// Ink: the primary button (near-black, near-white in the dark).
-	Ink, InkHover, InkPressed, OnInk ui.Color
+	Ink, InkHover, InkPressed, OnInk s.Color
 	// Accent: state only (selection, progress, focus, links, playing);
 	// AccentInk is the accent as text on the background (markup, counts),
 	// darker in the light theme for contrast.
-	Accent, AccentSoft, AccentInk ui.Color
+	Accent, AccentSoft, AccentInk s.Color
 	// Record: recording and destructive actions (red-orange).
-	Record, RecordSoft ui.Color
+	Record, RecordSoft s.Color
 	// Semantic colours, for small dots and text only.
-	Success, Warning, Danger ui.Color
+	Success, Warning, Danger s.Color
 }
 
 func makeTokens(dark bool) *tokens {
 	g := lightGreys
 	ac := accents[accentName]
-	accent := ui.Hex(ac.light)
+	accent := s.Hex(ac.light)
 	k := &tokens{G: g}
 	if dark {
 		g = darkGreys
-		accent = ui.Hex(ac.dark)
+		accent = s.Hex(ac.dark)
 		k = &tokens{G: g,
-			InkHover: ui.Hex("#dcdcdc"), InkPressed: ui.Hex("#c4c4c4"),
-			Record: ui.Hex("#ff6b47"), Success: ui.Hex("#3ccb7f"), Warning: ui.Hex("#f2a53a"),
+			InkHover: s.Hex("#dcdcdc"), InkPressed: s.Hex("#c4c4c4"),
+			Record: s.Hex("#ff6b47"), Success: s.Hex("#3ccb7f"), Warning: s.Hex("#f2a53a"),
 		}
 	} else {
-		k.InkHover, k.InkPressed = ui.Hex("#2e2e2e"), ui.Hex("#454545")
-		k.Record, k.Success, k.Warning = ui.Hex("#eb5230"), ui.Hex("#1f9d55"), ui.Hex("#c27803")
+		k.InkHover, k.InkPressed = s.Hex("#2e2e2e"), s.Hex("#454545")
+		k.Record, k.Success, k.Warning = s.Hex("#eb5230"), s.Hex("#1f9d55"), s.Hex("#c27803")
 	}
 	k.Bg, k.Sidebar, k.Subtle = g[0], g[1], g[1]
 	k.Hover, k.Pressed, k.Line = g[2], g[3], g[3]
-	ink := ui.Hex("#000000")
+	ink := s.Hex("#000000")
 	k.ActHover, k.ActPressed, k.BadgeFill = ink.Alpha(0.075), ink.Alpha(0.13), ink.Alpha(0.045)
 	if dark {
-		ink = ui.Hex("#ffffff")
+		ink = s.Hex("#ffffff")
 		k.ActHover, k.ActPressed, k.BadgeFill = ink.Alpha(0.1), ink.Alpha(0.16), ink.Alpha(0.06)
 	}
 	k.Text, k.Text2, k.Text3 = g[9], g[7], g[6]
@@ -128,7 +131,7 @@ func makeTokens(dark bool) *tokens {
 	k.Selected, k.SelectedHover = accent.Alpha(0.2), accent.Alpha(0.28)
 	k.AccentInk = accent
 	if !dark {
-		k.AccentInk = accent.Mix(ui.Hex("#000000"), 0.18)
+		k.AccentInk = accent.Mix(s.Hex("#000000"), 0.18)
 	}
 	k.RecordSoft = k.Record.Alpha(0.12)
 	k.Danger = k.Record
@@ -166,15 +169,15 @@ func styleTheme(th *ui.Theme) {
 	}
 	th.Text, th.TextMuted = k.Text, k.Text2
 	th.Accent = k.Accent
-	th.AccentHover = k.Accent.Mix(ui.Hex("#000000"), 0.12)
-	th.AccentPressed = k.Accent.Mix(ui.Hex("#000000"), 0.24)
+	th.AccentHover = k.Accent.Mix(s.Hex("#000000"), 0.12)
+	th.AccentPressed = k.Accent.Mix(s.Hex("#000000"), 0.24)
 	if th.Dark {
-		th.AccentHover = k.Accent.Mix(ui.Hex("#ffffff"), 0.15)
-		th.AccentPressed = k.Accent.Mix(ui.Hex("#000000"), 0.15)
+		th.AccentHover = k.Accent.Mix(s.Hex("#ffffff"), 0.15)
+		th.AccentPressed = k.Accent.Mix(s.Hex("#000000"), 0.15)
 	}
-	th.AccentText = ui.Hex("#ffffff")
+	th.AccentText = s.Hex("#ffffff")
 	if th.Dark && accentName == "teal" {
-		th.AccentText = ui.Hex("#06201c") // dark text on the light teal
+		th.AccentText = s.Hex("#06201c") // dark text on the light teal
 	}
 	th.Danger, th.Warning, th.Success = k.Danger, k.Warning, k.Success
 	th.Selection = k.Accent.Alpha(0.22)

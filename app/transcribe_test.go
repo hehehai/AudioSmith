@@ -85,6 +85,7 @@ func TestTranscribeFileAccurate(t *testing.T) {
 	}
 	tt.Frame()
 	a.trEditBuf = "General Grievous."
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -339,11 +340,13 @@ func TestTranscriptLongPages(t *testing.T) {
 		t.Fatalf("first page: %q", tt.Texts())
 	}
 	a.trShown += trPage // the button is far below the view
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Show 50 more segments") {
 		t.Errorf("second page")
 	}
 	a.trShown += trPage
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Show 50 more segments") {
 		t.Errorf("all shown")

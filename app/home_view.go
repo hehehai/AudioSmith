@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -72,33 +73,34 @@ func homePlaceholders() []string {
 	}
 }
 
-func (a *app) homePage(c *ui.Context) {
+func (a *app) homePage() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	_, h := c.Size()
+	h := c.Size().Peek().Height
 	a.homeReadRecent()
 	if a.homeUI.stale() {
-		afterShown(c, homeReadGap) // the change waits for the gap since the last read
+		afterShown(homeReadGap, a.bump) // the change waits for the gap since the last read
 	}
 	// No title: the question is; ‹ › only.
-	pageHeaderBar(c, pageHead{title: i18n.T("Home"), bare: true})
+	pageHeaderBar(pageHead{title: i18n.T("Home"), bare: true})
 	top := px(t, sp8) + px(t, sp4)
 	if h < px(t, 640) {
 		top = px(t, sp2)
 	}
-	ui.Scroll(c.Key("home")).Grow(1).Children(func() {
-		ui.Column(c).Padding(top, gutterR(t), px(t, sp8), gutterL(t)).AlignItems(ui.Center).Children(func() {
+	ui.ScrollView().Key("home").Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Padding(top, gutterR(t), px(t, sp8), gutterL(t)), s.Align(s.Center)).Children(func() {
 			// Home keeps its centred 720-DIP column (user, 11-01: not full width).
-			ui.Column(c).Width(px(t, 720)).MaxWidth(a.pageWidth(c) - gutterL(t) - gutterR(t)).Gap(px(t, sp5)).Children(func() {
-				ui.Text(c, i18n.T("What would you like to create?")).FontSize(px(t, 24)).FontWeight(600).TextAlign(ui.Center).TextColor(k.Text)
-				a.homeComposer(c)
-				a.homeTiles(c)
-				ui.Column(c.Key("home-lists")).Gap(px(t, sp3)).Margin(px(t, sp3), 0, 0).Children(func() {
-					underlineTabs(c.Key("home-tab"), &a.homeUI.tab, i18n.T("Recent"), i18n.T("Samples")).Label(i18n.T("Home"))
+			ui.Column().Style(s.Width(px(t, 720)), s.MaxWidth(a.pageWidth()-gutterL(t)-gutterR(t)), s.Gap(px(t, sp5))).Children(func() {
+				ui.Text(i18n.T("What would you like to create?")).Style(s.FontSize(px(t, 24)), s.FontWeight(600), s.TextAlign(s.Center), s.TextColor(k.Text))
+				a.homeComposer()
+				a.homeTiles()
+				ui.Column().Key("home-lists").Style(s.Gap(px(t, sp3)), s.Margin(px(t, sp3), 0, 0)).Children(func() {
+					underlineTabs(usePtr(a, &a.homeUI.tab), i18n.T("Recent"), i18n.T("Samples")).Label(i18n.T("Home"))
 					if a.homeUI.tab == 0 {
-						a.homeRecent(c)
+						a.homeRecent()
 					} else {
-						a.homeSamples(c)
+						a.homeSamples()
 					}
 				})
 			})
@@ -108,21 +110,37 @@ func (a *app) homePage(c *ui.Context) {
 
 // homeComposer is the composer: the text (or a file), then a row of "+",
 // 「智能分派」 when the writing help is loaded, the mic and the submit.
-func (a *app) homeComposer(c *ui.Context) {
-	t := c.Theme()
+func (a *app) homeComposer() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	hp := &a.homeUI
-	box := ui.Column(c.Key("home-composer")).Gap(px(t, sp2)).Padding(px(t, sp3), px(t, sp3), px(t, sp2)).Radius(px(t, radiusCard)).Border(1, k.Line).Background(k.Bg).
-		Shadow(0, 2, 10, 0, ui.RGBA(0, 0, 0, 0.05))
-	if files := box.DroppedFiles(); len(files) > 0 {
-		hp.file = files[0]
-	}
-	if box.FileDragOver() {
-		box.Border(1, k.Accent)
-	}
+	over := ui.NewSignal(false)
+	box := ui.Column().Key("home-composer").Style(
+		s.Gap(px(t, sp2)),
+		s.Radius(px(t, radiusCard)),
+		s.BorderWidth(1),
+		s.BorderColor(func() s.Color {
+			if over.Get() {
+				return k.Accent
+			}
+			return k.Line
+		}),
+		s.Background(k.Bg),
+		s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 10, Spread: 0, Color: s.RGBA(0, 0, 0, 0.05)}),
+		s.Padding(px(t, sp3), px(t, sp3), px(t, sp2)),
+	).OnFileDragOver(func(in bool) {
+		over.Set(in)
+	}).OnFileDrop(func(files []string) {
+		over.Set(false)
+		if len(files) > 0 {
+			hp.file = files[0]
+			a.bump()
+		}
+	})
 	box.Children(func() {
 		if hp.file != "" {
-			a.homeFileChip(c)
+			a.homeFileChip()
 		}
 		ph := homePlaceholders()
 		n := 0
@@ -131,7 +149,7 @@ func (a *app) homeComposer(c *ui.Context) {
 			// Only while it shows, in the window in front: an idle Home
 			// built itself again every 4 s (perf review 11-02 H1).
 			if hp.text == "" && hp.file == "" && a.win.IsVisible() && a.win.IsFocused() {
-				afterShown(c, 4*time.Second)
+				afterShown(4*time.Second, a.bump)
 			}
 		}
 		if hp.file != "" {
@@ -141,72 +159,75 @@ func (a *app) homeComposer(c *ui.Context) {
 			hp.send = false
 			a.homeSubmit()
 		}
-		in := ui.TextAreaBase(c.Key("home-text"), &hp.text).Lines(2, 8).Placeholder(ph[n]).Label(i18n.T("What to create")).Padding(px(t, 4))
-		// Enter sends, ⌘↩ too; ⇧Enter breaks the line. While an input
-		// method composes (Pinyin), Enter is its own: it only chooses the
-		// candidate. macOS gives fn no key then; composing (as of the last
-		// build, which a composition change brings) guards it too.
-		hp.composing = in.Composing()
+		in := ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n])
 		in.OnTextKey(func(k ui.TextKey) bool {
-			if k.Key != ui.KeyEnter || (k.Mods != 0 && k.Mods != ui.Cmd) || hp.composing {
+			if k.Key != ui.KeyEnter || (k.Mods != 0 && k.Mods != ui.Cmd) || in.Composing() {
 				return false
 			}
-			hp.text, hp.send = k.Text(), true
+			hp.text = k.Text()
+			a.homeSubmit()
+			a.bump()
 			return true
 		})
+		inEl := in.Key("home-text").Label(i18n.T("What to create")).Style(s.Padding(px(t, 4)))
 		if hp.focus {
 			hp.focus = false
-			in.Focus()
+			inEl.AutoFocus()
 		}
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			if iconButton(c.Key("home-add"), icons.Add, i18n.T("Add a file: a video, a recording, a text or an ebook")).Clicked() {
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+			iconButton(icons.Add, i18n.T("Add a file: a video, a recording, a text or an ebook")).OnClick(func() {
+				defer a.bump()
 				a.homeChooseFile()
-			}
+			})
 			if a.homeSmartReady() {
 				on := hp.smart
-				b := ghostBase(c.Key("home-smart")).Gap(px(t, 4)).AlignItems(ui.Center).Padding(px(t, 3), px(t, sp2)).Radius(px(t, 12)).Border(1, k.Line).
+				b := ghostBase().Style(s.Gap(px(t, 4)), s.Align(s.Center), s.Padding(px(t, 3), px(t, sp2)), s.Radius(px(t, 12)), s.BorderWidth(1), s.BorderColor(k.Line)).
 					Label(i18n.T("Smart routing")).Tooltip(i18n.T("The writing help picks the tool for your text: Text to speech, Stories or Audiobook.")).Checked(on)
 				if on {
-					b.Background(k.Pressed)
+					b.Style(s.Background(k.Pressed))
 				}
 				b.Children(func() {
-					ui.Icon(c, icons.Stars.Get(on)).Size(px(t, 13), px(t, 13)).TextColor(k.Text2)
-					ui.Text(c, i18n.T("Smart routing")).FontSize(px(t, fsCaption)).SingleLine()
+					ui.Icon(icons.Stars.Get(on)).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.Text2))
+					ui.Text(i18n.T("Smart routing")).Style(s.FontSize(px(t, fsCaption)), s.SingleLine(true))
 				})
-				if b.Clicked() {
+				b.OnClick(func() {
+					defer a.bump()
 					hp.smart = !hp.smart
-				}
+				})
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 			if hp.routing {
-				ui.Spinner(c).Size(px(t, 16), px(t, 16))
-				caption(c, i18n.T("Choosing a tool…")).SingleLine()
+				ui.Spinner().Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
+				caption(i18n.T("Choosing a tool…")).Style(s.SingleLine(true))
 			}
 			if strings.TrimSpace(hp.text) != "" && !hp.routing {
-				ui.Text(c, i18n.T("↩ send · ⇧↩ new line")).FontSize(px(t, fsCaption)).TextColor(k.Text3).SingleLine().Shrink(1).MinWidth(0)
+				ui.Text(i18n.T("↩ send · ⇧↩ new line")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 			}
-			if iconButton(c.Key("home-mic"), micIcon, i18n.T("Dictate into the box")).Clicked() {
+			iconButton(micIcon, i18n.T("Dictate into the box")).OnClick(func() {
+				defer a.bump()
 				hp.focus = true // the text goes where the focus is
 				a.dictToggle()
-			}
+			})
 			ready := (strings.TrimSpace(hp.text) != "" || hp.file != "") && !hp.routing
-			if submitButton(c.Key("home-send"), tip(i18n.T("Start"), "↩"), ready).Tooltip(i18n.T("Send: Enter · New line: Shift-Enter")).Clicked() {
+			submitButton(tip(i18n.T("Start"), "↩"), ready).Tooltip(i18n.T("Send: Enter · New line: Shift-Enter")).OnClick(func() {
+				defer a.bump()
 				a.homeSubmit()
-			}
+			})
 		})
 	})
 }
 
 // homeFileChip is the file the composer holds: its name, the tool it
 // goes to, and × to take it out.
-func (a *app) homeFileChip(c *ui.Context) {
-	t := c.Theme()
+func (a *app) homeFileChip() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	hp := &a.homeUI
 	dest := homeFileDest(hp.file)
-	ui.Row(c.Key("home-file")).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, 4), px(t, 4), px(t, 4), px(t, sp2)).Radius(px(t, radiusControl)).Background(k.Subtle).Children(func() {
-		ui.Icon(c, icons.FileText.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2).Shrink(0)
-		ui.Text(c, filepath.Base(hp.file)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+	ui.Row().Key("home-file").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, 4), px(t, 4), px(t, 4), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Background(k.Subtle)).Children(func() {
+		ui.Icon(icons.FileText.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+		ui.Text(filepath.Base(hp.file)).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 		to := i18n.T("No tool takes this file")
 		switch dest {
 		case homeDub:
@@ -216,11 +237,12 @@ func (a *app) homeFileChip(c *ui.Context) {
 		case homeAudiobook:
 			to = "→ " + pageTitle("/audiobook")
 		}
-		ui.Text(c, to).FontSize(px(t, fsCaption)).TextColor(k.Text3).SingleLine().Shrink(0)
-		ui.Spacer(c)
-		if iconButton(c.Key("home-file-x"), icons.Close, i18n.T("Remove the file")).Clicked() {
+		ui.Text(to).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.SingleLine(true), s.NoShrink(true))
+		ui.Spacer()
+		iconButton(icons.Close, i18n.T("Remove the file")).OnClick(func() {
+			defer a.bump()
 			hp.file = ""
-		}
+		})
 	})
 }
 
@@ -239,8 +261,9 @@ type homeTile struct {
 }
 
 // homeTiles is the row of tools: one word each; More is a menu.
-func (a *app) homeTiles(c *ui.Context) {
-	t := c.Theme()
+func (a *app) homeTiles() {
+	c := ui.Current()
+	t := curTheme(c)
 	tiles := []homeTile{
 		{"speech", i18n.X("tile", "Speech"), studioIcon, func() { a.navigate("/studio") }},
 		{"clone", i18n.X("tile", "Clone"), cloneIcon, func() { a.startClone("") }},
@@ -251,17 +274,19 @@ func (a *app) homeTiles(c *ui.Context) {
 		{"transcribe", i18n.X("tile", "Transcribe"), transcribeIcon, func() { a.navigate("/transcripts") }},
 		{"isolate", i18n.X("tile", "Isolate"), isolateIcon, func() { a.navigate("/isolate") }},
 	}
-	ui.Row(c.Key("home-tiles")).Wrap().Justify(ui.Center).GapX(px(t, sp3)).GapY(px(t, sp3)).Children(func() {
+	ui.Row().Key("home-tiles").Style(s.Wrap(true), s.Justify(s.Center), s.GapX(px(t, sp3)), s.GapY(px(t, sp3))).Children(func() {
 		for _, tl := range tiles {
-			if toolTile(c.Key("tile-"+tl.key), tl.icon, tl.label).Clicked() {
+			toolTile(tl.icon, tl.label).OnClick(func() {
+				defer a.bump()
 				tl.open()
-			}
+			})
 		}
-		more := toolTile(c.Key("tile-more"), icons.MenuDots, i18n.X("tile", "More"))
-		if more.Clicked() {
+		more := toolTile(icons.MenuDots, i18n.X("tile", "More"))
+		more.OnClick(func() {
+			defer a.bump()
 			a.homeUI.more = !a.homeUI.more
-		}
-		ui.Popover(c, more, &a.homeUI.more, func() { a.moreMenu(c, &a.homeUI.more) })
+		})
+		ui.Popover(more, usePtr(a, &a.homeUI.more), func(_ ui.Element) { a.moreMenu(&a.homeUI.more) })
 	})
 }
 
@@ -332,44 +357,47 @@ func (a *app) homeItems(n int) []homeItem {
 }
 
 // homeRecent is the Recent tab: rows that open the item, or ghost rows.
-func (a *app) homeRecent(c *ui.Context) {
+func (a *app) homeRecent() {
 	items := a.homeItems(8)
 	if len(items) == 0 {
-		ghostRows(c, 4, icons.History, i18n.T("Nothing made yet"), i18n.T("What you make in any tool shows here: speech, dubs, transcripts, stories and books."))
+		ghostRows(4, icons.History, i18n.T("Nothing made yet"), i18n.T("What you make in any tool shows here: speech, dubs, transcripts, stories and books."))
 		return
 	}
 	hp := &a.homeUI
-	ui.Column(c.Key("home-recent")).Children(func() {
+	ui.Column().Key("home-recent").Children(func() {
 		for _, it := range items {
 			spec := listRowSpec{key: "recent-" + it.key, label: it.title, menuTip: i18n.T("Item actions"), menu: func(m *ui.Menu) {
-				if m.Item(i18n.T("Open")).Chosen() {
+				m.Item(i18n.T("Open")).OnClick(func() {
+					defer a.bump()
 					it.open()
-				}
+				})
 				if it.del != nil {
 					m.Separator()
-					if m.Item(i18n.T("Delete")).Chosen() { // asks first, as Delete on the row does
+					m.Item(i18n.T("Delete")).OnClick(func // asks first, as Delete on the row does
+					() {
+						defer a.bump()
 						hp.ask, hp.askOpen = it, true
-					}
+					})
 				}
 			}}
 			if it.del != nil {
 				spec.del = func() { hp.ask, hp.askOpen = it, true }
 			}
-			if listRow(c, spec, func() {
-				listThumb(c, it.icon, nil)
-				listTitle(c, it.title, it.kind)
-				metaCell(c, icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.at), 120)
-			}, nil) {
-				it.open()
-			}
+			spec.onClick = it.open
+			listRow(spec, func() {
+				listThumb(it.icon, nil)
+				listTitle(it.title, it.kind)
+				metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.at), 120)
+			}, nil)
 		}
 	})
-	a.homeAsk(c)
+	a.homeAsk()
 }
 
 // homeSamples is the Samples tab: the samples to start from
 // (projects_templates.go, as on Projects).
-func (a *app) homeSamples(c *ui.Context) {
-	t := c.Theme()
-	a.templateCards(c, cardCols(t, min(px(t, 720), a.pageWidth(c)-gutterL(t)-gutterR(t))))
+func (a *app) homeSamples() {
+	c := ui.Current()
+	t := curTheme(c)
+	a.templateCards(cardCols(t, min(px(t, 720), a.pageWidth()-gutterL(t)-gutterR(t))))
 }

@@ -42,7 +42,7 @@ func floatSetup(t *testing.T, a *app, tt *ui.Tester, out string, cfg floatCfg) f
 			s.Appearance.Theme = "dark"
 		}
 	})
-	tt.SetSize(cfg.w, cfg.h)
+	tt.Resize(float32(cfg.w), float32(cfg.h))
 	tt.SetScale(2)
 	return func(name string) {
 		a.toasts = nil

@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -203,8 +204,9 @@ func (a *app) loadReadAlong(p *lfPage, r *lfRender) {
 func raPlayerID(render string, ch int) string { return "ra:" + render + ":" + strconv.Itoa(ch) }
 
 // readAlongView is the player: chapter, play, the text with the current word.
-func (a *app) readAlongView(c *ui.Context, p *lfPage, r *lfRender) {
-	t := c.Theme()
+func (a *app) readAlongView(p *lfPage, r *lfRender) {
+	c := ui.Current()
+	t := curTheme(c)
 	a.loadReadAlong(p, r)
 	ra := &p.ra
 	if ra.loading || len(ra.chapters) == 0 {
@@ -217,39 +219,43 @@ func (a *app) readAlongView(c *ui.Context, p *lfPage, r *lfRender) {
 	if a.pl.Current() == id {
 		pos = float64(a.pl.Progress(id)) * ch.Seconds
 		if a.pl.Playing(id) {
-			afterShown(c, 200*time.Millisecond) // the word playing
+			afterShown(200*time.Millisecond, a.bump) // the word playing
 		}
 	}
 	k := tok(t)
-	ui.Box(c).Height(1).Background(k.Line)
-	ui.Row(c.Key("ra-head")).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("Follow along")).FontWeight(600).SingleLine().Shrink(0)
-		ui.Spacer(c)
-		if iconButton(c.Key("ra-prev"), icons.AltArrowLeft, i18n.T("Previous chapter")).Disabled(ra.chapter == 0).Clicked() {
+	ui.Box().Style(style.Height(1), style.Background(k.Line))
+	ui.Row().Key("ra-head").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+		ui.Text(i18n.T("Follow along")).Style(style.FontWeight(600), style.SingleLine(true), style.NoShrink(true))
+		ui.Spacer()
+		iconButton(icons.AltArrowLeft, i18n.T("Previous chapter")).Disabled(ra.chapter == 0).OnClick(func() {
+			defer a.bump()
 			ra.chapter--
-		}
-		truncText(c, ch.Title).TextAlign(ui.Center).Shrink(1).MaxWidth(px(t, 260))
-		if iconButton(c.Key("ra-next"), icons.AltArrowRight, i18n.T("Next chapter")).Disabled(ra.chapter >= len(ra.chapters)-1).Clicked() {
+		})
+		truncText(ch.Title).Style(style.TextAlign(style.Center), style.Shrink(1), style.MaxWidth(px(t, 260)))
+		iconButton(icons.AltArrowRight, i18n.T("Next chapter")).Disabled(ra.chapter >= len(ra.chapters)-1).OnClick(func() {
+			defer a.bump()
 			ra.chapter++
-		}
-		if playToggle(c.Key("ra-play"), a.pl.Playing(id), i18n.T("Play chapter"), i18n.T("Pause")).Clicked() {
+		})
+		playToggle(a.pl.Playing(id), i18n.T("Play chapter"), i18n.T("Pause")).OnClick(func() {
+			defer a.bump()
 			if err := a.pl.Toggle(id, ch.File); err != nil {
 				a.toastWarn(i18n.T("Can't play: %v", err))
 			}
-		}
+		})
 	})
-	ui.Row(c.Key("ra-timing")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("ra-timing").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 		note := i18n.T("Word timing is estimated from where each line landed.")
 		if ch.Aligned {
 			note = i18n.T("Word timing comes from the forced aligner.")
 		}
-		caption(c, note).TextColor(k.Text3).Grow(1).MinWidth(0)
+		caption(note).Style(style.TextColor(k.Text3), style.Grow(1), style.MinWidth(0))
 		if _, busy := ra.aligning[ra.chapter]; busy {
-			ui.Spinner(c).Label(i18n.T("Aligning words…"))
+			ui.Spinner().Label(i18n.T("Aligning words…"))
 		} else if !ch.Aligned {
-			if ghostButton(c.Key("ra-align"), i18n.T("Align words")).Tooltip(i18n.T("Find each word's time with the forced aligner")).Clicked() {
+			ghostButton(i18n.T("Align words")).Tooltip(i18n.T("Find each word's time with the forced aligner")).OnClick(func() {
+				defer a.bump()
 				a.alignChapter(p, r, ra.chapter)
-			}
+			})
 		}
 	})
 	seek := func(sec float64) {
@@ -270,7 +276,7 @@ func (a *app) readAlongView(c *ui.Context, p *lfPage, r *lfRender) {
 		cur = max(cur, 0)
 	}
 	from, to := max(cur-1, 0), min(cur+3, len(ch.Paras))
-	ui.Column(c.Key("ra-text")).Gap(px(t, 8)).Children(func() {
+	ui.Column().Key("ra-text").Style(style.Gap(px(t, 8))).Children(func() {
 		for pi := from; pi < to; pi++ {
 			para := ch.Paras[pi]
 			if pi != cur {
@@ -282,16 +288,17 @@ func (a *app) readAlongView(c *ui.Context, p *lfPage, r *lfRender) {
 					b.WriteString(w.Text)
 				}
 				start := para.Start
-				if ui.ButtonBase(c.Key("ra-p-" + strconv.Itoa(pi))).Label(i18n.T("Play from here")).Children(func() {
-					ui.Text(c, b.String()).TextColor(k.Text2).FontSize(px(t, 14)).MaxLines(3).Ellipsis("…").Grow(1).MinWidth(0)
-				}).Clicked() {
+				ui.ButtonBase().Key("ra-p-" + strconv.Itoa(pi)).Label(i18n.T("Play from here")).Children(func() {
+					ui.Text(b.String()).Style(style.TextColor(k.Text2), style.FontSize(px(t, 14)), style.MaxLines(3), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
+				}).OnClick(func() {
+					defer a.bump()
 					seek(start)
-				}
+				})
 				continue
 			}
 			// Spaced words keep a space's gap after them; unspaced ones
 			// (Han, kana…) sit side by side, as the text has them.
-			ui.Row(c.Key("ra-cur-" + strconv.Itoa(pi))).Wrap().GapX(0).GapY(px(t, 4)).Children(func() {
+			ui.Row().Key("ra-cur-"+strconv.Itoa(pi)).Style(style.Wrap(true), style.GapX(0), style.GapY(px(t, 4))).Children(func() {
 				for wi, w := range para.Words {
 					gap := float32(0)
 					if wi+1 < len(para.Words) && spaceBetween(w.Text, para.Words[wi+1].Text) {
@@ -301,20 +308,21 @@ func (a *app) readAlongView(c *ui.Context, p *lfPage, r *lfRender) {
 					if text.IsUnspaced(firstRune(w.Text)) {
 						pad = 0
 					}
-					color := t.Text
-					bg := ui.Transparent
+					color := style.Palette.Text
+					bg := style.Transparent
 					switch {
 					case pos >= w.Start && pos < w.End:
-						bg, color = t.Selection, k.Text
+						bg, color = style.Palette.Selection, k.Text
 					case pos >= w.End:
 						color = k.Text2
 					}
 					start := w.Start
-					if ui.ButtonBase(c.Key("w"+strconv.Itoa(wi))).Label(w.Text).Radius(3).Padding(0, pad).Margin(0, gap, 0, 0).Background(bg).Children(func() {
-						ui.Text(c, w.Text).TextColor(color).FontSize(px(t, 15))
-					}).Clicked() {
+					ui.ButtonBase().Key("w"+strconv.Itoa(wi)).Label(w.Text).Style(style.Radius(3), style.Padding(0, pad), style.Margin(0, gap, 0, 0), style.Background(bg)).Children(func() {
+						ui.Text(w.Text).Style(style.TextColor(color), style.FontSize(px(t, 15)))
+					}).OnClick(func() {
+						defer a.bump()
 						seek(start)
-					}
+					})
 				}
 			})
 		}

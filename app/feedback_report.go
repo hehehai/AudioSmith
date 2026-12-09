@@ -9,7 +9,6 @@ package main
 import (
 	"errors"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/actnowkit/feedback"
 	fbui "github.com/hehehai/actnowkit/feedbackui"
 
@@ -100,21 +99,21 @@ func (a *app) fbReport(f failure) *feedback.Report {
 // reportLink draws "Report this problem" for f: a click opens the
 // feedback window with its report, captured then (or when the failure
 // first showed, f.atError). Nothing without the feedback.
-func (a *app) reportLink(c *ui.Context, f failure) {
+func (a *app) reportLink(f failure) {
 	m := a.fbMgr
 	if a.fbWin == nil || m == nil {
 		return
 	}
-	key := c.Key("report:" + f.code + ":" + f.key)
+	key := "report:" + f.code + ":" + f.key
 	if !f.atError {
-		fbui.ReportLinkFunc(key, a.fbWin, func() *feedback.Report { return captureReport(m, f) })
+		fbui.ReportLinkFunc(a.fbWin, func() *feedback.Report { return captureReport(m, f) }).Key(key)
 		return
 	}
 	rep := a.fbReport(f)
 	if rep == nil {
 		return
 	}
-	fbui.ReportLink(key, a.fbWin, rep)
+	fbui.ReportLink(a.fbWin, rep).Key(key)
 }
 
 // step records a user's action (its name only: "try_transcribe") for the

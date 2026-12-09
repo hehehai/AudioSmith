@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -148,7 +149,7 @@ func newShellState() shellState {
 // Logs stay in memory until main's wiring (connectShell) adds the files.
 func (a *app) openShell(lib *library) {
 	a.bus = lib.bus
-	a.router.Transition = ui.TransitionFade
+	a.router.Transition = ui.PageFade
 	a.settings = lib.settings
 	a.prefs = lib.settings.Get()
 	notes, err := notify.Open(context.Background(), lib.store.Documents(), a.bus)
@@ -226,10 +227,13 @@ func (a *app) navigate(path string) {
 	}
 	a.settingsOpen = false
 	if path == a.router.Path() {
+		a.bump()
 		return
 	}
 	a.leavePage()
 	a.router.Push(path)
+	a.syncNav()
+	a.bump()
 }
 
 // showPage goes to a page by name ("studio", "assets", "settings";
@@ -243,12 +247,14 @@ func (a *app) goBack() {
 	a.settingsOpen = false
 	a.leavePage()
 	a.router.Back()
+	a.bump()
 }
 
 func (a *app) goForward() {
 	a.settingsOpen = false
 	a.leavePage()
 	a.router.Forward()
+	a.bump()
 }
 
 // leavePage keeps what the page shown has open for editing before
@@ -293,119 +299,159 @@ func (a *app) openWindow() {
 	a.maybeOnboard()   // M7a: a fresh install opens the setup (onboarding.go)
 }
 
-func (a *app) view(c *ui.Context) {
-	a.applyTheme(c)
-	t := c.Theme()
+func (a *app) view() {
+	c := ui.Current()
+	a.uiCtx = c
+	a.bumpQueued = false
+	a.initUI()
+	a.applyTheme()
+	a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
-		// Tests and snapshots show every change at once, as does the
-		// user's Reduce motion.
 		c.DisableAnimations()
 	}
-	for _, m := range a.toasts {
-		c.Toast(m)
-	}
-	a.toasts = nil
-	for _, t := range a.actionToasts {
-		c.AddToast(t)
-	}
-	a.actionToasts = nil
-	a.shortcuts(c)
-	// The Studio's job keeps its elapsed time current itself (jobStatus);
-	// progress comes with the engine's updates, which build the view.
-	a.buildActivity() // shell_activity.go: the cards of this frame
-	if a.pl.Active() {
-		// Notice the end of playback, so Pause turns back into Play. Views
-		// that show where it plays ask for their own frames (a slider, the
-		// word playing) or repaint (a waveform).
-		afterShown(c, a.pl.Left())
-	}
+	ui.Effect(func() {
+		_ = a.toastRev.Get()
+		if a.uiCtx != c {
+			return
+		}
+		for _, m := range a.toasts {
+			c.Toast(m)
+		}
+		a.toasts = nil
+		for _, ts := range a.actionToasts {
+			c.AddToast(ts)
+		}
+		a.actionToasts = nil
+	})
+	a.shortcuts()
+	a.buildActivity()
 	a.syncNav()
-	// The headers' ‹ › (ui_page_header.go): the window's history.
-	headerNav.canBack, headerNav.canForward = a.router.CanGoBack(), a.router.CanGoForward()
+	ui.Effect(func() {
+		_ = a.rev.Get()
+		if a.uiCtx != c {
+			return
+		}
+		if a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
+			a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
+			a.applyTheme()
+		}
+		a.buildActivity()
+		a.syncNav()
+		headerNav.canBack, headerNav.canForward = a.router.CanGoBack(), a.router.CanGoForward()
+	})
+	headerNav.app = a
+	headerNav.canBack, headerNav.canForward = ui.Untrack(a.router.CanGoBack), ui.Untrack(a.router.CanGoForward)
 	headerNav.back, headerNav.forward = a.goBack, a.goForward
 	headerNav.open, headerNav.pageW = a.navigate, a.pageWidth
 
-	ui.Column(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		a.sidebarFrame(c, func() { // shell_nav.go: the sidebar or the icon rail
-			a.pages(c)
-			if a.logsPanel {
-				ui.Divider(c)
-				ui.Column(c.Key("logs-panel")).Height(px(t, a.logsHeight)).Shrink(0).Children(func() {
-					a.logsView(c, true)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
+		a.sidebarFrame(func() {
+			a.pages()
+			ui.Show(func() bool {
+				_ = a.rev.Get()
+				return a.logsPanel
+			}, func() {
+				ui.Divider()
+				ui.Column().Key("logs-panel").Style(
+					style.Height(func() float32 {
+						_ = a.rev.Get()
+						return px(c.Theme(), a.logsHeight)
+					}),
+					style.NoShrink(true),
+				).Children(func() {
+					a.logsView(true)
 				})
-			}
+			})
 		})
 	})
-	a.settingsDialog(c) // settings_dialog.go
-	a.updatePanel(c)    // updates_view.go: over Settings, whose About asks for it
-	a.historyDialog(c)
-	a.palette(c)
-	a.sampleAskDialog(c)   // samples_copy.go
-	a.introDialog(c)       // intro.go: a feature's first visit
-	a.quickSwitchDialog(c) // shell_status.go: ⌘E
-	a.shortcutSheet(c)
-	a.onboarding(c) // M7a: the first-run wizard, under the licence dialog
-	a.licenceModal(c)
-	a.characterAskModal(c) // voicevox_view.go: a character's terms
-	a.exportDialog(c)      // export_dialog.go (thread #31)
-	// family_coord.go: a shortcut conflict's card (not modal).
-	a.shortcutConflictCard(c)
-	a.modelsAlerts(c)
-	a.keyAlerts(c)    // family_keys_view.go
-	a.removedAlert(c) // models_removed.go
-	a.toastsView(c)   // last: over dialogs too
+	ui.Dynamic(func() {
+		_ = a.rev.Get()
+		if a.uiCtx != c {
+			return
+		}
+		a.settingsDialog()
+		a.updatePanel()
+		a.historyDialog()
+		a.palette()
+		a.sampleAskDialog()
+		a.introDialog()
+		a.quickSwitchDialog()
+		a.shortcutSheet()
+		a.onboarding()
+		a.licenceModal()
+		a.characterAskModal()
+		a.exportDialog()
+		a.shortcutConflictCard()
+		a.modelsAlerts()
+		a.keyAlerts()
+		a.removedAlert()
+	})
+	a.toastsView()
 }
 
-// toastsView gives the toasts their place and look: small ink toasts at
-// the foot of the page, in its middle (the family's window spec §8); on
-// the pages whose foot is taken by a bar of their own (toastsTop: the
-// Studio's Generate and its take, the dub's player, the books' render
-// bar) in the middle of the page's header instead, between its title and
-// its actions. More stack beside the first. While the Settings dialog
-// shows, they go to the foot of the dialog.
-func (a *app) toastsView(c *ui.Context) {
-	t := c.Theme()
-	k := tok(t)
-	ui.ToastViewportBase(c, func(vp ui.Element, toasts []ui.Toast) {
-		w, h := c.Size()
-		page := a.pageWidth(c)
-		vp.AlignItems(ui.Center).Gap(px(t, sp2))
-		switch {
-		case a.settingsOpen:
-			// Over the Settings dialog's foot: its title row is at the top.
-			dh := min(h-2*px(t, sp6), px(t, settingsH))
-			vp.Justify(ui.End).Padding(0, px(t, sp4), (h-dh)/2+px(t, sp4))
-		case a.toastsTop():
-			// In the page's header, at the window's top.
-			vp.Justify(ui.Start).Padding(max(px(t, 4), (titleBarHeight-px(t, 36))/2), px(t, sp4), 0, w-page+px(t, sp4))
-		default:
-			vp.Justify(ui.End).Padding(0, px(t, sp4), px(t, sp6), w-page+px(t, sp4))
-		}
-		for _, ts := range toasts {
-			p := ui.ToastBase(c, ts)
-			box := p.Root.Row().AlignItems(ui.Center).Gap(px(t, sp3)).Padding(px(t, 9), px(t, 14)).Radius(px(t, radiusControl)).
-				MaxWidth(min(px(t, 480), page-px(t, sp8))).Background(k.Ink).TextColor(k.OnInk).Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.22))
-			// It fades out at the end.
-			const fade = 200 * time.Millisecond
-			switch left := p.Left(); {
-			case left > 0 && left < fade:
-				box.Opacity(float32(left) / float32(fade))
-				c.AnimationFrame()
-			case left > 0:
-				afterShown(c, left-fade)
-			}
-			box.Children(func() {
-				ui.Text(c, ts.Title).MinWidth(0).Shrink(1)
-				if ts.Action == "" {
-					return
+func (a *app) toastsView() {
+	c := ui.Current()
+	winSize := c.Size()
+	ui.ToastViewportBase(func(vp ui.Element) {
+		vp.PassThrough(true).Style(
+			style.Align(style.Center),
+			style.Dynamic(func() style.Attr {
+				_ = a.rev.Get()
+				t := c.Theme()
+				sz := winSize.Get()
+				w, h := sz.Width, sz.Height
+				page := a.pageWidth()
+				switch {
+				case a.settingsOpen:
+					dh := min(h-2*px(t, sp6), px(t, settingsH))
+					return style.Of(
+						style.Gap(px(t, sp2)),
+						style.Justify(style.End),
+						style.Padding(0, px(t, sp4), (h-dh)/2+px(t, sp4)),
+					)
+				case a.toastsTop():
+					return style.Of(
+						style.Gap(px(t, sp2)),
+						style.Justify(style.Start),
+						style.Padding(max(px(t, 4), (titleBarHeight-px(t, 36))/2), px(t, sp4), 0, w-page+px(t, sp4)),
+					)
+				default:
+					return style.Of(
+						style.Gap(px(t, sp2)),
+						style.Justify(style.End),
+						style.Padding(0, px(t, sp4), px(t, sp6), w-page+px(t, sp4)),
+					)
 				}
-				b := p.ActionButton().Padding(px(t, 3), px(t, 8)).Radius(px(t, 6)).TextColor(k.OnInk).FontWeight(600).Label(ts.Action).Shrink(0)
-				if b.Hovered() {
-					b.Background(k.OnInk.Alpha(0.14))
-				}
-				b.Children(func() { ui.Text(c, ts.Action).SingleLine() })
-			})
+			}),
+		)
+	}, func(p ui.ToastParts) {
+		t := curTheme(c)
+		k := tok(t)
+		page := a.pageWidth()
+		p.Root.Style(
+			style.Direction(style.Horizontal),
+			style.Align(style.Center),
+			style.Gap(px(t, sp3)),
+			style.Padding(px(t, 9), px(t, 14)),
+			style.Radius(px(t, radiusControl)),
+			style.MaxWidth(min(px(t, 480), page-px(t, sp8))),
+			style.Background(k.Ink),
+			style.TextColor(k.OnInk),
+			style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
+		)
+		ui.Text(p.Title).Style(style.MinWidth(0), style.Shrink(1))
+		if p.Action == "" {
+			return
 		}
+		b := p.ActionButton().Label(p.Action).Style(
+			style.Padding(px(t, 3), px(t, 8)),
+			style.Radius(px(t, 6)),
+			style.TextColor(k.OnInk),
+			style.FontWeight(600),
+			style.Shrink(0),
+			style.Hover(style.Background(k.OnInk.Alpha(0.14))),
+		)
+		b.Children(func() { ui.Text(p.Action).Style(style.SingleLine(true)) })
 	})
 }
 

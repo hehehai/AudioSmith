@@ -8,6 +8,7 @@ package main
 // read moves to 检查 by itself; a step done is a link back to it.
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dsp/refcheck"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -35,7 +36,7 @@ func (s *cloneState) syncStep() {
 }
 
 // cloneStepper is the step indicator.
-func (a *app) cloneStepper(c *ui.Context) {
+func (a *app) cloneStepper() {
 	s := &a.clone
 	last := i18n.T("Name and save")
 	if s.replaceFor != "" {
@@ -45,6 +46,7 @@ func (a *app) cloneStepper(c *ui.Context) {
 	var back func(int)
 	if s.step != cloneDone {
 		back = func(i int) {
+			defer a.bump()
 			if i == cloneAdd {
 				a.cloneChangeClip()
 				return
@@ -52,7 +54,7 @@ func (a *app) cloneStepper(c *ui.Context) {
 			s.step = i
 		}
 	}
-	stepper(c, "clone-steps", labels, s.step, back)
+	stepper("clone-steps", labels, s.step, back)
 }
 
 // cloneChangeClip drops the clip: back to step 1.
@@ -67,41 +69,45 @@ func (a *app) cloneChangeClip() {
 
 // cloneCheckFoot is 检查's foot: why the clip can't go on yet, and
 // 「下一步」.
-func (a *app) cloneCheckFoot(c *ui.Context) {
-	t := c.Theme()
+func (a *app) cloneCheckFoot() {
+	c := ui.Current()
+	t := curTheme(c)
 	s := &a.clone
 	problem := a.cloneProblem()
-	ui.Row(c.Key("clone-check-foot")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		if ghostButton(c.Key("clone-prev"), "‹ "+i18n.T("Change clip")).Clicked() {
+	ui.Row().Key("clone-check-foot").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		ghostButton("‹ " + i18n.T("Change clip")).OnClick(func() {
+			defer a.bump()
 			a.cloneChangeClip()
-		}
-		ui.Spacer(c)
+		})
+		ui.Spacer()
 		if problem != "" {
-			caption(c, problem).Shrink(1).MinWidth(0)
+			caption(problem).Style(style.Shrink(1), style.MinWidth(0))
 		}
-		if primaryButton(c.Key("clone-next"), i18n.T("Next")+" ›").Disabled(problem != "").Clicked() {
+		primaryButton(i18n.T("Next") + " ›").Disabled(problem != "").OnClick(func() {
+			defer a.bump()
 			s.step = cloneName
-		}
+		})
 	})
 }
 
 // cloneDoneView is the last step: the voice saved, its reference's
 // grade, and the hand-offs.
-func (a *app) cloneDoneView(c *ui.Context) {
+func (a *app) cloneDoneView() {
 	s := &a.clone
 	v := a.findVoice(s.savedID)
 	if v == nil {
 		s.step = cloneAdd
 		return
 	}
-	a.savedVoiceCard(c, "clone-done", "clone", v, func() {
+	a.savedVoiceCard("clone-done", "clone", v, func() {
 		if v.RefCheck != nil {
-			refCheckView(c, "done-check", v.RefCheck, refcheck.UseClone)
+			refCheckView("done-check", v.RefCheck, refcheck.UseClone)
 		}
 	})
-	ui.Row(c).Children(func() {
-		if ghostIconButton(c.Key("done-again"), icons.AddCircle, i18n.T("Clone another voice")).Label(i18n.T("Clone another voice")).Clicked() {
+	ui.Row().Children(func() {
+		ghostIconButton(icons.AddCircle, i18n.T("Clone another voice")).Label(i18n.T("Clone another voice")).OnClick(func() {
+			defer a.bump()
 			a.resetClone("")
-		}
+		})
 	})
 }

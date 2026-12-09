@@ -7,30 +7,34 @@ package main
 // to Developers (shell_routes.go).
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-func (a *app) integrationsSettings(c *ui.Context) {
+func (a *app) integrationsSettings() {
+	c := ui.Current()
 	t := c.Theme()
-	settingGroup(c, "", func() {
-		settingBlock(c, "integ-moved", func() {
-			ui.Row(c).Gap(px(t, sp3)).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, icons.CodeSquare.Linear).Size(px(t, 20), px(t, 20)).TextColor(tok(t).Text2).Shrink(0)
-				ui.Column(c).Gap(px(t, 2)).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, i18n.T("Integrations are on the Developers page")).FontWeight(600).Wrap()
-					caption(c, i18n.T("Connect agents, MCP clients and scripts there: the setups, the Local API and its key.")).Wrap()
+	settingGroup("", func() {
+		settingBlock("integ-moved", func() {
+			ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
+				ui.Icon(icons.CodeSquare.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(tok(t).Text2), s.NoShrink(true))
+				ui.Column().Style(s.Gap(px(t, 2)), s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(i18n.T("Integrations are on the Developers page")).Style(s.FontWeight(600))
+					caption(i18n.T("Connect agents, MCP clients and scripts there: the setups, the Local API and its key.")).Style(s.Wrap(true))
 				})
-				if primaryButton(c.Key("integ-open-dev"), i18n.T("Open Developers")).Clicked() {
+				primaryButton(i18n.T("Open Developers")).OnClick(func() {
+					defer a.bump()
 					a.navigate("/developers")
-				}
+				})
 			})
 		})
-		settingRow(c, "integ-api", i18n.T("Local API"), i18n.T("Port, key, origins and sharing on the network."), func() {
-			if ui.Button(c.Key("integ-open-api"), i18n.T("Open")).Clicked() {
+		settingRow("integ-api", i18n.T("Local API"), i18n.T("Port, key, origins and sharing on the network."), func() {
+			ui.Button(i18n.T("Open")).Key("integ-open-api").OnClick(func() {
+				defer a.bump()
 				a.navigate("/developers/api")
-			}
+			})
 		})
 	})
 }

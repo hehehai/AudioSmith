@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/api"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -25,38 +26,42 @@ import (
 var developerTabs = []string{"/developers", "/developers/api", "/developers/tools"}
 
 // developersPage is the page; slug ("" none) an integration's setup.
-func (a *app) developersPage(c *ui.Context, slug string) {
+func (a *app) developersPage(slug string) {
+	c := ui.Current()
 	t := c.Theme()
 	if slug == "" {
 		// The sections as a segmented control in the header, after the
 		// title, as Voices' 发现 | 我的 (user, 10-31: not underlined tabs).
 		headerHost.inline = func() {
-			if headerFit(c, ui.Segmented(c.Key("dev-tab"), &a.devTab, i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools"))).
-				Label(i18n.T("Developer sections")).Shrink(0).Changed() {
+			headerFit(ui.Segmented(usePtr(a, &a.devTab), i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools")).Key("dev-tab")).
+				Label(i18n.T("Developer sections")).Style(s.NoShrink(true)).OnChange(func() {
+				a.pullPtr(&a.devTab)
+				defer a.bump()
 				a.navigate(developerTabs[a.devTab])
-			}
+			})
 		}
 	}
-	pageHeader(c, i18n.T("Developers"), func() {
-		if ghostIconButton(c.Key("dev-reference"), icons.Programming, i18n.T("API reference")).Label(i18n.T("API reference")).Disabled(a.apiPort == 0).Clicked() {
+	pageHeader(i18n.T("Developers"), func() {
+		ghostIconButton(icons.Programming, i18n.T("API reference")).Label(i18n.T("API reference")).Disabled(a.apiPort == 0).OnClick(func() {
+			defer a.bump()
 			a.navigate("/api-reference")
-		}
+		})
 	})
-	ui.Scroll(c).Grow(1).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Gap(px(t, sp4)).Children(func() {
+	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
 			if slug != "" {
-				a.integrationDetail(c, slug, "/developers")
+				a.integrationDetail(slug, "/developers")
 				return
 			}
 			switch a.devTab {
 			case 0:
-				a.devConnectCard(c)
-				a.devQuickLinks(c)
-				a.integrationList(c, "/developers")
+				a.devConnectCard()
+				a.devQuickLinks()
+				a.integrationList("/developers")
 			case 1:
-				a.apiSettings(c)
+				a.apiSettings()
 			default:
-				a.toolsBody(c) // tools_view.go
+				a.toolsBody() // tools_view.go
 			}
 		})
 	})
@@ -98,74 +103,80 @@ func devCurlText(e integEnv) string {
 
 // devConnectCard is 「接入你的 Agent」: the segments, the snippet with
 // Copy, and the API's state.
-func (a *app) devConnectCard(c *ui.Context) {
-	t := c.Theme()
+func (a *app) devConnectCard() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	code, how := a.devSnippet(a.devSeg)
-	card(c.Key("dev-connect")).Children(func() {
-		ui.Row(c).Gap(px(t, sp3)).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Column(c).Gap(px(t, 2)).Grow(1).MinWidth(px(t, 200)).Children(func() {
-				sectionHeading(c, i18n.T("Connect your agent"))
-				caption(c, i18n.T("AudioSmith serves MCP and a local API on this Mac: agents, scripts and apps speak, transcribe and dub through it.")).Wrap()
+	card().Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Column().Style(s.Gap(px(t, 2)), s.Grow(1), s.MinWidth(px(t, 200))).Children(func() {
+				sectionHeading(i18n.T("Connect your agent"))
+				caption(i18n.T("AudioSmith serves MCP and a local API on this Mac: agents, scripts and apps speak, transcribe and dub through it.")).Style(s.Wrap(true))
 			})
-			segmentedFit(c.Key("dev-seg"), &a.devSeg, i18n.T("Coding agent"), "MCP", "cURL").Label(i18n.T("Connect with"))
+			segmentedFit(usePtr(a, &a.devSeg), i18n.T("Coding agent"), "MCP", "cURL").Label(i18n.T("Connect with"))
 		})
-		caption(c, how).Wrap()
-		_, h := c.Size()
+		caption(how).Style(s.Wrap(true))
+		h := c.Size().Peek().Height
 		// The code fills the box; Copy floats in its top right corner
 		// (the text keeps clear of it).
-		ui.Box(c.Key("dev-code")).Radius(px(t, radiusControl)).Background(k.Subtle).Children(func() {
-			ui.Scroll(c.Key("dev-code-scroll")).MaxHeight(max(px(t, 96), min(px(t, 220), h*0.3))).Children(func() {
-				ui.Text(c, code).Font(monoFont).FontSize(px(t, fsCaption)).Wrap().Selectable().
-					Padding(px(t, sp3), iconSide(t)+px(t, sp3), px(t, sp3), px(t, sp3))
+		ui.Box().Key("dev-code").Style(s.Radius(px(t, radiusControl)), s.Background(k.Subtle)).Children(func() {
+			ui.ScrollView().Key("dev-code-scroll").Style(s.MaxHeight(max(px(t, 96), min(px(t, 220), h*0.3)))).Children(func() {
+				ui.Text(code).Style(s.Font(monoFont), s.FontSize(px(t, fsCaption)), s.Padding(px(t, sp3), iconSide(t)+px(t, sp3), px(t, sp3), px(t, sp3))).Selectable()
+
 			})
-			if floatIconButton(c.Key("dev-copy"), icons.Copy, i18n.T("Copy")).Absolute().Top(px(t, 6)).Right(px(t, 6)).Clicked() {
-				c.Services().WriteClipboard(code)
+			floatIconButton(icons.Copy, i18n.T("Copy")).Style(s.Position(s.Absolute), s.Top(px(t, 6)), s.Right(px(t, 6))).OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(code)
 				a.toast(i18n.T("Copied"))
-			}
+			})
 		})
-		a.devStatusLine(c)
+		a.devStatusLine()
 	})
 }
 
 // devStatusLine is whether a client has called: waiting, or when last.
-func (a *app) devStatusLine(c *ui.Context) {
-	t := c.Theme()
+func (a *app) devStatusLine() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	last := a.apiLastRequest()
-	ui.Row(c.Key("dev-status")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("dev-status").Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 		switch {
 		case !a.prefs.API.Enabled:
-			statusDot(c, t.Warning)
-			truncText(c, i18n.T("The Local API is off: turn it on under Local API.")).FontSize(px(t, fsCaption)).Grow(1)
-			if ghostButton(c.Key("dev-api-on"), i18n.T("Local API")).Clicked() {
+			statusDot(s.Palette.Warning)
+			truncText(i18n.T("The Local API is off: turn it on under Local API.")).Style(s.FontSize(px(t, fsCaption)), s.Grow(1))
+			ghostButton(i18n.T("Local API")).OnClick(func() {
+				defer a.bump()
 				a.navigate("/developers/api")
-			}
+			})
 		case a.apiErr != "":
-			statusDot(c, t.Danger)
-			truncText(c, a.apiErr).FontSize(px(t, fsCaption)).TextColor(t.Danger).Grow(1)
+			statusDot(s.Palette.Danger)
+			truncText(a.apiErr).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger), s.Grow(1))
 		case last.IsZero():
-			ui.Spinner(c)
-			truncText(c, i18n.T("Waiting for the first request…")).FontSize(px(t, fsCaption)).TextColor(k.Text2).Grow(1)
-			truncText(c, a.apiBaseURL()).FontSize(px(t, fsCaption)).TextColor(k.Text3).Shrink(1)
+			ui.Spinner()
+			truncText(i18n.T("Waiting for the first request…")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1))
+			truncText(a.apiBaseURL()).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Shrink(1))
 		default:
-			statusDot(c, t.Success)
-			truncText(c, i18n.T("Last request: %s", ago(last))).FontSize(px(t, fsCaption)).Grow(1)
-			truncText(c, a.apiBaseURL()).FontSize(px(t, fsCaption)).TextColor(k.Text3).Shrink(1)
-			afterShown(c, 30*time.Second) // "just now" ages
+			statusDot(s.Palette.Success)
+			truncText(i18n.T("Last request: %s", ago(last))).Style(s.FontSize(px(t, fsCaption)), s.Grow(1))
+			truncText(a.apiBaseURL()).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Shrink(1))
+			afterShown(30*time.Second, a.bump) // "just now" ages
 		}
 	})
 }
 
 // devQuickLinks are the links under the card.
-func (a *app) devQuickLinks(c *ui.Context) {
-	t := c.Theme()
+func (a *app) devQuickLinks() {
+	c := ui.Current()
+	t := curTheme(c)
 	link := func(key string, ic icons.Icon, label string, off bool, go_ func()) {
-		if secondaryIconButton(c.Key(key), ic, label).Label(label).Disabled(off).Clicked() {
+		secondaryIconButton(ic, label).Label(label).Disabled(off).OnClick(func() {
+			defer a.bump()
 			go_()
-		}
+		})
 	}
-	ui.Row(c.Key("dev-links")).Gap(px(t, sp2)).Wrap().Children(func() {
+	ui.Row().Key("dev-links").Style(s.Gap(px(t, sp2)), s.Wrap(true)).Children(func() {
 		link("dev-link-ref", icons.Programming, i18n.T("API reference"), a.apiPort == 0, func() { a.navigate("/api-reference") })
 		link("dev-link-skill", icons.DownloadMinimalistic, i18n.T("Install the skill"), false, func() { a.navigate("/developers/claude-code") })
 		link("dev-link-api", icons.Settings, i18n.T("Local API settings"), false, func() { a.navigate("/developers/api") })

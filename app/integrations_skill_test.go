@@ -453,7 +453,7 @@ func TestAgentSkillPage(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.updateSettings(func(s *settings.Settings) { s.API.Port = 4123 })
 	a.voices = append(a.voices, core.Voice{ID: "v1", Name: "Narrator"})
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.navigate("/integrations/claude-code")
 	tt.Frame()
 	if !tt.HasText("Agent skill") || tt.HasText("Installed: ~/.claude/skills/audiosmith/") {
@@ -484,6 +484,7 @@ func TestAgentSkillPage(t *testing.T) {
 	}
 	// The voices change: the card says so; installing again keeps a backup.
 	a.voices = append(a.voices, core.Voice{ID: "v2", Name: "Ann"})
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("~/.claude/skills/audiosmith/ holds another version (your voices or settings changed since): install again to update it.") {
 		t.Error("no out-of-date note")
@@ -590,7 +591,7 @@ func snapshotsAgentSkill(t *testing.T, out string) {
 				suffix += "-" + lang
 			}
 			shot := func(name string, w, h int) {
-				tt := ui.NewTester(a.view, w, h)
+				tt := ui.NewTester(a.view, float32(w), float32(h))
 				tt.SetScale(2)
 				tt.SetDark(dark)
 				tt.Frame()

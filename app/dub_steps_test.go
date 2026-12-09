@@ -75,7 +75,7 @@ func TestDubStepsInHeader(t *testing.T) {
 	}
 	// The tooltip: its name and state.
 	r, _ := tt.Find(dubStepLabel(dubStepTranscribe))
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()
@@ -99,18 +99,22 @@ func TestDubStepsNarrowFit(t *testing.T) {
 		d := gutterSeed(t, cfg)
 		d.a.navigate("/dub")
 		d.a.openDub(d.a.dubList[0].ID)
-		var title, tools ui.Rect
-		gutterProbe = func(kind string, r ui.Rect) {
+		var titleEl, toolsEl ui.Element
+		gutterProbe = func(kind string, e ui.Element) {
 			switch kind {
 			case "head-t":
-				title = r
+				titleEl = e
 			case "head-r":
-				tools = r
+				toolsEl = e
 			}
 		}
+		d.a.bump()
 		d.tt.Frame()
 		d.tt.Frame()
 		gutterProbe = nil
+		var title, tools ui.Rect
+		title = titleEl.Bounds()
+		tools = toolsEl.Bounds()
 		first, ok1 := d.tt.Find(i18n.T("Step %d: %s", 1, i18n.T("Source")))
 		last, ok2 := d.tt.Find(i18n.T("Step %d: %s", 6, i18n.T("Export")))
 		if !ok1 || !ok2 {

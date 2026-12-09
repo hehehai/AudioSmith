@@ -9,9 +9,9 @@ package main
 // the step's panel.
 
 import (
-	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -106,23 +106,24 @@ func (a *app) dubStepTip(step int, name string) string {
 // dubSteps are the steps' icon buttons in the header, small chevrons
 // between them; in a narrow window narrower buttons without chevrons,
 // so the dub's title keeps some room.
-func (a *app) dubSteps(c *ui.Context) {
+func (a *app) dubSteps() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	side, w := headerControlH(t), headerControlH(t)
-	narrow := pageNarrow(c)
+	narrow := pageNarrow()
 	if narrow {
 		w = px(t, 26)
 	}
 	names := dubStepNames()
-	ui.Row(c.Key("dub-steps")).AlignItems(ui.Center).FocusGroup(ui.Horizontal).Shrink(0).Role(ui.RoleGroup).Label(i18n.T("Steps")).Children(func() {
+	ui.Row().Key("dub-steps").Style(style.Align(style.Center), style.NoShrink(true)).FocusGroup(ui.Horizontal).Role(ui.RoleGroup).Label(i18n.T("Steps")).Children(func() {
 		for i, name := range names {
 			done, running, failed := a.dubStepState(i)
 			cur := a.dubStep == i
-			b := ghostBase(c.Key("step-"+strconv.Itoa(i))).Size(w, side).Center().Shrink(0).Label(i18n.T("Step %d: %s", i+1, name))
-			tooltipBelow(c, b, a.dubStepTip(i, name))
+			b := ghostBase().Style(style.Width(w), style.Height(side), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(i18n.T("Step %d: %s", i+1, name))
+			tooltipBelow(b, a.dubStepTip(i, name))
 			if cur {
-				b.Background(k.Pressed)
+				b.Style(style.Background(k.Pressed))
 			}
 			b.Children(func() {
 				col := k.Text3
@@ -131,15 +132,15 @@ func (a *app) dubSteps(c *ui.Context) {
 					col = k.Danger
 				case done:
 					col = k.AccentInk
-				case cur || b.Hovered():
+				case cur:
 					col = k.Text
 				}
 				if running {
 					// Narrow, the header has no status: the ring is here.
 					if f := determinate(a.dubRunning()); narrow && f > 0 {
-						progressRing(c.Key("ring"), f, px(t, 16))
+						progressRing(f, px(t, 16))
 					} else {
-						ui.Spinner(c).Size(px(t, 14), px(t, 14))
+						ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
 					}
 					return
 				}
@@ -147,14 +148,15 @@ func (a *app) dubSteps(c *ui.Context) {
 				if cur {
 					ic = dubStepIcons[i].Bold
 				}
-				ui.Icon(c, ic).Size(px(t, 16), px(t, 16)).TextColor(col)
+				ui.Icon(ic).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col))
 			})
-			if b.Clicked() {
+			b.OnClick(func() {
+				defer a.bump()
 				a.dubCommitEdit()
 				a.dubStep = i
-			}
+			})
 			if i < len(names)-1 && !narrow {
-				ui.Icon(c, icons.AltArrowRight.Linear).Size(px(t, 10), px(t, 10)).TextColor(k.Text3).Shrink(0).Margin(0, px(t, 1))
+				ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 10)), style.Height(px(t, 10)), style.TextColor(k.Text3), style.NoShrink(true), style.Margin(0, px(t, 1)))
 			}
 		}
 	})

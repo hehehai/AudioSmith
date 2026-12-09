@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -56,52 +57,57 @@ func (a *app) takeVoiceName(t *core.Take) string {
 }
 
 // studioHistory is the tab: the rows, or ghost rows while there are none.
-func (a *app) studioHistory(c *ui.Context) {
-	t := c.Theme()
+func (a *app) studioHistory() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	takes := a.studioTakes()
 	if len(takes) == 0 {
-		ghostRows(c, 4, icons.History, i18n.T("No takes yet"), i18n.T("What you generate here shows up in this list, newest first."))
+		ghostRows(4, icons.History, i18n.T("No takes yet"), i18n.T("What you generate here shows up in this list, newest first."))
 		return
 	}
-	ui.Column(c.Key("studio-history")).Children(func() {
+	ui.Column().Key("studio-history").Children(func() {
 		for _, tk := range takes[:min(len(takes), studioHistoryMax)] {
-			a.studioHistoryRow(c, tk)
+			a.studioHistoryRow(tk)
 		}
 	})
-	ui.Row(c).Children(func() {
-		b := ghostBase(c.Key("all-assets")).Padding(px(t, 4), px(t, 6)).Label(i18n.T("All takes in Assets"))
+	ui.Row().Children(func() {
+		b := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("All takes in Assets"))
 		b.Children(func() {
-			ui.Text(c, i18n.T("All takes in Assets")+" ›").FontSize(px(t, fsCaption)).TextColor(k.Text2)
+			ui.Text(i18n.T("All takes in Assets")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.navigate("/assets")
-		}
+		})
 	})
 }
 
 // studioHistoryRow is a take of the tab (the row kit's, dense: the tab
 // is a side panel): ▶, the first words over the voice, length and when,
 // and ⋯. A click on it plays it.
-func (a *app) studioHistoryRow(c *ui.Context, tk *core.Take) {
+func (a *app) studioHistoryRow(tk *core.Take) {
 	playing := a.pl.Playing(tk.ID)
 	text := scriptStart(tk.Text)
 	spec := listRowSpec{key: "hist-" + tk.ID, label: text, tip: text, dense: true, state: rowState{playing: playing}, menu: func(m *ui.Menu) {
 		a.takeHandoffs(m, tk, true)
 	}, lead: func() {
-		if playButton(c.Key("play"), playing, false, 28).Clicked() {
+		playButton(playing, false, 28).OnClick(func() {
+			defer a.bump()
 			a.play(tk)
-		}
+		})
 	}}
-	if listRow(c, spec, func() {
+	spec.onClick = func() {
+		a.play(tk)
+		a.bump()
+	}
+	listRow(spec, func() {
 		meta := a.takeVoiceName(tk) + " · " + i18n.T("%.1f s", tk.AudioSeconds) + " · " + ago(tk.CreatedAt)
 		if tk.Credit != "" {
-			meta += " · " + tk.Credit // the credit the audio must carry (thread #171)
+			meta += " · " + tk.Credit
 		}
-		listTitleMarks(c, text, meta, playing, nil)
-	}, nil) {
-		a.play(tk)
-	}
+		listTitleMarks(text, meta, playing, nil)
+	}, nil)
 }
 
 // scriptStart is a script's start on one line.
@@ -117,32 +123,43 @@ func scriptStart(s string) string {
 // settings (history rows: reuse), 换个音色再生成, 存为项目 when the script
 // is long, Show in Finder and, in the history, Delete.
 func (a *app) takeHandoffs(m *ui.Menu, tk *core.Take, history bool) {
-	if m.Item(i18n.T("Export")).Chosen() {
+	m.Item(i18n.T("Export")).OnClick(func() {
+		defer a.bump()
 		a.openExport(tk) // export_dialog.go
+	})
+	if history {
+		m.Item(i18n.T("Reuse settings")).OnClick(func() {
+			a.reuse(tk)
+			a.bump()
+		})
 	}
-	if history && m.Item(i18n.T("Reuse settings")).Chosen() {
-		a.reuse(tk)
-	}
-	if m.Item(i18n.T("Regenerate with another voice")).Chosen() {
+	m.Item(i18n.T("Regenerate with another voice")).OnClick(func() {
+		defer a.bump()
 		a.revoice(tk)
-	}
+	})
 	if projectSized(tk.Text) {
 		m.Submenu(i18n.T("Save as project"), func(m *ui.Menu) {
-			if m.Item(i18n.T("Audiobook")).Chosen() {
+			m.Item(i18n.T("Audiobook")).OnClick(func() {
+				defer a.bump()
 				a.homeToTool(homeAudiobook, tk.Text)
-			}
-			if m.Item(i18n.T("Story")).Chosen() {
+			})
+			m.Item(i18n.T("Story")).OnClick(func() {
+				defer a.bump()
 				a.homeToTool(homeStories, tk.Text)
-			}
+			})
 		})
 	}
 	m.Separator()
 	path := a.takeStore.AudioPath(*tk)
-	if m.Item(i18n.T("Show in Finder")).Chosen() {
+	m.Item(i18n.T("Show in Finder")).OnClick(func() {
+		defer a.bump()
 		mygo.Shell.ShowItemInFolder(path)
-	}
-	if history && m.Item(i18n.T("Delete")).Chosen() {
-		a.deleteClip(tk)
+	})
+	if history {
+		m.Item(i18n.T("Delete")).OnClick(func() {
+			a.deleteClip(tk)
+			a.bump()
+		})
 	}
 }
 

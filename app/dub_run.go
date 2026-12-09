@@ -85,6 +85,7 @@ func (a *app) dubLocked() bool {
 // needs (the TTS model downloaded and its licence accepted, a
 // translator).
 func (a *app) dubRun(req services.RunRequest) {
+	defer a.bump()
 	p := a.dub
 	if p == nil || a.dubBusy() {
 		return

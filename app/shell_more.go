@@ -6,6 +6,7 @@ package main
 // elsewhere (⌘K, a link) unfolds it once. The icon rail keeps its menu.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -23,7 +24,8 @@ func isMorePage(path string) bool {
 
 // moreFold builds More's tools while unfolded, then the fold's own item;
 // item builds a page's sidebar item, side is the sidebar's theme.
-func (a *app) moreFold(c *ui.Context, side *ui.Theme, item func(navPage, string) ui.Element) {
+func (a *app) moreFold(side *ui.Theme, item func(navPage, string) ui.Element) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	switch {
@@ -41,10 +43,8 @@ func (a *app) moreFold(c *ui.Context, side *ui.Theme, item func(navPage, string)
 	if a.moreExpanded {
 		label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
 	}
-	c.SetTheme(side)
-	it := ui.SidebarItem(c, "/more", ic.Linear, label).Padding(px(t, 5), px(t, sp2)).TextColor(k.G[8]).Tooltip(tipText)
-	c.SetTheme(t)
+	it := ui.SidebarItem("/more", ic.Linear, label).Style(s.Padding(px(t, 5), px(t, sp2)), s.TextColor(k.G[8])).Tooltip(tipText)
 	if badge != "" {
-		it.Children(func() { ui.Badge(c, badge) })
+		it.Children(func() { ui.Badge(badge) })
 	}
 }

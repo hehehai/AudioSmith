@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/settings"
@@ -185,6 +184,7 @@ func TestTrimNotOffered(t *testing.T) {
 	openModels(a)
 	for k := range modelKinds {
 		a.modelsKind = k
+		a.bump()
 		tt.Frame()
 		check("models tab " + itoa(k))
 	}
@@ -203,6 +203,7 @@ func TestTrimNotOffered(t *testing.T) {
 		t.Errorf("writing help: %q", tt.Texts())
 	}
 	a.switchOpen = true
+	a.bump()
 	tt.Frame()
 	check("⌘E")
 	a.switchOpen = false
@@ -229,12 +230,14 @@ func TestTrimCleanup(t *testing.T) {
 	}
 	for k, want := range []bool{true, true, true, true, true} {
 		a.modelsKind = k
+		a.bump()
 		tt.Frame()
 		if tt.HasText("Removed models still take 10 MB") != want {
 			t.Errorf("tab %d: row %v", k, !want)
 		}
 	}
 	a.modelsKind = 3 // Writing
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Clean up"); err != nil {
 		t.Fatal(err)
@@ -247,7 +250,7 @@ func TestTrimCleanup(t *testing.T) {
 			t.Errorf("dialog lacks %q: %q", s, texts)
 		}
 	}
-	tt.Key(0, ui.KeyEnter)
+	tt.Click("Clean up")
 	tt.Frame()
 	for repo := range repos {
 		if _, err := os.Stat(hub.RepoDir(cache, repo)); !os.IsNotExist(err) {
@@ -263,6 +266,7 @@ func TestTrimCleanup(t *testing.T) {
 		}
 	}
 	a.modelsKind = 2
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Removed models still take") {
 		t.Errorf("after: %q", tt.Texts())

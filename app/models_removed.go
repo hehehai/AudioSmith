@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -424,31 +425,33 @@ func listJoin(names []string) string {
 
 // removedRow is the Models page's row about removed models still on
 // disk, with Clean up (after a confirmation that lists them).
-func (a *app) removedRow(c *ui.Context) {
+func (a *app) removedRow() {
+	c := ui.Current()
 	n := a.removedBytes()
 	if n <= 0 {
 		return
 	}
 	t := c.Theme()
 	k := tok(t)
-	card(c.Key("models-removed")).Padding(px(t, sp3), px(t, sp4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp3)).AlignItems(ui.Center).Children(func() {
-			iconMark(c, icons.TrashBinMinimalistic, k.Text2, "")
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-				ui.Text(c, i18n.T("Removed models still take %s", mb(n))).FontWeight(600)
+	card().Style(style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center)).Children(func() {
+			iconMark(icons.TrashBinMinimalistic, k.Text2, "")
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+				ui.Text(i18n.T("Removed models still take %s", mb(n))).Style(style.FontWeight(600))
 				names, _, _ := a.removedOnDisk()
-				caption(c, i18n.T("%s: AudioSmith no longer uses them.", listJoin(names))).TextColor(k.Text2).MaxLines(2)
+				caption(i18n.T("%s: AudioSmith no longer uses them.", listJoin(names))).Style(style.TextColor(k.Text2), style.MaxLines(2))
 			})
-			if secondaryIconButton(c.Key("models-clean"), icons.TrashBinMinimalistic, i18n.T("Clean up")).Label(i18n.T("Clean up")).
-				Disabled(a.cleaning).Clicked() {
+			secondaryIconButton(icons.TrashBinMinimalistic, i18n.T("Clean up")).Label(i18n.T("Clean up")).
+				Disabled(a.cleaning).OnClick(func() {
+				defer a.bump()
 				a.cleanAsk = true
-			}
+			})
 		})
 	})
 }
 
 // removedAlert confirms the clean-up.
-func (a *app) removedAlert(c *ui.Context) {
+func (a *app) removedAlert() {
 	var lines []string
 	names, bytes, kept := a.removedOnDisk()
 	for i, n := range names {
@@ -458,9 +461,13 @@ func (a *app) removedAlert(c *ui.Context) {
 		lines = append(lines, "• "+k)
 	}
 	body := i18n.T("Their folders leave the model folder; your other models and files stay:") + "\n" + strings.Join(lines, "\n")
-	if ui.AlertDialog(c, &a.cleanAsk, i18n.T("Clean up removed models (%s)?", mb(a.removedBytes())), body, i18n.T("Cancel"), i18n.T("Clean up")) == 1 {
-		a.cleanRemoved()
-	}
+	ui.AlertDialog(usePtr(a, &a.cleanAsk), i18n.T("Clean up removed models (%s)?", mb(a.removedBytes())), body,
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Clean up"), Destructive: true, OnClick: func() {
+			a.cleanRemoved()
+			a.bump()
+		}},
+	)
 }
 
 // cleanRemoved deletes what the removed models left on disk, except what

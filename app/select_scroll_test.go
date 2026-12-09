@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -16,9 +17,9 @@ func TestSelectListScrolls(t *testing.T) {
 		opts = append(opts, fmt.Sprintf("voice %02d", i))
 	}
 	cur := opts[0]
-	view := func(c *ui.Context) {
-		ui.Column(c).Padding(20).AlignItems(ui.Start).Children(func() {
-			ui.Select(c.Key("s"), &cur, opts).Label("Voice").Width(200)
+	view := func() {
+		ui.Column().Style(s.Padding(20), s.Align(s.Start)).Children(func() {
+			ui.Select(localPtr(&cur), opts).Key("s").Label("Voice").Style(s.Width(200))
 		})
 	}
 	const h = 400
@@ -38,7 +39,7 @@ func TestSelectListScrolls(t *testing.T) {
 		t.Fatal("no first option")
 	}
 	for range 30 {
-		tt.Scroll(first.X+20, 200, 0, 400)
+		tt.Scroll(ui.Point{X: first.X + 20, Y: 200}, 0, 400)
 		tt.Frame()
 	}
 	r, ok := tt.Find(last)

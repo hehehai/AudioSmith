@@ -143,7 +143,7 @@ func TestMineBadgesFilter(t *testing.T) {
 // Assets: the source badge sets the source filter.
 func TestProjectsAssetsBadgesFilter(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1400)
+	tt.Resize(1300, 1400)
 	for _, pr := range []struct {
 		kind  core.ProjectKind
 		title string
@@ -188,7 +188,7 @@ func faceShows(t *testing.T, tt *ui.Tester, w int, label string) bool {
 	if !ok {
 		t.Fatalf("no %q: %q", label, tt.Texts())
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	img := tt.Image()
 	s := float32(img.Bounds().Dx()) / float32(w)

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -89,17 +90,20 @@ var reach = func(client *http.Client, host string) netCheck {
 }
 
 // networkSettings is Settings → Network.
-func (a *app) networkSettings(c *ui.Context) {
-	a.revealAnchor(c, "network")
+func (a *app) networkSettings() {
+	c := ui.Current()
+	a.revealAnchor("network")
 	t := c.Theme()
-	settingGroup(c, i18n.T("Downloads"), func() {
-		settingNote(c, "net-intro", i18n.T("For models, ffmpeg and yt-dlp. The engine itself never goes online."))
+	settingGroup(i18n.T("Downloads"), func() {
+		settingNote("net-intro", i18n.T("For models, ffmpeg and yt-dlp. The engine itself never goes online."))
 		// The family's wording (actnowkit mirror.TextSourceNote), then the token.
 		sourceNote := i18n.T("Models come from Hugging Face, ffmpeg and yt-dlp from GitHub. Every download is checked (signature or checksum), so a mirror cannot change what you get.") + " " +
 			i18n.T("Mirrors never receive your token; gated models always come from huggingface.co.")
-		settingRow(c, "source", i18n.T("Download from"), sourceNote, func() {
+		settingRow("source", i18n.T("Download from"), sourceNote, func() {
 			opts := sourceOptions()
-			if ui.Select(c.Key("source-select"), &a.source, opts).Label(i18n.T("Download from")).Width(px(t, 440)).Shrink(1).MinWidth(px(t, 200)).Changed() {
+			srcSig := usePtr(a, &a.source)
+			ui.Select(srcSig, opts).Key("source-select").Label(i18n.T("Download from")).Style(style.Width(px(t, 440)), style.Shrink(1), style.MinWidth(px(t, 200))).OnChange(func() {
+				a.source = srcSig.Peek()
 				var eps []string
 				switch slices.Index(opts, a.source) {
 				case 1:
@@ -109,25 +113,29 @@ func (a *app) networkSettings(c *ui.Context) {
 				case 3:
 					eps = strings.Fields(a.endpoint)
 					if len(eps) == 0 {
-						return // until a URL is typed
+						a.bump()
+						return
 					}
 				}
 				a.updateSettings(func(s *settings.Settings) { s.Models.Endpoints = eps })
-			}
+				a.bump()
+			})
 		})
 		if slices.Index(sourceOptions(), a.source) == 3 {
-			settingRow(c, "endpoint", i18n.T("Endpoint"), i18n.T("One or more Hugging Face URLs, separated by spaces; the fastest answers. ffmpeg and yt-dlp come from the faster of github.com and mirror.actnow.dev."), func() {
-				in := ui.TextInput(c.Key("endpoint-input"), &a.endpoint).Placeholder("https://hf-mirror.com").Width(px(t, 280)).Label(i18n.T("Endpoint"))
-				if in.Submitted() {
+			settingRow("endpoint", i18n.T("Endpoint"), i18n.T("One or more Hugging Face URLs, separated by spaces; the fastest answers. ffmpeg and yt-dlp come from the faster of github.com and mirror.actnow.dev."), func() {
+				in := ui.TextInput(usePtr(a, &a.endpoint)).Placeholder("https://hf-mirror.com").OnSubmit(func() {
 					eps := strings.Fields(a.endpoint)
 					a.updateSettings(func(s *settings.Settings) { s.Models.Endpoints = eps })
-				}
+				})
+				in.Key("endpoint-input").Style(style.Width(px(t, 280))).Label(i18n.T("Endpoint"))
 			})
 		}
-		a.sharedScope(c, famset.KeyHFEndpoints) // family_shared_view.go: the ActNow family's
-		settingRowNote(c, "proxy", i18n.T("Proxy"), a.proxyInfo, func() {
+		a.sharedScope(famset.KeyHFEndpoints) // family_shared_view.go: the ActNow family's
+		settingRowNote("proxy", i18n.T("Proxy"), a.proxyInfo, func() {
 			opts := proxyOptions()
-			if ui.Select(c.Key("proxy-select"), &a.proxyMode, opts).Label(i18n.T("Proxy")).Width(px(t, 240)).Changed() {
+			pmSig := usePtr(a, &a.proxyMode)
+			ui.Select(pmSig, opts).Key("proxy-select").Label(i18n.T("Proxy")).Style(style.Width(px(t, 240))).OnChange(func() {
+				a.proxyMode = pmSig.Peek()
 				mode := ""
 				switch slices.Index(opts, a.proxyMode) {
 				case 1:
@@ -135,53 +143,57 @@ func (a *app) networkSettings(c *ui.Context) {
 				case 2:
 					mode = strings.TrimSpace(a.proxy)
 					if mode == "" {
+						a.bump()
 						return
 					}
 				}
 				a.updateSettings(func(s *settings.Settings) { s.Models.Proxy = mode })
-			}
+				a.bump()
+			})
 		})
 		if slices.Index(proxyOptions(), a.proxyMode) == 2 {
-			settingRow(c, "proxy-url", i18n.T("Proxy URL"), i18n.T("http://, https:// or socks5://host:port"), func() {
-				in := ui.TextInput(c.Key("proxy-input"), &a.proxy).Placeholder("http://127.0.0.1:7890").Width(px(t, 280)).Label(i18n.T("Proxy URL"))
-				if in.Submitted() {
+			settingRow("proxy-url", i18n.T("Proxy URL"), i18n.T("http://, https:// or socks5://host:port"), func() {
+				in := ui.TextInput(usePtr(a, &a.proxy)).Placeholder("http://127.0.0.1:7890").OnSubmit(func() {
 					mode := strings.TrimSpace(a.proxy)
 					a.updateSettings(func(s *settings.Settings) { s.Models.Proxy = mode })
-				}
+				})
+				in.Key("proxy-input").Style(style.Width(px(t, 280))).Label(i18n.T("Proxy URL"))
 			})
 		}
-		a.sharedScope(c, famset.KeyProxy)
+		a.sharedScope(famset.KeyProxy)
 
 	})
-	settingGroup(c, i18n.T("Connection"), func() {
-		settingRow(c, "net-test", i18n.T("Test the connection"), i18n.T("Reaches Hugging Face, GitHub and their mirrors through the proxy above."), func() {
+	settingGroup(i18n.T("Connection"), func() {
+		settingRow("net-test", i18n.T("Test the connection"), i18n.T("Reaches Hugging Face, GitHub and their mirrors through the proxy above."), func() {
 			if a.netTesting {
-				ui.Spinner(c)
+				ui.Spinner()
 			}
-			if ui.Button(c.Key("net-test"), i18n.T("Test")).Disabled(a.netTesting).Clicked() {
+			ui.Button(i18n.T("Test")).Key("net-test").Disabled(a.netTesting).OnClick(func() {
+				defer a.bump()
 				a.testNetwork(nil)
-			}
+			})
 		})
 		if len(a.netChecks) == 0 {
 			return
 		}
-		settingFoot(c, "net-results", func() { a.netResults(c) })
+		settingFoot("net-results", func() { a.netResults() })
 	})
 }
 
 // netResults are the connection test's hosts, each with its time or error.
-func (a *app) netResults(c *ui.Context) {
-	t := c.Theme()
+func (a *app) netResults() {
+	c := ui.Current()
+	t := curTheme(c)
 	for _, r := range a.netChecks {
-		ui.Row(c.Key("net-" + r.host)).Gap(px(t, 8)).Children(func() {
-			mark, col := icons.CheckCircle, t.Success
+		ui.Row().Key("net-" + r.host).Style(style.Gap(px(t, 8))).Children(func() {
+			mark, col := icons.CheckCircle, style.Palette.Success
 			detail := i18n.T("%d ms", r.latency.Milliseconds())
 			if !r.ok {
-				mark, col, detail = icons.CloseCircle, t.Danger, r.err
+				mark, col, detail = icons.CloseCircle, style.Palette.Danger, r.err
 			}
-			ui.Icon(c, mark.Linear).Size(px(t, 14), px(t, 14)).TextColor(col).Shrink(0)
-			ui.Text(c, strings.TrimPrefix(r.host, "https://")).Width(px(t, 160))
-			ui.Text(c, detail).TextColor(t.TextMuted).FontSize(px(t, 12)).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
+			ui.Text(strings.TrimPrefix(r.host, "https://")).Style(style.Width(px(t, 160)))
+			ui.Text(detail).Style(style.TextColor(style.Palette.TextMuted), style.FontSize(px(t, 12)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	}
 }

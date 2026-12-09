@@ -75,6 +75,7 @@ func TestStudioOverridesPerModel(t *testing.T) {
 	}
 	a.temperature = 0.5
 	a.topP = 0.8 // the recommended value: no change
+	a.bump()
 	tt.Frame()
 	if o := a.prefs.Studio.Overrides[cv.ID]; o.Temperature != 0.5 || o.TopP != 0 {
 		t.Fatalf("override %+v", o)

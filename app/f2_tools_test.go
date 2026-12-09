@@ -38,6 +38,7 @@ func TestDubComposerFlow(t *testing.T) {
 		t.Log(tt.Texts())
 	}
 	a.dubPend = d.src
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Interview.wav") {
 		t.Fatalf("file chip: %q", tt.Texts())
@@ -71,11 +72,13 @@ func TestDubComposerFlow(t *testing.T) {
 	}
 	// Filters: a failed filter hides it; the search finds it.
 	a.dubFilter = 3
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("No dubs match.") {
 		t.Errorf("failed filter: %q", tt.Texts())
 	}
 	a.dubFilter, a.dubQuery = 0, "inter"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Interview") {
 		t.Errorf("search: %q", tt.Texts())
@@ -102,6 +105,7 @@ func TestDubComposerLink(t *testing.T) {
 	d := newDubTest(t, 2)
 	a, tt := d.a, d.tt
 	a.dubURL = "not a link"
+	a.bump()
 	tt.Frame()
 	d.click(t, "Dub (↩)")
 	if a.dubErr == "" || len(a.dubList) != 0 {
@@ -125,6 +129,7 @@ func TestTranscribeComposerFlow(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "meeting.m4a")
 	os.WriteFile(src, []byte("m4a"), 0o644)
 	a.trPend = src
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Transcribe (↩)"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -212,6 +217,7 @@ func TestIsolateFlow(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "Song.mp4")
 	os.WriteFile(src, []byte("video"), 0o644)
 	a.isoPend = src
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Isolate voices (↩)"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -319,6 +325,7 @@ func TestIsolateMissingModel(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "a.wav")
 	writeTestWAV(t, src, 16000, 0.5)
 	a.isoPend = src
+	a.bump()
 	tt.Frame()
 	a.isoSubmit()
 	if a.isoErr == "" || len(a.isoList) != 0 {

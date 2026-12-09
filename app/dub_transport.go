@@ -12,6 +12,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -44,8 +45,9 @@ func (a *app) dubTransportLevel(t *ui.Theme) int {
 // (the editor's timeline, nil before the transcript: the source's centre
 // shows the video always) the timeline's tools, the video's switch and
 // the step's action.
-func (a *app) dubPlayControls(c *ui.Context, tl *tlModel) {
-	t := c.Theme()
+func (a *app) dubPlayControls(tl *tlModel) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := a.dub
 	pl := &a.dubPlayer
@@ -53,11 +55,12 @@ func (a *app) dubPlayControls(c *ui.Context, tl *tlModel) {
 	if tl == nil && !a.dubNarrow {
 		level = tpFull
 	}
-	ui.Row(c.Key("dub-player")).Gap(px(t, sp2)).AlignItems(ui.Center).Shrink(0).Children(func() {
-		if playButton(c.Key("dub-play"), a.dubPlaying(), false, 32).Label(i18n.T("Play or pause")).Tooltip(i18n.T("Play or pause (Space)")).
-			Disabled(pl.loading || p.Media.Audio == "").Clicked() {
+	ui.Row().Key("dub-player").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		playButton(a.dubPlaying(), false, 32).Label(i18n.T("Play or pause")).Tooltip(i18n.T("Play or pause (Space)")).
+			Disabled(pl.loading || p.Media.Audio == "").OnClick(func() {
+			defer a.bump()
 			a.dubTogglePlay()
-		}
+		})
 		tracks := []string{dubOrig}
 		names := []string{i18n.T("Original")}
 		for _, l := range p.Targets {
@@ -70,14 +73,19 @@ func (a *app) dubPlayControls(c *ui.Context, tl *tlModel) {
 			i := max(slices.Index(tracks, pl.track), 0)
 			if level != tpFull {
 				cur := names[i]
-				if ui.Select(c.Key("dub-ab-select"), &cur, names).Label(i18n.T("Track")).Shrink(1).MinWidth(px(t, 72)).Changed() {
+				ui.Select(usePtr(a, &cur), names).Key("dub-ab-select").Label(i18n.T("Track")).Style(style.Shrink(1), style.MinWidth(px(t, 72))).OnChange(func() {
+					a.pullPtr(&cur)
+					defer a.bump()
 					a.dubSwitchTrack(tracks[slices.Index(names, cur)])
-				}
+				})
 			} else {
-				sel := i
-				if ui.Segmented(c.Key("dub-ab"), &sel, names...).Label(i18n.T("Track")).Shrink(0).Changed() || sel != i {
-					a.dubSwitchTrack(tracks[sel])
-				}
+				selSig := ui.NewSignal(i)
+				ui.Segmented(selSig, names...).Key("dub-ab").Label(i18n.T("Track")).Style(style.NoShrink(true)).OnChange(func() {
+					if v := selSig.Peek(); v >= 0 && v < len(tracks) {
+						a.dubSwitchTrack(tracks[v])
+						a.bump()
+					}
+				})
 			}
 		}
 		clock := tlClock(a.dubPosition()) + " / " + tlClock(p.Source.Duration)
@@ -85,37 +93,42 @@ func (a *app) dubPlayControls(c *ui.Context, tl *tlModel) {
 		if level != tpFull {
 			shown = tlClock(a.dubPosition())
 		}
-		ui.Text(c.Key("dub-clock"), shown).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(k.Text2).SingleLine().Shrink(0).Tooltip(clock)
-		ui.Spacer(c)
+		ui.Text(shown).Key("dub-clock").Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.NoShrink(true)).Tooltip(clock)
+		ui.Spacer()
 		if tl == nil {
 			return
 		}
 		if tl.Duration > 0 {
-			a.dubTransportTools(c, *tl, level)
+			a.dubTransportTools(*tl, level)
 		}
 		if p.Source.HasVideo {
-			show := a.dubVideo.show
-			var b ui.Element
+			showSig := usePtr(a, &a.dubVideo.show)
 			if level == tpFull {
-				b = ui.Toggle(c.Key("dub-video"), &show, i18n.T("Video")).Shrink(0)
-			} else if b = iconToggle(c.Key("dub-video"), dubIcon, show, i18n.T("Video")); b.Clicked() {
-				show = !show
-			}
-			if b.Changed() || show != a.dubVideo.show {
-				a.dubVideo.show = show
-				if show {
-					a.dubEnsureVideo()
-				}
+				ui.Toggle(showSig, i18n.T("Video")).Key("dub-video").Style(style.NoShrink(true)).OnChange(func() {
+					if a.dubVideo.show {
+						a.dubEnsureVideo()
+					}
+					a.bump()
+				})
+			} else {
+				iconToggle(dubIcon, a.dubVideo.show, i18n.T("Video")).Key("dub-video").OnClick(func() {
+					a.dubVideo.show = !a.dubVideo.show
+					if a.dubVideo.show {
+						a.dubEnsureVideo()
+					}
+					a.bump()
+				})
 			}
 		}
-		a.dubPrimary(c)
+		a.dubPrimary()
 	})
 }
 
 // dubTransportTools: back to the start, −5 s / +5 s, a hairline, and the
 // timeline's zoom, as level leaves room; the rest in a ⋯ menu.
-func (a *app) dubTransportTools(c *ui.Context, m tlModel, level int) {
-	t := c.Theme()
+func (a *app) dubTransportTools(m tlModel, level int) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	s := &a.dubTL
 	d := m.Duration
@@ -124,31 +137,36 @@ func (a *app) dubTransportTools(c *ui.Context, m tlModel, level int) {
 		a.dubSeek(sec)
 		s.showTime(sec, d)
 	}
-	ui.Row(c.Key("dub-transport")).Gap(px(t, 2)).AlignItems(ui.Center).Shrink(0).KeepFocus().Children(func() {
-		if iconButton(c.Key("tp-start"), icons.SkipPrevious, i18n.T("Back to the start")).Tooltip(i18n.T("Back to the start (Home)")).Clicked() {
+	ui.Row().Key("dub-transport").Style(style.Gap(px(t, 2)), style.Align(style.Center), style.NoShrink(true)).KeepFocus().Children(func() {
+		iconButton(icons.SkipPrevious, i18n.T("Back to the start")).Tooltip(i18n.T("Back to the start (Home)")).OnClick(func() {
+			defer a.bump()
 			seek(0)
-		}
+		})
 		if level == tpFull {
-			if skipButton(c, "tp-back", "−5s", i18n.T("Back %d s", dubSkip), i18n.T("Back %d s (J)", dubSkip)).Clicked() {
+			skipButton("tp-back", "−5s", i18n.T("Back %d s", dubSkip), i18n.T("Back %d s (J)", dubSkip)).OnClick(func() {
+				defer a.bump()
 				seek(a.dubPosition() - dubSkip)
-			}
-			if skipButton(c, "tp-fwd", "+5s", i18n.T("Forward %d s", dubSkip), i18n.T("Forward %d s (L)", dubSkip)).Clicked() {
+			})
+			skipButton("tp-fwd", "+5s", i18n.T("Forward %d s", dubSkip), i18n.T("Forward %d s (L)", dubSkip)).OnClick(func() {
+				defer a.bump()
 				seek(a.dubPosition() + dubSkip)
-			}
-			ui.Box(c).Size(1, px(t, 16)).Background(k.Line).Margin(0, px(t, 4)).Shrink(0)
-			timelineZoomTools(c, s, m, true)
+			})
+			ui.Box().Style(style.Width(1), style.Height(px(t, 16)), style.Background(k.Line), style.Margin(0, px(t, 4)), style.NoShrink(true))
+			timelineZoomTools(s, m, true)
 			return
 		}
 		if level == tpMid {
-			timelineZoomTools(c, s, m, false)
+			timelineZoomTools(s, m, false)
 		}
-		moreMenu(c.Key("tp-more"), i18n.T("Timeline tools"), func(mn *ui.Menu) {
-			if mn.Item(i18n.T("Back %d s (J)", dubSkip)).Chosen() {
+		moreMenu(i18n.T("Timeline tools"), func(mn *ui.Menu) {
+			mn.Item(i18n.T("Back %d s (J)", dubSkip)).OnClick(func() {
+				defer a.bump()
 				seek(a.dubPosition() - dubSkip)
-			}
-			if mn.Item(i18n.T("Forward %d s (L)", dubSkip)).Chosen() {
+			})
+			mn.Item(i18n.T("Forward %d s (L)", dubSkip)).OnClick(func() {
+				defer a.bump()
 				seek(a.dubPosition() + dubSkip)
-			}
+			})
 			mn.Separator()
 			timelineZoomMenu(mn, s, m, level == tpNarrow)
 		})
@@ -156,15 +174,13 @@ func (a *app) dubTransportTools(c *ui.Context, m tlModel, level int) {
 }
 
 // skipButton is a small ghost button with a short text ("−5s").
-func skipButton(c *ui.Context, key, text, label, tip string) ui.Element {
-	t := c.Theme()
-	b := ghostBase(c.Key(key)).Height(px(t, 28)).Padding(0, px(t, 5)).Center().Label(label).Tooltip(tip).Shrink(0)
+func skipButton(key, text, label, tip string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
+	b := ghostBase().Style(style.Height(px(t, 28)), style.Padding(0, px(t, 5)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(label).Tooltip(tip)
 	b.Children(func() {
 		col := tok(t).Text2
-		if b.Hovered() {
-			col = tok(t).Text
-		}
-		ui.Text(c, text).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(col).SingleLine()
+		ui.Text(text).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(col), style.SingleLine(true))
 	})
 	return b
 }
@@ -173,9 +189,9 @@ func skipButton(c *ui.Context, key, text, label, tip string) ui.Element {
 // keyboard and no text field does: Space plays or pauses, Home goes
 // back to the start, J and L skip 5 s back and forward (as video
 // editors' J/K/L).
-func (a *app) dubTransportKeys(e ui.InputEvent) bool {
+func (a *app) dubTransportKeys(e ui.KeyEvent) bool {
 	p := a.dub
-	if e.Kind != ui.InputKeyDown || e.Mods&(ui.Cmd|ui.Ctrl|ui.Alt) != 0 || p == nil || p.Source.Duration <= 0 {
+	if e.Mods&(ui.Cmd|ui.Ctrl|ui.Alt) != 0 || p == nil || p.Source.Duration <= 0 {
 		return false
 	}
 	d := p.Source.Duration
@@ -206,33 +222,36 @@ func (a *app) dubTransportKeys(e ui.InputEvent) bool {
 // or Dub it, Translate, Generate or Regenerate the changed lines); none
 // once every line is up to date (the header's status says so). While a
 // step runs it stays, disabled, so the row keeps its place.
-func (a *app) dubPrimary(c *ui.Context) {
+func (a *app) dubPrimary() {
 	p := a.dub
 	busy := a.dubBusy() || a.dubProbing()
 	var b ui.Element
 	if a.dubStep == dubStepExport && len(p.Segments) > 0 {
 		ex := &a.dubExport
 		blocked, ready := a.dubExportBlocked(ex.format), a.dubExportReady()
-		b = primaryIconButton(c.Key("dx-go"), icons.Export, i18n.T("Export")).Label(i18n.T("Export")).Disabled(blocked != "" || ready != "" || ex.job != "")
+		b = primaryIconButton(icons.Export, i18n.T("Export")).Label(i18n.T("Export")).Disabled(blocked != "" || ready != "" || ex.job != "")
 		if why := firstOf(blocked, ready); why != "" {
 			b.Tooltip(why)
 		}
-		if b.Shrink(0).Clicked() {
+		b.Style(style.Shrink(0)).OnClick(func() {
+			defer a.bump()
 			a.dubDoExport()
-		}
+		})
 		return
 	}
 	switch {
 	case len(p.Segments) == 0:
-		b = primaryButton(c.Key("dub-start"), a.dubStartLabel()).Disabled(busy || p.Source.Path == "" && p.Source.URL == "")
-		if b.Clicked() {
+		b = primaryButton(a.dubStartLabel()).Disabled(busy || p.Source.Path == "" && p.Source.URL == "")
+		b.OnClick(func() {
+			defer a.bump()
 			a.dubStart()
-		}
+		})
 	case !p.AllTranslated():
-		b = primaryButton(c.Key("dub-translate"), dubTranslateLabel(p)).Disabled(busy)
-		if b.Clicked() {
+		b = primaryButton(dubTranslateLabel(p)).Disabled(busy)
+		b.OnClick(func() {
+			defer a.bump()
 			a.dubTranslate(false)
-		}
+		})
 	default:
 		n := a.dubStaleCount(a.dubLang)
 		label := i18n.N(len(p.Targets), "Generate dub", "Generate %d dubs", len(p.Targets))
@@ -242,22 +261,23 @@ func (a *app) dubPrimary(c *ui.Context) {
 			}
 			label = i18n.N(n, "Regenerate %d changed", "Regenerate %d changed", n)
 		}
-		b = primaryButton(c.Key("dub-generate"), label).Disabled(busy)
+		b = primaryButton(label).Disabled(busy)
 		if note := a.dubDialogueCount(); note != "" {
 			b.Tooltip(note) // the lines a conversation records together
 		}
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.dubGenerate()
-		}
+		})
 	}
-	b.Shrink(0)
+	b.Style(style.Shrink(0))
 }
 
 // dubHeadPrimary puts the step's action in the header while the editor
 // has no transport row (no transcript yet): the page's one primary.
-func (a *app) dubHeadPrimary(c *ui.Context) func(bool) {
+func (a *app) dubHeadPrimary() func(bool) {
 	if a.dub == nil || len(a.dub.Segments) > 0 {
 		return nil
 	}
-	return func(bool) { a.dubPrimary(c) }
+	return func(bool) { a.dubPrimary() }
 }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -46,33 +47,37 @@ Rules:
 func (a *app) storyWriteReady() bool { return a.llmRouter != nil && a.localLLMReady() }
 
 // storyWriteToggle is the composer's 「帮我写」 chip.
-func (a *app) storyWriteToggle(c *ui.Context, p *lfPage) {
-	t := c.Theme()
+func (a *app) storyWriteToggle(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	on := p.helpWrite
-	b := ghostBase(c.Key("st-help-write")).Gap(px(t, 4)).AlignItems(ui.Center).Padding(px(t, 3), px(t, sp2)).Radius(px(t, 12)).Border(1, k.Line).
+	b := ghostBase().Style(style.Gap(px(t, 4)), style.Align(style.Center), style.Padding(px(t, 3), px(t, sp2)), style.Radius(px(t, 12)), style.BorderWidth(1), style.BorderColor(k.Line)).
 		Label(i18n.T("Help me write")).Tooltip(i18n.T("The writing help turns your description into a short script for two or three voices.")).Checked(on).Disabled(p.writing)
 	if on {
-		b.Background(k.Selected).Border(1, k.Text3)
+		b.Style(style.Background(k.Selected), style.BorderWidth(1), style.BorderColor(k.Text3))
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.MagicStick3.Linear).Size(px(t, 13), px(t, 13)).TextColor(k.Text2)
-		ui.Text(c, i18n.T("Help me write")).FontSize(px(t, fsCaption)).SingleLine()
+		ui.Icon(icons.MagicStick3.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text2))
+		ui.Text(i18n.T("Help me write")).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
+		defer a.bump()
 		p.helpWrite = !p.helpWrite
-	}
+	})
 }
 
 // storyWriteProgress is the composer's line while the draft is written.
-func (a *app) storyWriteProgress(c *ui.Context, p *lfPage) {
-	t := c.Theme()
-	ui.Row(c.Key("st-writing")).Gap(px(t, sp2)).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-		ui.Spinner(c)
-		truncText(c, i18n.T("Writing a draft…")).FontSize(px(t, fsCaption)).Grow(1)
-		if ghostButton(c.Key("st-writing-stop"), i18n.T("Cancel")).Clicked() {
+func (a *app) storyWriteProgress(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Key("st-writing").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Grow(1), style.MinWidth(0)).Children(func() {
+		ui.Spinner()
+		truncText(i18n.T("Writing a draft…")).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
+		ghostButton(i18n.T("Cancel")).OnClick(func() {
+			defer a.bump()
 			a.storyWriteCancel(p)
-		}
+		})
 	})
 }
 

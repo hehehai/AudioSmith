@@ -16,6 +16,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -211,14 +212,15 @@ func (a *app) storyDialoguePick(p *lfPage) *pickerDialogue {
 }
 
 // storyDialogue is the whole-dialogue row of the Performance section.
-func (a *app) storyDialogue(c *ui.Context, p *lfPage, locked bool) {
+func (a *app) storyDialogue(p *lfPage, locked bool) {
+	c := ui.Current()
 	if len(dialogueEntries()) == 0 {
 		return
 	}
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
 	d := &p.doc
-	e, on, blocked := a.dialogueModelCard(c, d, "perf", dialogueCardText{
+	e, on, blocked := a.dialogueModelCard(d, "perf", dialogueCardText{
 		title: i18n.T("Whole dialogue"),
 		about: func(e catalog.Entry) string {
 			return i18n.T("The characters' lines are spoken by %s a scene at a time, each line hearing the lines before it, so they answer each other; narration stays on the story's model. Each character is cloned from their voice's reference (a cloned voice's clip, a designed voice's reference, else a short sample in that voice). Lines it does not say clearly are made again, then on the story's model. Slower than real time.", modelRef(e))
@@ -229,13 +231,13 @@ func (a *app) storyDialogue(c *ui.Context, p *lfPage, locked bool) {
 		},
 	}, locked)
 	if on {
-		a.storyDialogueRefs(c, p, locked) // stories_dialogue_refs.go (#83)
+		a.storyDialogueRefs(p, locked) // stories_dialogue_refs.go (#83)
 	}
 	switch m := a.model(e); {
 	case blocked != "":
-		caption(c.Key("perf-dialogue-why"), blocked).TextColor(k.Text3)
+		caption(blocked).Style(style.TextColor(k.Text3))
 	case on && m.known && m.local.State != hub.Downloaded:
-		a.dialogueDownloadRow(c, c.Key("perf-dialogue-need"), "perf", e, m.downloading, locked)
+		a.dialogueDownloadRow("perf-dialogue-need", "perf", e, m.downloading, locked)
 	}
 }
 

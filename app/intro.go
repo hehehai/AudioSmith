@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -129,7 +130,8 @@ func (a *app) resetIntros() {
 
 // introDialog is the dialog: an illustration, the title, three points
 // and 「开始」.
-func (a *app) introDialog(c *ui.Context) {
+func (a *app) introDialog() {
+	c := ui.Current()
 	a.maybeIntro()
 	if !a.introOpen {
 		return
@@ -141,25 +143,26 @@ func (a *app) introDialog(c *ui.Context) {
 	}
 	t := c.Theme()
 	k := tok(t)
-	_, h := c.Size()
-	dialogFrame(c, "intro", &a.introOpen, in.title, i18n.T("What's here"), 440, func() {
-		ui.Box(c.Key("intro-art")).Height(max(px(t, 64), min(px(t, 96), h*0.14))).Radius(px(t, radiusCard)).Background(k.Subtle).Center().Shrink(0).Children(func() {
-			ui.Box(c).Size(px(t, 52), px(t, 52)).Radius(px(t, radiusControl)).Background(k.Bg).Border(1, k.Line).Center().Children(func() {
-				ui.Icon(c, in.icon.Linear).Size(px(t, 26), px(t, 26)).TextColor(k.Text)
+	h := c.Size().Peek().Height
+	dialogFrame("intro", usePtr(a, &a.introOpen), in.title, i18n.T("What's here"), 440, func() {
+		ui.Box().Key("intro-art").Style(style.Height(max(px(t, 64), min(px(t, 96), h*0.14))), style.Radius(px(t, radiusCard)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+			ui.Box().Style(style.Width(px(t, 52)), style.Height(px(t, 52)), style.Radius(px(t, radiusControl)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(in.icon.Linear).Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.TextColor(k.Text))
 			})
 		})
-		ui.Column(c).Gap(px(t, sp3)).Padding(px(t, sp3), 0, px(t, sp2)).Children(func() {
+		ui.Column().Style(style.Gap(px(t, sp3)), style.Padding(px(t, sp3), 0, px(t, sp2))).Children(func() {
 			for i, pt := range in.points {
-				ui.Row(c.Key(fmt.Sprint("intro-pt-", i))).Gap(px(t, sp2)).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, icons.CheckCircle.Linear).Size(px(t, 16), px(t, 16)).TextColor(k.Text2).Shrink(0).Margin(px(t, 2), 0, 0, 0)
-					ui.Text(c, pt).Wrap().Grow(1).MinWidth(0)
+				ui.Row().Key(fmt.Sprint("intro-pt-", i)).Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
+					ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2), style.NoShrink(true), style.Margin(px(t, 2), 0, 0, 0))
+					ui.Text(pt).Style(style.Grow(1), style.MinWidth(0))
 				})
 			}
 		})
 	}, func() {
-		ui.Spacer(c)
-		if primaryButton(c.Key("intro-start"), i18n.T("Get started")).Clicked() {
+		ui.Spacer()
+		primaryButton(i18n.T("Get started")).OnClick(func() {
+			defer a.bump()
 			a.introOpen = false
-		}
+		})
 	})
 }

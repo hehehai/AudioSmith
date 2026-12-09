@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/api"
 	"github.com/hehehai/AudioSmith/internal/catalog"
@@ -354,16 +355,17 @@ func (a *app) bugReportURL() string {
 }
 
 // aboutSettings is Settings → Diagnostics and about.
-func (a *app) aboutSettings(c *ui.Context) {
+func (a *app) aboutSettings() {
 	a.loadSysInfo()
-	settingGroup(c, "", func() { a.aboutBlocks(c) })
-	a.softwareUpdateSettings(c) // thread #50
+	settingGroup("", func() { a.aboutBlocks() })
+	a.softwareUpdateSettings() // thread #50
 }
 
 // aboutBlocks are About's versions and links, then the licence notes.
-func (a *app) aboutBlocks(c *ui.Context) {
+func (a *app) aboutBlocks() {
+	c := ui.Current()
 	t := c.Theme()
-	settingBlock(c, "about-block", func() {
+	settingBlock("about-block", func() {
 		ver := a.version
 		if ver == "" {
 			ver = i18n.T("development build")
@@ -383,45 +385,45 @@ func (a *app) aboutBlocks(c *ui.Context) {
 		if tool := a.mediaTool(); tool != nil {
 			rows = append(rows, [2]string{"ffmpeg", tool.Version})
 		}
-		ui.Grid(c.Key("about-grid")).ColumnTracks(ui.Fixed(px(t, 150)), ui.Fr(1)).GapX(px(t, 12)).GapY(px(t, 6)).Children(func() {
+		ui.Box().Key("about-grid").Style(style.Columns(style.Tracks(style.Fixed(px(t, 150)), style.Fr(1))), style.GapX(px(t, 12)), style.GapY(px(t, 6))).Children(func() {
 			for i, r := range rows {
-				ui.Text(c, r[0]).TextColor(t.TextMuted)
+				ui.Text(r[0]).Style(style.TextColor(style.Palette.TextMuted))
 				if i == 0 && isPrerelease(a.version) {
 					// A beta (thread #52): the version, then a Beta badge.
-					ui.Row(c.Key("about-version")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, r[1]).Selectable()
-						betaBadge(c)
+					ui.Row().Key("about-version").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+						ui.Text(r[1]).Selectable()
+						betaBadge()
 					})
 					continue
 				}
-				ui.Text(c, r[1]).Selectable()
+				ui.Text(r[1]).Selectable()
 			}
 			// AGPL-3.0: the licence, and where the source code is.
-			ui.Text(c, i18n.T("Licence")).TextColor(t.TextMuted)
-			ui.Link(c, "GNU AGPL-3.0", licenceURL)
-			ui.Text(c, i18n.T("Source code")).TextColor(t.TextMuted)
-			ui.Link(c, strings.TrimPrefix(api.SourceURL, "https://"), api.SourceURL)
+			ui.Text(i18n.T("Licence")).Style(style.TextColor(style.Palette.TextMuted))
+			ui.Link("GNU AGPL-3.0", licenceURL)
+			ui.Text(i18n.T("Source code")).Style(style.TextColor(style.Palette.TextMuted))
+			ui.Link(strings.TrimPrefix(api.SourceURL, "https://"), api.SourceURL)
 			// The website (thread #69): downloads and release notes.
 			for _, l := range [][2]string{{i18n.T("Website"), websiteURL}, {i18n.T("Download"), downloadURL}, {i18n.T("Release notes"), releaseNotesURL}} {
-				ui.Text(c, l[0]).TextColor(t.TextMuted)
-				ui.Link(c, strings.TrimPrefix(l[1], "https://"), l[1])
+				ui.Text(l[0]).Style(style.TextColor(style.Palette.TextMuted))
+				ui.Link(strings.TrimPrefix(l[1], "https://"), l[1])
 			}
 			// The libraries' and material's licences (thread #62).
 			if a.noticesURL == "" {
 				a.noticesURL = thirdPartyNoticesURL()
 			}
-			ui.Text(c, i18n.T("Third-party licences")).TextColor(t.TextMuted)
-			ui.Link(c, thirdPartyNotices, a.noticesURL)
+			ui.Text(i18n.T("Third-party licences")).Style(style.TextColor(style.Palette.TextMuted))
+			ui.Link(thirdPartyNotices, a.noticesURL)
 		})
 	})
-	settingBlock(c, "about-notes", func() {
-		caption(c, i18n.T("AudioSmith runs every model on this Mac. Each model keeps its own licence: see Settings → Models & network."))
+	settingBlock("about-notes", func() {
+		caption(i18n.T("AudioSmith runs every model on this Mac. Each model keeps its own licence: see Settings → Models & network."))
 		// Thread #171: the outside engines and their credits.
-		caption(c, i18n.T("Japanese character voices: AudioSmith connects to the VOICEVOX or AivisSpeech app you installed and bundles none of their files. VOICEVOX audio is credited \"VOICEVOX:<character>\"; each character's and AivisSpeech model's terms apply, and takes keep their credit."))
+		caption(i18n.T("Japanese character voices: AudioSmith connects to the VOICEVOX or AivisSpeech app you installed and bundles none of their files. VOICEVOX audio is credited \"VOICEVOX:<character>\"; each character's and AivisSpeech model's terms apply, and takes keep their credit."))
 		// 0.3: the icons' attribution (CC BY 4.0; NOTICE has it too).
-		ui.Row(c.Key("about-icons")).Gap(px(t, 6)).AlignItems(ui.Center).Wrap().Children(func() {
-			caption(c, i18n.T("Icons: Solar by 480 Design, under CC BY 4.0 (@iconify-json/solar %s); play and pause: Hugeicons, under the MIT licence (@iconify-json/hugeicons %s).", icons.SolarVersion, icons.HugeiconsVersion))
-			ui.Link(c, i18n.T("Licence"), "https://creativecommons.org/licenses/by/4.0/").FontSize(px(t, fsCaption))
+		ui.Row().Key("about-icons").Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			caption(i18n.T("Icons: Solar by 480 Design, under CC BY 4.0 (@iconify-json/solar %s); play and pause: Hugeicons, under the MIT licence (@iconify-json/hugeicons %s).", icons.SolarVersion, icons.HugeiconsVersion))
+			ui.Link(i18n.T("Licence"), "https://creativecommons.org/licenses/by/4.0/").Style(style.FontSize(px(t, fsCaption)))
 		})
 	})
 }
@@ -429,10 +431,10 @@ func (a *app) aboutBlocks(c *ui.Context) {
 // diagnosticsSettings is Settings → Advanced's foot: the engine (its
 // state, the models in memory, Details opens its page), the self-check
 // and reporting a problem.
-func (a *app) diagnosticsSettings(c *ui.Context) {
-	a.revealAnchor(c, "diagnostics")
+func (a *app) diagnosticsSettings() {
+	a.revealAnchor("diagnostics")
 	eng := a.engineSummary()
-	settingGroup(c, i18n.T("Diagnostics"), func() {
+	settingGroup(i18n.T("Diagnostics"), func() {
 		state := map[engineState]string{engineStarting: i18n.T("Starting"), engineReady: i18n.T("Ready"), engineFailed: i18n.T("Stopped")}[eng.State]
 		if eng.Version != "" {
 			state += " · " + i18n.T("version %s", eng.Version)
@@ -441,89 +443,98 @@ func (a *app) diagnosticsSettings(c *ui.Context) {
 		if len(eng.Loaded) > 0 {
 			model = i18n.T("In memory: %s", catalog.Builtin().DisplayName(eng.Loaded[0]))
 		}
-		settingRowNote(c, "diag-engine", i18n.T("Speech engine"), state+"\n"+model, func() {
-			if ui.Button(c.Key("diag-engine-restart"), i18n.T("Restart engine")).Clicked() {
+		settingRowNote("diag-engine", i18n.T("Speech engine"), state+"\n"+model, func() {
+			ui.Button(i18n.T("Restart engine")).Key("diag-engine-restart").OnClick(func() {
+				defer a.bump()
 				a.restartEngine()
-			}
-			if ui.Button(c.Key("diag-engine-details"), i18n.T("Details")).Clicked() {
+			})
+			ui.Button(i18n.T("Details")).Key("diag-engine-details").OnClick(func() {
+				defer a.bump()
 				a.navigate("/engine")
-			}
+			})
 		})
-		settingRow(c, "diag-logs", i18n.T("Logs"), i18n.T("What AudioSmith and the engine wrote: open them when something fails without a clear error."), func() {
-			if ui.Button(c.Key("diag-logs-open"), i18n.T("Show the logs")).Clicked() {
+		settingRow("diag-logs", i18n.T("Logs"), i18n.T("What AudioSmith and the engine wrote: open them when something fails without a clear error."), func() {
+			ui.Button(i18n.T("Show the logs")).Key("diag-logs-open").OnClick(func() {
+				defer a.bump()
 				a.navigate("/logs")
-			}
+			})
 		})
 
 	})
-	settingGroup(c, i18n.T("Self-check"), func() {
-		settingRow(c, "about-check", i18n.T("Check AudioSmith"), i18n.T("The library, the engine, the folders, the network, the Keychain, ffmpeg and the permissions."), func() {
+	settingGroup(i18n.T("Self-check"), func() {
+		settingRow("about-check", i18n.T("Check AudioSmith"), i18n.T("The library, the engine, the folders, the network, the Keychain, ffmpeg and the permissions."), func() {
 			if a.selfChecking {
-				ui.Spinner(c)
+				ui.Spinner()
 			}
-			if ui.Button(c.Key("about-check"), i18n.T("Run the check")).Disabled(a.selfChecking).Clicked() {
+			ui.Button(i18n.T("Run the check")).Key("about-check").Disabled(a.selfChecking).OnClick(func() {
+				defer a.bump()
 				a.runSelfCheck()
-			}
+			})
 		})
 		if len(a.checks) > 0 {
-			settingFoot(c, "about-checks", func() { a.selfCheckList(c) })
+			settingFoot("about-checks", func() { a.selfCheckList() })
 		}
 	})
-	a.reportSettings(c)
+	a.reportSettings()
 }
 
 // selfCheckList is the self-check's results, a line each.
-func (a *app) selfCheckList(c *ui.Context) {
-	t := c.Theme()
+func (a *app) selfCheckList() {
+	c := ui.Current()
+	t := curTheme(c)
 	for _, ch := range a.checks {
-		ui.Row(c.Key("check-" + ch.id)).Gap(px(t, 8)).AlignItems(ui.Start).Children(func() {
-			mark, col := icons.CheckCircle, t.Success
+		ui.Row().Key("check-"+ch.id).Style(style.Gap(px(t, 8)), style.Align(style.Start)).Children(func() {
+			mark, col := icons.CheckCircle, style.Palette.Success
 			switch ch.status {
 			case "warn":
-				mark, col = icons.DangerTriangle, t.Warning
+				mark, col = icons.DangerTriangle, style.Palette.Warning
 			case "fail":
-				mark, col = icons.CloseCircle, t.Danger
+				mark, col = icons.CloseCircle, style.Palette.Danger
 			}
-			ui.Icon(c, mark.Linear).Size(px(t, 14), px(t, 14)).TextColor(col).Shrink(0).Margin(px(t, 2), 0, 0)
-			ui.Text(c, ch.title).Width(px(t, 150))
-			ui.Text(c, ch.detail).FontSize(px(t, 12)).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 2), 0, 0))
+			ui.Text(ch.title).Style(style.Width(px(t, 150)))
+			ui.Text(ch.detail).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 		})
 	}
 }
 
 // reportSettings is Advanced's Report a problem group.
-func (a *app) reportSettings(c *ui.Context) {
-	settingGroup(c, i18n.T("Report a problem"), func() {
-		settingRow(c, "about-copy", i18n.T("Copy diagnostics"), i18n.T("Versions, the machine, folders and the self-check: no text, audio or keys."), func() {
-			if ui.Button(c.Key("about-copy"), i18n.T("Copy")).Clicked() {
+func (a *app) reportSettings() {
+	c := ui.Current()
+	settingGroup(i18n.T("Report a problem"), func() {
+		settingRow("about-copy", i18n.T("Copy diagnostics"), i18n.T("Versions, the machine, folders and the self-check: no text, audio or keys."), func() {
+			ui.Button(i18n.T("Copy")).Key("about-copy").OnClick(func() {
+				defer a.bump()
 				c.WriteClipboard(a.diagnosticsText())
 				a.toast(i18n.T("Diagnostics copied"))
-			}
+			})
 		})
-		settingRow(c, "about-bundle", i18n.T("Save a diagnostic bundle"), i18n.T("A ZIP of the diagnostics, the logs and the settings (without keys), to attach to a report."), func() {
-			if ui.Button(c.Key("about-bundle"), i18n.T("Save")).Clicked() {
+		settingRow("about-bundle", i18n.T("Save a diagnostic bundle"), i18n.T("A ZIP of the diagnostics, the logs and the settings (without keys), to attach to a report."), func() {
+			ui.Button(i18n.T("Save")).Key("about-bundle").OnClick(func() {
+				defer a.bump()
 				a.saveBundle()
-			}
+			})
 		})
-		settingRow(c, "about-bug", i18n.T("Report a bug"), i18n.T("Opens a new issue on GitHub in your browser, with the diagnostics filled in. Nothing is sent until you submit it."), func() {
-			if ui.Button(c.Key("about-bug"), i18n.T("Report")).Clicked() {
+		settingRow("about-bug", i18n.T("Report a bug"), i18n.T("Opens a new issue on GitHub in your browser, with the diagnostics filled in. Nothing is sent until you submit it."), func() {
+			ui.Button(i18n.T("Report")).Key("about-bug").OnClick(func() {
+				defer a.bump()
 				u := a.bugReportURL()
 				if a.win == nil {
-					c.Services().OpenURL(u)
+					c.OpenURL(u)
 				} else {
 					go mygo.Shell.OpenExternal(u)
 				}
-			}
+			})
 		})
 	})
 }
 
 // betaBadge marks a beta version (About, thread #52).
-func betaBadge(c *ui.Context) ui.Element {
-	t := c.Theme()
+func betaBadge() ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	return ui.Text(c, i18n.T("Beta")).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.AccentInk).SingleLine().
-		Padding(px(t, 1), px(t, 6)).Radius(px(t, 4)).Background(k.AccentSoft).Shrink(0)
+	return ui.Text(i18n.T("Beta")).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.AccentInk), style.SingleLine(true), style.Padding(px(t, 1), px(t, 6)), style.Radius(px(t, 4)), style.Background(k.AccentSoft), style.NoShrink(true))
 }
 
 // copyRedacted copies a log file line by line through logs.Redact.

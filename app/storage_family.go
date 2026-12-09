@@ -50,18 +50,19 @@ func orphanCount(orphans []models.Orphan) (n int, bytes int64) {
 }
 
 // familyStorage shows r's family part under the model folder's.
-func (a *app) familyStorage(c *ui.Context, r *storageReport) {
+func (a *app) familyStorage(r *storageReport) {
 	if u := r.usage; len(a.famOthers) > 0 && u.Shared > 0 && len(u.SharedWith) > 0 {
-		settingNote(c, "st-shared", i18n.T("Only AudioSmith: %s · Shared across ActNow: %s", humanBytes(u.Mine), humanBytes(u.Shared)))
+		settingNote("st-shared", i18n.T("Only AudioSmith: %s · Shared across ActNow: %s", humanBytes(u.Mine), humanBytes(u.Shared)))
 	}
 	if r.orphans == 0 {
 		return
 	}
-	settingRow(c, "st-orphans", i18n.N(r.orphans, "%d model (%s) is only used by apps that are no longer installed.",
+	settingRow("st-orphans", i18n.N(r.orphans, "%d model (%s) is only used by apps that are no longer installed.",
 		"%d models (%s) are only used by apps that are no longer installed.", r.orphans, humanBytes(r.orphanBytes)), "", func() {
-		if ui.Button(c.Key("st-orphans-clean"), i18n.T("Clean up")).Disabled(a.stOrphansBusy).Clicked() {
+		ui.Button(i18n.T("Clean up")).Key("st-orphans-clean").Disabled(a.stOrphansBusy).OnClick(func() {
+			defer a.bump()
 			a.cleanOrphans()
-		}
+		})
 	})
 }
 

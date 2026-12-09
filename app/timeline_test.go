@@ -38,18 +38,24 @@ func TestTimelineZoomKeepsThePointersTime(t *testing.T) {
 		}
 	}
 	// Through the event routing: ⌘+wheel, ⌥+wheel and a pinch.
-	for _, e := range []ui.InputEvent{
-		{Kind: ui.InputScroll, X: 300, DY: -40, Mods: ui.Cmd},
-		{Kind: ui.InputScroll, X: 300, DY: -40, Mods: ui.Alt},
-		{Kind: ui.InputZoom, X: 300, Scale: 1.25},
-		{Kind: ui.InputZoom, X: 300, Scale: 0.9},
+	now := time.Now()
+	for _, e := range []ui.ScrollEvent{
+		{X: 300, DY: -40, Mods: ui.Cmd},
+		{X: 300, DY: -40, Mods: ui.Alt},
 	} {
 		before, z := tlTimeAt(s, d, 300), s.zoom
-		if !timelineInput(s, m, tlEvents{}, e) {
+		if !timelineScroll(s, d, e, now) {
 			t.Fatalf("%+v not taken", e)
 		}
 		if got := tlTimeAt(s, d, 300); !tlNear(got, before) || s.zoom == z {
 			t.Errorf("%+v: zoom %v → %v, time at the pointer %.4f → %.4f", e, z, s.zoom, before, got)
+		}
+	}
+	for _, scale := range []float64{1.25, 0.9} {
+		before, z := tlTimeAt(s, d, 300), s.zoom
+		s.zoomAt(min(max(scale, 0.5), 2), 300, d)
+		if got := tlTimeAt(s, d, 300); !tlNear(got, before) || s.zoom == z {
+			t.Errorf("pinch %v: zoom %v → %v, time at the pointer %.4f → %.4f", scale, z, s.zoom, before, got)
 		}
 	}
 }
@@ -86,24 +92,25 @@ func TestTimelineZoomClamps(t *testing.T) {
 func TestTimelinePanBounds(t *testing.T) {
 	s, m := tlLong()
 	d := m.Duration
-	pan := func(e ui.InputEvent) bool { return timelineInput(s, m, tlEvents{}, e) }
-	if pan(ui.InputEvent{Kind: ui.InputScroll, DX: 50}) || s.offset != 0 {
+	now := time.Now()
+	pan := func(e ui.ScrollEvent) bool { return timelineScroll(s, d, e, now) }
+	if pan(ui.ScrollEvent{DX: 50}) || s.offset != 0 {
 		t.Errorf("fit: took a sideways scroll, offset %v", s.offset)
 	}
 	s.setZoom(8, 0, d)
-	if !pan(ui.InputEvent{Kind: ui.InputScroll, DX: 1e6}) || !tlNear(s.offset, d-s.span(d)) {
+	if !pan(ui.ScrollEvent{DX: 1e6}) || !tlNear(s.offset, d-s.span(d)) {
 		t.Errorf("past the end: offset %v, want %v", s.offset, d-s.span(d))
 	}
-	if !pan(ui.InputEvent{Kind: ui.InputScroll, DX: -1e6}) || s.offset != 0 {
+	if !pan(ui.ScrollEvent{DX: -1e6}) || s.offset != 0 {
 		t.Errorf("before the start: offset %v", s.offset)
 	}
 	// ⇧ turns a mouse wheel sideways; 100 DIPs is 100/1000 of the view.
-	if !pan(ui.InputEvent{Kind: ui.InputScroll, DY: 100, Mods: ui.Shift}) || !tlNear(s.offset, s.span(d)/10) {
+	if !pan(ui.ScrollEvent{DY: 100, Mods: ui.Shift}) || !tlNear(s.offset, s.span(d)/10) {
 		t.Errorf("shift+wheel: offset %v", s.offset)
 	}
 	// A vertical scroll is the page's.
 	off := s.offset
-	if pan(ui.InputEvent{Kind: ui.InputScroll, DY: 100}) || pan(ui.InputEvent{Kind: ui.InputScroll, DX: 10, DY: 30}) || s.offset != off {
+	if pan(ui.ScrollEvent{DY: 100}) || pan(ui.ScrollEvent{DX: 10, DY: 30}) || s.offset != off {
 		t.Errorf("vertical scroll taken: offset %v → %v", off, s.offset)
 	}
 	// The middle button drags the view; a plain press on the empty lane
@@ -111,20 +118,20 @@ func TestTimelinePanBounds(t *testing.T) {
 	var sought []float64
 	ev := tlEvents{Seek: func(at float64) { sought = append(sought, at) }}
 	s.offset = 100
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, Button: 2, X: 500})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerMove, Button: 2, X: 400})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, Button: 2, X: 400})
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, Button: 2, X: 500}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerMove, Button: 2, X: 400}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, Button: 2, X: 400}, now)
 	if want := 100 + s.span(d)/10; !tlNear(s.offset, want) || len(sought) != 0 {
 		t.Errorf("middle drag: offset %v want %v, seeks %v", s.offset, want, sought)
 	}
 	s.ruler = 16
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, X: 500, Y: 40})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, X: 500, Y: 40})
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, X: 500, Y: 40}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, X: 500, Y: 40}, now)
 	if len(sought) != 0 {
 		t.Errorf("a press on the lane seeks: %v", sought)
 	}
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerDown, X: 500, Y: 5})
-	timelineInput(s, m, ev, ui.InputEvent{Kind: ui.InputPointerUp, X: 500, Y: 5})
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerPress, X: 500, Y: 5}, now)
+	timelinePointer(s, m, ev, ui.PointerEvent{Kind: ui.PointerRelease, X: 500, Y: 5}, now)
 	if len(sought) != 1 || !tlNear(sought[0], tlTimeAt(s, d, 500)) {
 		t.Errorf("a press on the ruler does not seek there: %v", sought)
 	}
@@ -132,14 +139,14 @@ func TestTimelinePanBounds(t *testing.T) {
 	s.ovW = 390 // 1 s a DIP
 	s.offset = 100
 	span := s.span(d)
-	overviewInput(s, m, ui.InputEvent{Kind: ui.InputPointerDown, X: 110})
-	overviewInput(s, m, ui.InputEvent{Kind: ui.InputPointerMove, X: 150})
-	overviewInput(s, m, ui.InputEvent{Kind: ui.InputPointerUp, X: 150})
+	overviewPointer(s, m, ui.PointerEvent{Kind: ui.PointerPress, X: 110}, now)
+	overviewPointer(s, m, ui.PointerEvent{Kind: ui.PointerMove, X: 150}, now)
+	overviewPointer(s, m, ui.PointerEvent{Kind: ui.PointerRelease, X: 150}, now)
 	if !tlNear(s.offset, 140) {
 		t.Errorf("overview drag: offset %v", s.offset)
 	}
-	overviewInput(s, m, ui.InputEvent{Kind: ui.InputPointerDown, X: 380})
-	overviewInput(s, m, ui.InputEvent{Kind: ui.InputPointerUp, X: 380})
+	overviewPointer(s, m, ui.PointerEvent{Kind: ui.PointerPress, X: 380}, now)
+	overviewPointer(s, m, ui.PointerEvent{Kind: ui.PointerRelease, X: 380}, now)
 	if !tlNear(s.offset, d-span) {
 		t.Errorf("overview press at the end: offset %v want %v", s.offset, d-span)
 	}
@@ -150,7 +157,7 @@ func TestTimelineKeysZoom(t *testing.T) {
 	s, m := tlLong()
 	m.Playhead = 100
 	key := func(mods ui.Modifiers, k ui.Key) {
-		timelineInput(s, m, tlEvents{}, ui.InputEvent{Kind: ui.InputKeyDown, Key: k, Mods: mods})
+		timelineKey(s, m, tlEvents{}, ui.KeyEvent{Key: k, Mods: mods})
 	}
 	key(ui.Cmd, ui.KeyEqual)
 	key(ui.Cmd, ui.KeyEqual)
@@ -186,7 +193,7 @@ func TestTimelineFollowsThePlayhead(t *testing.T) {
 	if !tlNear(s.offset, 38.5-0.03*39) {
 		t.Errorf("page turn: offset %v", s.offset)
 	}
-	timelineInput(s, m, tlEvents{}, ui.InputEvent{Kind: ui.InputScroll, DX: -2000, Time: now})
+	timelineScroll(s, d, ui.ScrollEvent{DX: -2000}, now)
 	m.Playhead = 200
 	s.follow(m, now.Add(time.Second))
 	if s.offset != 0 {
@@ -254,16 +261,16 @@ func TestTimelineGestures(t *testing.T) {
 		t.Error("overview at fit")
 	}
 	y := r.Y + r.H/2
-	tt.Scroll(r.X+r.W/2, y, 0, 40)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: y}, 0, 40)
 	if a.dubTL.zoom != 1 {
 		t.Errorf("a vertical wheel zoomed: %v", a.dubTL.zoom)
 	}
-	tt.WheelWith(ui.Cmd, r.X+r.W/4, y, 0, -40)
+	tt.Wheel(ui.Point{X: r.X + r.W/4, Y: y}, 0, -40, false, ui.Cmd)
 	z := a.dubTL.zoom
 	if z <= 1 {
 		t.Fatalf("⌘+wheel did not zoom: %v", z)
 	}
-	tt.Pinch(r.X+r.W/4, y, 1.5)
+	tt.Pinch(ui.Point{X: r.X + r.W/4, Y: y}, 1.5)
 	if a.dubTL.zoom <= z {
 		t.Errorf("pinch: zoom %v after %v", a.dubTL.zoom, z)
 	}

@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/ffmpeg"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -178,81 +179,89 @@ func ffCapabilities(tool *ffmpeg.Tool) []struct {
 }
 
 // audioToolsSettings is Settings → Audio tools.
-func (a *app) audioToolsSettings(c *ui.Context) {
+func (a *app) audioToolsSettings() {
+	c := ui.Current()
 	t := c.Theme()
 	if !a.ffScanned {
 		a.ffScanned = true
 		a.scanFFmpeg()
 	}
-	caption(c, i18n.T("AudioSmith uses macOS for audio and video. ffmpeg, optional and free, adds MP3, Opus and FLAC export, WebM and MKV, and burnt-in subtitles; it runs as a separate program."))
+	caption(i18n.T("AudioSmith uses macOS for audio and video. ffmpeg, optional and free, adds MP3, Opus and FLAC export, WebM and MKV, and burnt-in subtitles; it runs as a separate program."))
 
 	m := a.prefs.Media
-	settingGroup(c, i18n.T("ffmpeg"), func() {
+	settingGroup(i18n.T("ffmpeg"), func() {
 		tool := a.mediaTool()
 		switch {
 		case m.FFmpeg == "":
-			settingRowNote(c, "ff-none", i18n.T("Not set up"), i18n.T("Exports are WAV, M4A and M4B; videos must be MP4 or MOV."), func() {})
+			settingRowNote("ff-none", i18n.T("Not set up"), i18n.T("Exports are WAV, M4A and M4B; videos must be MP4 or MOV."), func() {})
 		case a.ffChecking:
-			settingRowNote(c, "ff-checking", i18n.T("Checking ffmpeg…"), shortPath(m.FFmpeg), func() { ui.Spinner(c) })
+			settingRowNote("ff-checking", i18n.T("Checking ffmpeg…"), shortPath(m.FFmpeg), func() { ui.Spinner() })
 		case tool == nil:
-			settingRowNote(c, "ff-broken", i18n.T("ffmpeg does not run"), orDash(a.ffErr), func() {
-				if ui.Button(c.Key("ff-retry"), i18n.T("Try again")).Clicked() {
+			settingRowNote("ff-broken", i18n.T("ffmpeg does not run"), orDash(a.ffErr), func() {
+				ui.Button(i18n.T("Try again")).Key("ff-retry").OnClick(func() {
+					defer a.bump()
 					a.ffPath = ""
 					a.loadMediaTool()
-				}
+				})
 			})
 		default:
 			desc := i18n.T("Version %s · %s licence · %s", tool.Version, tool.Licence, ffOriginText(m.Origin)) + "\n" + shortPath(tool.FFmpeg)
 			if tool.FFprobe == "" {
 				desc += "\n" + i18n.T("ffprobe is missing beside it: WebM and MKV files cannot be read.")
 			}
-			settingRowNote(c, "ff-ready", i18n.T("ffmpeg is ready"), desc, func() {
+			settingRowNote("ff-ready", i18n.T("ffmpeg is ready"), desc, func() {
 				label := i18n.T("Stop using it")
 				if m.Origin == settings.MediaDownloaded {
 					label = i18n.T("Remove")
 				}
-				if ui.Button(c.Key("ff-remove"), label).Clicked() {
+				ui.Button(label).Key("ff-remove").OnClick(func() {
+					defer a.bump()
 					a.removeFFmpeg()
-				}
+				})
 			})
-			settingFoot(c, "ff-caps", func() {
+			settingFoot("ff-caps", func() {
 				for _, cp := range ffCapabilities(tool) {
-					mark, col := icons.CheckCircle, t.Success
+					mark, col := icons.CheckCircle, style.Palette.Success
 					if !cp.ok {
-						mark, col = icons.CloseCircle, t.TextMuted
+						mark, col = icons.CloseCircle, style.Palette.TextMuted
 					}
-					ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, mark.Linear).Size(px(t, 14), px(t, 14)).TextColor(col).Shrink(0)
-						ui.Text(c, cp.what).FontSize(px(t, 12))
+					ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+						ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
+						ui.Text(cp.what).Style(style.FontSize(px(t, 12)))
 					})
 				}
 			})
 		}
 
 		if ffmpegDownloadOffered || a.ffInstall.running || m.Origin == settings.MediaDownloaded {
-			a.ffmpegDownloadSection(c)
+			a.ffmpegDownloadSection()
 		}
 
 	})
-	settingGroup(c, i18n.T("On this Mac"), func() {
+	settingGroup(i18n.T("On this Mac"), func() {
 		if a.ffScanned && len(a.ffSystem) == 0 {
-			settingNote(c, "ff-sys-none", i18n.T("No ffmpeg found in Homebrew's or MacPorts' folders. With Homebrew: brew install ffmpeg"))
+			settingNote("ff-sys-none", i18n.T("No ffmpeg found in Homebrew's or MacPorts' folders. With Homebrew: brew install ffmpeg"))
 		}
 		for _, p := range a.ffSystem {
-			settingRow(c, "ff-sys-"+p, shortPath(p), "", func() {
+			settingRow("ff-sys-"+p, shortPath(p), "", func() {
 				inUse := m.FFmpeg == p
-				if ui.Button(c.Key("ff-use"), i18n.T("Use this one")).Disabled(inUse).Clicked() {
+				ui.Button(i18n.T("Use this one")).Key("ff-use").Disabled(inUse).OnClick(func() {
+					defer a.bump()
 					a.useFFmpeg(p, settings.MediaSystem)
-				}
+				})
 			})
 		}
-		settingBlock(c, "ff-sys-actions", func() {
-			ui.Row(c).Gap(px(t, 8)).Children(func() {
-				if ui.Button(c.Key("ff-rescan"), i18n.T("Look again")).Clicked() {
+		settingBlock("ff-sys-actions", func() {
+			ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
+				ui.Button(i18n.T("Look again")).Key("ff-rescan").OnClick(func() {
+					defer a.bump()
 					a.scanFFmpeg()
-				}
-				if a.win != nil && ui.Button(c.Key("ff-choose"), i18n.T("Choose a file")).Clicked() {
-					a.chooseFFmpeg()
+				})
+				if a.win != nil {
+					ui.Button(i18n.T("Choose a file")).Key("ff-choose").OnClick(func() {
+						defer a.bump()
+						a.chooseFFmpeg()
+					})
 				}
 			})
 		})
@@ -260,12 +269,13 @@ func (a *app) audioToolsSettings(c *ui.Context) {
 }
 
 // ffmpegDownloadSection offers the pinned build (see ffmpegDownloadOffered).
-func (a *app) ffmpegDownloadSection(c *ui.Context) {
-	settingGroup(c, i18n.T("Get ffmpeg"), func() { a.ffmpegDownloadRows(c) })
+func (a *app) ffmpegDownloadSection() {
+	settingGroup(i18n.T("Get ffmpeg"), func() { a.ffmpegDownloadRows() })
 }
 
 // ffmpegDownloadRows are the pinned build's download and its state.
-func (a *app) ffmpegDownloadRows(c *ui.Context) {
+func (a *app) ffmpegDownloadRows() {
+	c := ui.Current()
 	t := c.Theme()
 	m, tool := a.prefs.Media, a.mediaTool()
 	b := ffmpeg.Pinned
@@ -274,29 +284,33 @@ func (a *app) ffmpegDownloadRows(c *ui.Context) {
 		i18n.T("Its licence is %s: AudioSmith does not include it, and runs it as a separate program.", b.Licence)
 	switch {
 	case st.running:
-		settingBlock(c, "ff-progress", func() {
-			ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
+		settingBlock("ff-progress", func() {
+			ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
 				frac := 0.0
 				if st.size > 0 {
 					frac = float64(st.done) / float64(st.size)
 				}
-				ui.Progress(c, frac).Grow(1)
-				ui.Text(c, i18n.T("%.0f of %.0f MB", float64(st.done)/1e6, float64(st.size)/1e6)).FontSize(px(t, 12)).TextColor(t.TextMuted)
-				if ui.Button(c.Key("ff-cancel"), i18n.T("Cancel")).Clicked() && st.cancel != nil {
-					st.cancel()
-				}
+				ui.ProgressBar(frac).Style(style.Grow(1))
+				ui.Text(i18n.T("%.0f of %.0f MB", float64(st.done)/1e6, float64(st.size)/1e6)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+				ui.Button(i18n.T("Cancel")).Key("ff-cancel").OnClick(func() {
+					defer a.bump()
+					if st.cancel != nil {
+						st.cancel()
+					}
+				})
 			})
 		})
 	default:
-		settingRowNote(c, "ff-download", i18n.T("Download ffmpeg"), desc, func() {
+		settingRowNote("ff-download", i18n.T("Download ffmpeg"), desc, func() {
 			disabled := m.Origin == settings.MediaDownloaded && tool != nil
-			if ui.Button(c.Key("ff-install"), i18n.T("Download")).Disabled(disabled).Clicked() {
+			ui.Button(i18n.T("Download")).Key("ff-install").Disabled(disabled).OnClick(func() {
+				defer a.bump()
 				a.installFFmpeg()
-			}
+			})
 		})
 	}
 	if st.err != "" {
-		settingFoot(c, "ff-err", func() { ui.Text(c, st.err).FontSize(px(t, 12)).TextColor(t.Danger) })
+		settingFoot("ff-err", func() { ui.Text(st.err).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.Danger)) })
 	}
 
 }

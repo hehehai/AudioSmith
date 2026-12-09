@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -86,28 +87,24 @@ func (a *app) fillExample(ex studioExample) {
 }
 
 // exampleChips is "Get started with" and the chips, under an empty script.
-func (a *app) exampleChips(c *ui.Context) {
-	t := c.Theme()
+func (a *app) exampleChips() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Column(c.Key("examples")).Gap(px(t, sp2)).Shrink(0).Children(func() {
-		ui.Text(c, i18n.T("Get started with")).FontSize(px(t, fsCaption)).TextColor(k.Text2)
-		ui.Row(c).Wrap().GapX(px(t, sp2)).GapY(px(t, sp2)).Children(func() {
+	ui.Column().Key("examples").Style(style.Gap(px(t, sp2)), style.NoShrink(true)).Children(func() {
+		ui.Text(i18n.T("Get started with")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+		ui.Row().Style(style.Wrap(true), style.GapX(px(t, sp2)), style.GapY(px(t, sp2))).Children(func() {
 			for _, ex := range studioExamples() {
-				b := ui.ButtonBase(c.Key("example-"+ex.key)).Gap(px(t, 6)).AlignItems(ui.Center).Padding(px(t, 5), px(t, 10)).
-					Radius(px(t, radiusControl)).Border(1, k.Line).Label(ex.label).Tooltip(i18n.T("Fill the script with an example"))
-				switch {
-				case b.Pressed():
-					b.Background(k.Pressed)
-				case b.Hovered():
-					b.Background(k.Hover)
-				}
+				b := ui.ButtonBase().Key("example-"+ex.key).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Padding(px(t, 5), px(t, 10)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line)).Label(ex.label).Tooltip(i18n.T("Fill the script with an example"))
+				b.Style(style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
 				b.Children(func() {
-					ui.Icon(c, ex.icon.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2).Shrink(0)
-					ui.Text(c, ex.label).FontSize(px(t, fsCaption)).SingleLine()
+					ui.Icon(ex.icon.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
+					ui.Text(ex.label).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true))
 				})
-				if b.Clicked() {
+				b.OnClick(func() {
+					defer a.bump()
 					a.fillExample(ex)
-				}
+				})
 			}
 		})
 	})

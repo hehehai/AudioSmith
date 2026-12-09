@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/gallery"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -20,7 +19,7 @@ import (
 // e. Opened by 「✦ 推荐」, recommended voices head it
 // (studio_recommend.go); opened by 「换个音色」, a voice picked
 // generates the take again at once.
-func (a *app) studioVoicePicker(c *ui.Context, e catalog.Entry) {
+func (a *app) studioVoicePicker(e catalog.Entry) {
 	cur, opts, acts := a.studioVoiceChoices(e)
 	st := &a.ttsUI
 	if st.recommend && !e.IsExternal() {
@@ -49,8 +48,7 @@ func (a *app) studioVoicePicker(c *ui.Context, e catalog.Entry) {
 	if st.regen {
 		o.title = i18n.T("Pick another voice: the take is made again with it.")
 	}
-	v, ok := a.voicePicker(c, studioVoiceKey, cur, opts, o)
-	if ok {
+	o.onPick = func(v string) {
 		if act := acts[v]; act != nil {
 			act()
 			if st.regen && !strings.HasPrefix(v, "rec-model:") && !isActionValue(opts, v) {
@@ -59,6 +57,7 @@ func (a *app) studioVoicePicker(c *ui.Context, e catalog.Entry) {
 			}
 		}
 	}
+	a.voicePicker(studioVoiceKey, cur, opts, o)
 	if !a.voicePickers.open[studioVoiceKey] {
 		st.recommend, st.regen = false, false
 	}

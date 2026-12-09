@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -23,7 +24,6 @@ type composerState struct {
 	insertOpen bool
 	langOpen   bool
 	langQuery  string
-	langList   ui.ListState
 	// undoToast, when set, is shown as a toast with Undo (an import).
 	undoToast string
 	// panel: the inspector shown or hidden by its toggle; panelAuto
@@ -81,49 +81,52 @@ func nonVerbalLabel(tag string) string {
 }
 
 // insertMenu is the Insert button and its menu of markup.
-func (a *app) insertMenu(c *ui.Context) {
-	t := c.Theme()
+func (a *app) insertMenu() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	tr := a.traits()
 	var btn ui.Element
-	if a.studioNarrow(c) {
-		btn = iconButton(c.Key("insert"), icons.AddCircle, i18n.T("Insert"))
+	if a.studioNarrow() {
+		btn = iconButton(icons.AddCircle, i18n.T("Insert"))
 	} else {
-		btn = dropButton(c.Key("insert"), icons.AddCircle, i18n.T("Insert"))
+		btn = dropButton(icons.AddCircle, i18n.T("Insert"))
 	}
 	btn.Tooltip(i18n.T("Insert a pause, a delivery change or an expression (⌥/)"))
-	if btn.Clicked() {
+	btn.OnClick(func() {
+		defer a.bump()
 		a.composer.insertOpen = !a.composer.insertOpen
-	}
-	ui.Popover(c, btn, &a.composer.insertOpen, func() {
-		ui.Column(c.Key("insert-menu")).Width(px(t, 260)).Gap(px(t, 2)).Padding(px(t, 4)).Children(func() {
+	})
+	ui.Popover(btn, usePtr(a, &a.composer.insertOpen), func(_ ui.Element) {
+		ui.Column().Key("insert-menu").Style(style.Width(px(t, 260)), style.Gap(px(t, 2)), style.Padding(px(t, 4))).Children(func() {
 			section := func(title string) {
-				ui.Text(c, title).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.Text3).Padding(px(t, sp2), px(t, sp2), px(t, 2))
+				ui.Text(title).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, sp2), px(t, 2)))
 			}
 			item := func(it insertItem, disabled bool) {
-				row := ui.ButtonBase(c.Key("ins-"+it.key)).Padding(px(t, 5), px(t, sp2)).Radius(px(t, radiusControl)).Label(it.label).Disabled(disabled)
-				if row.Hovered() && !disabled {
-					row.Background(k.Hover)
-				}
-				if row.Clicked() && !disabled {
-					a.composer.insertOpen = false
-					if it.close != "" {
-						a.wrapSelection(it.open, it.close)
-					} else {
-						a.insertScript(it.open)
-					}
+				row := ui.ButtonBase().Key("ins-"+it.key).Style(style.Padding(px(t, 5), px(t, sp2)), style.Radius(px(t, radiusControl))).Label(it.label).Disabled(disabled)
+				if !disabled {
+					row.Style(style.Hover(style.Background(k.Hover)))
+					row.OnClick(func() {
+						a.composer.insertOpen = false
+						if it.close != "" {
+							a.wrapSelection(it.open, it.close)
+						} else {
+							a.insertScript(it.open)
+						}
+						a.bump()
+					})
 				}
 				row.Children(func() {
 					color := k.Text
 					if disabled {
 						color = k.Text3
 					}
-					ui.Text(c, it.label).TextColor(color).Grow(1).SingleLine().Ellipsis("…").MinWidth(0)
+					ui.Text(it.label).Style(style.TextColor(color), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 					hint := it.hint
 					if hint == "" {
 						hint = it.open
 					}
-					ui.Text(c, hint).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine()
+					ui.Text(hint).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.SingleLine(true))
 				})
 			}
 			section(i18n.T("Pauses"))
@@ -137,11 +140,11 @@ func (a *app) insertMenu(c *ui.Context) {
 			item(insertItem{key: "say", label: i18n.T("Pronounce as"), open: "[[", close: "|]]", hint: "[[word|say]]"}, false)
 			section(i18n.T("Expressions"))
 			if !tr.NonVerbal {
-				ui.Text(c, i18n.T("%s cannot voice expressions; they are left out.", a.preset().Label)).
-					FontSize(px(t, fsMicro)).TextColor(k.Text3).Padding(0, px(t, sp2), px(t, 4))
+				ui.Text(i18n.T("%s cannot voice expressions; they are left out.", a.preset().Label)).
+					Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Padding(0, px(t, sp2), px(t, 4)))
 			}
-			ui.Scroll(c).MaxHeight(px(t, 220)).Children(func() {
-				ui.Column(c).Children(func() {
+			ui.ScrollView().Style(style.MaxHeight(px(t, 220))).Children(func() {
+				ui.Column().Children(func() {
 					for _, tag := range markup.DefaultNonVerbal {
 						item(insertItem{key: tag, label: nonVerbalLabel(tag), open: "[" + tag + "]", nonVerbal: true}, !tr.NonVerbal)
 					}
@@ -214,17 +217,19 @@ func (a *app) languageChosen(code, value string) {
 }
 
 // languagePicker is the language button and its searchable list.
-func (a *app) languagePicker(c *ui.Context) {
-	t := c.Theme()
+func (a *app) languagePicker() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.preset()
 	if !p.Has(catalog.CapLanguage) && p.ID != "custom" {
 		return
 	}
-	btn := dropButton(c.Key("language"), icons.Global, a.languageLabel()).Tooltip(i18n.T("Language of the script"))
-	if btn.Clicked() {
+	btn := dropButton(icons.Global, a.languageLabel()).Tooltip(i18n.T("Language of the script"))
+	btn.OnClick(func() {
+		defer a.bump()
 		a.composer.langOpen = !a.composer.langOpen
-	}
-	ui.Popover(c, btn, &a.composer.langOpen, func() {
+	})
+	ui.Popover(btn, usePtr(a, &a.composer.langOpen), func(_ ui.Element) {
 		codes, valueOf, all := languageSupport(p)
 		var langs []lang.Language
 		if q := strings.TrimSpace(a.composer.langQuery); q != "" {
@@ -248,13 +253,14 @@ func (a *app) languagePicker(c *ui.Context) {
 			}
 			return 1
 		})
-		ui.Column(c.Key("lang-picker")).Width(px(t, 320)).Gap(px(t, 6)).Padding(px(t, 6)).Children(func() {
-			ui.TextInput(c.Key("lang-search"), &a.composer.langQuery).Placeholder(i18n.T("Search 650 languages")).Label(i18n.T("Search languages"))
-			ui.Row(c).Gap(px(t, 6)).Wrap().Children(func() {
-				if ui.Button(c.Key("lang-auto"), i18n.T("Auto-detect")).Clicked() {
+		ui.Column().Key("lang-picker").Style(style.Width(px(t, 320)), style.Gap(px(t, 6)), style.Padding(px(t, 6))).Children(func() {
+			ui.TextInput(usePtr(a, &a.composer.langQuery)).Placeholder(i18n.T("Search 650 languages")).Key("lang-search").Label(i18n.T("Search languages"))
+			ui.Row().Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
+				ui.Button(i18n.T("Auto-detect")).Key("lang-auto").OnClick(func() {
+					defer a.bump()
 					a.language = ""
 					a.composer.langOpen = false
-				}
+				})
 				for _, code := range a.recentLangs {
 					if code == "" {
 						continue
@@ -270,39 +276,40 @@ func (a *app) languagePicker(c *ui.Context) {
 					if !supported {
 						continue
 					}
-					if ui.Button(c.Key("lang-recent-"+code), strings.TrimSpace(l.Flag()+" "+l.NameIn(i18n.Locale()))).Clicked() {
+					ui.Button(strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))).Key("lang-recent-" + code).OnClick(func() {
+						defer a.bump()
 						a.languageChosen(code, valueOf(mc))
-					}
+					})
 				}
 			})
-			ui.List(c.Key("lang-list"), &a.composer.langList, len(opts)).Height(px(t, 300)).ItemKey(func(i int) any { return opts[i].Code }).Rows(func(r ui.ListRow) {
-				o := opts[r.Index]
-				row := ui.ButtonBase(c.Key("lang-"+o.Code)).Padding(px(t, 4), px(t, 8)).Radius(5).Disabled(!o.Supported).
+			ui.List(opts, func(o lang.Option) string { return o.Code }, func(o lang.Option, _ ui.ListRow) {
+				row := ui.ButtonBase().Key("lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, 8)), style.Radius(5)).Disabled(!o.Supported).
 					Label(o.NameIn(i18n.Locale()))
-				if o.Supported && row.Hovered() {
-					row.Background(t.SurfaceHover)
-				}
-				if o.Supported && row.Clicked() {
-					a.languageChosen(o.Code, valueOf(o.ModelCode))
+				if o.Supported {
+					row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+					row.OnClick(func() {
+						a.languageChosen(o.Code, valueOf(o.ModelCode))
+						a.bump()
+					})
 				}
 				row.Children(func() {
-					muted := t.TextMuted
-					text := t.Text
+					muted := style.Palette.TextMuted
+					text := style.Palette.Text
 					if !o.Supported {
 						text = muted
 					}
-					ui.Text(c, o.Flag()).Width(px(t, 22))
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+					ui.Text(o.Flag()).Style(style.Width(px(t, 22)))
+					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 						name := o.NameIn(i18n.Locale())
 						if o.Native != "" && o.Native != name {
 							name += " · " + o.Native
 						}
-						ui.Text(c, name).TextColor(text).SingleLine().Ellipsis("…")
+						ui.Text(name).Style(style.TextColor(text), style.SingleLine(true), style.Ellipsis("…"))
 						if !o.Supported {
-							ui.Text(c, i18n.T("Not supported by %s", modelRef(p))).FontSize(px(t, 11)).TextColor(muted).SingleLine().Ellipsis("…")
+							ui.Text(i18n.T("Not supported by %s", modelRef(p))).Style(style.FontSize(px(t, 11)), style.TextColor(muted), style.SingleLine(true), style.Ellipsis("…"))
 						}
 					})
-					ui.Text(c, o.Code).FontSize(px(t, 11)).TextColor(muted)
+					ui.Text(o.Code).Style(style.FontSize(px(t, 11)), style.TextColor(muted))
 				})
 			})
 		})

@@ -35,7 +35,7 @@ func snapshotsFamily(t *testing.T, out string) {
 		acceptLicences(t, a)
 		i18n.SetLocale("en")
 		a.updateSettings(func(s *settings.Settings) { s.General.Language = cfg.lang })
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()
@@ -87,7 +87,7 @@ func snapshotsFamily(t *testing.T, out string) {
 			a.cleanAsk = true
 		})
 		a.cleanAsk = false
-		tt.SetSize(cfg.w, 1700) // the whole page, down to the models
+		tt.Resize(float32(cfg.w), 1700) // the whole page, down to the models
 		shoot("f05-storage", func() {
 			a.stReport = nil
 			a.navigate("/settings/storage")

@@ -17,24 +17,24 @@ import (
 // TestListRowContextMenu: the kit's row, with and without a menu.
 func TestListRowContextMenu(t *testing.T) {
 	var opened, renamed, deleted, asked int
-	view := func(c *ui.Context) {
-		ui.Column(c).Children(func() {
+	view := func() {
+		ui.Column().Children(func() {
 			menu := func(m *ui.Menu) {
-				if m.Item("Open").Chosen() {
+				m.Item("Open").OnClick(func() {
 					opened++
-				}
-				if m.Item("Rename").Chosen() {
+				})
+				m.Item("Rename").OnClick(func() {
 					renamed++
-				}
+				})
 				m.Separator()
-				if m.Item("Delete").Chosen() {
+				m.Item("Delete").OnClick(func() {
 					deleted++
-				}
+				})
 			}
-			listRow(c, listRowSpec{key: "a", label: "Alpha", menu: menu, menuTip: "Alpha actions", del: func() { asked++ }}, func() {
-				listTitle(c, "Alpha", "first")
+			listRow(listRowSpec{key: "a", label: "Alpha", menu: menu, menuTip: "Alpha actions", del: func() { asked++ }}, func() {
+				listTitle("Alpha", "first")
 			}, nil)
-			listRow(c, listRowSpec{key: "b", label: "Beta"}, func() { listTitle(c, "Beta", "second") }, nil)
+			listRow(listRowSpec{key: "b", label: "Beta"}, func() { listTitle("Beta", "second") }, nil)
 		})
 	}
 	tt := ui.NewTester(view, 800, 300)
@@ -85,7 +85,7 @@ func TestListRowContextMenu(t *testing.T) {
 func TestListsContextMenuMatchesMore(t *testing.T) {
 	d := listFixture(t)
 	a, tt := d.a, d.tt
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	for _, p := range []struct{ path, row, more string }{
 		{"/projects", "Night ferry", "Project actions"},
 		{"/dub", "Interview", "Dub actions"},
@@ -111,11 +111,11 @@ func TestListsContextMenuMatchesMore(t *testing.T) {
 			t.Errorf("%s: no %q", p.path, p.more)
 			continue
 		}
-		tt.ClickAt(more.X+more.W/2, row.Y+row.H/2)
+		tt.ClickAt(ui.Point{X: more.X + more.W/2, Y: row.Y + row.H/2})
 		want := tt.Menu()
 		tt.CloseMenu()
 		settle(tt)
-		tt.RightClickAt(row.X+row.W/2, row.Y+row.H/2)
+		tt.RightClickAt(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 		got := tt.Menu()
 		tt.CloseMenu()
 		settle(tt)
@@ -163,7 +163,7 @@ func TestProjectsRowContextMenu(t *testing.T) {
 func TestHomeRecentContextMenu(t *testing.T) {
 	d := listFixture(t)
 	a, tt := d.a, d.tt
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	a.navigate("/home")
 	a.homeUI.tab = 0
 	a.homeReadRecent()

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -57,7 +58,8 @@ func termsNote(t voicevox.Terms) string {
 // characterPickerRows are the connector's part of the Studio's model
 // picker: its row while an engine answers, else how to get one. find
 // filters it like the other rows.
-func (a *app) characterPickerRows(c *ui.Context, cur catalog.Entry, find string, pick func(catalog.Entry)) int {
+func (a *app) characterPickerRows(cur catalog.Entry, find string, pick func(catalog.Entry)) int {
+	c := ui.Current()
 	e := charactersEntry()
 	if e.ID == "" || find != "" && !e.Matches(find) {
 		return 0
@@ -66,26 +68,28 @@ func (a *app) characterPickerRows(c *ui.Context, cur catalog.Entry, find string,
 	t := c.Theme()
 	k := tok(t)
 	if a.lib != nil && a.lib.vv != nil && a.lib.vv.Online() {
-		a.pickerRow(c, e, cur, e.Description(), "", true, pick)
+		a.pickerRow(e, cur, e.Description(), "", true, pick)
 		return 1
 	}
-	ui.Column(c.Key("pm-voicevox-get")).Gap(px(t, 2)).Padding(px(t, 6), px(t, sp2)).Children(func() {
-		ui.Text(c, e.DisplayName()).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
-		ui.Text(c, i18n.T("Install and open VOICEVOX or AivisSpeech to use their Japanese characters here.")).
-			FontSize(px(t, fsMicro)).TextColor(k.Text2).MaxLines(2).Ellipsis("…").MinWidth(0)
-		a.characterGetLinks(c)
+	ui.Column().Key("pm-voicevox-get").Style(style.Gap(px(t, 2)), style.Padding(px(t, 6), px(t, sp2))).Children(func() {
+		ui.Text(e.DisplayName()).Style(style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		ui.Text(i18n.T("Install and open VOICEVOX or AivisSpeech to use their Japanese characters here.")).
+			Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"), style.MinWidth(0))
+		a.characterGetLinks()
 	})
 	return 1
 }
 
 // characterGetLinks are the links to get the engines.
-func (a *app) characterGetLinks(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(px(t, sp3)).Children(func() {
+func (a *app) characterGetLinks() {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Style(style.Gap(px(t, sp3))).Children(func() {
 		for _, k := range voicevox.Kinds {
-			if linkButton(c.Key("get-"+string(k)), i18n.T("Get %s", k.Brand())).Clicked() {
-				c.Services().OpenURL(k.Site())
-			}
+			linkButton(i18n.T("Get %s", k.Brand())).OnClick(func() {
+				defer a.bump()
+				c.OpenURL(k.Site())
+			})
 		}
 	})
 }
@@ -136,14 +140,15 @@ func (a *app) characterLabel(voice string) string {
 // characterNotes are the lines under the Studio's voice on the
 // connector: what the character's terms allow, the credit its takes
 // carry, and the terms' link; or that no engine answers.
-func (a *app) characterNotes(c *ui.Context) {
-	t := c.Theme()
+func (a *app) characterNotes() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	voice := a.studioCharacterVoice()
 	if voice == "" || !a.lib.vv.Online() {
-		ui.Column(c.Key("vv-offline")).Gap(px(t, 4)).Children(func() {
-			caption(c, i18n.T("Neither VOICEVOX nor AivisSpeech is running: open one of them, then try again.")).TextColor(t.Warning)
-			a.characterGetLinks(c)
+		ui.Column().Key("vv-offline").Style(style.Gap(px(t, 4))).Children(func() {
+			caption(i18n.T("Neither VOICEVOX nor AivisSpeech is running: open one of them, then try again.")).Style(style.TextColor(style.Palette.Warning))
+			a.characterGetLinks()
 		})
 		return
 	}
@@ -152,27 +157,29 @@ func (a *app) characterNotes(c *ui.Context) {
 		return
 	}
 	mark, warn := termsMark(tm)
-	ui.Column(c.Key("vv-notes")).Gap(px(t, 4)).Children(func() {
-		m := caption(c, mark)
+	ui.Column().Key("vv-notes").Style(style.Gap(px(t, 4))).Children(func() {
+		m := caption(mark)
 		if warn {
-			m.TextColor(t.Warning)
+			m.Style(style.TextColor(style.Palette.Warning))
 		}
 		if note := termsNote(tm); note != "" {
-			ui.Text(c, note).FontSize(px(t, fsMicro)).TextColor(k.Text2).MaxLines(3).Ellipsis("…")
+			ui.Text(note).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(3), style.Ellipsis("…"))
 		}
 		if tm.Credit != "" {
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, i18n.T("Credit: %s", tm.Credit)).FontSize(px(t, fsMicro)).TextColor(k.Text2).Grow(1).MinWidth(0).MaxLines(2)
-				if linkButton(c.Key("vv-copy-credit"), i18n.T("Copy")).Clicked() {
-					c.Services().WriteClipboard(tm.Credit)
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				ui.Text(i18n.T("Credit: %s", tm.Credit)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
+				linkButton(i18n.T("Copy")).OnClick(func() {
+					defer a.bump()
+					c.WriteClipboard(tm.Credit)
 					a.toast(i18n.T("Credit copied"))
-				}
+				})
 			})
 		}
 		if tm.URL != "" {
-			if linkButton(c.Key("vv-terms"), i18n.T("Read the terms")).Clicked() {
-				c.Services().OpenURL(tm.URL)
-			}
+			linkButton(i18n.T("Read the terms")).OnClick(func() {
+				defer a.bump()
+				c.OpenURL(tm.URL)
+			})
 		}
 	})
 }
@@ -180,7 +187,7 @@ func (a *app) characterNotes(c *ui.Context) {
 // characterAdvanced are the connector's Advanced fields: the engine's
 // scales (pitch on VOICEVOX only: AivisSpeech's suffers from it; tempo
 // dynamics on AivisSpeech only) and the silences around the take.
-func (a *app) characterAdvanced(c *ui.Context) {
+func (a *app) characterAdvanced() {
 	ch, _ := a.lib.vv.Lookup(a.studioCharacterVoice())
 	aivis := ch.Engine.Flavor == voicevox.Aivis
 	s := &a.vvScales
@@ -189,13 +196,14 @@ func (a *app) characterAdvanced(c *ui.Context) {
 		if val == 0 {
 			val = def
 		}
-		fieldInfo(c, label, info, func() {
-			if numberInput(c.Key(key), &val, lo, hi, step, numOpts{Label: label}) {
-				*v = val
-				if val == def {
+		fieldInfo(label, info, func() {
+			numberInput(ui.NewSignal(val), lo, hi, step, numOpts{Label: label, OnChange: func(nv float64) {
+				*v = nv
+				if nv == def {
 					*v = 0
 				}
-			}
+				a.bump()
+			}})
 		})
 	}
 	if !aivis {
@@ -211,7 +219,8 @@ func (a *app) characterAdvanced(c *ui.Context) {
 }
 
 // characterAskModal confirms a character's terms before its first take.
-func (a *app) characterAskModal(c *ui.Context) {
+func (a *app) characterAskModal() {
+	c := ui.Current()
 	ask := a.vvAsk
 	if ask == nil {
 		return
@@ -219,39 +228,43 @@ func (a *app) characterAskModal(c *ui.Context) {
 	t := c.Theme()
 	k := tok(t)
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(px(t, 460)).Gap(px(t, sp3)).Children(func() {
-			sectionHeading(c, i18n.T("Terms of %s", ask.name))
-			fillCard(c).Gap(px(t, sp2)).Children(func() {
+	ui.Dialog(usePtr(a, &open), func(_ ui.Element) {
+		ui.Column().Style(style.Width(px(t, 460)), style.Gap(px(t, sp3))).Children(func() {
+			sectionHeading(i18n.T("Terms of %s", ask.name))
+			fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
 				mark, _ := termsMark(ask.terms)
-				ui.Text(c, mark).TextColor(t.Warning)
+				ui.Text(mark).Style(style.TextColor(style.Palette.Warning))
 				if note := termsNote(ask.terms); note != "" {
-					ui.Text(c, note).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+					ui.Text(note).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 				}
 				if ask.terms.Credit != "" {
-					ui.Text(c, i18n.T("Credit: %s", ask.terms.Credit)).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+					ui.Text(i18n.T("Credit: %s", ask.terms.Credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 				}
 				if p := strings.TrimSpace(ask.policy); p != "" {
-					ui.Scroll(c.Key("vv-policy")).MaxHeight(px(t, 160)).Children(func() {
-						ui.Text(c, p).FontSize(px(t, fsMicro)).TextColor(k.Text2)
+					ui.ScrollView().Key("vv-policy").Style(style.MaxHeight(px(t, 160))).Children(func() {
+						ui.Text(p).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 					})
 				}
 				if ask.terms.URL != "" {
-					ui.Link(c, i18n.T("Read the terms"), ask.terms.URL)
+					ui.Link(i18n.T("Read the terms"), ask.terms.URL)
 				}
 			})
-			ui.Checkbox(c.Key("vv-agree"), &ask.agree, i18n.T("I have read the terms and will use this character's audio only as they allow."))
-			ui.Row(c).Gap(px(t, sp2)).Justify(ui.End).Children(func() {
-				if ui.Button(c.Key("vv-cancel"), i18n.T("Cancel")).Clicked() {
+			ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
+				ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
+					defer a.bump()
 					open = false
-				}
-				if primaryButton(c.Key("vv-continue"), i18n.T("Continue")).Disabled(!ask.agree).Clicked() && ask.agree {
-					a.confirmCharacter(ask.voice)
-					a.vvAsk = nil
-					if ask.then != nil {
-						ask.then()
+				})
+				primaryButton(i18n.T("Continue")).Disabled(!ask.agree).OnClick(func() {
+					if ask.agree {
+						a.confirmCharacter(ask.voice)
+						a.vvAsk = nil
+						if ask.then != nil {
+							ask.then()
+						}
+						a.bump()
 					}
-				}
+				})
 			})
 		})
 	})
@@ -262,7 +275,8 @@ func (a *app) characterAskModal(c *ui.Context) {
 
 // charactersSettings is Settings → Models' card of the engines: whether
 // each answers (version, characters), its address, and where to get it.
-func (a *app) charactersSettings(c *ui.Context) {
+func (a *app) charactersSettings() {
+	c := ui.Current()
 	e := charactersEntry()
 	if e.ID == "" || a.lib == nil || a.lib.vv == nil {
 		return
@@ -271,27 +285,27 @@ func (a *app) charactersSettings(c *ui.Context) {
 	t := c.Theme()
 	k := tok(t)
 	ce := a.prefs.Models.Characters
-	card(c.Key("model-voicevox")).Padding(px(t, sp3), px(t, sp4)).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, e.DisplayName()).FontWeight(600).Grow(1).MinWidth(0)
-			modelTags(c, e, 2)
+	card().Style(style.Padding(px(t, sp3), px(t, sp4)), style.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0))
+			modelTags(e, 2)
 		})
-		caption(c, i18n.T("AudioSmith connects to the VOICEVOX or AivisSpeech app you installed; it bundles none of their files. Each character's terms apply to its audio, and takes keep the credit they need."))
+		caption(i18n.T("AudioSmith connects to the VOICEVOX or AivisSpeech app you installed; it bundles none of their files. Each character's terms apply to its audio, and takes keep the credit they need."))
 		for _, en := range a.lib.vv.Engines() {
 			url := &ce.VoicevoxURL
 			if en.Kind == voicevox.Aivis {
 				url = &ce.AivisURL
 			}
-			ui.Row(c.Key("vv-engine-" + string(en.Kind))).Wrap().GapX(px(t, sp3)).GapY(px(t, 4)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, en.Kind.Brand()).Width(px(t, 96)).Shrink(0)
+			ui.Row().Key("vv-engine-"+string(en.Kind)).Style(style.Wrap(true), style.GapX(px(t, sp3)), style.GapY(px(t, 4)), style.Align(style.Center)).Children(func() {
+				ui.Text(en.Kind.Brand()).Style(style.Width(px(t, 96)), style.NoShrink(true))
 				state, col := i18n.T("Not running"), k.Text3
 				if en.Online {
-					state, col = i18n.T("Connected · %s · %d characters", en.Version, len(en.Speakers)), t.Success
+					state, col = i18n.T("Connected · %s · %d characters", en.Version, len(en.Speakers)), style.Palette.Success
 				}
-				ui.Text(c, state).FontSize(px(t, fsCaption)).TextColor(col).Grow(1).MinWidth(px(t, 120))
+				ui.Text(state).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(px(t, 120)))
 				addr := *url
-				in := ui.TextInput(c.Key("url"), &addr).Placeholder(voicevox.DefaultURL(en.Kind)).Label(i18n.T("%s address", en.Kind.Brand())).Width(px(t, 220))
-				if in.Changed() {
+				in := ui.TextInput(usePtr(a, &addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
+				in.OnChange(func() {
 					v, kind := strings.TrimSpace(addr), en.Kind
 					a.updateSettings(func(s *settings.Settings) {
 						if kind == voicevox.Aivis {
@@ -301,18 +315,23 @@ func (a *app) charactersSettings(c *ui.Context) {
 						}
 					})
 					a.vvPoked = time.Time{} // probe the new address at once
-				}
-				if !en.Online && linkButton(c.Key("get"), i18n.T("Get %s", en.Kind.Brand())).Clicked() {
-					c.Services().OpenURL(en.Kind.Site())
+				})
+				if !en.Online {
+					site := en.Kind.Site()
+					linkButton(i18n.T("Get %s", en.Kind.Brand())).OnClick(func() {
+						defer a.bump()
+						c.OpenURL(site)
+					})
 				}
 			})
 		}
 		if n := len(ce.Confirmed); n > 0 {
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				caption(c, i18n.N(n, "Terms confirmed for %d character", "Terms confirmed for %d characters", n)).Grow(1)
-				if linkButton(c.Key("vv-forget"), i18n.T("Ask again")).Clicked() {
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				caption(i18n.N(n, "Terms confirmed for %d character", "Terms confirmed for %d characters", n)).Style(style.Grow(1))
+				linkButton(i18n.T("Ask again")).OnClick(func() {
+					defer a.bump()
 					a.updateSettings(func(s *settings.Settings) { s.Models.Characters.Confirmed = nil })
-				}
+				})
 			})
 		}
 	})
@@ -320,15 +339,17 @@ func (a *app) charactersSettings(c *ui.Context) {
 
 // creditLine is a take's credit under it: the attribution its audio
 // must carry when published, and Copy.
-func (a *app) creditLine(c *ui.Context, credit string) {
-	t := c.Theme()
+func (a *app) creditLine(credit string) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("credit")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("Credit: %s", credit)).FontSize(px(t, fsCaption)).TextColor(k.Text2).Grow(1).MinWidth(0).MaxLines(2).
+	ui.Row().Key("credit").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		ui.Text(i18n.T("Credit: %s", credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2)).
 			Tooltip(i18n.T("Name this credit wherever you publish the audio."))
-		if linkButton(c.Key("copy-credit"), i18n.T("Copy")).Clicked() {
-			c.Services().WriteClipboard(credit)
+		linkButton(i18n.T("Copy")).OnClick(func() {
+			defer a.bump()
+			c.WriteClipboard(credit)
 			a.toast(i18n.T("Credit copied"))
-		}
+		})
 	})
 }

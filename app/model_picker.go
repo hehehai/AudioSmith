@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -144,8 +145,9 @@ func modelTip(e catalog.Entry) string {
 
 // modelPicker is the picker for workflow w; set receives the model chosen
 // key must be unique on the page.
-func (a *app) modelPicker(c *ui.Context, key string, w catalog.Workflow, cur catalog.Entry, set func(catalog.Entry), o pickerOpts) {
-	t := c.Theme()
+func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set func(catalog.Entry), o pickerOpts) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	if a.pickerOpen == nil {
 		a.pickerOpen, a.pickerAll, a.pickerFind = map[string]bool{}, map[string]bool{}, map[string]string{}
@@ -168,118 +170,148 @@ func (a *app) modelPicker(c *ui.Context, key string, w catalog.Workflow, cur cat
 		label, about, rec = dl.Cur.DisplayName(), restFor(cur.DisplayName()), false
 		tip = modelTip(dl.Cur) + "\n" + restFor(modelTip(cur))
 	}
-	btn := ui.ButtonBase(c.Key(key)).Padding(px(t, 6), px(t, 10)).Gap(px(t, sp2)).Radius(px(t, radiusControl)).
-		Background(t.Surface).Border(1, t.Border).AlignItems(ui.Center).Label(i18n.T("Model")).Tooltip(tip).Disabled(o.Locked)
-	if btn.Hovered() && !o.Locked {
-		btn.Background(t.SurfaceHover)
+	btn := ui.ButtonBase().Key(key).Style(s.Padding(px(t, 6), px(t, 10)), s.Gap(px(t, sp2)), s.Radius(px(t, radiusControl)), s.Background(s.Palette.
+		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border), s.Align(s.Center)).Label(i18n.T("Model")).Tooltip(tip).Disabled(o.Locked)
+	if !o.Locked {
+		btn.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	btn.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-			ui.Row(c).Wrap().GapX(px(t, 6)).GapY(px(t, 2)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+			ui.Row().Style(s.Wrap(true), s.GapX(px(t, 6)), s.GapY(px(t, 2)), s.Align(s.Center)).Children(func() {
+				ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 				if rec {
-					ui.Text(c, i18n.T("Recommended")).FontSize(px(t, fsMicro)).TextColor(k.AccentInk).Padding(px(t, 1), px(t, 5)).
-						Radius(px(t, 4)).Background(k.AccentSoft).SingleLine().Shrink(0)
+					ui.Text(i18n.T("Recommended")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.AccentInk), s.Padding(px(t, 1), px(t, 5)), s.Radius(px(t, 4)), s.Background(k.AccentSoft), s.SingleLine(true), s.NoShrink(true))
 				}
 			})
 			if about != "" {
-				ui.Text(c, about).FontSize(px(t, fsMicro)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(about).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			}
 		})
 		chev := icons.AltArrowDown
 		if o.Row {
 			chev = icons.AltArrowRight
 		}
-		ui.Icon(c, chev.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2).Shrink(0)
+		ui.Icon(chev.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 	})
-	if btn.Clicked() {
-		a.pickerOpen[key] = !a.pickerOpen[key]
+	openSig := ui.NewSignal(a.pickerOpen[key] && !o.Locked)
+	btn.OnClick(func() {
+		next := !openSig.Peek()
+		a.pickerOpen[key] = next
 		a.pickerFind[key] = ""
-	}
-	open := a.pickerOpen[key]
-	fitPopover(c, btn, &open, 0, func() { // popover_fit.go: never past the window
-		a.pickerList(c, key, w, cur, recs, set, o)
+		openSig.Set(next)
 	})
-	a.pickerOpen[key] = a.pickerOpen[key] && open && !o.Locked // closed by a pick, outside, Escape
+	firstOpen := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if firstOpen {
+			firstOpen = false
+			return
+		}
+		if !v && a.pickerOpen[key] {
+			a.pickerOpen[key] = false
+		}
+	})
+	fitPopover(btn, openSig, 0, func() { // popover_fit.go: never past the window
+		a.pickerList(key, openSig, w, cur, recs, set, o)
+	})
 }
 
 // pickerList is the picker's popover: recommended, then all the others.
-func (a *app) pickerList(c *ui.Context, key string, w catalog.Workflow, cur catalog.Entry, recs []catalog.Entry, set func(catalog.Entry), o pickerOpts) {
-	t := c.Theme()
+func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflow, cur catalog.Entry, recs []catalog.Entry, set func(catalog.Entry), o pickerOpts) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	pick := func(e catalog.Entry) {
 		a.pickerOpen[key] = false
+		openSig.Set(false)
 		if e.ID != cur.ID || e.ID == "custom" {
 			set(e)
 		}
+		a.bump()
 	}
 	others := pickerOthers(w, recs, o)
-	_, h := c.Size()
-	find := a.pickerFind[key]
-	ui.Row(c.Key(key+"-find")).Width(px(t, 340)).Shrink(0).Padding(px(t, 6), px(t, 6), 0).Children(func() {
-		searchField(c, key+"-search", &find, i18n.T("Search models"), 0).Label(i18n.T("Search models"))
+	h := c.Size().Peek().Height
+	findSig := ui.NewSignal(a.pickerFind[key])
+	listRev := ui.NewSignal(0)
+	ui.Row().Key(key+"-find").Style(s.Width(px(t, 340)), s.NoShrink(true), s.Padding(px(t, 6), px(t, 6), 0)).Children(func() {
+		searchField(key+"-search", findSig, i18n.T("Search models"), 0).Label(i18n.T("Search models"))
 	})
-	a.pickerFind[key] = find
 	// The list scrolls under the search field, in what the panel leaves it
 	// (the room beside the button, fitPopover).
-	ui.Scroll(c.Key(key + "-scroll")).MaxHeight(max(px(t, 220), h*0.7-px(t, 40))).MinHeight(0).Shrink(1).Children(func() {
-		ui.Column(c.Key(key + "-list")).Width(px(t, 340)).Gap(px(t, 2)).Padding(px(t, 6)).Children(func() {
-			if strings.TrimSpace(find) != "" {
-				// Searching: every match in one list, friendly or technical.
-				n := 0
-				for _, e := range append(slices.Clone(recs), others...) {
-					if !e.Matches(find) {
-						continue
+	ui.ScrollView().Key(key+"-scroll").Style(s.MaxHeight(max(px(t, 220), h*0.7-px(t, 40))), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.Column().Key(key+"-list").Style(s.Width(px(t, 340)), s.Gap(px(t, 2)), s.Padding(px(t, 6))).Children(func() {
+			ui.Dynamic(func() {
+				find := findSig.Get()
+				a.pickerFind[key] = find
+				_ = listRev.Get()
+				if a.rev != nil {
+					_ = a.rev.Get()
+				}
+				if strings.TrimSpace(find) != "" {
+					// Searching: every match in one list, friendly or technical.
+					n := 0
+					for _, e := range append(slices.Clone(recs), others...) {
+						if !e.Matches(find) {
+							continue
+						}
+						n++
+						a.pickerEntryRow(e, cur, w, pick)
 					}
-					n++
-					a.pickerEntryRow(c, e, cur, w, pick)
+					if o.Dialogue != nil {
+						n += a.pickerDialogueRows(key, o.Dialogue, find, func() {
+							a.pickerOpen[key] = false
+							openSig.Set(false)
+							a.bump()
+						})
+					}
+					if o.Characters {
+						n += a.characterPickerRows(cur, find, pick)
+					}
+					if n == 0 {
+						ui.Text(i18n.T("No model matches")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Padding(px(t, 6), px(t, sp2)))
+					}
+					return
+				}
+				if len(recs) > 0 {
+					head := i18n.T("Recommended")
+					if o.Dialogue != nil && o.Dialogue.On {
+						head = o.Dialogue.texts().restHead
+					}
+					ui.Text(head).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.Text3), s.Padding(px(t, 4), px(t, sp2), px(t, 2)))
+					for _, e := range recs {
+						a.pickerRow(e, cur, e.Description(), "", true, pick)
+					}
 				}
 				if o.Dialogue != nil {
-					n += a.pickerDialogueRows(c, key, o.Dialogue, find, func() { a.pickerOpen[key] = false })
+					ui.Divider()
+					a.pickerDialogueRows(key, o.Dialogue, "", func() {
+						a.pickerOpen[key] = false
+						openSig.Set(false)
+						a.bump()
+					})
+				}
+				if len(others) == 0 && !o.Custom {
+					return
+				}
+				all := a.pickerAll[key] || len(recs) == 0
+				if len(recs) > 0 {
+					ui.Divider()
+					all = a.pickerAllToggle(key, len(others), all, listRev)
+				}
+				if !all {
+					return
+				}
+				for _, e := range others {
+					a.pickerEntryRow(e, cur, w, pick)
 				}
 				if o.Characters {
-					n += a.characterPickerRows(c, cur, find, pick)
+					a.characterPickerRows(cur, "", pick)
 				}
-				if n == 0 {
-					ui.Text(c, i18n.T("No model matches")).FontSize(px(t, fsCaption)).TextColor(k.Text3).Padding(px(t, 6), px(t, sp2))
+				if o.Custom {
+					custom := catalog.Custom("")
+					a.pickerRow(custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
 				}
-				return
-			}
-			if len(recs) > 0 {
-				head := i18n.T("Recommended")
-				if o.Dialogue != nil && o.Dialogue.On {
-					head = o.Dialogue.texts().restHead
-				}
-				ui.Text(c, head).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.Text3).Padding(px(t, 4), px(t, sp2), px(t, 2))
-				for _, e := range recs {
-					a.pickerRow(c, e, cur, e.Description(), "", true, pick)
-				}
-			}
-			if o.Dialogue != nil {
-				ui.Divider(c)
-				a.pickerDialogueRows(c, key, o.Dialogue, "", func() { a.pickerOpen[key] = false })
-			}
-			if len(others) == 0 && !o.Custom {
-				return
-			}
-			all := a.pickerAll[key] || len(recs) == 0
-			if len(recs) > 0 {
-				ui.Divider(c)
-				all = a.pickerAllToggle(c, key, len(others), all)
-			}
-			if !all {
-				return
-			}
-			for _, e := range others {
-				a.pickerEntryRow(c, e, cur, w, pick)
-			}
-			if o.Characters {
-				a.characterPickerRows(c, cur, "", pick)
-			}
-			if o.Custom {
-				custom := catalog.Custom("")
-				a.pickerRow(c, custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
-			}
+			})
 		})
 	})
 }
@@ -314,36 +346,35 @@ func pickerOthers(w catalog.Workflow, recs []catalog.Entry, o pickerOpts) []cata
 
 // pickerEntryRow is model e's row for workflow w: why it can't do w, or
 // a note on its languages.
-func (a *app) pickerEntryRow(c *ui.Context, e, cur catalog.Entry, w catalog.Workflow, pick func(catalog.Entry)) {
+func (a *app) pickerEntryRow(e, cur catalog.Entry, w catalog.Workflow, pick func(catalog.Entry)) {
 	why := whyNotFor(e, w)
 	note := ""
 	if why == "" {
 		note = languageNote(e)
 	}
-	a.pickerRow(c, e, cur, e.Description(), firstOf(why, note), why == "", pick)
+	a.pickerRow(e, cur, e.Description(), firstOf(why, note), why == "", pick)
 }
 
 // pickerAllToggle is "Show all models (n)" under the recommended ones; it
 // returns whether all show now.
-func (a *app) pickerAllToggle(c *ui.Context, key string, n int, all bool) bool {
+func (a *app) pickerAllToggle(key string, n int, all bool, listRev *ui.Signal[int]) bool {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	label := i18n.T("Show all models (%d)", n)
-	tg := ui.ButtonBase(c.Key(key+"-all")).Padding(px(t, 6), px(t, sp2)).Radius(px(t, radiusControl)).Gap(px(t, 6)).AlignItems(ui.Center).Label(label)
-	if tg.Hovered() {
-		tg.Background(k.Hover)
-	}
-	if tg.Clicked() {
+	tg := ui.ButtonBase().Key(key+"-all").Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, 6)), s.Align(s.Center)).Label(label)
+	tg.Style(s.Hover(s.Background(k.Hover)))
+	tg.OnClick(func() {
 		a.pickerAll[key] = !all
-		all = !all
-	}
+		listRev.Set(listRev.Peek() + 1)
+	})
 	tg.Children(func() {
 		ic := icons.AltArrowRight
 		if all {
 			ic = icons.AltArrowDown
 		}
-		ui.Icon(c, ic.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2)
-		ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+		ui.Icon(ic.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
+		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 	})
 	return all
 }
@@ -353,38 +384,41 @@ func (a *app) pickerAllToggle(c *ui.Context, key string, n int, all bool) bool {
 // used, or a note), the speed and quality hint of a preset, and on the
 // right ✓ for the chosen one or the download size of one not
 // downloaded. Its tooltip names it technically.
-func (a *app) pickerRow(c *ui.Context, e, cur catalog.Entry, about, note string, usable bool, pick func(catalog.Entry)) {
+func (a *app) pickerRow(e, cur catalog.Entry, about, note string, usable bool, pick func(catalog.Entry)) {
 	chosen := e.ID == cur.ID && (e.ID != "custom" || cur.ID == "custom")
-	a.pickerRowX(c, e, chosen, about, note, "", usable, pick)
+	a.pickerRowX(e, chosen, about, note, "", usable, pick)
 }
 
 // pickerRowX is pickerRow with chosen given, and facts (a dialogue
 // model's memory and technical name) as its last line instead of the
 // speed and quality hint.
-func (a *app) pickerRowX(c *ui.Context, e catalog.Entry, chosen bool, about, note, facts string, usable bool, pick func(catalog.Entry)) {
+func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string, usable bool, pick func(catalog.Entry)) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	name := e.DisplayName()
-	b := ui.ButtonBase(c.Key("pm-"+e.ID)).Padding(px(t, 6), px(t, sp2)).Radius(px(t, radiusControl)).Gap(px(t, sp2)).
-		AlignItems(ui.Center).Label(name).Tooltip(modelTip(e)).Disabled(!usable)
+	b := ui.ButtonBase().Key("pm-"+e.ID).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(name).Tooltip(modelTip(e)).Disabled(!usable)
 	switch {
 	case chosen:
-		b.Background(k.Pressed)
-	case b.Hovered() && usable:
-		b.Background(k.Hover)
+		b.Style(s.Background(k.Pressed), s.Hover(s.Background(k.Pressed)))
+	case usable:
+		b.Style(s.Hover(s.Background(k.Hover)))
 	}
-	if b.Clicked() && usable {
-		pick(e)
+	if usable {
+		b.OnClick(func() {
+			defer a.bump()
+			pick(e)
+		})
 	}
 	b.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 			col := k.Text
 			if !usable {
 				col = k.Text3
 			}
-			ui.Row(c).Wrap().GapX(px(t, 6)).GapY(px(t, 2)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, name).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-				pickerTags(c, e)
+			ui.Row().Style(s.Wrap(true), s.GapX(px(t, 6)), s.GapY(px(t, 2)), s.Align(s.Center)).Children(func() {
+				ui.Text(name).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
+				pickerTags(e)
 			})
 			line, lineCol := about, k.Text2
 			if note != "" {
@@ -396,44 +430,43 @@ func (a *app) pickerRowX(c *ui.Context, e catalog.Entry, chosen bool, about, not
 				}
 			}
 			if line != "" {
-				ui.Text(c, line).FontSize(px(t, fsMicro)).TextColor(lineCol).MaxLines(2).Ellipsis("…").MinWidth(0)
+				ui.Text(line).Style(s.FontSize(px(t, fsMicro)), s.TextColor(lineCol), s.MaxLines(2), s.Ellipsis("…"), s.MinWidth(0))
 			}
 			if facts != "" {
-				ui.Text(c, facts).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(facts).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			} else if p, ok := catalog.PresetFor(e.ID); ok && usable && note == "" {
-				ui.Text(c, i18n.T("Speed %s · Quality %s", ratingDots(p.Speed), ratingDots(p.Quality))).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine()
+				ui.Text(i18n.T("Speed %s · Quality %s", ratingDots(p.Speed), ratingDots(p.Quality))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true))
 			}
 		})
 		switch {
 		case chosen:
-			iconMark(c, icons.CheckCircle, k.AccentInk, i18n.T("Chosen"))
+			iconMark(icons.CheckCircle, k.AccentInk, i18n.T("Chosen"))
 		case e.ID != "custom":
 			if ready, known := a.modelOnDisk(e); known && !ready {
-				ui.Text(c, catalog.HumanSize(e.Size)).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().Shrink(0).
+				ui.Text(catalog.HumanSize(e.Size)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.NoShrink(true)).
 					Tooltip(i18n.T("Not downloaded yet"))
 			}
 		}
 	})
 }
 
-func pickerTags(c *ui.Context, e catalog.Entry) {
+func pickerTags(e catalog.Entry) {
 	tags := e.DisplayTags(0)
 	if _, ok := catalog.PresetFor(e.ID); ok {
 		tags = slices.DeleteFunc(tags, func(tg catalog.Tag) bool { return tg == catalog.TagFast || tg == catalog.TagQuality })
 	}
-	tagChips(c, tags[:min(len(tags), 2)])
+	tagChips(tags[:min(len(tags), 2)])
 }
 
 // modelTags shows up to n of e's tags as chips (0 = all): Non-commercial
 // in the warning colour.
-func modelTags(c *ui.Context, e catalog.Entry, n int) { tagChips(c, e.DisplayTags(n)) }
+func modelTags(e catalog.Entry, n int) { tagChips(e.DisplayTags(n)) }
 
-func tagChips(c *ui.Context, tags []catalog.Tag) {
-	t := c.Theme()
+func tagChips(tags []catalog.Tag) {
 	for _, tg := range tags {
-		ch := tagChip(c, tg.Label())
+		ch := tagChip(tg.Label())
 		if tg == catalog.TagNonCommercial {
-			ch.TextColor(t.Warning)
+			ch.Style(s.TextColor(s.Palette.Warning))
 		}
 	}
 }
@@ -446,7 +479,7 @@ func modelRef(e catalog.Entry) string { return "“" + e.DisplayName() + "”" }
 // names the chosen one technically): it returns the model chosen and
 // true when the user chose another. cur may be outside models (then the
 // select shows its name too).
-func modelSelect(c *ui.Context, key string, cur catalog.Entry, models []catalog.Entry, label string, w float32) (catalog.Entry, bool) {
+func modelSelect(key string, cur catalog.Entry, models []catalog.Entry, label string, w float32, onChange func(catalog.Entry)) {
 	names := make([]string, 0, len(models)+1)
 	for _, e := range models {
 		names = append(names, e.DisplayName())
@@ -455,12 +488,12 @@ func modelSelect(c *ui.Context, key string, cur catalog.Entry, models []catalog.
 	if cur.ID == "" && len(models) > 0 {
 		sel = names[0]
 	}
-	if ui.Select(c.Key(key), &sel, names).Label(label).Width(w).Tooltip(modelTip(cur)).Changed() {
-		if i := slices.Index(names, sel); i >= 0 && models[i].ID != cur.ID {
-			return models[i], true
+	selSig := ui.NewSignal(sel)
+	ui.Select(selSig, names).Key(key).Label(label).Style(s.Width(w)).Tooltip(modelTip(cur)).OnChange(func() {
+		if i := slices.Index(names, selSig.Peek()); i >= 0 && models[i].ID != cur.ID && onChange != nil {
+			onChange(models[i])
 		}
-	}
-	return cur, false
+	})
 }
 
 // modelRefID is modelRef of the catalogue model with id ("" when the

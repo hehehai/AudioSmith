@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -65,84 +66,98 @@ func continuityTip(level string) string {
 // story: the models that do, the one recommended for cloned voices
 // (presets: VoxCPM2, thread #167) first, with a link that picks it. The
 // story's model changes only when the user follows it.
-func (a *app) storyDirectedAdvice(c *ui.Context, p *lfPage, locked bool) {
-	k := tok(c.Theme())
+func (a *app) storyDirectedAdvice(p *lfPage, locked bool) {
+	c := ui.Current()
+	k := tok(curTheme(c))
 	rec, ok := useModel(catalog.UseDirectedClone, catalog.WorkflowStory)
 	if !ok {
-		caption(c.Key("perf-advice"), i18n.T("Switch to %s or %s (Setup) to hear the directions.", modelRefID(idCustomVoice), modelRefID(idVoiceDesign))).TextColor(k.Text3)
+		caption(i18n.T("Switch to %s or %s (Setup) to hear the directions.", modelRefID(idCustomVoice), modelRefID(idVoiceDesign))).Style(s.TextColor(k.Text3))
 		return
 	}
-	ui.Column(c.Key("perf-advice")).Gap(px(c.Theme(), 2)).Children(func() {
-		caption(c, i18n.T("To hear the directions, switch to %s (recommended: it keeps cloned voices), or to %s or %s.", modelRef(rec), modelRefID(idCustomVoice), modelRefID(idVoiceDesign))).TextColor(k.Text3)
-		if !locked && linkButton(c.Key("perf-advice-use"), i18n.T("Use %s", rec.DisplayName())).AlignSelf(ui.Start).Clicked() {
-			p.doc.Model, p.auto = rec.Repo, false
+	ui.Column().Key("perf-advice").Style(s.Gap(px(curTheme(c), 2))).Children(func() {
+		caption(i18n.T("To hear the directions, switch to %s (recommended: it keeps cloned voices), or to %s or %s.", modelRef(rec), modelRefID(idCustomVoice), modelRefID(idVoiceDesign))).Style(s.TextColor(k.Text3))
+		if !locked {
+			linkButton(i18n.T("Use %s", rec.DisplayName())).Style(s.AlignSelf(s.Start)).OnClick(func() {
+				p.doc.Model, p.auto = rec.Repo, false
+				a.bump()
+			})
 		}
 	})
 }
 
 // storyPerformance is the Performance section.
-func (a *app) storyPerformance(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) storyPerformance(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	d := &p.doc
 	level := storyContinuity(d.Model)
-	ui.Row(c.Key("perf-level")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("perf-level").Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 		col := k.Text2
 		ic := icons.Dialog2
 		if level == services.ContinuityInstruct {
 			col, ic = k.AccentInk, icons.MagicStick3
 		}
-		statusMark(c, ic, col, continuityLabel(level)).Shrink(1)
-		infoTip(c.Key("perf-level-tip"), continuityTip(level))
+		statusMark(ic, col, continuityLabel(level)).Style(s.Shrink(1))
+		infoTip(continuityTip(level))
 	})
 	if level == services.ContinuityLines && storyDirected(d) {
-		a.storyDirectedAdvice(c, p, locked)
+		a.storyDirectedAdvice(p, locked)
 	}
 
 	// Pacing.
 	labels := pacingLabels()
 	cur := pacingLabel(d.Production.Pacing)
-	fieldInfo(c, i18n.T("Pacing"), i18n.T("How long the silences between lines are: shorter when a character goes on or answers a question, a little longer after a statement, shortest when a line is cut off (… —). Fixed gap: one gap for every line, as stories made before pacing have. A line's own pause after it wins."), func() {
-		if ui.Select(c.Key("perf-pacing"), &cur, labels).Label(i18n.T("Pacing")).Disabled(locked).Changed() {
+	fieldInfo(i18n.T("Pacing"), i18n.T("How long the silences between lines are: shorter when a character goes on or answers a question, a little longer after a statement, shortest when a line is cut off (… —). Fixed gap: one gap for every line, as stories made before pacing have. A line's own pause after it wins."), func() {
+		ui.Select(usePtr(a, &cur), labels).Key("perf-pacing").Label(i18n.T("Pacing")).Disabled(locked).OnChange(func() {
+			a.pullPtr(&cur)
+			defer a.bump()
 			if i := slices.Index(labels, cur); i >= 0 {
 				d.Production.Pacing = services.Pacings[i]
 			}
-		}
+		})
 	})
-	a.storyDialogue(c, p, locked) // stories_dialogue_view.go
+	a.storyDialogue(p, locked) // stories_dialogue_view.go
 	// Scene and the AI director: only for models that hear them.
 	if level == services.ContinuityLines {
 		return
 	}
-	fieldInfo(c, i18n.T("Scene"), i18n.T("Where and when, who these people are to each other, the mood. Models that take instructions hear it with every line; it is never spoken."), func() {
-		ui.TextArea(c.Key("perf-scene"), &d.Scene).Placeholder(i18n.T("Evening at home: the child wants a kitten, the mother hesitates but softens")).
-			Label(i18n.T("Scene")).Lines(2, 5).MinHeight(0).Disabled(locked)
+	fieldInfo(i18n.T("Scene"), i18n.T("Where and when, who these people are to each other, the mood. Models that take instructions hear it with every line; it is never spoken."), func() {
+		ui.TextArea(usePtr(a, &d.Scene)).Placeholder(i18n.T("Evening at home: the child wants a kitten, the mother hesitates but softens")).
+			Lines(2, 5).Key("perf-scene").
+			Label(i18n.T("Scene")).Style(s.MinHeight(0)).Disabled(locked)
 	})
-	ui.Row(c.Key("perf-director")).Gap(px(t, 6)).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Row().Key("perf-director").Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		label := i18n.T("AI director")
 		tip := i18n.T("A language model reads the whole story and plans its emotions: a baseline for each character, and for each line an emotion and its strength, mostly steady, with the turns of the scene marked. You can change any of them; directing again keeps what you set.")
 		disabled := locked || p.directing || len(storyScript(d, nil).Lines) == 0
 		if storyDirected(d) {
-			dropButton(c.Key("perf-direct"), icons.MagicStick3, label).Tooltip(tip).Disabled(disabled).Menu(func(m *ui.Menu) {
-				if m.Item(i18n.T("Fill in what is empty")).Chosen() {
+			dropButton(icons.MagicStick3, label).Tooltip(tip).Disabled(disabled).Menu(func(m *ui.Menu) {
+				m.Item(i18n.T("Fill in what is empty")).OnClick(func() {
+					defer a.bump()
 					a.directStory(p, false)
-				}
-				if m.Item(i18n.T("Direct again (replace all)")).Chosen() {
+				})
+				m.Item(i18n.T("Direct again (replace all)")).OnClick(func() {
+					defer a.bump()
 					a.directStory(p, true)
-				}
+				})
 				m.Separator()
-				if m.Item(i18n.T("Clear scene, personas, directions and emotions")).Chosen() {
+				m.Item(i18n.T("Clear scene, personas, directions and emotions")).OnClick(func() {
+					defer a.bump()
 					a.clearDirection(p)
-				}
+				})
 			})
-		} else if secondaryIconButton(c.Key("perf-direct"), icons.MagicStick3, label).Label(label).Tooltip(tip).Disabled(disabled).Clicked() {
-			a.directStory(p, false)
+		} else {
+			secondaryIconButton(icons.MagicStick3, label).Label(label).Tooltip(tip).Disabled(disabled).OnClick(func() {
+				defer a.bump()
+				a.directStory(p, false)
+			})
 		}
 		if p.directing {
-			ui.Spinner(c)
-			caption(c, i18n.T("Directing…"))
+			ui.Spinner()
+			caption(i18n.T("Directing…"))
 		} else if n := directedLines(d); n > 0 {
-			caption(c, i18n.N(n, "%d line directed", "%d lines directed", n)).TextColor(k.Text3)
+			caption(i18n.N(n, "%d line directed", "%d lines directed", n)).Style(s.TextColor(k.Text3))
 		}
 	})
 }
@@ -205,8 +220,9 @@ func emotionIntensityLabels() []string {
 
 // directionChip is a line's direction as a chip ("pleading · strong",
 // "hurt · 2 · turn"), greyed when the model does not hear it.
-func directionChip(c *ui.Context, l *services.StoryLine, heard bool) ui.Element {
-	t := c.Theme()
+func directionChip(l *services.StoryLine, heard bool) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	text := l.Direction
 	switch {
@@ -230,28 +246,30 @@ func directionChip(c *ui.Context, l *services.StoryLine, heard bool) ui.Element 
 		col, bg = k.Text3, k.Hover
 		tip = i18n.T("Direction: %s (this model does not hear it)", text)
 	}
-	return ui.Text(c, text).FontSize(px(t, fsMicro)).TextColor(col).SingleLine().Ellipsis("…").Padding(px(t, 1), px(t, 6)).
-		Radius(px(t, 4)).Background(bg).Shrink(1).MinWidth(0).MaxWidth(px(t, 180)).Tooltip(tip)
+	return ui.Text(text).Style(s.FontSize(px(t, fsMicro)), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.Padding(px(t, 1), px(t, 6)), s.Radius(px(t, 4)), s.Background(bg), s.Shrink(1), s.MinWidth(0), s.MaxWidth(px(t, 180))).Tooltip(tip)
 }
 
 // lineDirection is the direction row of a line's options: its emotion,
 // intensity and turn (the second AI director's), or the first
 // director's direction and intensity. What the user changes there the
 // director keeps.
-func (a *app) lineDirection(c *ui.Context, p *lfPage, l *services.StoryLine, locked bool) {
-	t := c.Theme()
+func (a *app) lineDirection(p *lfPage, l *services.StoryLine, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	if l.Emotion != "" || !storyDirected(&p.doc) || storyHasEmotions(&p.doc) {
-		a.lineEmotion(c, l, locked)
+		a.lineEmotion(l, locked)
 		return
 	}
-	formRow(c, "opt-direction", i18n.X("story", "Direction"), i18n.T("How this line is said: “pleading”, “softly, holding back tears”. Models that take instructions hear it; it is never spoken."), func() {
-		ui.TextInput(c.Key("line-direction"), &l.Direction).Placeholder(i18n.T("e.g. pleading")).Label(i18n.X("story", "Direction")).
-			Width(px(t, 150)).Shrink(1).MinWidth(px(t, 90)).Disabled(locked)
+	formRow("opt-direction", i18n.X("story", "Direction"), i18n.T("How this line is said: “pleading”, “softly, holding back tears”. Models that take instructions hear it; it is never spoken."), func() {
+		ui.TextInput(usePtr(a, &l.Direction)).Placeholder(i18n.T("e.g. pleading")).Key("line-direction").Label(i18n.X("story", "Direction")).
+			Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked)
 		labels := intensityLabels()
 		cur := labels[min(max(l.Intensity, 0), len(labels)-1)]
-		if ui.Select(c.Key("line-intensity"), &cur, labels).Label(i18n.T("Intensity")).Width(px(t, 110)).Shrink(1).MinWidth(px(t, 80)).Disabled(locked || l.Direction == "").Changed() {
-			l.Intensity = slices.Index(labels, cur)
-		}
+		curSig := ui.NewSignal(cur)
+		ui.Select(curSig, labels).Key("line-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 110)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked || l.Direction == "").OnChange(func() {
+			l.Intensity = slices.Index(labels, curSig.Peek())
+			a.bump()
+		})
 	})
 }
 
@@ -270,64 +288,74 @@ func storyHasEmotions(d *services.LongformDoc) bool {
 
 // lineEmotion is the emotion row of a line's options: emotion, intensity,
 // turn, the user's own wording, and the director's note.
-func (a *app) lineEmotion(c *ui.Context, l *services.StoryLine, locked bool) {
-	t := c.Theme()
+func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	formRow(c, "opt-emotion", i18n.T("Emotion"), i18n.T("How this line feels, in the AI director's words: most lines are steady (the character's baseline goes on), a few carry a strong feeling. Models that take instructions hear a short instruction made from it; it is never spoken."), func() {
+	formRow("opt-emotion", i18n.T("Emotion"), i18n.T("How this line feels, in the AI director's words: most lines are steady (the character's baseline goes on), a few carry a strong feeling. Models that take instructions hear a short instruction made from it; it is never spoken."), func() {
 		labels := append([]string{i18n.T("Emotion: —")}, emotionLabels()...)
 		cur := labels[0]
 		if i := slices.Index(services.Emotions, l.Emotion); i >= 0 {
 			cur = labels[i+1]
 		}
-		if ui.Select(c.Key("line-emotion"), &cur, labels).Label(i18n.T("Emotion")).Width(px(t, 120)).Shrink(1).MinWidth(px(t, 80)).Disabled(locked).Changed() {
+		ui.Select(usePtr(a, &cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
+			a.pullPtr(&cur)
+			defer a.bump()
 			l.Emotion, l.EmotionByUser = "", true
 			if i := slices.Index(labels, cur); i > 0 {
 				l.Emotion = services.Emotions[i-1]
 			}
-		}
+		})
 		il := emotionIntensityLabels()
 		ci := il[min(max(l.Intensity, 0), 3)]
-		if ui.Select(c.Key("line-emotion-intensity"), &ci, il).Label(i18n.T("Intensity")).Width(px(t, 100)).Shrink(1).MinWidth(px(t, 70)).
-			Disabled(locked || l.Emotion == "").Changed() {
-			l.Intensity, l.EmotionByUser = slices.Index(il, ci), true
-		}
-		if ui.Checkbox(c.Key("line-turn"), &l.Turn, i18n.X("emotion", "Turn")).Tooltip(i18n.T("A turn of the scene: the feeling may change at once here (elsewhere it moves a step at a time).")).
-			Disabled(locked || l.Emotion == "").Changed() {
+		ciSig := ui.NewSignal(ci)
+		ui.Select(ciSig, il).Key("line-emotion-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 100)), s.Shrink(1), s.MinWidth(px(t, 70))).
+			Disabled(locked || l.Emotion == "").OnChange(func() {
+			l.Intensity, l.EmotionByUser = slices.Index(il, ciSig.Peek()), true
+			a.bump()
+		})
+		ui.Checkbox(usePtr(a, &l.Turn), i18n.X("emotion", "Turn")).Key("line-turn").Tooltip(i18n.T("A turn of the scene: the feeling may change at once here (elsewhere it moves a step at a time).")).
+			Disabled(locked || l.Emotion == "").OnChange(func() {
+			a.pullPtr(&l.Turn)
 			l.EmotionByUser = true
-		}
+			a.bump()
+		})
 	})
 	if l.Emotion == "" {
 		return
 	}
-	formRow(c, "opt-own-words", i18n.T("Own words"), i18n.T("Say how the line is delivered in your own words (“撒娇”, “softly”) in place of the emotion's wording; at most about ten characters."), func() {
-		if ui.TextInput(c.Key("line-direction"), &l.Direction).Placeholder(services.EmotionInstruct(l.Emotion, l.Intensity, "", false, i18n.Locale() == "zh-Hans")).
-			Label(i18n.T("Own words")).Width(px(t, 180)).Shrink(1).MinWidth(px(t, 90)).Disabled(locked).Changed() {
+	formRow("opt-own-words", i18n.T("Own words"), i18n.T("Say how the line is delivered in your own words (“撒娇”, “softly”) in place of the emotion's wording; at most about ten characters."), func() {
+		ui.TextInput(usePtr(a, &l.Direction)).Placeholder(services.EmotionInstruct(l.Emotion, l.Intensity, "", false, i18n.Locale() == "zh-Hans")).Key("line-direction").
+			Label(i18n.T("Own words")).Style(s.Width(px(t, 180)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
+			a.pullPtr(&l.Direction)
 			l.EmotionByUser = true
-		}
+		})
 	})
 	if l.Note != "" {
-		caption(c.Key("line-note"), l.Note).TextColor(k.Text3)
+		caption(l.Note).Style(s.TextColor(k.Text3))
 	}
 }
 
 // baselineSelect picks a character's baseline emotion.
-func baselineSelect(c *ui.Context, m *services.CastMember, locked bool) {
-	t := c.Theme()
+func baselineSelect(m *services.CastMember, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	labels := append([]string{"—"}, emotionLabels()...)
 	cur := labels[0]
 	if i := slices.Index(services.Emotions, m.Baseline); i >= 0 {
 		cur = labels[i+1]
 	}
-	ui.Row(c.Key("baseline-row")).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-		caption(c, i18n.T("Usual mood")).TextColor(k.Text2).Shrink(0)
-		if ui.Select(c.Key("baseline"), &cur, labels).Label(i18n.T("Baseline mood of %s", m.Name)).
+	ui.Row().Key("baseline-row").Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+		caption(i18n.T("Usual mood")).Style(s.TextColor(k.Text2), s.NoShrink(true))
+		curSig := ui.NewSignal(cur)
+		ui.Select(curSig, labels).Key("baseline").Label(i18n.T("Baseline mood of %s", m.Name)).
 			Tooltip(i18n.T("The character's usual feeling in this story: their steady lines are said in it, faintly.")).
-			Grow(1).Shrink(1).MinWidth(px(t, 90)).Disabled(locked).Changed() {
+			Style(s.Grow(1), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 			m.Baseline = ""
-			if i := slices.Index(labels, cur); i > 0 {
+			if i := slices.Index(labels, curSig.Peek()); i > 0 {
 				m.Baseline = services.Emotions[i-1]
 			}
-		}
+		})
 	})
 }

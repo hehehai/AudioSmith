@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dub"
@@ -117,76 +118,82 @@ func (a *app) dubExportBlocked(f string) string {
 }
 
 // dubExportPanel is the Export step.
-func (a *app) dubExportPanel(c *ui.Context) {
+func (a *app) dubExportPanel() {
+	c := ui.Current()
 	p := a.dub
 	ex := &a.dubExport
 	if ex.format == "" {
 		a.dubExportDefaults(p, ex)
 	}
-	dubPanelTitle(c, i18n.T("Export"))
-	a.dubExportFormatField(c, ex)
+	dubPanelTitle(i18n.T("Export"))
+	a.dubExportFormatField(ex)
 	subtitle := ex.format == dub.ExportSRT || ex.format == dub.ExportVTT || ex.format == dub.ExportASS
 	if ex.format == dub.ExportMP4 {
-		dubExportTracks(c, p, ex)
+		dubExportTracks(p, ex)
 	} else {
-		dubExportLang(c, p, ex, subtitle)
+		dubExportLang(p, ex, subtitle)
 	}
-	t := c.Theme()
+	t := curTheme(c)
 	if ex.format == dub.ExportSRT || ex.format == dub.ExportVTT {
-		ui.Checkbox(c.Key("dx-dual"), &ex.dual, i18n.T("Dual subtitles (translated + original)"))
+		ui.Checkbox(usePtr(a, &ex.dual), i18n.T("Dual subtitles (translated + original)")).Key("dx-dual")
 	}
 	if ex.format == dub.ExportWAV {
-		a.dubAdvanced(c, dubStepExport, false, func() {
-			ui.Field(c, i18n.T("Bit depth"), func() {
-				segmentedFit(c.Key("dx-bits"), &ex.bits, i18n.T("16-bit"), i18n.T("24-bit"), i18n.T("32-bit float"))
+		a.dubAdvanced(dubStepExport, false, func() {
+			ui.Field(i18n.T("Bit depth"), func() {
+				segmentedFit(usePtr(a, &ex.bits), i18n.T("16-bit"), i18n.T("24-bit"), i18n.T("32-bit float"))
 			})
 		})
 	}
 	k := tok(t)
 	if subtitle {
-		caption(c, i18n.T("Subtitles are made from the lines as written; long lines are split Netflix-style (42 characters a line, 17 a second).")).TextColor(k.Text3)
+		caption(i18n.T("Subtitles are made from the lines as written; long lines are split Netflix-style (42 characters a line, 17 a second).")).Style(style.TextColor(k.Text3))
 	}
 	if !p.Settings.KeepBackground && (ex.format == dub.ExportMP4 || ex.format == dub.ExportWAV || ex.format == dub.ExportM4A) {
-		caption(c, i18n.T("Keep background is off: the dubbed tracks are speech only.")).TextColor(k.Text3)
+		caption(i18n.T("Keep background is off: the dubbed tracks are speech only.")).Style(style.TextColor(k.Text3))
 	}
-	a.dubExportStatus(c, ex)
+	a.dubExportStatus(ex)
 }
 
 // dubExportStatus is the export's state: running, what blocks it or it
 // lacks, its error, the file it made.
-func (a *app) dubExportStatus(c *ui.Context, ex *dubExportState) {
-	t := c.Theme()
+func (a *app) dubExportStatus(ex *dubExportState) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	// Export… itself is the transport row's primary button.
 	blocked := a.dubExportBlocked(ex.format)
 	ready := a.dubExportReady()
-	mark := func(ic icons.Icon, col ui.Color, text string) {
-		ui.Row(c).Gap(px(t, 6)).Children(func() {
-			iconMark(c, ic, col, "")
-			caption(c, text).TextColor(col).Grow(1).MinWidth(0)
+	mark := func(ic icons.Icon, col style.Color, text string) {
+		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+			iconMark(ic, col, "")
+			caption(text).Style(style.TextColor(col), style.Grow(1), style.MinWidth(0))
 		})
 	}
 	if ex.job != "" {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c)
-			caption(c, i18n.T("Exporting…"))
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+			ui.Spinner()
+			caption(i18n.T("Exporting…"))
 		})
 	}
 	switch {
 	case blocked != "":
-		mark(icons.DangerTriangle, t.Warning, blocked)
+		mark(icons.DangerTriangle, style.Palette.Warning, blocked)
 	case ready != "":
 		mark(icons.InfoCircle, k.Text2, ready)
 	}
 	if ex.err != "" {
-		mark(icons.DangerCircle, t.Danger, ex.err)
+		mark(icons.DangerCircle, style.Palette.Danger, ex.err)
 	}
 	if ex.last != "" {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			iconMark(c, icons.CheckCircle, t.Success, "")
-			truncText(c, i18n.T("Exported %s", filepath.Base(ex.last))).FontSize(px(t, fsCaption)).Grow(1)
-			if a.win != nil && iconButton(c.Key("dx-reveal"), icons.FolderOpen, i18n.T("Show in Finder")).Clicked() {
-				mygo.Shell.ShowItemInFolder(ex.last)
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+			iconMark(icons.CheckCircle, style.Palette.Success, "")
+			truncText(i18n.T("Exported %s", filepath.Base(ex.last))).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
+			if a.win != nil {
+				last := ex.last
+				iconButton(icons.FolderOpen, i18n.T("Show in Finder")).OnClick(func() {
+					defer a.bump()
+					mygo.Shell.ShowItemInFolder(last)
+				})
 			}
 		})
 	}
@@ -211,7 +218,7 @@ func (a *app) dubExportDefaults(p *dub.Project, ex *dubExportState) {
 }
 
 // dubExportFormatField is the format select (blocked formats say why).
-func (a *app) dubExportFormatField(c *ui.Context, ex *dubExportState) {
+func (a *app) dubExportFormatField(ex *dubExportState) {
 	formats := a.dubExportFormats()
 	labels := make([]string, len(formats))
 	for i, f := range formats {
@@ -221,21 +228,24 @@ func (a *app) dubExportFormatField(c *ui.Context, ex *dubExportState) {
 		}
 	}
 	cur := labels[max(slices.Index(formats, ex.format), 0)]
-	ui.Field(c, i18n.T("Format"), func() {
-		if ui.Select(c.Key("dx-format"), &cur, labels).Label(i18n.T("Format")).Changed() {
+	ui.Field(i18n.T("Format"), func() {
+		ui.Select(usePtr(a, &cur), labels).Key("dx-format").Label(i18n.T("Format")).OnChange(func() {
+			a.pullPtr(&cur)
+			defer a.bump()
 			ex.format = formats[slices.Index(labels, cur)]
 			f := ex.format
 			a.dubSettings(func(s *dub.Settings) { s.Export.Format = f })
-		}
+		})
 	})
 }
 
 // dubExportTracks are an MP4's audio tracks, the default one and the
 // subtitle tracks.
-func dubExportTracks(c *ui.Context, p *dub.Project, ex *dubExportState) {
-	t := c.Theme()
-	sectionTitle(c, i18n.T("Tracks"))
-	ui.Column(c).Gap(px(t, 4)).Children(func() {
+func dubExportTracks(p *dub.Project, ex *dubExportState) {
+	c := ui.Current()
+	t := curTheme(c)
+	sectionTitle(i18n.T("Tracks"))
+	ui.Column().Style(style.Gap(px(t, 4))).Children(func() {
 		for _, l := range append([]string{dub.OrigTrack}, p.Targets...) {
 			on := ex.tracks[l]
 			name := i18n.T("Original")
@@ -245,9 +255,9 @@ func dubExportTracks(c *ui.Context, p *dub.Project, ex *dubExportState) {
 					name += " · " + i18n.T("not generated")
 				}
 			}
-			if ui.Checkbox(c.Key("dx-track-"+l), &on, name).Changed() {
+			ui.Checkbox(localPtr(&on), name).Key("dx-track-" + l).OnChange(func() {
 				ex.tracks[l] = on
-			}
+			})
 		}
 	})
 	var defs, defIDs []string
@@ -264,18 +274,18 @@ func dubExportTracks(c *ui.Context, p *dub.Project, ex *dubExportState) {
 	if len(defs) > 0 {
 		i := max(slices.Index(defIDs, ex.def), 0)
 		d := defs[i]
-		ui.Field(c, i18n.T("Default audio track"), func() {
-			if ui.Select(c.Key("dx-default"), &d, defs).Label(i18n.T("Default audio track")).Changed() {
+		ui.Field(i18n.T("Default audio track"), func() {
+			ui.Select(localPtr(&d), defs).Key("dx-default").Label(i18n.T("Default audio track")).OnChange(func() {
 				ex.def = defIDs[slices.Index(defs, d)]
-			}
+			})
 		})
 	}
-	ui.Checkbox(c.Key("dx-subs"), &ex.subs, i18n.T("Subtitle tracks (soft)"))
+	ui.Checkbox(localPtr(&ex.subs), i18n.T("Subtitle tracks (soft)")).Key("dx-subs")
 }
 
 // dubExportLang is the language of a single-language export (subtitles
 // and burned-in exports may take the original's).
-func dubExportLang(c *ui.Context, p *dub.Project, ex *dubExportState, subtitle bool) {
+func dubExportLang(p *dub.Project, ex *dubExportState, subtitle bool) {
 	langs := slices.Clone(p.Targets)
 	names := make([]string, 0, len(langs)+1)
 	for _, l := range langs {
@@ -290,10 +300,10 @@ func dubExportLang(c *ui.Context, p *dub.Project, ex *dubExportState, subtitle b
 	}
 	if len(names) > 0 {
 		n := names[max(slices.Index(langs, ex.lang), 0)]
-		ui.Field(c, i18n.T("Language"), func() {
-			if ui.Select(c.Key("dx-lang"), &n, names).Label(i18n.T("Language")).Changed() {
+		ui.Field(i18n.T("Language"), func() {
+			ui.Select(localPtr(&n), names).Key("dx-lang").Label(i18n.T("Language")).OnChange(func() {
 				ex.lang = langs[slices.Index(names, n)]
-			}
+			})
 		})
 	}
 }

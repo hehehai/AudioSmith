@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -250,50 +251,55 @@ func (a *app) reusePack(id string, then func()) {
 // the chosen pack's models already on this Mac, by whom, their size, what
 // is still to download; "Use them" or "Choose models". Only when
 // another family app's release build is installed.
-func (a *app) reuseCard(c *ui.Context) {
+func (a *app) reuseCard() {
+	c := ui.Current()
 	s := a.obSurvey
 	if len(a.famOthers) == 0 || a.obPack == "" || a.obSurveyFor != a.obPack || len(s.Models) == 0 {
 		return
 	}
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
 	_, missing, _ := a.packSizes(a.obPack)
-	fillCard(c.Key("ob-reuse")).Padding(px(t, sp3), px(t, sp4)).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp3)).AlignItems(ui.Start).Children(func() {
-			ui.Icon(c, icons.CheckCircle.Bold).Size(px(t, 20), px(t, 20)).TextColor(k.Accent).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, sp1)).Children(func() {
+	fillCard().Style(style.Padding(px(t, sp3), px(t, sp4)), style.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Start)).Children(func() {
+			ui.Icon(icons.CheckCircle.Bold).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp1))).Children(func() {
 				n := len(s.Models)
-				ui.Text(c, i18n.N(n, "%d model is already on this Mac", "%d models are already on this Mac", n)).FontWeight(600)
+				ui.Text(i18n.N(n, "%d model is already on this Mac", "%d models are already on this Mac", n)).Style(style.FontWeight(600))
 				by := i18n.T("Already on this Mac · %s · no download needed", humanBytes(s.Bytes))
 				if s.By() != "" {
 					// Not the app's name (actnowkit v0.22.1).
 					by = i18n.T("Shared across ActNow · %s · no download needed", humanBytes(s.Bytes))
 				}
-				ui.Text(c, by).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+				ui.Text(by).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 				var names []string
 				for _, m := range s.Models {
 					names = append(names, m.Entry.DisplayName())
 				}
-				ui.Text(c, joinNames(names)).FontSize(px(t, fsMicro)).TextColor(k.Text2)
+				ui.Text(joinNames(names)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 				if missing > 0 {
-					ui.Text(c, i18n.T("%s still to download", humanBytes(missing))).FontSize(px(t, fsMicro)).TextColor(k.Text2)
+					ui.Text(i18n.T("%s still to download", humanBytes(missing))).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 				}
 			})
 		})
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(0, 0, 0, px(t, 20+sp3)).Wrap().Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(0, 0, 0, px(t, 20+sp3)), style.Wrap(true)).Children(func() {
 			switch a.obReuse {
 			case reuseUsed:
-				statusMark(c, icons.CheckCircle, t.Success, i18n.T("In use: nothing to download for them"))
+				statusMark(icons.CheckCircle, style.Palette.Success, i18n.T("In use: nothing to download for them"))
 				return
 			case reuseChoose:
-				caption(c, i18n.T("Models lists them after the setup: use the ones you want."))
+				caption(i18n.T("Models lists them after the setup: use the ones you want."))
 			}
-			if ui.Button(c.Key("ob-reuse-use"), i18n.T("Use them")).Clicked() {
+			ui.Button(i18n.T("Use them")).Key("ob-reuse-use").OnClick(func() {
+				defer a.bump()
 				pack := a.obPack
 				a.reusePack(pack, func() { a.obReuse = reuseUsed })
-			}
-			if a.obReuse != reuseChoose && ghostButton(c.Key("ob-reuse-choose"), i18n.T("Choose models")).Clicked() {
-				a.obReuse = reuseChoose
+			})
+			if a.obReuse != reuseChoose {
+				ghostButton(i18n.T("Choose models")).Key("reuse-choose").OnClick(func() {
+					a.obReuse = reuseChoose
+					a.bump()
+				})
 			}
 		})
 	})

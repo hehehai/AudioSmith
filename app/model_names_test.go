@@ -144,6 +144,7 @@ func TestModelNamesInUI(t *testing.T) {
 		a.navigate("/studio")
 		a.pickerOpen = map[string]bool{"model": true}
 		a.pickerAll = map[string]bool{"model": true}
+		a.bump()
 		check("picker")
 		if !tt.HasText(entry(t, "omnivoice-bf16").DisplayName()) || !tt.HasText(entry(t, "chatterbox-turbo-8bit").DisplayName()) {
 			t.Errorf("%s picker: %q", loc, tt.Texts())
@@ -158,14 +159,17 @@ func TestModelNamesInUI(t *testing.T) {
 		}
 		// Details tell what it is.
 		a.modelsDetail = map[string]bool{"kokoro-82m-bf16": true}
+		a.bump()
 		tt.Frame()
 		if !tt.HasText("Kokoro 82M") || !tt.HasText("mlx-community/Kokoro-82M-bf16") || !tt.HasText("bf16") {
 			t.Errorf("%s details: %q", loc, tt.Texts())
 		}
 		a.modelsDetail = nil
 		a.switchOpen = true
+		a.bump()
 		check("⌘E")
 		a.switchOpen = false
+		a.bump()
 		for _, page := range []string{"studio", "dictation", "writing"} {
 			a.navigate("/settings/" + page)
 			check("settings " + page)
@@ -202,12 +206,14 @@ func TestModelSearch(t *testing.T) {
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"model": true}
 	a.pickerFind = map[string]string{"model": "omnivoice"}
+	a.bump()
 	tt.Frame()
 	texts := tt.Texts()
 	if !slices.Contains(texts, "Multilingual all-rounder") || slices.Contains(texts, "High-fidelity clone") || !slices.Contains(texts, "Search models") {
 		t.Errorf("picker search: %q", texts)
 	}
 	a.pickerFind["model"] = "zzz"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("No model matches") {
 		t.Errorf("no match: %q", tt.Texts())
@@ -216,17 +222,20 @@ func TestModelSearch(t *testing.T) {
 
 	openModels(a)
 	a.modelsFind = "whisper"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Multilingual transcription") || tt.HasText("Fast English voices") {
 		t.Errorf("models search: %q", tt.Texts())
 	}
 	a.modelsFind = "light"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Fast English voices") || !tt.HasText("Speech detection") || tt.HasText("High-fidelity clone") {
 		t.Errorf("by tag: %q", tt.Texts())
 	}
 	// Typing in the field.
 	a.modelsFind = ""
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Search models"); err != nil {
 		t.Fatal(err)

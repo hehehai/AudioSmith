@@ -13,7 +13,7 @@ import (
 // 「Open voice」 to its page (where a take is locked).
 func TestVoiceExportNoPreviewFirst(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	v, err := a.lib.svc.Voices.Save(context.Background(), core.Voice{Name: "Wren", Kind: core.VoiceDesigned, Design: "a calm narrator"})
 	if err != nil {
 		t.Fatal(err)
@@ -27,8 +27,8 @@ func TestVoiceExportNoPreviewFirst(t *testing.T) {
 	if !tt.HasText("This voice has no sample to share as its preview") {
 		t.Fatalf("no notice: %q", tt.Texts())
 	}
-	// The toast's one button: its text and its label.
-	if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "Open voice" })); n != 2 {
+	// The toast's one button.
+	if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "Open voice" })); n != 1 {
 		t.Fatalf("not exactly one Open voice: %q", tt.Texts())
 	}
 	if err := tt.Click("Open voice"); err != nil {

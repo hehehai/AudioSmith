@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -51,42 +52,47 @@ func ago(t time.Time) string {
 // recording; the language, speakers and quality), the run and the list
 // of transcripts (transcribe_view_history.go). A row opens the transcript
 // at /transcripts/{id}.
-func (a *app) transcribePage(c *ui.Context) {
+func (a *app) transcribePage() {
+	c := ui.Current()
 	t := c.Theme()
-	a.trNarrow = a.pageWidth(c) < px(t, 560)
-	a.trTight = a.pageWidth(c) < px(t, 760)
+	a.trNarrow = a.pageWidth() < px(t, 560)
+	a.trTight = a.pageWidth() < px(t, 760)
 	head := pageHead{title: pageTitle("/transcripts"), count: listCount(len(a.trList), true)}
 	if len(a.trList) > 0 {
 		head.search = &headSearch{key: "tr-search", value: &a.trQuery, placeholder: i18n.T("Search transcripts"), changed: a.searchTranscripts}
 	}
 	head.tools = func(bool) {
-		if len(a.trList) > 0 && iconButton(c.Key("tr-export-all"), icons.Export, i18n.T("Export all")).Tooltip(i18n.T("Every transcript in one text file")).Clicked() {
-			a.exportAllTranscripts()
+		if len(a.trList) > 0 {
+			iconButton(icons.Export, i18n.T("Export all")).Tooltip(i18n.T("Every transcript in one text file")).OnClick(func() {
+				defer a.bump()
+				a.exportAllTranscripts()
+			})
 		}
 	}
-	pageHeaderBar(c, head)
-	a.trListView(c, func() {
-		a.trNeedNotice(c)
-		a.trComposer(c)
-		a.transcriptStatus(c)
+	pageHeaderBar(head)
+	a.trListView(func() {
+		a.trNeedNotice()
+		a.trComposer()
+		a.transcriptStatus()
 	})
 }
 
 // transcriptPage is /transcripts/{id}: its header (语音转文字 / title,
 // ‹ back to the list), then the transcript (transcribe_view_detail.go).
-func (a *app) transcriptPage(c *ui.Context, id string) {
+func (a *app) transcriptPage(id string) {
+	c := ui.Current()
 	t := c.Theme()
-	a.trNarrow = a.pageWidth(c) < px(t, 560)
-	a.trTight = a.pageWidth(c) < px(t, 760)
+	a.trNarrow = a.pageWidth() < px(t, 560)
+	a.trTight = a.pageWidth() < px(t, 760)
 	if a.trSel != id {
 		a.selectTranscript(id)
 	}
-	pageHeaderBar(c, pageHead{title: a.transcriptTitleOf(id), parent: pageTitle("/transcripts"), up: "/transcripts"})
-	ui.Scroll(c.Key("tr-main")).Grow(1).MinWidth(0).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Children(func() {
-			ui.Column(c).Gap(px(t, sp3)).Children(func() { a.transcriptDetail(c) })
+	pageHeaderBar(pageHead{title: a.transcriptTitleOf(id), parent: pageTitle("/transcripts"), up: "/transcripts"})
+	ui.ScrollView().Key("tr-main").Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.ClipX)).Children(func() {
+		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t))).Children(func() {
+			ui.Column().Style(style.Gap(px(t, sp3))).Children(func() { a.transcriptDetail() })
 		})
-	}).ClipX()
+	})
 }
 
 // transcriptTitleOf is transcript id's title, for its page's header.
@@ -103,23 +109,25 @@ func (a *app) transcriptTitleOf(id string) string {
 }
 
 // trModeControl is the quality: Fast (no word timings) or Accurate.
-func (a *app) trModeControl(c *ui.Context, busy bool) {
-	mode := ui.Segmented(c.Key("tr-mode"), &a.trMode, i18n.T("Fast"), i18n.T("Accurate")).Label(i18n.T("Transcription quality")).Disabled(busy).Shrink(0).
+func (a *app) trModeControl(busy bool) {
+	mode := ui.Segmented(usePtr(a, &a.trMode), i18n.T("Fast"), i18n.T("Accurate")).Key("tr-mode").Label(i18n.T("Transcription quality")).Disabled(busy).Style(style.NoShrink(true)).
 		Tooltip(i18n.T("Fast gives the text without word timings. Accurate also times every word, for subtitles and editing."))
-	if mode.Changed() {
+	mode.OnChange(func() {
+		a.pullPtr(&a.trMode)
 		m := settings.TranscribeAccurate
 		if a.trMode == 0 {
 			m = settings.TranscribeFast
 		}
 		a.updateSettings(func(s *settings.Settings) { s.Transcribe.Mode = m })
-	}
+	})
 }
 
 // trSpeakersToggle is the Speakers option: transcribe with the speakers
 // model (thread #48), which labels who says what. Disabled when the
 // catalogue has none.
-func (a *app) trSpeakersToggle(c *ui.Context, busy bool) {
-	t := c.Theme()
+func (a *app) trSpeakersToggle(busy bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	e, ok := catalog.Builtin().SpeakersModel()
 	on := a.prefs.Transcribe.Speakers && ok
@@ -127,24 +135,25 @@ func (a *app) trSpeakersToggle(c *ui.Context, busy bool) {
 	tip := i18n.T("Tell who says what: transcribe with %s (slower than the default).", modelRef(e))
 	var b ui.Element
 	if a.trNarrow || a.trTight {
-		b = iconToggle(c.Key("tr-speakers"), icons.UsersGroupRounded, on, label)
+		b = iconToggle(icons.UsersGroupRounded, on, label)
 	} else {
-		b = ghostBase(c.Key("tr-speakers")).Padding(t.Space(1.5), t.Space(2)).Gap(t.Space(1.5)).Label(label).Checked(on).Shrink(0)
+		b = ghostBase().Style(style.Padding(t.Space(1.5), t.Space(2)), style.Gap(t.Space(1.5)), style.NoShrink(true)).Label(label).Checked(on)
 		if on {
-			b.Background(k.Pressed)
+			b.Style(style.Background(k.Pressed))
 		}
 		b.Children(func() {
 			col := k.Text2
 			if on {
 				col = k.Text
 			}
-			ui.Icon(c, icons.UsersGroupRounded.Get(on)).Size(labelIcon(t), labelIcon(t)).TextColor(col)
-			ui.Text(c, label).SingleLine().TextColor(col)
+			ui.Icon(icons.UsersGroupRounded.Get(on)).Style(style.Width(labelIcon(t)), style.Height(labelIcon(t)), style.TextColor(col))
+			ui.Text(label).Style(style.SingleLine(true), style.TextColor(col))
 		})
 	}
-	if b.Tooltip(tip).Disabled(busy || !ok).Clicked() {
+	b.Tooltip(tip).Disabled(busy || !ok).OnClick(func() {
+		defer a.bump()
 		a.toggleTranscribeSpeakers()
-	}
+	})
 }
 
 // trModelLine names the mode's model: "Multilingual transcription +
@@ -161,22 +170,24 @@ func (a *app) trModelLine() string {
 }
 
 // trLanguageButton picks the language spoken, or detection.
-func (a *app) trLanguageButton(c *ui.Context, e catalog.Entry) {
-	t := c.Theme()
+func (a *app) trLanguageButton(e catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := &a.trLang
 	name := langName(a.prefs.Transcribe.Language)
 	var btn ui.Element
 	if a.trNarrow || a.trTight {
-		btn = iconButton(c.Key("tr-lang"), icons.Global, name)
+		btn = iconButton(icons.Global, name)
 	} else {
-		btn = dropButton(c.Key("tr-lang"), icons.Global, name).MaxWidth(px(t, 180))
+		btn = dropButton(icons.Global, name).Style(style.MaxWidth(px(t, 180)))
 	}
 	btn.Tooltip(i18n.T("Language spoken"))
-	if btn.Clicked() {
+	btn.OnClick(func() {
+		defer a.bump()
 		p.open = !p.open
-	}
-	ui.Popover(c, btn, &p.open, func() {
+	})
+	ui.Popover(btn, usePtr(a, &p.open), func(_ ui.Element) {
 		langs := lang.All()
 		if q := strings.TrimSpace(p.query); q != "" {
 			langs = lang.Search(q)
@@ -193,44 +204,48 @@ func (a *app) trLanguageButton(c *ui.Context, e catalog.Entry) {
 			p.open = false
 			a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = code })
 		}
-		_, h := c.Size()
-		ui.Column(c.Key("tr-lang-picker")).Width(px(t, 300)).Gap(px(t, sp1)).Padding(px(t, sp1)).Children(func() {
-			ui.TextInput(c.Key("tr-lang-search"), &p.query).Placeholder(i18n.T("Search 650 languages")).Label(i18n.T("Search languages"))
-			auto := ui.ButtonBase(c.Key("tr-lang-auto")).Padding(px(t, 5), px(t, sp2)).Radius(px(t, radiusControl)).Label(i18n.T("Auto-detect")).Gap(px(t, sp2)).AlignItems(ui.Center)
-			if auto.Hovered() {
-				auto.Background(k.Hover)
-			}
-			if auto.Clicked() {
+		h := c.Size().Peek().Height
+		ui.Column().Key("tr-lang-picker").Style(style.Width(px(t, 300)), style.Gap(px(t, sp1)), style.Padding(px(t, sp1))).Children(func() {
+			ui.TextInput(usePtr(a, &p.query)).Placeholder(i18n.T("Search 650 languages")).Key("tr-lang-search").Label(i18n.T("Search languages"))
+			auto := ui.ButtonBase().Key("tr-lang-auto").Style(style.Padding(px(t, 5), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, sp2)), style.Align(style.Center)).Label(i18n.T("Auto-detect"))
+			auto.Style(style.Hover(style.Background(k.Hover)))
+			auto.OnClick(func() {
+				defer a.bump()
 				choose("")
-			}
+			})
 			auto.Children(func() {
-				ui.Text(c, i18n.T("Auto-detect")).Grow(1).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(i18n.T("Auto-detect")).Style(style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				if a.prefs.Transcribe.Language == "" {
-					iconMark(c, icons.Check, k.AccentInk, "")
+					iconMark(icons.Check, k.AccentInk, "")
 				}
 			})
-			ui.List(c.Key("tr-lang-list"), &p.list, len(opts)).Height(min(px(t, 280), h*0.45)).ItemKey(func(i int) any { return opts[i].Code }).Rows(func(r ui.ListRow) {
-				o := opts[r.Index]
-				row := ui.ButtonBase(c.Key("tr-lang-"+o.Code)).Padding(px(t, 4), px(t, sp2)).Radius(px(t, radiusControl)).Disabled(!o.Supported).Label(o.NameIn(i18n.Locale())).Gap(px(t, 6)).AlignItems(ui.Center)
-				if o.Supported && row.Hovered() {
-					row.Background(k.Hover)
-				}
-				if o.Supported && row.Clicked() {
-					choose(o.Code)
+			indices := make([]int, len(opts))
+			for i := range indices {
+				indices[i] = i
+			}
+			ui.List(indices, func(i int) string { return opts[i].Code }, func(i int, _ ui.ListRow) {
+				o := opts[i]
+				row := ui.ButtonBase().Key("tr-lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, 6)), style.Align(style.Center)).Disabled(!o.Supported).Label(o.NameIn(i18n.Locale()))
+				if o.Supported {
+					code := o.Code
+					row.Style(style.Hover(style.Background(k.Hover))).OnClick(func() {
+						choose(code)
+						a.bump()
+					})
 				}
 				row.Children(func() {
 					color := k.Text
 					if !o.Supported {
 						color = k.Text3
 					}
-					ui.Text(c, o.Flag()).Width(px(t, 22))
-					ui.Text(c, o.NameIn(i18n.Locale())).TextColor(color).Grow(1).SingleLine().Ellipsis("…").MinWidth(0)
+					ui.Text(o.Flag()).Style(style.Width(px(t, 22)))
+					ui.Text(o.NameIn(i18n.Locale())).Style(style.TextColor(color), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 					if o.Code == a.prefs.Transcribe.Language {
-						iconMark(c, icons.Check, k.AccentInk, "")
+						iconMark(icons.Check, k.AccentInk, "")
 					}
-					ui.Text(c, o.Code).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+					ui.Text(o.Code).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 				})
-			})
+			}).Key("tr-lang-list").Style(style.Height(min(px(t, 280), h*0.45)))
 		})
 	})
 }

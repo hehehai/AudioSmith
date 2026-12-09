@@ -115,6 +115,7 @@ func TestEngineCrash(t *testing.T) {
 	})
 	a.showPage("engine") // Settings → Engine
 	a.noticesOpen = true // the bell's popover: the engine's card
+	a.bump()
 	tt.Frame()
 	if a.job != nil || a.engState != engineFailed {
 		t.Fatalf("state %v job %v", a.engState, a.job)
@@ -127,6 +128,7 @@ func TestEngineCrash(t *testing.T) {
 		t.Errorf("job error %q", a.jobError)
 	}
 	a.noticesOpen = false
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Restart engine"); err != nil { // Settings → Engine's
 		t.Fatal(err)
@@ -159,6 +161,7 @@ func TestWorkerFailures(t *testing.T) {
 func TestPreloadUnloadAndStats(t *testing.T) {
 	a, eng, tt := newTestApp(t)
 	a.switchOpen = true // ⌘E: Preload and Unload left the Studio's inspector
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Preload"); err != nil {
 		t.Fatal(err)
@@ -194,6 +197,7 @@ func TestPreloadUnloadAndStats(t *testing.T) {
 
 	a.showPage("studio")
 	a.switchOpen = true
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("More actions"); err != nil {
 		t.Fatal(err)

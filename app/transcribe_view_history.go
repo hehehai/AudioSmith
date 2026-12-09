@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dictation"
@@ -19,67 +20,71 @@ import (
 )
 
 // trNeedNotice says the mode's model is not downloaded, with Download.
-func (a *app) trNeedNotice(c *ui.Context) {
+func (a *app) trNeedNotice() {
 	e := a.trModel(a.trMode == 0)
 	if ready, known := a.modelOnDisk(e); !known || ready {
 		return
 	}
-	notice(c, "tr-need-model", noticeWarn, i18n.T("Transcribing needs %s, which is not downloaded yet.", modelRef(e)), "", func() {
+	notice("tr-need-model", noticeWarn, i18n.T("Transcribing needs %s, which is not downloaded yet.", modelRef(e)), "", func() {
 		m := a.model(e)
 		label := i18n.T("Download")
 		if m.downloading {
 			label = i18n.T("Downloading…")
 		}
-		if secondaryIconButton(c.Key("tr-need-download"), icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).Clicked() {
+		secondaryIconButton(icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).OnClick(func() {
+			defer a.bump()
 			a.download(e)
-		}
+		})
 	}, nil)
 }
 
 // trComposer: the file (drop, Upload) or the recorder, then the
 // language, speakers, quality and the submit.
-func (a *app) trComposer(c *ui.Context) {
+func (a *app) trComposer() {
+	c := ui.Current()
 	t := c.Theme()
 	busy := a.trJob != nil
 	rec := a.trMic.phase != ""
-	toolComposer(c, "tr-composer", a.trComposerDrop, func() {
+	toolComposer("tr-composer", a.trComposerDrop, func() {
 		switch {
 		case rec:
-			a.trRecorder(c, busy)
+			a.trRecorder(busy)
 		case a.trPend != "":
-			fileChip(c, "tr-pend", icons.FileText, a.trPend, func() { a.trPend = "" })
+			fileChip("tr-pend", icons.FileText, a.trPend, func() { a.trPend = "" })
 		default:
-			composerPrompt(c, transcribeIcon, i18n.T("Drop audio or video here"), i18n.T("WAV, MP3, M4A, FLAC, OGG, AAC — or a video"), a.toolCompact(c))
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Justify(ui.Center).Children(func() {
-				if ghostIconButton(c.Key("tr-upload"), icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).Clicked() {
+			composerPrompt(transcribeIcon, i18n.T("Drop audio or video here"), i18n.T("WAV, MP3, M4A, FLAC, OGG, AAC — or a video"), a.toolCompact())
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true), style.Justify(style.Center)).Children(func() {
+				ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(func() {
+					defer a.bump()
 					a.chooseTranscribeFile()
-				}
-				a.trRecordButtons(c, busy)
+				})
+				a.trRecordButtons(busy)
 			})
-			if a.toolCompact(c) {
+			if a.toolCompact() {
 				return
 			}
-			ui.Row(c.Key("tr-model-line")).Gap(px(t, 6)).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				iconMark(c, icons.Box, tok(t).Text3, "")
-				ui.Text(c, a.trModelLine()).FontSize(px(t, fsCaption)).TextColor(tok(t).Text3).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Row().Key("tr-model-line").Style(style.Gap(px(t, 6)), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				iconMark(icons.Box, tok(t).Text3, "")
+				ui.Text(a.trModelLine()).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			})
 		}
 		if a.trMic.err != "" && !rec {
-			caption(c, a.trMic.err).TextColor(t.Danger).TextAlign(ui.Center)
+			caption(a.trMic.err).Style(style.TextColor(style.Palette.Danger), style.TextAlign(style.Center))
 		}
 	}, func() {
-		a.trLanguageButton(c, a.trModel(a.trMode == 0))
-		a.trSpeakersToggle(c, busy)
-		ui.Spacer(c)
-		a.trModeControl(c, busy)
+		a.trLanguageButton(a.trModel(a.trMode == 0))
+		a.trSpeakersToggle(busy)
+		ui.Spacer()
+		a.trModeControl(busy)
 		ready := a.trPend != "" && !busy
-		if submitButton(c.Key("tr-go"), tip(i18n.T("Transcribe"), "↩"), ready).Clicked() {
+		submitButton(tip(i18n.T("Transcribe"), "↩"), ready).OnClick(func() {
+			defer a.bump()
 			path := a.trPend
 			a.trPend = ""
 			a.transcribeFile(path)
-		}
+		})
 	})
-	if a.toolCompact(c) {
+	if a.toolCompact() {
 		return
 	}
 	hint := i18n.T("Turn on dictation in Settings → Dictation to dictate into any app.")
@@ -87,7 +92,7 @@ func (a *app) trComposer(c *ui.Context) {
 		hint = i18n.T("Dictate into any app with %s: the text is typed where your cursor is. Set it up in Settings → Dictation.",
 			dictation.GlyphsOf(a.prefs.Dictation.Shortcut))
 	}
-	caption(c, hint).TextColor(tok(t).Text3)
+	caption(hint).Style(style.TextColor(tok(t).Text3))
 }
 
 // trComposerDrop holds the first audio or video file dropped.
@@ -102,49 +107,55 @@ func (a *app) trComposerDrop(paths []string) {
 }
 
 // trRecordButtons: Record, and the microphone's menu (its devices).
-func (a *app) trRecordButtons(c *ui.Context, busy bool) {
+func (a *app) trRecordButtons(busy bool) {
+	c := ui.Current()
 	labels, ids := []string{i18n.T("System default")}, []string{""}
 	for _, d := range a.clone.devices {
 		labels, ids = append(labels, d.Name), append(ids, d.ID)
 	}
-	if ghostIconButton(c.Key("tr-rec-start"), micIcon, i18n.T("Record")).Label(i18n.T("Record")).Disabled(busy).Clicked() {
+	ghostIconButton(micIcon, i18n.T("Record")).Label(i18n.T("Record")).Disabled(busy).OnClick(func() {
+		defer a.bump()
 		a.trRecStart()
-	}
+	})
 	cur := max(slices.Index(ids, a.prefs.Transcribe.Device), 0)
-	dropText(c.Key("tr-rec-device"), labels[cur], false).Tooltip(i18n.T("Input device")).Label(i18n.T("Input device")).MaxWidth(px(c.Theme(), 200)).Menu(func(m *ui.Menu) {
+	dropText(labels[cur], false).Tooltip(i18n.T("Input device")).Label(i18n.T("Input device")).Style(style.MaxWidth(px(curTheme(c), 200))).Menu(func(m *ui.Menu) {
 		for i, l := range labels {
-			if m.Item(l).Checked(i == cur).Chosen() {
+			m.Item(l).Checked(i == cur).OnClick(func() {
+				defer a.bump()
 				id := ids[i]
 				a.updateSettings(func(s *settings.Settings) { s.Transcribe.Device = id })
-			}
+			})
 		}
 		m.Separator()
 		// Shared by every recording (mic_aec.go); the hint is the tooltip
 		// of the switch beside the Record button's other pickers.
-		if m.Item(i18n.T("Echo cancellation")).Checked(a.echoOn()).Chosen() {
+		m.Item(i18n.T("Echo cancellation")).Checked(a.echoOn()).OnClick(func() {
+			defer a.bump()
 			a.setEcho(!a.echoOn())
-		}
+		})
 	})
 }
 
 // transcriptStatus shows why the last transcription failed, with its fix.
-func (a *app) transcriptStatus(c *ui.Context) {
+func (a *app) transcriptStatus() {
+	c := ui.Current()
 	t := c.Theme()
 	if a.trErr == "" {
 		return
 	}
-	card(c.Key("tr-error")).Gap(px(t, sp2)).Padding(px(t, sp3), px(t, sp4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			iconMark(c, icons.DangerCircle, t.Danger, "")
-			ui.Text(c, i18n.T("Transcription failed")).FontWeight(600).TextColor(t.Danger).Grow(1).MinWidth(0)
-			if iconButton(c.Key("tr-dismiss"), icons.Close, i18n.T("Dismiss")).Clicked() {
+	card().Style(style.Gap(px(t, sp2)), style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			iconMark(icons.DangerCircle, style.Palette.Danger, "")
+			ui.Text(i18n.T("Transcription failed")).Style(style.FontWeight(600), style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
+			iconButton(icons.Close, i18n.T("Dismiss")).OnClick(func() {
+				defer a.bump()
 				a.trErr, a.trRetry, a.trNeed = "", nil, nil
-			}
+			})
 		})
-		caption(c, a.trErr).TextColor(tok(t).Text).Selectable()
-		ui.Row(c).Gap(px(t, sp2)).Wrap().AlignItems(ui.Center).Children(func() {
+		caption(a.trErr).Style(style.TextColor(tok(t).Text)).Selectable()
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Wrap(true), style.Align(style.Center)).Children(func() {
 			if a.trNeed == nil {
-				a.reportLink(c, failure{key: "transcription", title: i18n.T("Transcription failed"), code: codeTranscribe, kind: kindTranscribe,
+				a.reportLink(failure{key: "transcription", title: i18n.T("Transcription failed"), code: codeTranscribe, kind: kindTranscribe,
 					where: "Speech to text", message: a.trErr})
 			}
 			if e := a.trNeed; e != nil {
@@ -153,14 +164,16 @@ func (a *app) transcriptStatus(c *ui.Context) {
 				if m.downloading {
 					label = i18n.T("Downloading…")
 				}
-				if secondaryIconButton(c.Key("tr-download"), icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).Clicked() {
+				secondaryIconButton(icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).OnClick(func() {
+					defer a.bump()
 					a.download(*e)
-				}
+				})
 			}
 			if r := a.trRetry; r != nil {
-				if ghostIconButton(c.Key("tr-retry"), icons.Restart, i18n.T("Retry")).Label(i18n.T("Retry")).Clicked() {
+				ghostIconButton(icons.Restart, i18n.T("Retry")).Label(i18n.T("Retry")).OnClick(func() {
+					defer a.bump()
 					a.queueTranscription(*r, true)
-				}
+				})
 			}
 		})
 	})
@@ -169,12 +182,12 @@ func (a *app) transcriptStatus(c *ui.Context) {
 // trListView is the page (head on top: the composer, notices) and the
 // transcripts (dictations too), the one being made on top; ghost rows
 // when there are none. One ui.List: only the rows in view are built.
-func (a *app) trListView(c *ui.Context, head func()) {
+func (a *app) trListView(head func()) {
 	list := a.shownTranscripts()
-	narrow := a.toolNarrow(c)
-	p := toolList{key: "transcribe-page", state: &a.lists.tr, head: head, n: len(list),
+	narrow := a.toolNarrow()
+	p := toolList{key: "transcribe-page", head: head, n: len(list),
 		keyOf: func(i int) any { return list[i].ID },
-		row:   func(i int) { a.trListRow(c, list[i], narrow) }}
+		row:   func(i int) { a.trListRow(list[i], narrow) }}
 	if len(a.trList) == 0 && a.trJob == nil {
 		p.n = 0
 	}
@@ -185,41 +198,43 @@ func (a *app) trListView(c *ui.Context, head func()) {
 			if a.prefs.Dictation.Enabled {
 				sub = i18n.T("Transcribe a file or a recording, or dictate anywhere with %s.", dictation.GlyphsOf(a.prefs.Dictation.Shortcut))
 			}
-			ghostRows(c.Key("tr-ghost"), 4, transcribeIcon, i18n.T("No transcripts yet"), sub)
+			ghostRows(4, transcribeIcon, i18n.T("No transcripts yet"), sub)
 		case a.trJob != nil:
-			a.trJobRow(c, narrow)
+			a.trJobRow(narrow)
 		case len(list) == 0:
-			listNoMatch(c, i18n.T("No matching transcripts"))
+			listNoMatch(i18n.T("No matching transcripts"))
 		}
 	}
-	a.toolListPage(c, p)
+	a.toolListPage(p)
 }
 
 // trJobRow is the transcription running: its title, stage and bar, and
 // Cancel.
-func (a *app) trJobRow(c *ui.Context, narrow bool) {
+func (a *app) trJobRow(narrow bool) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	j := a.trJob
-	a.afterSecond(c, j.started) // the elapsed time; the stage and bar come with the job's updates
-	listRow(c, listRowSpec{key: "tr-job", label: i18n.T("Transcribing %s", j.title)}, func() {
-		listThumb(c, transcribeIcon, nil)
-		listTitle(c, j.title, j.stage+" · "+formatDuration(a.since(j.started).Seconds()))
+	a.afterSecond(j.started) // the elapsed time; the stage and bar come with the job's updates
+	listRow(listRowSpec{key: "tr-job", label: i18n.T("Transcribing %s", j.title)}, func() {
+		listThumb(transcribeIcon, nil)
+		listTitle(j.title, j.stage+" · "+formatDuration(a.since(j.started).Seconds()))
 		if !narrow {
-			metaCell(c, noIcon, i18n.T("Language"), langName(a.prefs.Transcribe.Language), 112)
-			metaCell(c, icons.ClockCircle, i18n.T("Length"), "", 76)
+			metaCell(noIcon, i18n.T("Language"), langName(a.prefs.Transcribe.Language), 112)
+			metaCell(icons.ClockCircle, i18n.T("Length"), "", 76)
 		}
-		listStatus(c, i18n.T("Transcribing"), true, max(j.fraction, 0), k.Text2, 120)
+		listStatus(i18n.T("Transcribing"), true, max(j.fraction, 0), k.Text2, 120)
 	}, func() {
-		if iconButton(c.Key("tr-cancel"), icons.CloseCircle, i18n.T("Cancel")).Disabled(j.cancelling).Clicked() {
+		iconButton(icons.CloseCircle, i18n.T("Cancel")).Disabled(j.cancelling).OnClick(func() {
+			defer a.bump()
 			a.cancelTranscription()
-		}
+		})
 	})
 }
 
 // trListRow is a transcript: title and first words, language, length,
 // when, and ⋯ (Open, Export, Dub, Read in Text to speech, Delete).
-func (a *app) trListRow(c *ui.Context, tr core.Transcript, narrow bool) {
+func (a *app) trListRow(tr core.Transcript, narrow bool) {
 	id := tr.ID
 	ic := icons.FileText
 	if tr.Source == core.SourceDictation {
@@ -231,37 +246,42 @@ func (a *app) trListRow(c *ui.Context, tr core.Transcript, narrow bool) {
 		a.trConfirm = id
 	}
 	menu := func(m *ui.Menu) {
-		if m.Item(i18n.T("Open")).Chosen() {
+		m.Item(i18n.T("Open")).OnClick(func() {
+			defer a.bump()
 			a.selectTranscript(id)
-		}
-		if m.Item(i18n.T("Export")).Chosen() {
+		})
+		m.Item(i18n.T("Export")).OnClick(func() {
+			defer a.bump()
 			a.selectTranscript(id)
 			a.trExport = true
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.X("action", "Dub")).Disabled(a.trMediaOf(tr) == "").Chosen() {
+		m.Item(i18n.X("action", "Dub")).Disabled(a.trMediaOf(tr) == "").OnClick(func() {
+			defer a.bump()
 			a.trToDub(tr)
-		}
-		if m.Item(i18n.T("Read it in Text to speech")).Chosen() {
+		})
+		m.Item(i18n.T("Read it in Text to speech")).OnClick(func() {
+			defer a.bump()
 			a.trToStudio(id)
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.T("Delete")).Chosen() {
+		m.Item(i18n.T("Delete")).OnClick(func() {
+			defer a.bump()
 			del()
-		}
+		})
 	}
-	open := listRow(c, listRowSpec{key: "tr-item-" + id, label: title, del: del, menu: menu, menuTip: i18n.T("Transcript actions")}, func() {
-		listThumb(c, ic, nil)
-		listTitle(c, title, trSubtitle(tr))
-		if !narrow {
-			metaCell(c, noIcon, i18n.T("Language"), langName(tr.Language), 112)
-			metaCell(c, icons.ClockCircle, i18n.T("Length"), clock(tr.Duration), 76)
-		}
-		metaCell(c, icons.CalendarMinimalistic, i18n.T("Created"), ago(tr.CreatedAt), 120)
-	}, nil)
-	if open {
+	listRow(listRowSpec{key: "tr-item-" + id, label: title, del: del, menu: menu, menuTip: i18n.T("Transcript actions"), onClick: func() {
 		a.selectTranscript(id)
-	}
+		a.bump()
+	}}, func() {
+		listThumb(ic, nil)
+		listTitle(title, trSubtitle(tr))
+		if !narrow {
+			metaCell(noIcon, i18n.T("Language"), langName(tr.Language), 112)
+			metaCell(icons.ClockCircle, i18n.T("Length"), clock(tr.Duration), 76)
+		}
+		metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(tr.CreatedAt), 120)
+	}, nil)
 }
 
 // trSubtitle is a transcript row's subtitle: the start of its clean-up or
@@ -331,33 +351,35 @@ func trTakes(path string) bool {
 // trRecorder is the recorder while it records: the time and level, and
 // Stop (mono, 16 kHz: what speech models take); a spinner while it starts
 // or finishes.
-func (a *app) trRecorder(c *ui.Context, busy bool) {
-	t := c.Theme()
+func (a *app) trRecorder(busy bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	m := &a.trMic
 	a.trRecEnded()
 	switch m.phase {
 	case "recording":
-		afterShown(c, 100*time.Millisecond)
-		ui.Text(c, clock(time.Since(m.started).Seconds())).FontSize(px(t, fsTitle)).FontWeight(600).Font(monoFont)
-		ui.Meter(c, float64(levelFraction(m.level)), 0, 1, nil).Width(px(t, 180)).Label(i18n.T("Input level"))
+		afterShown(100*time.Millisecond, a.bump)
+		ui.Text(clock(time.Since(m.started).Seconds())).Style(style.FontSize(px(t, fsTitle)), style.FontWeight(600), style.Font(monoFont))
+		ui.Meter(float64(levelFraction(m.level)), 0, 1, nil).Style(style.Width(px(t, 180))).Label(i18n.T("Input level"))
 		if inputDetected(m.level) {
-			ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				statusDot(c, k.Success)
-				caption(c, i18n.T("Input detected"))
+			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+				statusDot(k.Success)
+				caption(i18n.T("Input detected"))
 			})
 		} else {
-			caption(c, i18n.T("No input detected")).TextColor(k.Text3)
+			caption(i18n.T("No input detected")).Style(style.TextColor(k.Text3))
 		}
-		if recordButton(c.Key("tr-rec-stop"), i18n.T("Stop recording")).Clicked() {
+		recordButton(i18n.T("Stop recording")).OnClick(func() {
+			defer a.bump()
 			a.trRecStop()
-		}
+		})
 	case "starting", "stopping":
-		ui.Spinner(c)
+		ui.Spinner()
 		label := i18n.T("Starting…")
 		if m.phase == "stopping" {
 			label = i18n.T("Finishing…")
 		}
-		caption(c, label)
+		caption(label)
 	}
 }

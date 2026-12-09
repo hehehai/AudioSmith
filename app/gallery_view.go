@@ -13,6 +13,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -76,47 +77,49 @@ func (g *galleryState) filtered() bool {
 }
 
 // galleryPage is /voices/discover.
-func (a *app) galleryPage(c *ui.Context) {
+func (a *app) galleryPage() {
+	c := ui.Current()
 	t := c.Theme()
 	g := &a.gallery
 	page := a.galleryResults()
-	pageHeaderBar(c, pageHead{
+	pageHeaderBar(pageHead{
 		title: i18n.T("Discover voices"),
 		// The count sits at the right of the filters' row (user, 10-31).
 		search: &headSearch{key: "gallery-search", value: &g.text, placeholder: i18n.T("Search: narrator, 东北, grandma…"),
 			label:   i18n.T("Search Discover voices"),
 			changed: func() { g.limit = galleryPageSize }},
 		tools: func(bool) {
-			if iconToggle(c.Key("gallery-favs"), icons.Star, g.favOnly, i18n.T("Favorites")).Tooltip(i18n.T("Show only your favorites")).Clicked() {
+			iconToggle(icons.Star, g.favOnly, i18n.T("Favorites")).Tooltip(i18n.T("Show only your favorites")).OnClick(func() {
+				defer a.bump()
 				g.favOnly = !g.favOnly
 				g.limit = galleryPageSize
-			}
+			})
 		},
-		primary: a.newVoiceButton(c),
+		primary: a.newVoiceButton(),
 	})
 	arch, open := gallery.Default().ByID(g.detail)
-	ui.Row(c.Key("gallery-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		avail := a.pageWidth(c)
+	ui.Row().Key("gallery-body").Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+		avail := a.pageWidth()
 		narrow := avail < px(t, 700)
-		ui.Scroll(c.Key("gallery-scroll")).Grow(1).MinWidth(0).Children(func() {
-			ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Gap(px(t, sp3)).Children(func() {
-				a.galleryFilters(c, page)
+		ui.ScrollView().Key("gallery-scroll").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp3))).Children(func() {
+				a.galleryFilters(page)
 				if len(page.Items) == 0 {
-					ghostRows(c, 3, icons.Widget, i18n.T("No voices match these filters."), "")
+					ghostRows(3, icons.Widget, i18n.T("No voices match these filters."), "")
 					return
 				}
 				if !g.filtered() {
-					a.galleryRecommended(c, narrow, avail-2*px(t, sp6))
-					sectionRow(c, "all-title", i18n.T("All voices"), itoa(page.Total))
+					a.galleryRecommended(narrow, avail-2*px(t, sp6))
+					sectionRow("all-title", i18n.T("All voices"), itoa(page.Total))
 				}
-				a.galleryTable(c, page.Items, narrow)
+				a.galleryTable(page.Items, narrow)
 			})
 		})
 		var build func()
 		if open {
-			build = func() { a.archetypeDetail(c, arch) }
+			build = func() { a.archetypeDetail(arch) }
 		}
-		a.floating(c, floatPanel{key: "voice-detail", label: i18n.T("Voice details"), w: px(t, voiceDetailW), item: g.detail,
+		a.floating(floatPanel{key: "voice-detail", label: i18n.T("Voice details"), w: px(t, voiceDetailW), item: g.detail,
 			close: func() { g.detail = "" }}, open, build)
 	})
 }
@@ -133,49 +136,53 @@ func galleryCounts(page gallery.Page) map[string]int {
 
 // galleryFilters are the language, gender and age menus, a hairline, and
 // the use cases as chips (All first); Reset while anything filters.
-func (a *app) galleryFilters(c *ui.Context, page gallery.Page) {
-	t := c.Theme()
+func (a *app) galleryFilters(page gallery.Page) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	g := &a.gallery
 	loc := i18n.Locale()
 	counts := galleryCounts(page)
-	ui.Row(c.Key("gallery-facets")).Gap(px(t, sp1)).Wrap().AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("gallery-facets").Style(s.Gap(px(t, sp1)), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		for _, f := range galleryFacets {
-			a.facetMenu(c, f, page.Facets[f])
+			a.facetMenu(f, page.Facets[f])
 		}
-		ui.Box(c).Size(1, px(t, 18)).Background(k.Line).Margin(0, px(t, sp1)).Shrink(0)
-		if chip(c.Key("use-all"), i18n.T("All uses"), "", g.tab == 0).Clicked() {
+		ui.Box().Style(s.Width(1), s.Height(px(t, 18)), s.Background(k.Line), s.Margin(0, px(t, sp1)), s.NoShrink(true))
+		chip(i18n.T("All uses"), "", g.tab == 0).OnClick(func() {
+			defer a.bump()
 			g.tab, g.limit = 0, galleryPageSize
-		}
+		})
 		for i, cat := range gallery.Categories() {
 			on := g.tab == i+1
 			n := ""
 			if counts[cat.ID] > 0 || on {
 				n = itoa(counts[cat.ID])
 			}
-			if chip(c.Key("use-"+cat.ID), cat.Name.In(loc), n, on).Tooltip(cat.Description.In(loc)).Clicked() {
+			chip(cat.Name.In(loc), n, on).Tooltip(cat.Description.In(loc)).OnClick(func() {
+				defer a.bump()
 				if on {
 					g.tab = 0
 				} else {
 					g.tab = i + 1
 				}
 				g.limit = galleryPageSize
-			}
+			})
 		}
 		if g.filtered() {
-			if quietButton(c.Key("gallery-reset"), icons.Restart, i18n.T("Reset")).Clicked() {
+			quietButton(icons.Restart, i18n.T("Reset")).OnClick(func() {
+				defer a.bump()
 				g.text, g.tab, g.favOnly, g.limit = "", 0, false, galleryPageSize
 				clear(g.filters)
-			}
+			})
 		}
-		ui.Box(c).Grow(1).MinWidth(px(t, sp2))
+		ui.Box().Style(s.Grow(1), s.MinWidth(px(t, sp2)))
 		n := i18n.N(page.Total, "%d voice", "%d voices", page.Total)
-		ui.Text(c.Key("gallery-count"), n).FontSize(px(t, fsCaption)).TextColor(k.Text3).SingleLine().Shrink(0)
+		ui.Text(n).Key("gallery-count").Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.SingleLine(true), s.NoShrink(true))
 	})
 }
 
 // facetMenu is one facet as a menu button of its values with counts.
-func (a *app) facetMenu(c *ui.Context, f gallery.Facet, values []gallery.FacetCount) {
+func (a *app) facetMenu(f gallery.Facet, values []gallery.FacetCount) {
 	g := &a.gallery
 	loc := i18n.Locale()
 	cur := g.filters[f]
@@ -187,16 +194,18 @@ func (a *app) facetMenu(c *ui.Context, f gallery.Facet, values []gallery.FacetCo
 			}
 		}
 	}
-	dropText(c.Key("facet-"+string(f)), label, cur != "").Label(facetTitle(f)).Tooltip(label).Menu(func(m *ui.Menu) {
-		if m.Item(i18n.T("Any")).Checked(cur == "").Chosen() {
+	dropText(label, cur != "").Label(facetTitle(f)).Tooltip(label).Menu(func(m *ui.Menu) {
+		m.Item(i18n.T("Any")).Checked(cur == "").OnClick(func() {
+			defer a.bump()
 			delete(g.filters, f)
 			g.limit = galleryPageSize
-		}
+		})
 		for _, v := range values {
-			if m.Item(v.Label.In(loc) + "  " + itoa(v.Count)).Checked(cur == v.Value).Chosen() {
+			m.Item(v.Label.In(loc) + "  " + itoa(v.Count)).Checked(cur == v.Value).OnClick(func() {
+				defer a.bump()
 				g.filters[f] = v.Value
 				g.limit = galleryPageSize
-			}
+			})
 		}
 	})
 }
@@ -205,9 +214,10 @@ func (a *app) facetMenu(c *ui.Context, f gallery.Facet, values []gallery.FacetCo
 // one, as the page narrows: then only three): avatar, name, a line of
 // description, the language and the first use (badges that filter). A
 // click opens the detail; ▶ previews.
-func (a *app) galleryRecommended(c *ui.Context, narrow bool, avail float32) {
-	t := c.Theme()
-	sectionRow(c, "rec-title", i18n.T("Recommended"), "")
+func (a *app) galleryRecommended(narrow bool, avail float32) {
+	c := ui.Current()
+	t := curTheme(c)
+	sectionRow("rec-title", i18n.T("Recommended"), "")
 	recs := recommended()
 	if narrow {
 		recs = recs[:min(len(recs), 3)] // one column: the first three
@@ -218,15 +228,15 @@ func (a *app) galleryRecommended(c *ui.Context, narrow bool, avail float32) {
 	if narrow {
 		cols = 1
 	}
-	ui.Column(c.Key("rec-grid")).Gap(px(t, sp2)).Children(func() {
+	ui.Column().Key("rec-grid").Style(s.Gap(px(t, sp2))).Children(func() {
 		for r := 0; r < len(recs); r += cols {
 			row := recs[r:min(r+cols, len(recs))]
-			ui.Row(c.Key("rec-row-" + itoa(r))).Gap(px(t, sp2)).Children(func() {
+			ui.Row().Key("rec-row-" + itoa(r)).Style(s.Gap(px(t, sp2))).Children(func() {
 				for _, arch := range row {
-					a.recCard(c, arch)
+					a.recCard(arch)
 				}
 				for range cols - len(row) {
-					ui.Box(c).Grow(1).Basis(0).MinWidth(0) // keeps the columns' widths
+					ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)) // keeps the columns' widths
 				}
 			})
 		}
@@ -244,101 +254,108 @@ func recColumns(avail, least, gap float32) int {
 
 // recCard is one recommended voice: avatar, name, a line of description,
 // the language and the first use; a click opens the detail, ▶ previews.
-func (a *app) recCard(c *ui.Context, arch gallery.Archetype) {
+func (a *app) recCard(arch gallery.Archetype) {
 	p := archetypePreview(arch)
 	playing := p.ok() && a.pl.Playing(p.id)
 	// The card sits in a column cell without padding: Basis(0) shares a
 	// row's room by content boxes (CSS flex, MyGo 0.6 and later), so a
 	// padded card beside the unpadded fillers would come out wider than
 	// them, and a full row's columns and the last row's would not line up.
-	ui.Row(c.Key("rec-" + arch.ID)).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
-		a.recCardBody(c, arch, p, playing)
+	ui.Row().Key("rec-"+arch.ID).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Stretch)).Children(func() {
+		a.recCardBody(arch, p, playing)
 	})
 }
 
 // recCardBody is recCard's card, in its column cell.
-func (a *app) recCardBody(c *ui.Context, arch gallery.Archetype, p voicePreview, playing bool) {
-	t := c.Theme()
+func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	g := &a.gallery
 	loc := i18n.Locale()
-	cell := ui.Row(c.Key("card")).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, sp2)).Radius(px(t, radiusCard)).
-		Grow(1).MinWidth(0)
+	cell := ui.Row().Key("card").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp2)), s.Radius(px(t, radiusCard)), s.Grow(1), s.MinWidth(0))
 	switch {
 	case g.detail == arch.ID:
-		cell.Background(k.Selected)
+		cell.Style(s.Background(k.Selected))
 	case playing:
-		cell.Background(k.AccentSoft)
-	case cell.Hovered():
-		cell.Background(k.Hover)
+		cell.Style(s.Background(k.AccentSoft))
+	default:
+		cell.Style(s.Hover(s.Background(k.Hover)))
 	}
 	cell.Children(func() {
 		name := arch.Name.In(loc)
-		b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(px(t, sp2)).AlignItems(ui.Center).Label(name).Tooltip(i18n.T("Open the voice's details"))
+		b := ui.ButtonBase().Key("open").Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(name).Tooltip(i18n.T("Open the voice's details"))
 		b.Children(func() {
-			ui.Avatar(c, name, nil).Size(px(t, 40), px(t, 40)).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-				ui.Text(c, name).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
-				ui.Text(c, arch.Description.In(loc)).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
-				ui.Row(c).Gap(px(t, 4)).AlignItems(ui.Center).MinWidth(0).Padding(px(t, 2), 0, 0).Children(func() {
-					a.archLangBadge(c, arch, true)
-					a.archUseBadge(c, arch, true, false)
+			ui.Avatar(name, nil).Style(s.Width(px(t, 40)), s.Height(px(t, 40)), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+				ui.Text(name).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+				ui.Text(arch.Description.In(loc)).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+				ui.Row().Style(s.Gap(px(t, 4)), s.Align(s.Center), s.MinWidth(0), s.Padding(px(t, 2), 0, 0)).Children(func() {
+					a.archLangBadge(arch, true)
+					a.archUseBadge(arch, true, false)
 				})
 			})
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.openArchetype(arch.ID)
-		}
+		})
 		rowActs(func() {
-			if previewToggleIf(c, "play", playing, p.ok()).Clicked() {
+			previewToggleIf("play", playing, p.ok()).OnClick(func() {
+				defer a.bump()
 				a.previewArchetype(arch)
-			}
+			})
 		})
 	})
 }
 
 // galleryTable is 「全部」: the voices as a table.
-func (a *app) galleryTable(c *ui.Context, items []gallery.Archetype, narrow bool) {
+func (a *app) galleryTable(items []gallery.Archetype, narrow bool) {
+	c := ui.Current()
 	g := &a.gallery
 	loc := i18n.Locale()
-	ui.Column(c.Key("gallery-table")).Children(func() {
+	ui.Column().Key("gallery-table").Children(func() {
 		// No column titles: the rows say what they are (user, 10-31).
 		for _, arch := range items {
 			p := archetypePreview(arch)
 			playing := p.ok() && a.pl.Playing(p.id)
 			name := arch.Name.In(loc)
 			st := rowState{selected: g.detail == arch.ID, playing: playing}
-			spec := listRowSpec{key: "arch-" + arch.ID, label: name, state: st, menu: func(m *ui.Menu) { a.archetypeMenuItems(m, arch) }}
-			if voiceListRow(c, spec, func() {
-				voiceNameCell(c, name, arch.Description.In(loc), nil, playing, func() {
+			archID := arch.ID
+			spec := listRowSpec{key: "arch-" + arch.ID, label: name, state: st, menu: func(m *ui.Menu) { a.archetypeMenuItems(m, arch) }, onClick: func() {
+				a.openArchetype(archID)
+				a.bump()
+			}}
+			voiceListRow(spec, func() {
+				voiceNameCell(name, arch.Description.In(loc), nil, playing, func() {
 					if g.favs.Has(arch.ID) {
-						iconMark(c, icons.Star, tok(c.Theme()).Text3, i18n.T("Favorite"))
+						iconMark(icons.Star, tok(c.Theme()).Text3, i18n.T("Favorite"))
 					}
 				})
 				// Badges: a click filters the table by the value (thread #129).
-				badgeCell(c, "lang", 100, func() { a.archLangBadge(c, arch, false) })
+				badgeCell("lang", 100, func() { a.archLangBadge(arch, false) })
 				if !narrow {
-					badgeCell(c, "gender", 120, func() { a.archGenderBadge(c, arch) })
-					badgeCell(c, "use", 136, func() { a.archUseBadge(c, arch, false, true) })
+					badgeCell("gender", 120, func() { a.archGenderBadge(arch) })
+					badgeCell("use", 136, func() { a.archUseBadge(arch, false, true) })
 				}
 			}, func() {
-				if previewToggleIf(c, "play", playing, p.ok()).Clicked() {
+				previewToggleIf("play", playing, p.ok()).OnClick(func() {
+					defer a.bump()
 					a.previewArchetype(arch)
-				}
-				if useButton(c, "use", i18n.T("Use it in Text to speech")).Disabled(g.using).Clicked() {
+				})
+				useButton("use", i18n.T("Use it in Text to speech")).Disabled(g.using).OnClick(func() {
+					defer a.bump()
 					a.useArchetype(arch, true)
-				}
-			}) {
-				a.openArchetype(arch.ID)
-			}
+				})
+			})
 		}
 	})
 }
 
 // archetypeMenu is a Discover voice's ⋯: save it, Stories, Audiobook,
 // Design without saving, favorite; tip names it ("" More actions).
-func (a *app) archetypeMenu(c *ui.Context, arch gallery.Archetype, tip string) {
-	moreMenu(c.Key("more"), tip, func(m *ui.Menu) { a.archetypeMenuItems(m, arch) })
+func (a *app) archetypeMenu(arch gallery.Archetype, tip string) {
+	moreMenu(tip, func(m *ui.Menu) { a.archetypeMenuItems(m, arch) })
 }
 
 // archetypeMenuItems are a Discover voice's ⋯ items, its row's context
@@ -346,21 +363,26 @@ func (a *app) archetypeMenu(c *ui.Context, arch gallery.Archetype, tip string) {
 func (a *app) archetypeMenuItems(m *ui.Menu, arch gallery.Archetype) {
 	g := &a.gallery
 	saved := a.savedFrom(arch.ID) != nil
-	if m.Item(i18n.T("Save to My voices")).Disabled(saved || g.using).Chosen() {
+	m.Item(i18n.T("Save to My voices")).Disabled(saved || g.using).OnClick(func() {
+		defer a.bump()
 		a.saveArchetype(arch)
-	}
+	})
 	a.longformVoiceItems(m, func(then func(*core.Voice)) { a.useArchetypeThen(arch, then) }) // M3 (thread #18)
-	if arch.Designed() && m.Item(i18n.T("Open in Design without saving")).Chosen() {
-		a.designFromArchetype(arch)
+	if arch.Designed() {
+		m.Item(i18n.T("Open in Design without saving")).OnClick(func() {
+			a.designFromArchetype(arch)
+			a.bump()
+		})
 	}
 	m.Separator()
 	fav := i18n.T("Add to favorites")
 	if g.favs.Has(arch.ID) {
 		fav = i18n.T("Remove from favorites")
 	}
-	if m.Item(fav).Chosen() {
+	m.Item(fav).OnClick(func() {
+		defer a.bump()
 		a.toggleFavorite(arch.ID)
-	}
+	})
 }
 
 // openArchetype opens a Discover voice's detail (or closes it, a second
@@ -373,6 +395,7 @@ func (a *app) openArchetype(id string) {
 	}
 	g.detail = id
 	g.try = voiceTry{}
+	a.bump()
 }
 
 // savedFrom is the saved voice made from Discover voice id, or nil.

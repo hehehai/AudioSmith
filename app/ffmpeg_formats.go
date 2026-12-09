@@ -50,9 +50,10 @@ func (a *app) ffmpegMenuItems(m *ui.Menu, formats []string, save func(format str
 				m.Separator()
 				any = true
 			}
-			if m.Item(formatLabel(f)).Chosen() {
+			m.Item(formatLabel(f)).OnClick(func() {
+				defer a.bump()
 				save(f)
-			}
+			})
 		}
 	}
 	if !any {
@@ -132,10 +133,11 @@ func (a *app) ffmpegStemItems(m *ui.Menu, r *lfRender, s services.Stem, name str
 	if !tool.CanEncode(ffmpeg.MP3) {
 		return
 	}
-	if m.Item(i18n.T("%s (MP3)", name)).Chosen() {
+	m.Item(i18n.T("%s (MP3)", name)).OnClick(func() {
+		defer a.bump()
 		o := ffmpeg.EncodeOptions{Input: s.File, Format: ffmpeg.MP3, Metadata: map[string]string{"title": r.rec.Title + " · " + name}}
 		a.saveRenderEncoded(r, "stem", o, services.SafeFileName(r.rec.Title+" "+name, "stem"))
-	}
+	})
 }
 
 // saveRenderEncoded saves an encoded file of a render and records it

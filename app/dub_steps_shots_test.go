@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -38,14 +39,14 @@ func TestShotsDubSteps(t *testing.T) {
 			a.dubTranslate(false)
 			tt.Frame()
 			a.dubStep = dubStepCast
-			tt.Move(2, float32(cfg.h)-2)
+			tt.MoveTo(ui.Point{X: 2, Y: float32(cfg.h) - 2})
 			save("midway")
 			if r, ok := tt.Find(i18n.T("Step %d: %s", 2, i18n.T("Transcribe"))); ok && cfg.name == gutterWide.name {
-				tt.Move(r.X+r.W/2, r.Y+r.H/2)
+				tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 				tt.Frame()
 				tt.Advance(2e9)
 				save("hover")
-				tt.Move(2, float32(cfg.h)-2)
+				tt.MoveTo(ui.Point{X: 2, Y: float32(cfg.h) - 2})
 			}
 			a.dubGenerate()
 			tt.Frame()

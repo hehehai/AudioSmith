@@ -177,6 +177,7 @@ func (a *app) dubSwitchTrack(track string) {
 
 // dubSeek moves the playhead.
 func (a *app) dubSeek(sec float64) {
+	defer a.bumpLater()
 	pl := &a.dubPlayer
 	sec = max(sec, 0)
 	if pl.p != nil {

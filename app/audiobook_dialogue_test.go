@@ -18,12 +18,13 @@ const ferryManuscript = "# 渡口\n\n雾还没有散。\n\n[voice:伊内丝]我�
 func TestAudiobookDialogueInsert(t *testing.T) {
 	stubMachine(t, 16, true)
 	a, eng, tt := newTestApp(t)
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.sys = &sysInfo{Memory: 16 << 30}
 	a.navigate("/audiobook")
 	p := a.lfBook
 	a.setManuscript(p, ferryManuscript)
 	p.doc.Voice = "speaker:af_heart"
+	a.bump()
 	tt.Frame()
 
 	// The template after the voice paragraph: its name first.

@@ -128,7 +128,7 @@ func pinTester(tt *ui.Tester) {
 		return
 	}
 	const turn = 900 // ms: a spinner's turn (MyGo's Spinner)
-	want, at := snapEpoch.UnixMilli()%turn, tt.Now().UnixMilli()%turn
+	want, at := snapEpoch.UnixMilli()%turn, time.Now().UnixMilli()%turn
 	tt.Advance(time.Duration((want-at+turn)%turn) * time.Millisecond)
 }
 

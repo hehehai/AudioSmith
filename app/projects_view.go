@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -17,7 +18,8 @@ import (
 )
 
 // projectsPage is /projects.
-func (a *app) projectsPage(c *ui.Context) {
+func (a *app) projectsPage() {
+	c := ui.Current()
 	t := c.Theme()
 	s := &a.projects
 	s.filter = min(max(s.filter, 0), len(projFilters)-1)
@@ -37,63 +39,66 @@ func (a *app) projectsPage(c *ui.Context) {
 	}
 	filter := func(m *ui.Menu) {
 		for i, k := range projFilters {
-			if m.Item(projKindLabel(k)).Checked(s.filter == i).Chosen() {
+			m.Item(projKindLabel(k)).Checked(s.filter == i).OnClick(func() {
+				defer a.bump()
 				s.filter = i
-			}
+			})
 		}
 	}
-	pageHeaderBar(c, pageHead{
+	pageHeaderBar(pageHead{
 		title:  i18n.T("Projects"),
 		count:  count,
 		search: &headSearch{key: "pj-search", value: &s.query, placeholder: i18n.T("Search projects")},
 		tools: func(narrow bool) {
 			if !narrow {
-				headerSelect(c.Key("pj-type"), ifStr(kind == "", i18n.T("All types"), projKindLabel(kind)), kind != "").Label(i18n.T("Type")).Menu(filter)
+				headerSelect(ifStr(kind == "", i18n.T("All types"), projKindLabel(kind)), kind != "").Label(i18n.T("Type")).Menu(filter)
 			}
-			if iconToggle(c.Key("pj-view-list"), icons.List, s.cards == 0, tip(i18n.T("List"), "⌥1")).Clicked() {
+			iconToggle(icons.List, s.cards == 0, tip(i18n.T("List"), "⌥1")).OnClick(func() {
+				defer a.bump()
 				s.cards = 0
-			}
-			if iconToggle(c.Key("pj-view-cards"), galleryIcon, s.cards == 1, tip(i18n.T("Cards"), "⌥2")).Clicked() {
+			})
+			iconToggle(galleryIcon, s.cards == 1, tip(i18n.T("Cards"), "⌥2")).OnClick(func() {
+				defer a.bump()
 				s.cards = 1
-			}
+			})
 		},
 		more: func(m *ui.Menu) { m.Submenu(i18n.T("Type"), filter) },
 		primary: func(narrow bool) {
 			label := i18n.T("New")
 			var b ui.Element
 			if narrow {
-				b = iconButton(c.Key("pj-new"), icons.AddCircle, label)
+				b = iconButton(icons.AddCircle, label)
 			} else {
-				b = primaryIconButton(c.Key("pj-new"), icons.AddCircle, label).Label(label)
+				b = primaryIconButton(icons.AddCircle, label).Label(label)
 			}
 			b.Menu(a.newProjectMenu)
 		},
 	})
-	if c.Shortcut(ui.Alt, ui.Key1) {
+	ui.Shortcut(ui.Alt, ui.Key1, func() {
 		s.cards = 0
-	}
-	if c.Shortcut(ui.Alt, ui.Key2) {
+	})
+	ui.Shortcut(ui.Alt, ui.Key2, func() {
 		s.cards = 1
-	}
-	cols := cardCols(t, a.pageWidth(c)-gutterL(t)-gutterR(t))
+	})
+	cols := cardCols(t, a.pageWidth()-gutterL(t)-gutterR(t))
 	// One ui.List (perf review 11-02 H2): the samples on top, then the
 	// rows, or the cards a row of cols a list row; only those in view are
 	// built.
 	head := func() {
-		sectionTitleText(c, i18n.T("Samples")) // first: no room above it but the page's (bodyTop)
-		a.templateCards(c, cols)               // projects_templates.go
-		ui.Box(c).Height(px(t, sp2))
+		sectionTitleText(i18n.T("Samples")) // first: no room above it but the page's (bodyTop)
+		a.templateCards(cols)               // projects_templates.go
+		ui.Box().Style(style.Height(px(t, sp2)))
 	}
 	lead := func() {
 		switch {
 		case total == 0 && !s.loaded:
-			ui.Row(c).Justify(ui.Center).Padding(px(t, sp5)).Children(func() { ui.Spinner(c).Label(i18n.T("Loading…")) })
+			ui.Row().Style(style.Justify(style.Center), style.Padding(px(t, sp5))).Children(func() { ui.Spinner().Label(i18n.T("Loading…")) })
 		case total == 0:
-			ghostRows(c.Key("pj-ghost"), 4, projectsIcon, i18n.T("No projects yet"),
+			ghostRows(4, projectsIcon, i18n.T("No projects yet"),
 				i18n.T("Start from a sample above, or make a story, an audiobook, a dub or a transcript: each shows here."))
 		case len(items) == 0:
-			ui.Column(c).Padding(px(t, sp5)).AlignItems(ui.Center).Children(func() {
-				caption(c, i18n.T("No projects match."))
+			ui.Column().Style(style.Padding(px(t, sp5)), style.Align(style.Center)).Children(func() {
+				caption(i18n.T("No projects match."))
 			})
 		}
 	}
@@ -102,85 +107,95 @@ func (a *app) projectsPage(c *ui.Context) {
 	}
 	if s.cards == 1 {
 		rows := (len(items) + cols - 1) / cols
-		a.toolListPage(c, toolList{key: "pj-page-cards", state: &a.lists.cards, head: head, lead: lead, n: rows,
+		a.toolListPage(toolList{key: "pj-page-cards", head: head, lead: lead, n: rows,
 			keyOf: func(i int) any { return i },
 			row: func(i int) {
-				a.projCards(c, items[i*cols:min(len(items), (i+1)*cols)], cols, i < rows-1)
+				a.projCards(items[i*cols:min(len(items), (i+1)*cols)], cols, i < rows-1)
 			}})
 	} else {
-		narrow := a.toolNarrow(c)
-		a.toolListPage(c, toolList{key: "pj-page", state: &a.lists.proj, head: head, lead: lead, n: len(items),
+		narrow := a.toolNarrow()
+		a.toolListPage(toolList{key: "pj-page", head: head, lead: lead, n: len(items),
 			keyOf: func(i int) any { return items[i].key() },
-			row:   func(i int) { a.projRow(c, items[i], true, narrow) }})
+			row:   func(i int) { a.projRow(items[i], true, narrow) }})
 	}
-	a.projConfirm(c)
+	a.projConfirm()
 }
 
 // newProjectMenu is 「+ 新建」's menu: a kind of project to make.
 func (a *app) newProjectMenu(m *ui.Menu) {
-	if m.Item(i18n.X("create", "New story")).Chosen() {
+	m.Item(i18n.X("create", "New story")).OnClick(func() {
+		defer a.bump()
 		a.lfEntryNew("/stories")
-	}
-	if m.Item(i18n.X("create", "New audiobook")).Chosen() {
+	})
+	m.Item(i18n.X("create", "New audiobook")).OnClick(func() {
+		defer a.bump()
 		a.lfEntryNew("/audiobook")
-	}
-	if m.Item(i18n.T("New dub")).Chosen() {
+	})
+	m.Item(i18n.T("New dub")).OnClick(func() {
+		defer a.bump()
 		a.navigate("/dub")
-	}
-	if m.Item(i18n.T("New transcript")).Chosen() {
+	})
+	m.Item(i18n.T("New transcript")).OnClick(func() {
+		defer a.bump()
 		a.navigate("/transcripts")
-	}
-	if m.Item(i18n.T("New isolation")).Chosen() {
+	})
+	m.Item(i18n.T("New isolation")).OnClick(func() {
+		defer a.bump()
 		a.navigate("/isolate")
-	}
+	})
 }
 
 // projRow is a row: icon, title over its source, type, updated, length,
 // status and ⋯; a click opens it.
-func (a *app) projRow(c *ui.Context, it projItem, withType, narrow bool) {
+func (a *app) projRow(it projItem, withType, narrow bool) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	s := &a.projects
 	if s.renaming == it.key() {
-		a.projRename(c, it)
+		a.projRename(it)
 		return
 	}
 	spec := listRowSpec{key: "pj-row-" + it.key(), label: it.title, del: func() { s.confirm, s.confirmOpen = it, true },
 		menu: func(m *ui.Menu) { a.projMenuItems(m, it) }, menuTip: i18n.T("Project actions")}
-	open := listRow(c, spec, func() {
+	spec.onClick = func() {
+		a.openProj(it)
+		a.bump()
+	}
+	listRow(spec, func() {
 		var bmp *ui.Bitmap
 		if it.kind == projDub {
 			bmp = a.coverBitmap(a.dubCovers[it.id])
 		}
-		listThumb(c, projKindIcon(it.kind), bmp)
-		listTitle(c, it.title, it.sub)
+		listThumb(projKindIcon(it.kind), bmp)
+		listTitle(it.title, it.sub)
 		if !narrow {
 			if withType { // a badge: a click filters by the type (thread #129)
-				badgeCell(c, "type", 88, func() {
+				badgeCell("type", 88, func() {
 					f := slices.Index(projFilters, it.kind)
 					on := f > 0 && s.filter == f
-					if metaBadge(c, badgeSpec{key: "b-type", ic: icons.Tag, value: projKindLabel(it.kind), on: on}) && f > 0 {
-						s.filter = ifInt(on, 0, f)
-					}
+					metaBadge(badgeSpec{key: "b-type", ic: icons.Tag, value: projKindLabel(it.kind), on: on, onClick: func() {
+						if f > 0 {
+							s.filter = ifInt(on, 0, f)
+							a.bump()
+						}
+					}})
 				})
 			}
-			metaCell(c, icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.updated), 112)
-			metaCell(c, icons.ClockCircle, i18n.T("Length"), it.length, 104)
+			metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.updated), 112)
+			metaCell(icons.ClockCircle, i18n.T("Length"), it.length, 104)
 		}
 		col := k.Text2
 		if it.failed {
 			col = k.Danger
 		}
-		listStatus(c, it.status, it.running, it.frac, col, 130)
+		listStatus(it.status, it.running, it.frac, col, 130)
 	}, nil)
-	if open {
-		a.openProj(it)
-	}
 }
 
 // projMenu is a card's ⋯.
-func (a *app) projMenu(c *ui.Context, it projItem) {
-	moreMenu(c.Key("pj-more-"+it.key()), i18n.T("Project actions"), func(m *ui.Menu) { a.projMenuItems(m, it) })
+func (a *app) projMenu(it projItem) {
+	moreMenu(i18n.T("Project actions"), func(m *ui.Menu) { a.projMenuItems(m, it) })
 }
 
 // projMenuItems are a project's ⋯ items, its row's and its card's
@@ -188,87 +203,102 @@ func (a *app) projMenu(c *ui.Context, it projItem) {
 func (a *app) projMenuItems(m *ui.Menu, it projItem) {
 	s := &a.projects
 	lf := (it.kind == projStory || it.kind == projBook) && !it.draft
-	if m.Item(i18n.T("Open")).Chosen() {
+	m.Item(i18n.T("Open")).OnClick(func() {
+		defer a.bump()
 		a.openProj(it)
-	}
-	if lf && m.Item(i18n.T("Rename")).Chosen() {
-		s.renaming, s.renameText = it.key(), it.title
-	}
-	if lf && m.Item(i18n.T("Duplicate")).Chosen() {
-		a.duplicateProj(it)
+	})
+	if lf {
+		m.Item(i18n.T("Rename")).OnClick(func() {
+			s.renaming, s.renameText = it.key(), it.title
+			a.bump()
+		})
+		m.Item(i18n.T("Duplicate")).OnClick(func() {
+			a.duplicateProj(it)
+			a.bump()
+		})
 	}
 	m.Separator()
-	if m.Item(i18n.T("Delete")).Chosen() {
+	m.Item(i18n.T("Delete")).OnClick(func() {
+		defer a.bump()
 		s.confirm, s.confirmOpen = it, true
-	}
+	})
 }
 
 // projRename is a row being renamed: the name's field, Save, Cancel.
-func (a *app) projRename(c *ui.Context, it projItem) {
+func (a *app) projRename(it projItem) {
 	s := &a.projects
-	listEditRow(c, "pj-rename-"+it.key(), func() { listThumb(c, projKindIcon(it.kind), nil) }, func() {
-		in := ui.TextInput(c.Key("rename"), &s.renameText).Label(i18n.T("Project name")).Grow(1).MinWidth(0).AutoFocus()
+	listEditRow("pj-rename-"+it.key(), func() { listThumb(projKindIcon(it.kind), nil) }, func() {
+		save := func() {
+			if strings.TrimSpace(s.renameText) != "" {
+				a.renameProject(it.id, s.renameText)
+				s.renaming = ""
+				a.bump()
+			}
+		}
+		in := ui.TextInput(usePtr(a, &s.renameText)).OnSubmit(save)
+		in.Key("rename").Label(i18n.T("Project name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, func() {
+			s.renaming = ""
+			a.bump()
+		})
 		ok := strings.TrimSpace(s.renameText) != ""
-		if (in.Submitted() || ui.Button(c.Key("rename-ok"), i18n.T("Save name")).Disabled(!ok).Clicked()) && ok {
-			a.renameProject(it.id, s.renameText)
+		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(save)
+		ghostButton(i18n.T("Cancel")).Key("rename-cancel").OnClick(func() {
 			s.renaming = ""
-		}
-		if ghostButton(c.Key("rename-cancel"), i18n.T("Cancel")).Clicked() || in.Shortcut(0, ui.KeyEscape) {
-			s.renaming = ""
-		}
+			a.bump()
+		})
 	})
 }
 
 // projCards are a row of cards in cols columns of one width (a list
 // row; gap: space under it for the next).
-func (a *app) projCards(c *ui.Context, items []projItem, cols int, gap bool) {
+func (a *app) projCards(items []projItem, cols int, gap bool) {
+	c := ui.Current()
 	t := c.Theme()
 	bottom := float32(0)
 	if gap {
 		bottom = px(t, sp3)
 	}
-	ui.Column(c).Padding(0, 0, bottom).Children(func() { a.projCardRow(c, items, cols) })
+	ui.Column().Style(style.Padding(0, 0, bottom)).Children(func() { a.projCardRow(items, cols) })
 }
 
 // projCardRow is projCards' grid.
-func (a *app) projCardRow(c *ui.Context, items []projItem, cols int) {
-	t := c.Theme()
+func (a *app) projCardRow(items []projItem, cols int) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	cardGrid(c, "pj-cards", cols, func() {
+	cardGrid("pj-cards", cols, func() {
 		for _, it := range items {
-			b := ui.ButtonBase(c.Key("pj-card-"+it.key())).Column().AlignItems(ui.Stretch).Justify(ui.Start).Gap(px(t, sp2)).Padding(px(t, sp3)).Radius(px(t, radiusCard)).
-				Border(1, k.Line).Background(k.Bg).MinWidth(0).Label(it.title)
-			if b.Hovered() {
-				b.Background(k.Hover)
-			}
+			b := ui.ButtonBase().Key("pj-card-"+it.key()).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Gap(px(t, sp2)), style.Padding(px(t, sp3)), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(k.Line), style.Background(k.Bg), style.MinWidth(0)).Label(it.title)
+			b.Style(style.Hover(style.Background(k.Hover)))
 			b.Children(func() {
-				ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-					listThumb(c, projKindIcon(it.kind), nil)
-					ui.Spacer(c)
-					a.projMenu(c, it)
+				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+					listThumb(projKindIcon(it.kind), nil)
+					ui.Spacer()
+					a.projMenu(it)
 				})
-				ui.Text(c, orDash(it.title)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(orDash(it.title)).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				meta := projKindLabel(it.kind) + " · " + ago(it.updated)
 				if it.length != "" {
 					meta += " · " + it.length
 				}
-				ui.Text(c, meta).FontSize(px(t, fsCaption)).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(meta).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				col := k.Text2
 				if it.failed {
 					col = k.Danger
 				}
-				listStatus(c, it.status, it.running, it.frac, col, 160)
+				listStatus(it.status, it.running, it.frac, col, 160)
 			})
 			cardMenu(b, func(m *ui.Menu) { a.projMenuItems(m, it) })
-			if b.Clicked() {
+			b.OnClick(func() {
+				defer a.bump()
 				a.openProj(it)
-			}
+			})
 		}
 	})
 }
 
 // projConfirm asks before a row's item is deleted.
-func (a *app) projConfirm(c *ui.Context) {
+func (a *app) projConfirm() {
 	s := &a.projects
 	if !s.confirmOpen {
 		return
@@ -278,9 +308,13 @@ func (a *app) projConfirm(c *ui.Context) {
 	if it.kind == projStory || it.kind == projBook {
 		body = i18n.T("Its finished renders and exported files are kept; its unfinished renders are deleted.")
 	}
-	if ui.AlertDialog(c, &s.confirmOpen, i18n.T("Delete “%s”?", it.title), body, i18n.T("Cancel"), i18n.T("Delete")) == 1 {
-		a.deleteProj(it)
-	}
+	ui.AlertDialog(usePtr(a, &s.confirmOpen), i18n.T("Delete “%s”?", it.title), body,
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+			a.deleteProj(it)
+			a.bump()
+		}},
+	)
 }
 
 // renameProject renames a story or a book.

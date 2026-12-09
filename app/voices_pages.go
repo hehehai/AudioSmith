@@ -12,6 +12,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -36,23 +37,23 @@ func (a *app) voicesTabPath() string {
 
 // voicesRoute builds the voice area's page for r and reports whether it
 // was one.
-func (a *app) voicesRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) voicesRoute(r *ui.Route) bool {
 	switch {
 	case r.Match("/voices/discover"):
 		r.Title(i18n.X("nav", "Voices") + " · " + i18n.T("Discover"))
-		a.voicesTabbed(c, "discover", a.galleryPage)
+		a.voicesTabbed("discover", a.galleryPage)
 	case r.Match("/voices/mine"):
 		r.Title(i18n.X("nav", "Voices") + " · " + i18n.T("Mine"))
-		a.voicesTabbed(c, "mine", a.voicesPage)
+		a.voicesTabbed("mine", a.voicesPage)
 	case r.Match("/voices/new"):
 		r.Title(i18n.T("New voice"))
-		a.newVoicePage(c)
+		a.newVoicePage()
 	case r.Match("/voices/new/clone"):
 		r.Title(i18n.T("Quick clone"))
-		a.clonePage(c)
+		a.clonePage()
 	case r.Match("/voices/new/design"):
 		r.Title(i18n.T("Design a voice"))
-		a.designPage(c)
+		a.designPage()
 	default:
 		return false
 	}
@@ -73,7 +74,7 @@ func voicePageTitle(path string) (string, bool) {
 // voicesTabbed shows a tab's view under the Voices page's header: its
 // title "Voices", and the tabs (发现 | 我的) in the header row, after the
 // count.
-func (a *app) voicesTabbed(c *ui.Context, tab string, view func(*ui.Context)) {
+func (a *app) voicesTabbed(tab string, view func()) {
 	a.voicesTab = tab
 	sel := 0
 	if tab == "mine" {
@@ -82,29 +83,31 @@ func (a *app) voicesTabbed(c *ui.Context, tab string, view func(*ui.Context)) {
 	headerHost.title = i18n.X("nav", "Voices")
 	headerHost.inline = func() {
 		// A segmented control, not underlined tabs (user, 10-31).
-		tabs := headerFit(c, ui.Segmented(c.Key("voices-tab"), &sel, i18n.T("Discover"), i18n.T("Mine"))).Label(i18n.X("nav", "Voices")).Shrink(0)
-		if tabs.Changed() {
-			a.navigate("/voices/" + voicesTabs[sel])
-		}
+		selSig := ui.NewSignal(sel)
+		tabs := headerFit(ui.Segmented(selSig, i18n.T("Discover"), i18n.T("Mine")).Key("voices-tab")).Label(i18n.X("nav", "Voices")).Style(s.NoShrink(true))
+		tabs.OnChange(func() {
+			a.navigate("/voices/" + voicesTabs[selSig.Peek()])
+		})
 	}
 	defer func() { headerHost.title, headerHost.below, headerHost.inline = "", nil, nil }()
-	view(c)
+	view()
 }
 
 // newVoiceButton is Voices' primary button, 「+ 新建音色」: New voice's
 // page (Clone, Design); its icon alone when the window is narrow.
-func (a *app) newVoiceButton(c *ui.Context) func(narrow bool) {
+func (a *app) newVoiceButton() func(narrow bool) {
 	return func(narrow bool) {
 		label := i18n.T("New voice")
 		var b ui.Element
 		if narrow {
-			b = iconButton(c.Key("voices-new"), icons.AddCircle, label)
+			b = iconButton(icons.AddCircle, label)
 		} else {
-			b = primaryIconButton(c.Key("voices-new"), icons.AddCircle, label).Label(label)
+			b = primaryIconButton(icons.AddCircle, label).Label(label)
 		}
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.navigate("/voices/new")
-		}
+		})
 	}
 }
 
@@ -112,33 +115,37 @@ func (a *app) newVoiceButton(c *ui.Context) func(narrow bool) {
 // voice as large cards — a title, two lines, what it needs, and a
 // full-width button (Quick clone's the page's primary) — then the voices
 // made last, with links to them.
-func (a *app) newVoicePage(c *ui.Context) {
+func (a *app) newVoicePage() {
+	c := ui.Current()
 	t := c.Theme()
-	pageHeader(c, i18n.T("New voice"), func() {
-		if ghostButton(c.Key("nv-mine"), i18n.T("My voices")+" ›").Label(i18n.T("My voices") + " ›").Clicked() {
+	pageHeader(i18n.T("New voice"), func() {
+		ghostButton(i18n.T("My voices") + " ›").Label(i18n.T("My voices") + " ›").OnClick(func() {
+			defer a.bump()
 			a.navigate("/voices/mine")
-		}
+		})
 	})
-	ui.Scroll(c).Grow(1).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Gap(px(t, sp5)).Children(func() {
-			ui.Row(c.Key("nv-cards")).Gap(px(t, sp4)).Wrap().AlignItems(ui.Stretch).Children(func() {
-				flowCard(c, "nv-clone", cloneIcon, i18n.T("Quick clone"),
+	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp5))).Children(func() {
+			ui.Row().Key("nv-cards").Style(s.Gap(px(t, sp4)), s.Wrap(true), s.Align(s.Stretch)).Children(func() {
+				flowCard("nv-clone", cloneIcon, i18n.T("Quick clone"),
 					i18n.T("Clone a voice from a recording of someone speaking: a file, or record it here. Use it only with their consent."),
 					i18n.T("10 seconds or more of clear speech, 30 seconds is best"), func() {
-						if primaryButton(c.Key("nv-clone-go"), i18n.T("Clone a voice")).FillWidth().Clicked() {
+						primaryButton(i18n.T("Clone a voice")).Style(s.Width(s.Fill)).OnClick(func() {
+							defer a.bump()
 							a.startClone("")
-						}
+						})
 					})
-				flowCard(c, "nv-design", designIcon, i18n.T("Design a voice"),
+				flowCard("nv-design", designIcon, i18n.T("Design a voice"),
 					i18n.T("Describe a voice — gender, age, accent, style — or start from a preset. Listen to a few candidates and keep the one you like."),
 					i18n.T("A description or a preset; no recording needed"), func() {
-						if ui.Button(c.Key("nv-design-go"), i18n.T("Start designing")).FillWidth().Clicked() {
+						ui.Button(i18n.T("Start designing")).Key("nv-design-go").Style(s.Width(s.Fill)).OnClick(func() {
+							defer a.bump()
 							a.startDesign()
-						}
+						})
 					})
 			})
-			a.recentVoices(c)
-			a.newVoiceTips(c)
+			a.recentVoices()
+			a.newVoiceTips()
 		})
 	})
 }
@@ -146,23 +153,23 @@ func (a *app) newVoicePage(c *ui.Context) {
 // flowCard is a large card of New voice: ic, title, body, what the flow
 // needs (a check mark and a line), and action (its full-width button) at
 // its foot.
-func flowCard(c *ui.Context, key string, ic icons.Icon, title, body, needs string, action func()) {
-	t := c.Theme()
+func flowCard(key string, ic icons.Icon, title, body, needs string, action func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	probeBox("card", ui.Column(c.Key(key))).Padding(px(t, sp5)).Gap(px(t, sp3)).Radius(px(t, radiusCard)).Background(k.Subtle).
-		Grow(1).Basis(px(t, 280)).MinWidth(px(t, 220)).Children(func() {
-		ui.Box(c).Size(px(t, 40), px(t, 40)).Radius(px(t, radiusControl)).Background(k.Bg).Border(1, k.Line).Center().Children(func() {
-			ui.Icon(c, ic.Linear).Size(px(t, 20), px(t, 20)).TextColor(k.Text)
+	probeBox("card", ui.Column().Key(key)).Style(s.Padding(px(t, sp5)), s.Gap(px(t, sp3)), s.Radius(px(t, radiusCard)), s.Background(k.Subtle), s.Grow(1), s.Basis(px(t, 280)), s.MinWidth(px(t, 220))).Children(func() {
+		ui.Box().Style(s.Width(px(t, 40)), s.Height(px(t, 40)), s.Radius(px(t, radiusControl)), s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Icon(ic.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
 		})
-		ui.Column(c).Gap(px(t, 4)).Grow(1).Children(func() {
-			ui.Text(c, title).FontSize(px(t, fsSection)).FontWeight(600).Role(ui.RoleHeading)
-			ui.Text(c, body).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+		ui.Column().Style(s.Gap(px(t, 4)), s.Grow(1)).Children(func() {
+			ui.Text(title).Style(s.FontSize(px(t, fsSection)), s.FontWeight(600)).Role(ui.RoleHeading)
+			ui.Text(body).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 		})
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.CheckCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text3).Shrink(0)
-			ui.Text(c, needs).FontSize(px(t, fsCaption)).TextColor(k.Text2).MinWidth(0)
+		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
+			ui.Icon(icons.CheckCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3), s.NoShrink(true))
+			ui.Text(needs).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.MinWidth(0))
 		})
-		ui.Row(c).Padding(px(t, sp1), 0, 0).Children(action)
+		ui.Row().Style(s.Padding(px(t, sp1), 0, 0)).Children(action)
 	})
 }
 
@@ -181,49 +188,56 @@ func (a *app) madeHere(n int) []*core.Voice {
 }
 
 // recentVoices is 「最近做的音色」: a short list; a row opens the voice.
-func (a *app) recentVoices(c *ui.Context) {
-	t := c.Theme()
+func (a *app) recentVoices() {
+	c := ui.Current()
+	t := curTheme(c)
 	vs := a.madeHere(5)
 	if len(vs) == 0 {
 		return
 	}
-	ui.Column(c.Key("nv-recent")).Gap(px(t, sp1)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			sectionRow(c, "nv-recent-title", i18n.T("Voices you made lately"), "")
-			ui.Spacer(c)
-			if ghostButton(c.Key("nv-recent-all"), i18n.T("All my voices")+" ›").Clicked() {
+	ui.Column().Key("nv-recent").Style(s.Gap(px(t, sp1))).Children(func() {
+		ui.Row().Style(s.Align(s.Center)).Children(func() {
+			sectionRow("nv-recent-title", i18n.T("Voices you made lately"), "")
+			ui.Spacer()
+			ghostButton(i18n.T("All my voices") + " ›").OnClick(func() {
+				defer a.bump()
 				a.voiceKind = kindAll
 				a.navigate("/voices/mine")
-			}
+			})
 		})
 		for _, v := range vs {
 			playing := a.savedPlaying(v)
 			id := v.ID
-			if voiceRow(c, "recent-"+v.ID, v.Name, rowState{playing: playing}, func() {
-				voiceNameCell(c, v.Name, mineKind(v)+" · "+i18n.Date(v.CreatedAt), a.portrait(v), playing, nil)
-			}, func() {
-				if previewToggle(c, "play", playing).Clicked() {
-					a.previewSaved(v)
-				}
-				if ghostButton(c.Key("open-"+id), i18n.T("Open")+" ›").FontSize(px(t, fsCaption)).Clicked() {
-					a.openVoiceEditor(id)
-				}
-			}) {
+			voiceListRow(listRowSpec{key: "recent-" + v.ID, label: v.Name, state: rowState{playing: playing}, onClick: func() {
 				a.openVoiceEditor(id)
-			}
+				a.bump()
+			}}, func() {
+				voiceNameCell(v.Name, mineKind(v)+" · "+i18n.Date(v.CreatedAt), a.portrait(v), playing, nil)
+			}, func() {
+				previewToggle("play", playing).OnClick(func() {
+					defer a.bump()
+					a.previewSaved(v)
+				})
+				ghostButton(i18n.T("Open") + " ›").Style(s.FontSize(px(t, fsCaption))).OnClick(func() {
+					defer a.bump()
+					a.openVoiceEditor(id)
+				})
+			})
 		}
 	})
 }
 
 // newVoiceTips: the gallery, for those who need no voice of their own.
-func (a *app) newVoiceTips(c *ui.Context) {
-	t := c.Theme()
+func (a *app) newVoiceTips() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("nv-discover")).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, sp3)).Radius(px(t, radiusCard)).Border(1, k.Line).Children(func() {
-		ui.Icon(c, icons.Widget.Linear).Size(px(t, 18), px(t, 18)).TextColor(k.Text2).Shrink(0)
-		ui.Text(c, i18n.T("Or start from one of the ready voices in Discover.")).Grow(1).MinWidth(0)
-		if ghostButton(c.Key("nv-discover-go"), i18n.T("Discover")+" ›").Shrink(0).Clicked() {
+	ui.Row().Key("nv-discover").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp3)), s.Radius(px(t, radiusCard)), s.BorderWidth(1), s.BorderColor(k.Line)).Children(func() {
+		ui.Icon(icons.Widget.Linear).Style(s.Width(px(t, 18)), s.Height(px(t, 18)), s.TextColor(k.Text2), s.NoShrink(true))
+		ui.Text(i18n.T("Or start from one of the ready voices in Discover.")).Style(s.Grow(1), s.MinWidth(0))
+		ghostButton(i18n.T("Discover") + " ›").Style(s.NoShrink(true)).OnClick(func() {
+			defer a.bump()
 			a.navigate("/voices/discover")
-		}
+		})
 	})
 }

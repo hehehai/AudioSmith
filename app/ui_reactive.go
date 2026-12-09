@@ -1,0 +1,188 @@
+package main
+
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// curTheme reads the current theme without registering a reactive
+// dependency inside a view body (top-level Dynamic scopes already track
+// c.Theme()).
+func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
+
+// uiSync tracks pointer-backed signals so existing Go struct state and
+// MyGo 1.0 retained-mode widgets stay in sync without losing focus.
+type uiSync struct {
+	uiCtx       *ui.Context
+	rev         *ui.Signal[int]
+	toastRev    *ui.Signal[int]
+	ptrs        map[any]ptrBinding
+	syncing     bool
+	bumpQueued  bool
+	lastTimerAt    time.Time
+	activeRoute    *ui.Route
+	settingsScroll map[string]*ui.ScrollState
+	revealAnchors  map[string]ui.Element
+	onPageBuild    func()
+	lastTheme   string
+	lastScale   float64
+	lastRedMot  bool
+}
+
+type ptrBinding struct {
+	sig  any
+	sync func()
+	pull func()
+}
+
+func (a *app) initUI() {
+	if a.rev == nil {
+		a.rev = ui.NewSignal(0)
+	}
+	if a.toastRev == nil {
+		a.toastRev = ui.NewSignal(0)
+	}
+	if a.ptrs == nil {
+		a.ptrs = make(map[any]ptrBinding)
+	}
+}
+
+func (a *app) pullPtr(p any) {
+	if a == nil {
+		return
+	}
+	if b, ok := a.ptrs[p]; ok && b.pull != nil {
+		b.pull()
+	}
+}
+
+func (a *app) syncPtrs() {
+	a.syncing = true
+	defer func() { a.syncing = false }()
+	for _, b := range a.ptrs {
+		b.sync()
+	}
+}
+
+// bump pushes any plain-field mutations into pointer-backed signals and
+// notifies dynamic view regions that observe a.rev. Call from handlers,
+// a.post, and state-mutating methods (never from inside a view body).
+func (a *app) bump() {
+	if a.rev == nil {
+		return
+	}
+	a.syncPtrs()
+	a.rev.Set(a.rev.Peek() + 1)
+}
+
+func (a *app) bumpLater() {
+	if a.bumpQueued {
+		return
+	}
+	if a.uiCtx == nil {
+		a.bump()
+		return
+	}
+	a.bumpQueued = true
+	a.uiCtx.Post(func() {
+		a.bumpQueued = false
+		a.bump()
+	})
+}
+
+// bindPtr returns a stable *ui.Signal[T] bound to p. Widget writes to the
+// signal are mirrored back to *p; callers that mutate *p directly call
+// a.bump() to push the new value into the signal.
+func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
+	if a == nil {
+		return ui.NewSignal(*p)
+	}
+	if a.ptrs == nil {
+		a.ptrs = make(map[any]ptrBinding)
+	}
+	if b, ok := a.ptrs[p]; ok {
+		return b.sig.(*ui.Signal[T])
+	}
+	last := *p
+	sig := ui.NewSignal(last)
+	a.ptrs[p] = ptrBinding{
+		sig: sig,
+		sync: func() {
+			curP := *p
+			curS := sig.Peek()
+			if curP != last {
+				last = curP
+				if curS != curP {
+					sig.Set(curP)
+				}
+			} else if curS != last {
+				*p = curS
+				last = curS
+			}
+		},
+		pull: func() {
+			curS := sig.Peek()
+			*p = curS
+			last = curS
+		},
+	}
+	return sig
+}
+
+// mirrorPtr registers an effect inside the current component scope that
+// keeps *p updated whenever sig changes from a widget interaction.
+func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
+	ui.Effect(func() {
+		*p = sig.Get()
+	})
+}
+
+// usePtr binds p to a stable signal on a and mirrors widget writes back
+// to *p while the current component is mounted. Non-string controls
+// (toggles, segmented controls, sliders, numeric selects) schedule a
+// view refresh when user interaction changes *p.
+func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
+	sig := bindPtr(a, p)
+	first := true
+	ui.Watch(sig.Get, func(v, _ T) {
+		if first {
+			first = false
+			return
+		}
+		if a != nil && a.syncing {
+			return
+		}
+		if *p == v {
+			return
+		}
+		if a != nil {
+			a.pullPtr(p)
+		} else {
+			*p = v
+		}
+		if a != nil && a.uiCtx != nil {
+			if _, isStr := any(v).(string); !isStr {
+				a.uiCtx.Post(a.bump)
+			}
+		}
+	})
+	return sig
+}
+
+// localPtr creates a component-local signal initialized from *p and
+// mirrors changes back to *p (for helpers that do not take *app).
+func localPtr[T comparable](p *T) *ui.Signal[T] {
+	sig := ui.NewSignal(*p)
+	ui.Effect(func() {
+		*p = sig.Get()
+	})
+	return sig
+}
+
+// uiSize returns the current window width and height without untracked
+// reads when called inside a binding, or Peek when called outside.
+func uiSize() (float32, float32) {
+	sz := ui.Current().Size().Get()
+	return sz.Width, sz.Height
+}

@@ -188,6 +188,7 @@ func (a *app) batchAddFiles() {
 
 // batchDropped adds dropped files to the list to queue.
 func (a *app) batchDropped(paths []string) {
+	defer a.bump()
 	b := &a.batch
 	for _, p := range paths {
 		if dub.IsMedia(p, dub.MediaExts) && !slices.Contains(b.files, p) {
@@ -198,6 +199,7 @@ func (a *app) batchDropped(paths []string) {
 
 // batchSetSettings changes the batch settings and saves them.
 func (a *app) batchSetSettings(fn func(*services.BatchSettings)) {
+	defer a.bump()
 	b := &a.batch
 	fn(&b.settings)
 	bs := b.settings

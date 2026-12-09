@@ -170,8 +170,8 @@ func TestListRowDeleteKey(t *testing.T) {
 	}
 	// Focus the row's body without opening it: press, then move away
 	// before letting go.
-	tt.Press(r.X+r.W/2, r.Y+r.H/2)
-	tt.Release(1, 1)
+	tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+	tt.Release(ui.Point{X: 1, Y: 1})
 	settle(tt)
 	tt.Key(0, ui.KeyDelete)
 	settle(tt)
@@ -186,7 +186,7 @@ func TestListActionsFitNarrow(t *testing.T) {
 	d := listFixture(t)
 	a, tt := d.a, d.tt
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = 1.25 })
-	tt.SetSize(820, 520)
+	tt.Resize(820, 520)
 	for _, p := range []struct{ path, more string }{
 		{"/projects", "Project actions"}, {"/dub", "Dub actions"}, {"/transcripts", "Transcript actions"},
 		{"/isolate", "Isolation actions"}, {"/assets", "Asset actions"}, {"/voices/mine", "Use"},
@@ -215,8 +215,8 @@ func TestListRowDeleteKeyMineAssets(t *testing.T) {
 		if !ok {
 			t.Fatalf("no row %q", label)
 		}
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
-		tt.Release(1, 1)
+		tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+		tt.Release(ui.Point{X: 1, Y: 1})
 		settle(tt)
 		tt.Key(0, ui.KeyBackspace)
 		settle(tt)

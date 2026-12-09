@@ -101,6 +101,7 @@ func TestEchoFallbackAndChannels(t *testing.T) {
 	a.startClone("")
 	a.setEcho(true)
 	a.clone.mic.channels = 2
+	a.bump()
 	tt.Frame()
 	eng.mu.Lock()
 	eng.levels = []proto.LevelParams{{Seconds: 0.05, RMS: -30, Peak: -18, AECFallback: proto.AECFallbackDevice},

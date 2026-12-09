@@ -53,7 +53,7 @@ func snapshotsSettingsPages(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		a.llmOllama = []string{"qwen3:4b"}
 		for _, s := range settingsSections() {
@@ -63,7 +63,7 @@ func snapshotsSettingsPages(t *testing.T, out string) {
 				a.runSelfCheck()
 			case "models":
 				a.testNetwork(nil)
-				tt.SetSize(cfg.w, 7600) // the list of models, then its groups
+				tt.Resize(float32(cfg.w), 7600) // the list of models, then its groups
 			}
 			a.toasts = nil
 			tt.Frame()
@@ -77,7 +77,7 @@ func snapshotsSettingsPages(t *testing.T, out string) {
 				t.Fatal(err)
 			}
 			f.Close()
-			tt.SetSize(cfg.w, cfg.h)
+			tt.Resize(float32(cfg.w), float32(cfg.h))
 		}
 	}
 }

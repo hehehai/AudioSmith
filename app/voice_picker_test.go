@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	myaudio "github.com/egoist/mygo/audio"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -87,11 +88,11 @@ func pickerHarness(t *testing.T) (*app, *ui.Tester, *string, []voiceOption) {
 		{value: v.ID, label: "Clone", group: "My voices", voice: &v, preview: a.savedVoicePreview(&v)},
 	}
 	cur := new(string)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(10).Children(func() {
-			if v, ok := a.voicePicker(c, "test-voice", *cur, opts, voicePickerOpts{label: "Voice"}); ok {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(10)).Children(func() {
+			a.voicePicker("test-voice", *cur, opts, voicePickerOpts{label: "Voice", onPick: func(v string) {
 				*cur = v
-			}
+			}})
 		})
 	}, 500, 600)
 	pinTester(tt)

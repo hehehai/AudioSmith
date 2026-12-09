@@ -21,6 +21,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dictation"
 	"github.com/hehehai/AudioSmith/internal/engine"
@@ -229,43 +230,46 @@ func (a *app) conflictSentence(c shortcuts.Conflict) string {
 }
 
 // familyShortcutWarnings are the settings row's warnings.
-func (a *app) familyShortcutWarnings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) familyShortcutWarnings() {
+	c := ui.Current()
+	t := curTheme(c)
 	for i, cf := range a.liveConflicts() {
-		ui.Text(c.Key("dict-family-conflict-"+itoa(i)), a.conflictSentence(cf)).FontSize(px(t, 12)).TextColor(t.Warning)
+		ui.Text(a.conflictSentence(cf)).Key("dict-family-conflict-"+itoa(i)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.Warning))
 	}
 }
 
 // shortcutConflictCard is the notification card for famPrompt, at the
 // window's lower right, over the page but not modal.
-func (a *app) shortcutConflictCard(c *ui.Context) {
+func (a *app) shortcutConflictCard() {
+	c := ui.Current()
 	p := a.famPrompt
 	if p == nil || a.obOpen {
 		return // after the first-run setup, not over it
 	}
 	t := c.Theme()
 	k := tok(t)
-	ui.Overlay(c, func() {
-		w, _ := c.Size()
-		card := ui.Column(c.Key("family-conflict-card")).Absolute().Right(px(t, sp4)).Bottom(px(t, sp4)).
-			Width(min(px(t, 440), w-px(t, sp8))).Padding(px(t, sp4)).Gap(px(t, sp3)).Radius(px(t, radiusCard)).
-			Background(k.Bg).Border(1, k.Line).Shadow(0, 8, 28, 0, ui.RGBA(0, 0, 0, 0.18))
+	ui.Overlay(func() {
+		w := c.Size().Peek().Width
+		card := ui.Column().Key("family-conflict-card").Style(style.Position(style.Absolute), style.Right(px(t, sp4)), style.Bottom(px(t, sp4)), style.Width(min(px(t, 440), w-px(t, sp8))), style.Padding(px(t, sp4)), style.Gap(px(t, sp3)), style.Radius(px(t, radiusCard)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 28, Spread: 0, Color: style.RGBA(0, 0, 0, 0.18)}))
 		card.Children(func() {
-			ui.Text(c, a.conflictSentence(*p)).FontSize(px(t, fsBody)).TextColor(k.Text)
-			ui.Row(c).Gap(px(t, sp2)).Wrap().Justify(ui.End).Children(func() {
-				if ghostButton(c.Key("family-conflict-ignore"), i18n.T("Ignore")).Clicked() {
+			ui.Text(a.conflictSentence(*p)).Style(style.FontSize(px(t, fsBody)), style.TextColor(k.Text))
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Wrap(true), style.Justify(style.End)).Children(func() {
+				ghostButton(i18n.T("Ignore")).OnClick(func() {
+					defer a.bump()
 					a.famPrompt = nil
-				}
+				})
 				if link := family.ShortcutLink(p.Other); link != "" {
-					if ui.Button(c.Key("family-conflict-open"), i18n.T("Open %s settings", p.Other.Name)).Clicked() {
+					ui.Button(i18n.T("Open %s settings", p.Other.Name)).Key("family-conflict-open").OnClick(func() {
+						defer a.bump()
 						a.famPrompt = nil
-						c.Services().OpenURL(link)
-					}
+						c.OpenURL(link)
+					})
 				}
-				if ui.Button(c.Key("family-conflict-change"), i18n.T("Change shortcut")).Clicked() {
+				ui.Button(i18n.T("Change shortcut")).Key("family-conflict-change").OnClick(func() {
+					defer a.bump()
 					a.famPrompt = nil
 					a.navigate("/settings/dictation")
-				}
+				})
 			})
 		})
 	})

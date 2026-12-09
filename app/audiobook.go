@@ -79,12 +79,14 @@ func (a *app) syncManuscript(p *lfPage) {
 
 // setManuscript replaces the manuscript as one undoable edit.
 func (a *app) setManuscript(p *lfPage, s string) {
+	defer a.bump()
 	p.doc.Script = s
 	a.syncManuscript(p)
 }
 
 // insertMarkup inserts markup at the caret (replacing the selection).
 func (a *app) insertMarkup(p *lfPage, s string) {
+	defer a.bump()
 	a.syncManuscript(p)
 	p.ed.Insert(s)
 	a.syncManuscript(p)

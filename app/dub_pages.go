@@ -6,6 +6,7 @@ package main
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -43,23 +44,23 @@ func (a *app) dubBadge(path string) (string, bool) {
 }
 
 // dubRoute builds the M4 pages.
-func (a *app) dubRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) dubRoute(r *ui.Route) bool {
 	switch {
 	case r.Match("/dub"):
 		r.Title(i18n.T("Dub"))
-		a.dubListPage(c) // dub_list.go (0.5 F2)
+		a.dubListPage() // dub_list.go (0.5 F2)
 	case r.Match("/dub/{id}"):
 		id := r.Param("id")
 		r.Title(i18n.T("Dubbing") + " · " + a.dubTitleOf(id))
 		a.dubLoad(id)
 		if a.dub == nil || a.dub.ID != id {
-			a.dubOpeningPage(c, id)
+			a.dubOpeningPage(id)
 			return true
 		}
-		a.dubPage(c)
+		a.dubPage()
 	case r.Match("/batch"):
 		r.Title(i18n.T("Batch"))
-		a.batchPage(c)
+		a.batchPage()
 	default:
 		return false
 	}
@@ -91,11 +92,12 @@ func (a *app) dubTitleOf(id string) string {
 }
 
 // dubOpeningPage shows while a dub's editor reads it.
-func (a *app) dubOpeningPage(c *ui.Context, id string) {
-	pageHeaderBar(c, pageHead{title: a.dubTitleOf(id), parent: pageTitle("/dub"), up: "/dub"})
-	ui.Column(c).Grow(1).Center().Gap(px(c.Theme(), sp2)).Children(func() {
-		ui.Spinner(c)
-		caption(c, i18n.T("Opening the dub…"))
+func (a *app) dubOpeningPage(id string) {
+	c := ui.Current()
+	pageHeaderBar(pageHead{title: a.dubTitleOf(id), parent: pageTitle("/dub"), up: "/dub"})
+	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(px(c.Theme(), sp2))).Children(func() {
+		ui.Spinner()
+		caption(i18n.T("Opening the dub…"))
 	})
 }
 
@@ -105,13 +107,13 @@ func dubSettingsSection() settingsSection {
 }
 
 // dubSettingsRoute builds Settings → Dubbing.
-func (a *app) dubSettingsRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) dubSettingsRoute(r *ui.Route) bool {
 	if !r.Match("/dubbing") {
 		return false
 	}
 	r.Title(i18n.T("Dubbing"))
 	a.lastSettings = "dubbing"
-	a.dubbingSettings(c)
+	a.dubbingSettings()
 	return true
 }
 

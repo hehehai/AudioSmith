@@ -40,7 +40,7 @@ func snapshotsCuratedGallery(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		g := &a.gallery
 		shoot := func(name string, fn func()) {

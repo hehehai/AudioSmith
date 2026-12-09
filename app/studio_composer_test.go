@@ -39,6 +39,7 @@ func TestRecipeCarriesOutputOptions(t *testing.T) {
 	a.acceptLicenceForTest(t)
 	a.evenOut, a.normalize = false, false
 	a.seedPinned, a.seed, a.steps = true, 1234, 48
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate")
 	r = renderOf(t, eng.last(t))
@@ -68,7 +69,7 @@ func (a *app) acceptLicenceForTest(t *testing.T) {
 // and closes per page (remembered), and Restore recommended clears it.
 func TestStudioAdvanced(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1000) // OmniVoice's 「高级」 in view
+	tt.Resize(1100, 1000) // OmniVoice's 「高级」 in view
 	tt.Frame()
 	if tt.HasText("Even out volume") || !tt.HasText("Recommended settings") {
 		t.Fatalf("closed: %q", tt.Texts())
@@ -79,6 +80,7 @@ func TestStudioAdvanced(t *testing.T) {
 		t.Fatalf("Kokoro's advanced: %q", tt.Texts())
 	}
 	a.evenOut = false
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("1 change") {
 		t.Errorf("changes: %q", tt.Texts())
@@ -105,6 +107,7 @@ func TestStudioAdvanced(t *testing.T) {
 func TestInsertMenuIsModelAware(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.text = "Hello"
+	a.bump()
 	tt.Frame()
 	tt.Key(ui.Alt, ui.KeySlash)
 	tt.Frame()
@@ -147,6 +150,7 @@ func TestLanguagePicker(t *testing.T) {
 		t.Fatalf("picker: %q", tt.Texts())
 	}
 	a.composer.langQuery = "japan"
+	a.bump()
 	tt.Frame()
 	tt.Click("Japanese · 日本語")
 	tt.Frame()
@@ -156,6 +160,7 @@ func TestLanguagePicker(t *testing.T) {
 	// An unsupported language cannot be chosen.
 	tt.Click("🇯🇵 Japanese")
 	a.composer.langQuery = "arabic"
+	a.bump()
 	tt.Frame()
 	tt.Click("Arabic · العربية")
 	if a.language != "Japanese" {
@@ -163,6 +168,7 @@ func TestLanguagePicker(t *testing.T) {
 	}
 	// Recent languages come first.
 	a.composer.langQuery = ""
+	a.bump()
 	tt.Frame()
 	tt.Click("Auto-detect")
 	if a.language != "" {
@@ -179,6 +185,7 @@ func TestLanguagePicker(t *testing.T) {
 	tt.Frame()
 	tt.Click("Auto-detect")
 	a.composer.langQuery = "swahili"
+	a.bump()
 	tt.Frame()
 	tt.Click("Swahili · Kiswahili")
 	if a.language != "sw" {
@@ -189,6 +196,7 @@ func TestLanguagePicker(t *testing.T) {
 func TestScriptStatsAndDiagnostics(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.text = "Ha [laughter] that is [voice:Ann] funny. " + strings.Repeat("A long sentence for many chunks. ", 30)
+	a.bump()
 	tt.Frame()
 	st := a.scriptStats()
 	if st.chunks < 3 || st.seconds < 30 || len(st.diags) != 2 {
@@ -204,11 +212,13 @@ func TestScriptStatsAndDiagnostics(t *testing.T) {
 		t.Errorf("diagnostics: %q", tt.Texts())
 	}
 	a.text = ""
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Get started with") || tt.HasText("Type, paste or import a script.") { // the chips say it (0.5 F3)
 		t.Errorf("readiness: %q", tt.Texts())
 	}
 	a.text = "[pause 1s]"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("The script has nothing to say: only markup.") {
 		t.Errorf("readiness: %q", tt.Texts())
@@ -216,6 +226,7 @@ func TestScriptStatsAndDiagnostics(t *testing.T) {
 	// A long OmniVoice script warns that it is slow.
 	a.selectModel(entry(t, "omnivoice-bf16"))
 	a.text = strings.Repeat("This is a sentence of a long chapter. ", 200)
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("A long render: about 10 min 19 s of audio may take 3 min 26 s or more. It plays from the first chunk while the rest renders.") {
 		t.Errorf("slow warning: %q", tt.Texts())
@@ -225,6 +236,7 @@ func TestScriptStatsAndDiagnostics(t *testing.T) {
 func TestImportScriptAtTheCaret(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.text = "Before."
+	a.bump()
 	tt.Frame()
 	dir := t.TempDir()
 	md := filepath.Join(dir, "chapter.md")
@@ -276,6 +288,7 @@ func chunkUpdate(t *testing.T, eng *fakeEngine, id string, seq int, data []byte,
 func TestStreamingPreviewAndChunkProgress(t *testing.T) {
 	a, eng, tt := newTestApp(t)
 	a.autoplay = true
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate")
 	req := eng.last(t)
@@ -322,6 +335,7 @@ func TestOutputPanel(t *testing.T) {
 				Params: map[string]string{"expected": "2.5"}}}}}
 	addTake(t, a, tk, 1)
 	a.lastClipID = "T1"
+	a.bump()
 	tt.Frame()
 	// The Studio's latest take says who spoke it, how long, when (0.5 F3);
 	// the file's details are in its tooltip and in Assets.
@@ -380,6 +394,7 @@ func TestHistoryStarFilterSearchAndDetails(t *testing.T) {
 	// Star A, then show only starred takes.
 	a.setStarred(a.findTake("A"), true)
 	a.history.filter = 1
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("The quick brown fox.") || tt.HasText("你好，世界。") {
 		t.Errorf("starred: %q", tt.Texts())
@@ -387,6 +402,7 @@ func TestHistoryStarFilterSearchAndDetails(t *testing.T) {
 	a.history.filter = 0
 	// By model.
 	a.history.model = "Multilingual all-rounder"
+	a.bump()
 	tt.Frame()
 	if tt.HasText("The quick brown fox.") || !tt.HasText("你好，世界。") {
 		t.Errorf("by model: %q", tt.Texts())
@@ -409,13 +425,14 @@ func TestHistoryStarFilterSearchAndDetails(t *testing.T) {
 	a.searchTakes()
 	// Details: the whole recipe and the chunks.
 	a.history.selected = "B"
+	a.bump()
 	tt.Frame()
 	for _, want := range []string{"Take details", "Recipe", "77 · pinned", "48", "Evened out (broadcast)", "2 chunks", "cached"} {
 		if !tt.HasText(want) {
 			t.Errorf("details lack %q: %q", want, tt.Texts())
 		}
 	}
-	tt.Scroll(900, 500, 0, 2000) // the details pane, to its chunks
+	tt.Scroll(ui.Point{X: 900, Y: 500}, 0, 2000) // the details pane, to its chunks
 	tt.Frame()
 	if err := tt.Click("世界。"); err != nil {
 		t.Fatal(err)
@@ -479,6 +496,7 @@ func TestPronunciationSettings(t *testing.T) {
 	a.pron.entries[0].Term, a.pron.entries[0].Replacement = "GIF", "jif"
 	a.savePronunciation()
 	a.pron.test = "A GIF costs $5."
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("The model reads: A jif costs five dollars.") {
 		t.Errorf("test: %q", tt.Texts())
@@ -495,6 +513,7 @@ func TestPronunciationSettings(t *testing.T) {
 	}
 	// IPA type.
 	a.pron.types[1] = "IPA"
+	a.bump()
 	tt.Frame()
 	// Listen renders a preview (no take) and plays it.
 	tt.Click("Listen")

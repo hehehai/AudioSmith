@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -133,7 +134,8 @@ func wantSelected(t *testing.T, a *app, want ...string) {
 func clickLine(t *testing.T, tt *ui.Tester, mods ui.Modifiers, i int) {
 	t.Helper()
 	x, y := lineAt(t, tt, i)
-	tt.ClickAtWith(mods, x, y)
+	tt.Press(ui.Point{X: x, Y: y}, mods)
+	tt.Release(ui.Point{X: x, Y: y})
 	logsSettle(tt)
 }
 
@@ -162,7 +164,7 @@ func TestLogsHover(t *testing.T) {
 		t.Errorf("plain row %v, want %v", plain, k.Bg)
 	}
 	x, y := lineAt(t, tt, 2)
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	logsSettle(tt)
 	if got := rowFill(t, tt, 2); !logsNear(got, k.Hover) {
 		t.Errorf("hovered row %v, want %v (plain %v)", got, k.Hover, plain)
@@ -171,7 +173,7 @@ func TestLogsHover(t *testing.T) {
 		t.Errorf("the row below lit too: %v", got)
 	}
 	x, y = lineAt(t, tt, 4)
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	logsSettle(tt)
 	if rowFill(t, tt, 2) != plain || !logsNear(rowFill(t, tt, 4), k.Hover) {
 		t.Error("the hover did not follow the pointer")
@@ -209,7 +211,7 @@ func TestLogsShiftAndCmd(t *testing.T) {
 	if !logsShows(tt, "5 lines selected") {
 		t.Errorf("header: %q", logsTexts(tt))
 	}
-	tt.Move(0, 0) // off the rows
+	tt.MoveTo(ui.Point{X: 0, Y: 0}) // off the rows
 	logsSettle(tt)
 	if got, want := rowFill(t, tt, 4), k.Selected.Over(k.Bg); got == plain || !logsNear(got, want) {
 		t.Errorf("selected row %v, want %v", got, want)
@@ -235,18 +237,18 @@ func TestLogsShiftAndCmd(t *testing.T) {
 func TestLogsDrag(t *testing.T) {
 	a, tt := logsApp(t, 8)
 	x, y := lineAt(t, tt, 2)
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	_, y4 := lineAt(t, tt, 4)
-	tt.Move(x, y+2) // within the slop: still a click to be
+	tt.MoveTo(ui.Point{X: x, Y: y + 2}) // within the slop: still a click to be
 	logsSettle(tt)
 	wantSelected(t, a)
-	tt.Move(x+10, y4)
+	tt.MoveTo(ui.Point{X: x + 10, Y: y4})
 	logsSettle(tt)
 	wantSelected(t, a, "line 2", "line 3", "line 4")
 	if !logsShows(tt, "3 lines selected") {
 		t.Errorf("header while dragging: %q", logsTexts(tt))
 	}
-	tt.Release(x+10, y4)
+	tt.Release(ui.Point{X: x + 10, Y: y4})
 	logsSettle(tt)
 	wantSelected(t, a, "line 2", "line 3", "line 4")
 	if tt.Clipboard() != "" {
@@ -255,21 +257,21 @@ func TestLogsDrag(t *testing.T) {
 	// Upwards (to the newer lines), past the top: from the line pressed
 	// to the newest.
 	x, y = lineAt(t, tt, 3)
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	_, y6 := lineAt(t, tt, 6)
 	if y6 >= y {
 		t.Fatalf("line 6 (%v) not above line 3 (%v): the newest are not first", y6, y)
 	}
-	tt.Move(x, y6)
+	tt.MoveTo(ui.Point{X: x, Y: y6})
 	logsSettle(tt)
 	wantSelected(t, a, "line 3", "line 4", "line 5", "line 6")
-	tt.Move(x, 0)
+	tt.MoveTo(ui.Point{X: x, Y: 0})
 	logsSettle(tt)
 	wantSelected(t, a, "line 3", "line 4", "line 5", "line 6", "line 7", "line 8")
 	// Esc gives the drag up: the selection it started from comes back.
 	tt.Key(0, ui.KeyEscape)
 	logsSettle(tt)
-	tt.Release(x, 0)
+	tt.Release(ui.Point{X: x, Y: 0})
 	logsSettle(tt)
 	wantSelected(t, a, "line 2", "line 3", "line 4")
 	if tt.Clipboard() != "" {
@@ -282,7 +284,7 @@ func TestLogsDrag(t *testing.T) {
 func TestLogsContextMenu(t *testing.T) {
 	a, tt := logsApp(t, 5)
 	x, y := lineAt(t, tt, 2)
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if got := tt.Menu(); !slices.Equal(got, []string{"Copy this line", "Copy all lines shown"}) {
 		t.Fatalf("menu %q", got)
 	}
@@ -296,7 +298,7 @@ func TestLogsContextMenu(t *testing.T) {
 	clickLine(t, tt, ui.Cmd, 1)
 	clickLine(t, tt, ui.Cmd, 4)
 	x, y = lineAt(t, tt, 3) // a line not selected: the menu still offers the selection
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if got := tt.Menu(); !slices.Equal(got, []string{"Copy this line", "Copy 2 selected lines", "Copy all lines shown"}) {
 		t.Fatalf("menu %q", got)
 	}
@@ -309,7 +311,7 @@ func TestLogsContextMenu(t *testing.T) {
 		t.Errorf("copy selected: %q", tt.Clipboard())
 	}
 	wantSelected(t, a) // copying clears
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if err := tt.ChooseMenuItem("Copy all lines shown"); err != nil {
 		t.Fatal(err)
 	}
@@ -402,9 +404,11 @@ func TestLogsFilterAndNewLines(t *testing.T) {
 	}
 	// A filter drops the lines it hides.
 	a.logsQuery = "line 3"
+	a.bump()
 	logsSettle(tt)
 	wantSelected(t, a, "line 3")
 	a.logsQuery = "line "
+	a.bump()
 	logsSettle(tt)
 	wantSelected(t, a, "line 3")
 	if !logsShows(tt, "1 line selected") {
@@ -425,7 +429,7 @@ func TestLogsChinese(t *testing.T) {
 		t.Errorf("header: %q", logsTexts(tt))
 	}
 	x, y := lineAt(t, tt, 2)
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if got := tt.Menu(); !slices.Equal(got, []string{"复制这一行", "复制选中的 3 行", "复制全部显示的行"}) {
 		t.Errorf("menu %q", got)
 	}
@@ -434,7 +438,7 @@ func TestLogsChinese(t *testing.T) {
 }
 
 // logsNear reports whether two opaque colours differ by at most 3 a channel.
-func logsNear(a color.RGBA, c ui.Color) bool {
+func logsNear(a color.RGBA, c style.Color) bool {
 	d := func(x, y uint8) bool { return x-y <= 3 || y-x <= 3 }
 	return d(a.R, c.R) && d(a.G, c.G) && d(a.B, c.B)
 }
@@ -443,20 +447,20 @@ func TestLogsDragScrolls(t *testing.T) {
 	a, tt := logsApp(t, 80)
 	x, y := lineAt(t, tt, 80) // the newest, at the top
 	h := float32(logsTesterHeight)
-	tt.Press(x, y)
-	tt.Move(x, y+20)
-	tt.Move(x, h-2) // at the window's bottom, under the log's edge
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x, Y: y + 20})
+	tt.MoveTo(ui.Point{X: x, Y: h - 2}) // at the window's bottom, under the log's edge
 	tt.Advance(2 * time.Second)
 	logsSettle(tt)
-	st := a.logSel.views[logPage].scroll
-	if st.Y <= 0 {
-		t.Fatalf("no scroll: %+v", st)
+	st := a.logSel.views[logPage].scrollState()
+	if st.Y() <= 0 {
+		t.Fatalf("no scroll: %v", st.Y())
 	}
 	n := a.logSel.m.Count()
 	if n < 20 {
 		t.Errorf("the drag selected %d lines while scrolling", n)
 	}
-	tt.Release(x, h-2)
+	tt.Release(ui.Point{X: x, Y: h - 2})
 	logsSettle(tt)
 	if got := a.logSel.m.Count(); got != n || tt.Clipboard() != "" {
 		t.Errorf("after the release %d lines, clipboard %q", got, tt.Clipboard())
@@ -480,7 +484,8 @@ func TestLogsHeaderFits(t *testing.T) {
 		wide, _ := tt.Find(selected)
 		a.navigate("/studio")
 		a.logsPanel = true
-		tt.SetSize(logsMinWidth, logsMinHeight)
+		a.bump()
+		tt.Resize(logsMinWidth, logsMinHeight)
 		logsSettle(tt)
 		if _, ok := tt.Find(i18n.T("Deselect")); !ok {
 			t.Fatalf("%s: no Deselect in the panel: %q", lang, logsTexts(tt))

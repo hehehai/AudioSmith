@@ -8,6 +8,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -186,46 +187,62 @@ var (
 
 // pages builds the page the router shows. Old paths never reach it:
 // navigate sends them where they went (routeAlias, shell_routes.go).
-func (a *app) pages(c *ui.Context) {
-	a.router.View(c, func(r *ui.Route) {
-		switch {
-		case r.Match("/home"):
-			r.Title(i18n.T("Home"))
-			a.homePage(c) // home_view.go (F1)
-		case r.Match("/studio"):
-			r.Title(i18n.T("Text to speech"))
-			a.studioPage(c)
-		case r.Match("/assets"):
-			r.Title(i18n.T("Assets"))
-			a.historyPage(c)
-		case r.Match("/tasks"):
-			r.Title(i18n.T("Tasks"))
-			a.tasksPage(c) // shell_tasks.go
-		case a.voicesRoute(c, r): // /voices/…, /voices/new/… (voices_pages.go)
-		case r.Match("/transcripts"): // M2: transcribe_view.go
-			r.Title(i18n.T("Speech to text"))
-			a.transcribePage(c)
-		case r.Match("/transcripts/{id}"): // 0.5 F2: a transcript
-			r.Title(i18n.T("Speech to text") + " · " + a.transcriptTitleOf(r.Param("id")))
-			a.transcriptPage(c, r.Param("id"))
-		case a.toolRoute(c, r): // /isolate, /dictation, /developers (tool_pages.go, F1)
-		case a.longformRoute(c, r): // M3: /stories, /audiobook, /projects (longform_pages.go, thread #18)
-		case a.dubRoute(c, r): // M4: /dub, /batch (dub_pages.go, thread #19)
-		case a.callsRoute(c, r): // M6b: /calls, /calls/setup, /integrations/twilio (calls_pages.go, thread #23)
-		case a.m5Route(c, r): // M5: /api-reference (api_pages.go, thread #20)
-		case a.wfRoute(c, r): // M6: /workflows (workflow_pages.go, thread #21)
-		default:
-			r.Title(i18n.T("Not found"))
-			a.notFoundPage(c, r.Path())
-		}
-	}).Grow(1).MinHeight(0)
+func (a *app) pages() {
+	c := ui.Current()
+	a.router.View(func(r *ui.Route) {
+		path := r.Path()
+		a.activeRoute = r
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			_ = c.Size().Get()
+			_ = c.Theme()
+			_ = c.WindowHidden().Get()
+			if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
+				return
+			}
+			if a.onPageBuild != nil {
+				a.onPageBuild()
+			}
+			switch {
+			case r.Match("/home"):
+				r.Title(i18n.T("Home"))
+				a.homePage() // home_view.go (F1)
+			case r.Match("/studio"):
+				r.Title(i18n.T("Text to speech"))
+				a.studioPage()
+			case r.Match("/assets"):
+				r.Title(i18n.T("Assets"))
+				a.historyPage()
+			case r.Match("/tasks"):
+				r.Title(i18n.T("Tasks"))
+				a.tasksPage() // shell_tasks.go
+			case a.voicesRoute(r): // /voices/…, /voices/new/… (voices_pages.go)
+			case r.Match("/transcripts"): // M2: transcribe_view.go
+				r.Title(i18n.T("Speech to text"))
+				a.transcribePage()
+			case r.Match("/transcripts/{id}"): // 0.5 F2: a transcript
+				r.Title(i18n.T("Speech to text") + " · " + a.transcriptTitleOf(r.Param("id")))
+				a.transcriptPage(r.Param("id"))
+			case a.toolRoute(r): // /isolate, /dictation, /developers (tool_pages.go, F1)
+			case a.longformRoute(r): // M3: /stories, /audiobook, /projects (longform_pages.go, thread #18)
+			case a.dubRoute(r): // M4: /dub, /batch (dub_pages.go, thread #19)
+			case a.callsRoute(r): // M6b: /calls, /calls/setup, /integrations/twilio (calls_pages.go, thread #23)
+			case a.m5Route(r): // M5: /api-reference (api_pages.go, thread #20)
+			case a.wfRoute(r): // M6: /workflows (workflow_pages.go, thread #21)
+			default:
+				r.Title(i18n.T("Not found"))
+				a.notFoundPage(r.Path())
+			}
+		})
+	}).Style(style.Grow(1), style.MinHeight(0))
 }
 
-func (a *app) notFoundPage(c *ui.Context, path string) {
-	pageHeader(c, i18n.T("Not found"), nil)
-	emptyState(c, icons.Magnifer, i18n.T("There is no page at %s.", path), "", func() {
-		if ui.Button(c.Key("go-home"), i18n.T("Go to Home")).Clicked() {
+func (a *app) notFoundPage(path string) {
+	pageHeader(i18n.T("Not found"), nil)
+	emptyState(icons.Magnifer, i18n.T("There is no page at %s.", path), "", func() {
+		ui.Button(i18n.T("Go to Home")).Key("go-home").OnClick(func() {
+			defer a.bump()
 			a.navigate("/home")
-		}
+		})
 	})
 }

@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
@@ -178,16 +179,17 @@ func (a *app) cloneOriginal(done func(path string)) {
 }
 
 // cloneCleanup is the clip's quality and what the cleaning did, with Undo.
-func (a *app) cloneCleanup(c *ui.Context) {
-	t := c.Theme()
+func (a *app) cloneCleanup() {
+	c := ui.Current()
+	t := curTheme(c)
 	s := &a.clone
 	a.cloneRecheck()
-	refCheckView(c, "clone-check", a.cloneQuality(), refcheck.UseClone)
-	ui.Row(c.Key("clone-cleanup")).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
+	refCheckView("clone-check", a.cloneQuality(), refcheck.UseClone)
+	ui.Row().Key("clone-cleanup").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 		switch {
 		case s.busy != "":
-			ui.Spinner(c)
-			ui.Text(c, s.busy).FontSize(px(t, fsCaption))
+			ui.Spinner()
+			ui.Text(s.busy).Style(style.FontSize(px(t, fsCaption)))
 			return
 		case s.cleaned || s.tidy:
 			var parts []string
@@ -197,33 +199,37 @@ func (a *app) cloneCleanup(c *ui.Context) {
 			if s.tidy {
 				parts = append(parts, i18n.T("silences trimmed, loudness evened out"))
 			}
-			statusMark(c, icons.CheckCircle, t.Success, i18n.T("Cleaned up: %s", strings.Join(parts, i18n.T(", "))))
-			if ghostButton(c.Key("clone-unclean"), i18n.T("Undo")).Tooltip(i18n.T("Keep the clip as it came")).Clicked() {
+			statusMark(icons.CheckCircle, style.Palette.Success, i18n.T("Cleaned up: %s", strings.Join(parts, i18n.T(", "))))
+			ghostButton(i18n.T("Undo")).Tooltip(i18n.T("Keep the clip as it came")).OnClick(func() {
+				defer a.bump()
 				s.tidy = false
 				a.cloneUndoClean()
-			}
+			})
 		default:
-			if ghostButton(c.Key("clone-tidy"), i18n.T("Clean up")).Tooltip(i18n.T("Trim the silences and even out the loudness")).Clicked() {
+			ghostButton(i18n.T("Clean up")).Tooltip(i18n.T("Trim the silences and even out the loudness")).OnClick(func() {
+				defer a.bump()
 				s.tidy = true
-			}
+			})
 		}
 		if !s.cleaned {
-			if ghostIconButton(c.Key("clone-clean"), icons.MagicStick3, i18n.T("Clean reference noise")).Label(i18n.T("Clean reference noise")).Tooltip(i18n.T("Remove background noise and room echo")).Clicked() {
+			ghostIconButton(icons.MagicStick3, i18n.T("Clean reference noise")).Label(i18n.T("Clean reference noise")).Tooltip(i18n.T("Remove background noise and room echo")).OnClick(func() {
+				defer a.bump()
 				a.cloneClean(false)
-			}
+			})
 		}
 		if s.cleanErr != "" {
-			ui.Text(c, i18n.T("Could not clean the clip: %s", s.cleanErr)).FontSize(px(t, fsCaption)).TextColor(t.Danger).Grow(1).MinWidth(0)
+			ui.Text(i18n.T("Could not clean the clip: %s", s.cleanErr)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 		}
 	})
 }
 
 // recordingTips are tips for recording one's own voice (#81 §4.5), folded.
-func (a *app) recordingTips(c *ui.Context) {
-	t := c.Theme()
+func (a *app) recordingTips() {
+	c := ui.Current()
+	t := curTheme(c)
 	s := &a.clone
-	collapsible(c.Key("clone-tips"), i18n.T("Tips for recording your voice"), &s.tipsOpen, nil, func() {
-		ui.Column(c).Gap(px(t, 4)).Children(func() {
+	collapsible(i18n.T("Tips for recording your voice"), usePtr(a, &s.tipsOpen), nil, func() {
+		ui.Column().Style(style.Gap(px(t, 4))).Children(func() {
 			for _, tip := range []string{
 				i18n.T("Find a quiet small room (curtains, a wardrobe or a sofa help) and turn off fans, air conditioning, the TV and music."),
 				i18n.T("Keep the microphone 20–30 cm from your mouth."),
@@ -232,7 +238,7 @@ func (a *app) recordingTips(c *ui.Context) {
 				i18n.T("Speak the way you want the voice to sound: clones copy the delivery."),
 				i18n.T("Listen back: if it distorts, echoes or hisses, record again."),
 			} {
-				caption(c, "• "+tip)
+				caption("• " + tip)
 			}
 		})
 	})

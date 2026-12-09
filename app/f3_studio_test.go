@@ -21,6 +21,7 @@ import (
 func TestStudioExampleChips(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.text = ""
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("Get started with") || !tt.HasText("Tell a story") || !tt.HasText("Guided meditation") {
@@ -44,6 +45,7 @@ func TestStudioExampleChips(t *testing.T) {
 	a.selectModel(entry(t, "qwen3-tts-0.6b-customvoice-8bit"))
 	a.voice = "Serena"
 	a.text = ""
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("News bulletin"); err != nil {
@@ -68,6 +70,7 @@ func TestStudioHistoryTab(t *testing.T) {
 	at := time.Now().Add(-time.Hour)
 	addTake(t, a, core.Take{ID: "V1", CreatedAt: at, Text: "A voice preview", Model: kokoro, Voice: "af_sky", Origin: core.TakeVoice, AudioSeconds: 1}, 0.3)
 	a.text, a.voice = "The first words of a fresh take.", "af_bella"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Generate"); err != nil {
 		t.Fatal(err)
@@ -159,6 +162,7 @@ func TestStudioReuseAndRevoice(t *testing.T) {
 func TestStudioVoiceRowAndRecommend(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	a.text, a.voice = "Welcome back to the show, everyone.", "af_heart"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Warm American woman: English's default voice."); err != nil { // the row
 		t.Fatal(err)
@@ -202,6 +206,7 @@ func TestStudioVoiceRowAndRecommend(t *testing.T) {
 	// A Chinese script on Kokoro (no Chinese voice offered): the model
 	// recommended for Chinese; picking it switches.
 	a.text = "大家好，欢迎收听今天的节目。"
+	a.bump()
 	recs = a.recommendVoices(e, opts)
 	last := recs[len(recs)-1]
 	if !strings.HasPrefix(last.value, "rec-model:") {
@@ -224,7 +229,7 @@ func TestStudioVoiceRowAndRecommend(t *testing.T) {
 // closes it, Escape closes it; the summary in the bar opens it too.
 func TestStudioNarrowPanel(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(820, 520)
+	tt.Resize(820, 520)
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = 1.25 })
 	tt.Frame()
 	tt.Frame()
@@ -239,6 +244,7 @@ func TestStudioNarrowPanel(t *testing.T) {
 		t.Fatalf("drawer: %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
+	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
 	if tt.HasText("Text to speech panel") {
 		t.Fatal("Escape left the drawer open")
@@ -261,6 +267,7 @@ func TestStudioHomeTextAndSaveAsProject(t *testing.T) {
 	a.navigate("/home")
 	tt.Frame()
 	a.homeUI.text = "Read this aloud for me."
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Start (↩)"); err != nil {
 		t.Fatal(err)

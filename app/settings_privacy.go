@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -17,41 +18,46 @@ import (
 )
 
 // privacySettings is Settings → Privacy.
-func (a *app) privacySettings(c *ui.Context) {
+func (a *app) privacySettings() {
+	c := ui.Current()
 	t := c.Theme()
-	muted := func(s string) { ui.Text(c, s).FontSize(px(t, 12)).TextColor(t.TextMuted) }
-	settingGroup(c, i18n.T("Analytics"), func() {
-		settingRow(c, "priv-analytics", i18n.T("No analytics"), i18n.T("AudioSmith collects no usage data, crash reports or identifiers, and has no setting to turn them on. Settings → Advanced shows statistics computed on this Mac only."), func() {})
+	muted := func(s string) { ui.Text(s).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted)) }
+	settingGroup(i18n.T("Analytics"), func() {
+		settingRow("priv-analytics", i18n.T("No analytics"), i18n.T("AudioSmith collects no usage data, crash reports or identifiers, and has no setting to turn them on. Settings → Advanced shows statistics computed on this Mac only."), func() {})
 
 	})
-	settingGroup(c, i18n.T("What leaves this Mac"), func() {
-		settingBlock(c, "priv-leaves", func() {
+	settingGroup(i18n.T("What leaves this Mac"), func() {
+		settingBlock("priv-leaves", func() {
 			muted(i18n.T("Speech is made and recognised on this Mac. AudioSmith connects to the network only for these:"))
-			a.privacyList(c)
+			a.privacyList()
 		})
 		local := a.prefs.Privacy.LocalOnlyLLM
-		settingRow(c, "priv-local-llm", i18n.T("Local language models only"), i18n.T("Writing help and translation use only local models (Ollama, LM Studio, the engine), never a cloud provider."), func() {
-			if ui.Switch(c.Key("priv-local-llm"), &local).Label(i18n.T("Keep text on this Mac")).Changed() {
+		settingRow("priv-local-llm", i18n.T("Local language models only"), i18n.T("Writing help and translation use only local models (Ollama, LM Studio, the engine), never a cloud provider."), func() {
+			ui.Switch(usePtr(a, &local), "").Key("priv-local-llm").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
+				a.pullPtr(&local)
+				defer a.bump()
 				on := local
 				a.updateSettings(func(s *settings.Settings) { s.Privacy.LocalOnlyLLM = on })
-			}
+			})
 		})
 		search := a.prefs.Privacy.AllowNetworkSearch
-		settingRow(c, "priv-search", i18n.T("Web lookups"), i18n.T("Lookups you did not ask for one by one, such as finding portraits for voices. Off by default."), func() {
-			if ui.Switch(c.Key("priv-search"), &search).Label(i18n.T("Allow web lookups")).Changed() {
+		settingRow("priv-search", i18n.T("Web lookups"), i18n.T("Lookups you did not ask for one by one, such as finding portraits for voices. Off by default."), func() {
+			ui.Switch(usePtr(a, &search), "").Key("priv-search").Label(i18n.T("Allow web lookups")).OnChange(func() {
+				a.pullPtr(&search)
+				defer a.bump()
 				on := search
 				a.updateSettings(func(s *settings.Settings) { s.Privacy.AllowNetworkSearch = on })
-			}
+			})
 		})
 
 	})
-	settingGroup(c, i18n.T("Watermark"), func() {
-		a.watermarkSettings(c) // watermark_app.go (thread #14)
+	settingGroup(i18n.T("Watermark"), func() {
+		a.watermarkSettings() // watermark_app.go (thread #14)
 
 	})
-	settingGroup(c, i18n.T("History"), func() {
-		a.historySettings(c) // takes_view.go: the history's cap
-		settingFoot(c, "priv-history-note", func() { muted(i18n.T("Starred takes and takes in a project are always kept.")) })
+	settingGroup(i18n.T("History"), func() {
+		a.historySettings() // takes_view.go: the history's cap
+		settingFoot("priv-history-note", func() { muted(i18n.T("Starred takes and takes in a project are always kept.")) })
 	})
 }
 
@@ -88,36 +94,37 @@ func audioLength(sec float64) string {
 }
 
 // usageSettings is Settings → Usage.
-func (a *app) usageSettings(c *ui.Context) {
-	a.revealAnchor(c, "usage")
+func (a *app) usageSettings() {
+	a.revealAnchor("usage")
 	if a.usage == nil && !a.usageLoading && a.usageErr == "" {
 		a.loadUsageStats()
 	}
-	settingGroup(c, i18n.T("Usage"), func() {
-		settingNote(c, "usage-note", i18n.T("Computed from your library on this Mac. AudioSmith never sends it anywhere."))
-		settingBlock(c, "usage-body", func() { a.usageBody(c) })
+	settingGroup(i18n.T("Usage"), func() {
+		settingNote("usage-note", i18n.T("Computed from your library on this Mac. AudioSmith never sends it anywhere."))
+		settingBlock("usage-body", func() { a.usageBody() })
 	})
 }
 
 // usageBody is the statistics: counts, then takes by model and language.
-func (a *app) usageBody(c *ui.Context) {
-	t := c.Theme()
+func (a *app) usageBody() {
+	c := ui.Current()
+	t := curTheme(c)
 	if a.usageErr != "" {
-		ui.Text(c, a.usageErr).TextColor(t.Danger)
+		ui.Text(a.usageErr).Style(style.TextColor(style.Palette.Danger))
 		return
 	}
 	u := a.usage
 	if u == nil {
-		ui.Spinner(c)
+		ui.Spinner()
 		return
 	}
 	stat := func(n, label string) {
-		ui.Column(c).Gap(px(t, 2)).Padding(px(t, 10)).Radius(8).Background(t.Surface).Children(func() {
-			ui.Text(c, n).FontSize(px(t, 20)).Bold()
-			ui.Text(c, label).FontSize(px(t, 12)).TextColor(t.TextMuted)
+		ui.Column().Style(style.Gap(px(t, 2)), style.Padding(px(t, 10)), style.Radius(8), style.Background(style.Palette.Surface)).Children(func() {
+			ui.Text(n).Style(style.FontSize(px(t, 20)), style.FontWeight(style.Bold))
+			ui.Text(label).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		})
 	}
-	ui.Grid(c.Key("usage-grid")).ColumnTracks(ui.Fr(1), ui.Fr(1), ui.Fr(1)).GapX(px(t, 10)).GapY(px(t, 10)).Children(func() {
+	ui.Box().Key("usage-grid").Style(style.Columns(style.Tracks(style.Fr(1), style.Fr(1), style.Fr(1))), style.GapX(px(t, 10)), style.GapY(px(t, 10))).Children(func() {
 		stat(fmt.Sprint(u.Takes), i18n.T("Takes generated"))
 		stat(audioLength(u.AudioSeconds), i18n.T("Audio generated"))
 		stat(fmt.Sprint(u.Days), i18n.T("Days with a take"))
@@ -129,10 +136,10 @@ func (a *app) usageBody(c *ui.Context) {
 		stat(fmt.Sprint(u.Workflows), i18n.T("Workflows"))
 	})
 	if u.Takes > 0 && u.AudioSeconds > 0 && u.GenSeconds > 0 {
-		ui.Text(c, i18n.T("On average a take was made %.1f× faster than real time.", u.AudioSeconds/u.GenSeconds)).FontSize(px(t, 12)).TextColor(t.TextMuted)
+		ui.Text(i18n.T("On average a take was made %.1f× faster than real time.", u.AudioSeconds/u.GenSeconds)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 	}
 	if !u.First.IsZero() {
-		ui.Text(c, i18n.T("First take: %s", i18n.Date(u.First))).FontSize(px(t, 12)).TextColor(t.TextMuted)
+		ui.Text(i18n.T("First take: %s", i18n.Date(u.First))).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 	}
 	table := func(key, title string, rows []struct {
 		name string
@@ -142,12 +149,12 @@ func (a *app) usageBody(c *ui.Context) {
 		if len(rows) == 0 {
 			return
 		}
-		sectionTitle(c, title)
-		ui.Grid(c.Key(key)).ColumnTracks(ui.Fr(1), ui.Fixed(px(t, 70)), ui.Fixed(px(t, 110))).GapX(px(t, 12)).GapY(px(t, 4)).Children(func() {
+		sectionTitle(title)
+		ui.Box().Key(key).Style(style.Columns(style.Tracks(style.Fr(1), style.Fixed(px(t, 70)), style.Fixed(px(t, 110)))), style.GapX(px(t, 12)), style.GapY(px(t, 4))).Children(func() {
 			for _, r := range rows {
-				ui.Text(c, r.name)
-				ui.Text(c, fmt.Sprint(r.n)).TextColor(t.TextMuted).TextAlign(ui.End)
-				ui.Text(c, audioLength(r.sec)).TextColor(t.TextMuted).TextAlign(ui.End)
+				ui.Text(r.name)
+				ui.Text(fmt.Sprint(r.n)).Style(style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
+				ui.Text(audioLength(r.sec)).Style(style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
 			}
 		})
 	}
@@ -176,16 +183,18 @@ func (a *app) usageBody(c *ui.Context) {
 	}
 	table("usage-models", i18n.T("Takes by model"), byModel)
 	table("usage-langs", i18n.T("Takes by language"), byLang)
-	if ui.Button(c.Key("usage-refresh"), i18n.T("Refresh")).Clicked() {
+	ui.Button(i18n.T("Refresh")).Key("usage-refresh").OnClick(func() {
+		defer a.bump()
 		a.usage = nil
 		a.loadUsageStats()
-	}
+	})
 }
 
 // privacyList is what connects to the network, a line each.
-func (a *app) privacyList(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c.Key("priv-list")).Gap(px(t, 4)).Padding(0, 0, 0, px(t, 8)).Children(func() {
+func (a *app) privacyList() {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Key("priv-list").Style(style.Gap(px(t, 4)), style.Padding(0, 0, 0, px(t, 8))).Children(func() {
 		for _, s := range []string{
 			i18n.T("Model downloads from Hugging Face or its mirror (Settings → Models & network)."),
 			i18n.T("ffmpeg and yt-dlp, when you download them (Settings → Audio tools, Dubbing)."),
@@ -194,7 +203,7 @@ func (a *app) privacyList(c *ui.Context) {
 			i18n.T("The Local API, which listens on this Mac only unless you share it on your network."),
 			i18n.T("Checking for updates: once a day AudioSmith reads the newest version's file on actnow.dev; nothing about you is sent. Turn it off in Settings → About."),
 		} {
-			ui.Text(c, "• "+s).FontSize(px(t, 12))
+			ui.Text("• " + s).Style(style.FontSize(px(t, 12)))
 		}
 	})
 }

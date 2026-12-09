@@ -66,6 +66,7 @@ func readFamilyView(fam *family.Family, rt *family.Runtime, hub string) familyVi
 
 // showFamily takes v on the main thread.
 func (a *app) showFamily(v familyView) {
+	defer a.bump()
 	a.famOthers, a.famDeleted, a.famShares, a.famLoaded = v.others, v.deleted, v.shares, v.loaded
 	if len(a.famOthers) == 0 {
 		a.famDeleted, a.famShares, a.famLoaded = nil, nil, nil

@@ -8,33 +8,35 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
 )
 
 // renderDetails is "How it was made".
-func (a *app) renderDetails(c *ui.Context, id, key string) {
-	t := c.Theme()
-	ui.Column(c.Key("how-" + key)).Gap(px(t, sp1)).Children(func() {
-		sectionTitle(c, i18n.T("How it was made"))
+func (a *app) renderDetails(id, key string) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Key("how-" + key).Style(style.Gap(px(t, sp1))).Children(func() {
+		sectionTitle(i18n.T("How it was made"))
 		r := a.renderFor(id)
 		if r == nil {
-			caption(c, i18n.T("Loading…"))
+			caption(i18n.T("Loading…"))
 			return
 		}
 		sum := r.body.Summary
 		if sum.Model == "" {
-			caption(c, i18n.T("Rendered before details were recorded."))
+			caption(i18n.T("Rendered before details were recorded."))
 			return
 		}
 		row := func(k, v string) {
 			if v == "" {
 				return
 			}
-			ui.Row(c.Key("how-" + k)).Gap(px(t, sp2)).Children(func() {
-				ui.Text(c, k).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Width(px(t, 110)).Shrink(0)
-				ui.Text(c, v).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0).Selectable()
+			ui.Row().Key("how-" + k).Style(style.Gap(px(t, sp2))).Children(func() {
+				ui.Text(k).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.Width(px(t, 110)), style.NoShrink(true))
+				ui.Text(v).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 			})
 		}
 		lang := sum.Lang

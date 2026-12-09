@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"testing"
 
 	"github.com/hehehai/AudioSmith/internal/settings"
@@ -18,14 +19,16 @@ func TestModelPickerFitsWindow(t *testing.T) {
 		a, _, tt := newTestApp(t)
 		a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = sz.scale })
 		a.sys = &sysInfo{Memory: 24 << 30}
-		tt.SetSize(sz.w, sz.h)
+		tt.Resize(float32(sz.w), float32(sz.h))
 		a.navigate("/stories")
 		p := a.lfStories
 		kittenDoc(&p.doc)
 		p.panel.set, p.panel.open = true, true
+		a.bump()
 		tt.Frame()
 		a.pickerOpen = map[string]bool{"lf-model": true}
 		a.pickerAll = map[string]bool{"lf-model": true}
+		a.bump()
 		for range 3 {
 			tt.Frame()
 		}
@@ -35,8 +38,8 @@ func TestModelPickerFitsWindow(t *testing.T) {
 			t.Fatalf("%v: search field %v %v", sz, find, ok)
 		}
 		// Scroll the list to its end: the last model is fully in the window.
-		last := "Voice design" // the last of "Show all models"
-		tt.Scroll(find.X+find.W/2, find.Y+find.H+60, 0, 4000)
+		last := "Japanese · Natural" // the last of "Show all models"
+		tt.Scroll(ui.Point{X: find.X + find.W/2, Y: find.Y + find.H + 60}, 0, 4000)
 		for range 3 {
 			tt.Frame()
 		}
@@ -58,7 +61,7 @@ func TestModelPickerFitsWindow(t *testing.T) {
 // the reason; the Studio's and the audiobook's pickers have no section.
 func TestModelPickerDialogue(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1000)
+	tt.Resize(1100, 1000)
 	a.sys = &sysInfo{Memory: 24 << 30}
 	a.navigate("/stories")
 	p := a.lfStories
@@ -66,6 +69,7 @@ func TestModelPickerDialogue(t *testing.T) {
 	d := &p.doc
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"lf-model": true}
+	a.bump()
 	tt.Frame()
 	for _, s := range []string{"Whole dialogue (multi-speaker models)", "Dialogue · Light", "Dialogue · One take", "Needs 16 GB of memory · SoulX-Podcast 1.7B", "Needs 24 GB of memory · MOSS-TTSD v1.0"} {
 		if !tt.HasText(s) {
@@ -90,6 +94,7 @@ func TestModelPickerDialogue(t *testing.T) {
 	}
 	// A regular model now changes the narration, and whole dialogue stays.
 	a.pickerOpen = map[string]bool{"lf-model": true}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Narration and fallback · Recommended") || !tt.HasText("Turn whole dialogue off") {
 		t.Errorf("dialogue on, picker: %q", tt.Texts())
@@ -102,6 +107,7 @@ func TestModelPickerDialogue(t *testing.T) {
 		t.Errorf("narration model: on %v, %q", d.Production.Dialogue, d.Model)
 	}
 	a.pickerOpen = map[string]bool{"lf-model": true}
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Turn whole dialogue off"); err != nil {
 		t.Fatal(err)
@@ -114,6 +120,7 @@ func TestModelPickerDialogue(t *testing.T) {
 	// 8 GB: greyed out, with the reason; a click does nothing.
 	a.sys = &sysInfo{Memory: 8 << 30}
 	a.pickerOpen = map[string]bool{"lf-model": true}
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("Needs 16 GB of memory; this Mac has 8 GB.") || !tt.HasText("Needs 24 GB of memory; this Mac has 8 GB.") {
@@ -127,6 +134,7 @@ func TestModelPickerDialogue(t *testing.T) {
 	// A Japanese story: not for its language.
 	a.sys = &sysInfo{Memory: 24 << 30}
 	d.Language = "ja"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("For Chinese and English stories.") {
 		t.Errorf("ja: %q", tt.Texts())
@@ -140,6 +148,7 @@ func TestModelPickerDialogue(t *testing.T) {
 		a.navigate(page.path)
 		tt.Frame()
 		a.pickerOpen = map[string]bool{page.key: true}
+		a.bump()
 		tt.Frame()
 		tt.Frame()
 		if !tt.HasText("Search models") || tt.HasText("Whole dialogue (multi-speaker models)") {

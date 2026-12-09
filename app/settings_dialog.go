@@ -7,7 +7,9 @@ package main
 
 import (
 	"strings"
+	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -86,26 +88,39 @@ func (a *app) openSettings(sub string) {
 	case changed:
 		a.setRouter.Replace(sub)
 	}
+	if a.settingsReveal == "" && (!a.settingsOpen || changed) {
+		if st := a.settingsScroll[sub]; st != nil {
+			st.ScrollTo(0, 0)
+		}
+	}
 	if (!a.settingsOpen || changed) && strings.HasPrefix(sub, "/models") {
 		a.refreshModels() // the models read the disk again, as their page did
 	}
 	a.settingsOpen = true
+	a.bump()
 }
 
 // revealAnchor marks where a part of a section that was a section of its
 // own begins: opened by its old path, the section scrolls to it.
-func (a *app) revealAnchor(c *ui.Context, id string) {
+func (a *app) revealAnchor(id string) {
+	c := ui.Current()
 	t := c.Theme()
 	// Height 0, and the section's gap above it taken back: the part keeps
 	// one gap above it, as any group (thread #96).
-	ui.Box(c.Key("reveal-"+id)).Height(0).Shrink(0).Margin(-px(t, settingsGap), 0, 0, 0).Children(func() {
-		if a.settingsReveal != id {
-			return
+	anchor := ui.Box().Key("reveal-"+id).Style(style.Height(0), style.NoShrink(true), style.Margin(-px(t, settingsGap), 0, 0, 0))
+	if a.revealAnchors == nil {
+		a.revealAnchors = map[string]ui.Element{}
+	}
+	a.revealAnchors[id] = anchor
+	if a.settingsReveal != id {
+		return
+	}
+	a.settingsReveal = ""
+	anchor.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Start})
+	c.After(time.Millisecond, func() {
+		if el, ok := a.revealAnchors[id]; ok {
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Start})
 		}
-		a.settingsReveal = ""
-		// As tall as the view: scrolled into view as little as shows it,
-		// its top (the part's) comes to the top.
-		ui.Box(c).Absolute().Top(-px(t, sp3)).Left(0).Width(1).Height(max(a.sectionH-px(t, sp2), 1)).PassThrough().ScrollIntoView()
 	})
 }
 
@@ -113,9 +128,9 @@ func (a *app) revealAnchor(c *ui.Context, id string) {
 // ("/settings/models") while it is open, else the page's.
 func (a *app) shownPath() string {
 	if a.settingsOpen {
-		return "/settings" + a.setRouter.Path()
+		return "/settings" + ui.Untrack(a.setRouter.Path)
 	}
-	return a.router.Path()
+	return ui.Untrack(a.router.Path)
 }
 
 // Settings' size, DIPs at 100 % (the ActNow family's window spec): at
@@ -145,7 +160,8 @@ func (a *app) syncLastSettings() {
 	}
 }
 
-func (a *app) settingsDialog(c *ui.Context) {
+func (a *app) settingsDialog() {
+	c := ui.Current()
 	if !a.settingsOpen {
 		if len(a.otherShown) > 0 {
 			a.forgetOtherShown() // family_shared.go: "… uses a different …" says it once
@@ -154,108 +170,131 @@ func (a *app) settingsDialog(c *ui.Context) {
 	}
 	t := c.Theme()
 	k := tok(t)
-	w, h := c.Size()
+	sz := c.Size().Peek()
+	w, h := sz.Width, sz.Height
 	margin := px(t, sp6)
-	ui.DialogBase(c.Key("settings-dialog"), &a.settingsOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.32))
+	openSig := usePtr(a, &a.settingsOpen)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.32)))
 		dw := min(w-2*margin, px(t, settingsW))
-		panel.Width(dw).Height(min(h-2*margin, px(t, settingsH))).Radius(px(t, radiusDialog)).Background(k.Bg).Clip().
-			Shadow(0, 16, 48, 0, ui.RGBA(0, 0, 0, 0.28)).Label(i18n.T("Settings"))
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(min(px(t, settingsNavW), dw*0.3)).Shrink(0).Background(k.Sidebar).Children(func() {
-				// 设置 ‹ ›: back and forward through the sections shown.
-				ui.Row(c).Height(px(t, 52)).Shrink(0).AlignItems(ui.Center).Gap(px(t, sp1)).Padding(0, px(t, sp2), 0, px(t, sp4)).Children(func() {
-					ui.Text(c, i18n.T("Settings")).FontSize(px(t, fsSection)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-					ui.Row(c.Key("settings-history")).Gap(px(t, 2)).Shrink(0).Children(func() {
-						if iconButton(c.Key("settings-back"), icons.AltArrowLeft, tip(i18n.X("window history", "Back"), "⌘[")).Disabled(!a.setRouter.CanGoBack()).Clicked() {
+		panel.Key("settings-dialog").Style(
+			style.Width(dw),
+			style.Height(min(h-2*margin, px(t, settingsH))),
+			style.Radius(px(t, radiusDialog)),
+			style.Background(k.Bg),
+			style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+		).Label(i18n.T("Settings"))
+		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+			ui.Column().Style(style.Width(min(px(t, settingsNavW), dw*0.3)), style.NoShrink(true), style.Background(k.Sidebar)).Children(func() {
+				ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Gap(px(t, sp1)), style.Padding(0, px(t, sp2), 0, px(t, sp4))).Children(func() {
+					ui.Text(i18n.T("Settings")).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+					ui.Row().Key("settings-history").Style(style.Gap(px(t, 2)), style.NoShrink(true)).Children(func() {
+						iconButton(icons.AltArrowLeft, tip(i18n.X("window history", "Back"), "⌘[")).Key("set-back").Disabled(func() bool { return !a.setRouter.CanGoBack() }).OnClick(func() {
 							a.setRouter.Back()
 							a.syncLastSettings()
-						}
-						if iconButton(c.Key("settings-forward"), icons.AltArrowRight, tip(i18n.X("window history", "Forward"), "⌘]")).Disabled(!a.setRouter.CanGoForward()).Clicked() {
+							a.bump()
+						})
+						iconButton(icons.AltArrowRight, tip(i18n.X("window history", "Forward"), "⌘]")).Key("set-fwd").Disabled(func() bool { return !a.setRouter.CanGoForward() }).OnClick(func() {
 							a.setRouter.Forward()
 							a.syncLastSettings()
-						}
+							a.bump()
+						})
 					})
 				})
-				ui.Scroll(c).Grow(1).Children(func() {
-					ui.Column(c).Padding(0, px(t, sp2), px(t, sp2)).Gap(px(t, 2)).Children(func() {
-						cur := strings.TrimPrefix(a.setRouter.Path(), "/")
+				ui.ScrollView().Style(style.Grow(1)).Children(func() {
+					ui.Column().Style(style.Padding(0, px(t, sp2), px(t, sp2)), style.Gap(px(t, 2))).Children(func() {
+						cur := strings.TrimPrefix(ui.Untrack(a.setRouter.Path), "/")
 						cur, _, _ = strings.Cut(cur, "/")
-						for _, s := range settingsSections() {
+						for _, sec := range settingsSections() {
+							s := sec
 							sel := cur == s.id
-							b := ui.ButtonBase(c.Key("settings-"+s.id)).Padding(px(t, 6), px(t, sp2)).Gap(px(t, sp2)).Radius(px(t, radiusControl)).
-								Justify(ui.Start).Label(s.title).Checked(sel)
-							switch {
-							case sel:
-								b.Background(k.Pressed)
-							case b.Hovered():
-								b.Background(k.Hover)
+							b := ui.ButtonBase().Key("settings-"+s.id).Style(
+								style.Padding(px(t, 6), px(t, sp2)),
+								style.Gap(px(t, sp2)),
+								style.Radius(px(t, radiusControl)),
+								style.Justify(style.Start),
+								style.Hover(style.Background(k.Hover)),
+							).Label(s.title).Checked(sel)
+							if sel {
+								b.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
 							}
 							b.Children(func() {
 								col := k.Text2
 								if sel {
 									col = k.Text
 								}
-								ui.Icon(c, settingsSectionIcon(s.id).Get(sel)).Size(px(t, 16), px(t, 16)).TextColor(col)
-								txt := ui.Text(c, s.title).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+								ui.Icon(settingsSectionIcon(s.id).Get(sel)).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col))
+								txt := ui.Text(s.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
 								if sel {
-									txt.FontWeight(600)
+									txt.Style(style.FontWeight(600))
 								} else {
-									txt.TextColor(k.G[8])
+									txt.Style(style.TextColor(k.G[8]))
 								}
 								if a.settingsDot(s.id) {
-									statusDot(c, k.Accent).Tooltip(i18n.T("New reply"))
+									statusDot(k.Accent).Tooltip(i18n.T("New reply"))
 								}
 							})
-							if b.Clicked() {
+							b.OnClick(func() {
+								defer a.bump()
 								a.navigate("/settings/" + s.id)
-							}
+							})
 						}
 					})
 				})
 			})
-			ui.Box(c).Width(1).Background(k.Line)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.setRouter.View(c, func(r *ui.Route) {
+			ui.Box().Style(style.Width(1), style.Background(k.Line))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				a.setRouter.View(func(r *ui.Route) {
 					title := ""
 					for _, s := range settingsSections() {
 						if r.Match("/" + s.id) {
 							title = s.title
 						}
 					}
-					ui.Row(c).Height(px(t, 52)).Shrink(0).AlignItems(ui.Center).Padding(0, px(t, sp3), 0, px(t, sp6)).Gap(px(t, sp2)).Children(func() {
-						ui.Text(c, title).FontSize(px(t, fsSection)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
-						if iconButton(c.Key("settings-close"), icons.Close, i18n.T("Close")).Clicked() {
+					ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Padding(0, px(t, sp3), 0, px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
+						ui.Text(title).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
+						iconButton(icons.Close, i18n.T("Close")).Key("set-close").OnClick(func() {
 							a.settingsOpen = false
-						}
+							openSig.Set(false)
+							a.bump()
+						})
 					})
-					r.Title(title) // the page takes the focus: its name for VoiceOver
+					r.Title(title)
 					body := func() {
-						// What a section lays out by (pageWidth): its own width.
 						a.sectionW = dw - min(px(t, settingsNavW), dw*0.3) - 1 - px(t, 2*sp6)
 						a.sectionH = min(h-2*margin, px(t, settingsH)) - px(t, 52)
 						defer func() { a.sectionW = 0 }()
-						a.settingsSection(c, r)
+						a.settingsSection(r)
 					}
-					if r.Match("/logs") { // the log scrolls in itself: the section does not
-						ui.Column(c).Grow(1).MinHeight(0).Padding(px(t, sp1), px(t, sp6), px(t, sp6)).Gap(px(t, sp3)).Children(body)
+					if r.Match("/logs") {
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(px(t, sp3)), style.Padding(px(t, sp1), px(t, sp6), px(t, sp6))).Children(body)
 						return
 					}
-					ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-						ui.Column(c).Padding(px(t, sp1), px(t, sp6), px(t, sp6)).Gap(px(t, settingsGap)).Children(body)
+					if a.settingsScroll == nil {
+						a.settingsScroll = map[string]*ui.ScrollState{}
+					}
+					scKey := r.Path()
+					sc := a.settingsScroll[scKey]
+					if sc == nil {
+						sc = ui.NewScrollState()
+						a.settingsScroll[scKey] = sc
+					}
+					ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).TrackScroll(sc).Children(func() {
+						ui.Column().Style(style.Padding(px(t, sp1), px(t, sp6), px(t, sp6)), style.Gap(px(t, settingsGap))).Children(body)
 					})
-				}).Grow(1).MinHeight(0)
+				}).Style(style.Grow(1), style.MinHeight(0))
 			})
 		})
 	})
+
 }
 
 // settingsSection builds the section of the settings dialog r shows:
 // each a column of groups (settingGroup), several of them made of what
 // were sections of their own.
-func (a *app) settingsSection(c *ui.Context, r *ui.Route) {
-	t := c.Theme()
-	section := func(id string, build ...func(*ui.Context)) bool {
+func (a *app) settingsSection(r *ui.Route) {
+	section := func(id string, build ...func()) bool {
 		if !r.Match("/"+id) && !r.Match("/"+id+"/{rest}") {
 			return false
 		}
@@ -266,14 +305,14 @@ func (a *app) settingsSection(c *ui.Context, r *ui.Route) {
 		}
 		a.lastSettings = id
 		for _, b := range build {
-			b(c)
+			b()
 		}
 		return true
 	}
 	switch {
 	case section("general", a.generalSettings, a.appearanceSettings):
 	case section("studio", a.studioSettings, a.pronunciationSettings): // M1-G: pronunciation_settings.go
-	case a.dubSettingsRoute(c, r): // M4: Settings → Dubbing (dub_pages.go, thread #19)
+	case a.dubSettingsRoute(r): // M4: Settings → Dubbing (dub_pages.go, thread #19)
 	// M2 (thread #17).
 	case section("dictation", a.dictationSettings, a.permissionsSettings):
 	case section("writing", a.writingSettings):
@@ -288,7 +327,7 @@ func (a *app) settingsSection(c *ui.Context, r *ui.Route) {
 	case section("feedback", a.feedbackSection): // feedback_view.go (thread #84)
 	case section("about", a.aboutSettings):
 	default:
-		ui.Text(c, i18n.T("There is no page at %s.", a.shownPath())).TextColor(t.TextMuted)
+		ui.Text(i18n.T("There is no page at %s.", a.shownPath())).Style(style.TextColor(style.Palette.TextMuted))
 	}
 }
 
@@ -296,41 +335,44 @@ func (a *app) settingsSection(c *ui.Context, r *ui.Route) {
 // and its control on the right. In a group (settingGroup: Settings) the
 // line shows under the name; elsewhere (a page's form, a dialog) it is a
 // ⓘ beside it (formRow in ui_layout.go).
-func settingRow(c *ui.Context, key, title, desc string, control func()) {
+func settingRow(key, title, desc string, control func()) {
 	if settingDepth == 0 {
-		formRow(c, key, title, desc, control)
+		formRow(key, title, desc, control)
 		return
 	}
-	groupRow(c, key, title, desc, ui.Color{}, false, control)
+	groupRow(key, title, desc, style.Color{}, false, control)
 }
 
 // settingRowNote is a setting whose line is a state to read at once (a
 // path, what is missing, a version): it shows under the name, and can be
 // selected to copy.
-func settingRowNote(c *ui.Context, key, title, note string, control func()) {
+func settingRowNote(key, title, note string, control func()) {
+	c := ui.Current()
 	if settingDepth > 0 {
-		groupRow(c, key, title, note, ui.Color{}, true, control)
+		groupRow(key, title, note, style.Color{}, true, control)
 		return
 	}
 	t := c.Theme()
-	ui.Row(c.Key(key)).Wrap().GapX(px(t, sp4)).GapY(px(t, 6)).AlignItems(ui.Center).MinHeight(px(t, 32)).Children(func() {
-		ui.Column(c).Grow(1).Basis(px(t, 200)).MinWidth(px(t, 140)).Gap(px(t, 2)).Children(func() {
-			ui.Text(c, title)
+	ui.Row().Key(key).Style(style.Wrap(true), style.GapX(px(t, sp4)), style.GapY(px(t, 6)), style.Align(style.Center), style.MinHeight(px(t, 32))).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Basis(px(t, 200)), style.MinWidth(px(t, 140)), style.Gap(px(t, 2))).Children(func() {
+			ui.Text(title)
 			if note != "" {
-				caption(c, note).Selectable()
+				caption(note).Selectable()
 			}
 		})
-		ui.Row(c).Wrap().Gap(px(t, sp2)).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(control)
+		ui.Row().Style(style.Wrap(true), style.Gap(px(t, sp2)), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(control)
 	})
 }
 
 // sectionTitle heads a group of settings.
-func sectionTitle(c *ui.Context, title string) {
+func sectionTitle(title string) {
+	c := ui.Current()
 	t := c.Theme()
-	sectionTitleText(c, title).Margin(px(t, sp2), 0, 0, 0)
+	sectionTitleText(title).Style(style.Margin(px(t, sp2), 0, 0, 0))
 }
 
-func sectionTitleText(c *ui.Context, title string) ui.Element {
+func sectionTitleText(title string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	return ui.Text(c, title).FontSize(px(t, fsCaption)).FontWeight(600).TextColor(tok(t).Text2)
+	return ui.Text(title).Style(style.FontSize(px(t, fsCaption)), style.FontWeight(600), style.TextColor(tok(t).Text2))
 }

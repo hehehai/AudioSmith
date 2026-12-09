@@ -95,6 +95,7 @@ func TestIrodoriRecommendedInStudio(t *testing.T) {
 	before := a.preset().ID
 	a.text = "今日は一日中、雨が降っていました。"
 	a.pickerOpen = map[string]bool{"model": true}
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")

@@ -126,6 +126,7 @@ func (a *app) studioChanges() []string {
 // restoreRecommended clears the form's changes: the model's recommended
 // parameters, a free seed, the natural length, the output options on.
 func (a *app) restoreRecommended() {
+	defer a.bump()
 	a.temperature, a.topP, a.steps, a.guidance = 0, 0, 0, 0
 	a.speed, a.duration, a.seedPinned = 1, 0, false
 	a.evenOut, a.normalize = true, true

@@ -9,6 +9,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -60,59 +61,68 @@ func (a *app) lfRestore(p *lfPage) {
 }
 
 // lfAdvanced is a page's 「高级」 section.
-func (a *app) lfAdvanced(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) lfAdvanced(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	d := &p.doc
 	e := entryFor(d.Model)
 	page := "story"
 	if p.kind == core.ProjectAudiobook {
 		page = "audiobook"
 	}
-	ui.Column(c.Key("lf-advanced")).Padding(px(t, sp1), 0, 0).Children(func() {
-		a.advancedSection(c, page, a.lfChanges(p), locked, func() { a.lfRestore(p) }, func() {
+	ui.Column().Key("lf-advanced").Style(style.Padding(px(t, sp1), 0, 0)).Children(func() {
+		a.advancedSection(page, a.lfChanges(p), locked, func() { a.lfRestore(p) }, func() {
 			if e.Has(catalog.CapLanguage) || e.ID == "custom" {
-				ui.Field(c, i18n.T("Language"), func() { a.lfLanguage(c, d, e, locked) })
+				ui.Field(i18n.T("Language"), func() { a.lfLanguage(d, e, locked) })
 			}
 			if p.kind == core.ProjectStory && d.Production.Pacing != services.PacingFixed {
 				merge := !d.Production.NoMerge
-				formRow(c, "perf-merge-row", i18n.T("Merge a character's lines"), i18n.T("Consecutive lines of one character are said in one go, so the voice flows from one into the next; they are split back into lines for the player and stems (or made one by one when they cannot be)."), func() {
-					if ui.Switch(c.Key("perf-merge"), &merge).Label(i18n.T("Merge a character's lines")).Disabled(locked).Changed() {
+				formRow("perf-merge-row", i18n.T("Merge a character's lines"), i18n.T("Consecutive lines of one character are said in one go, so the voice flows from one into the next; they are split back into lines for the player and stems (or made one by one when they cannot be)."), func() {
+					ui.Switch(usePtr(a, &merge), "").Key("perf-merge").Label(i18n.T("Merge a character's lines")).Disabled(locked).OnChange(func() {
+						a.pullPtr(&merge)
+						defer a.bump()
 						d.Production.NoMerge = !merge
-					}
+					})
 				})
 				level := !d.Production.NoLevel
-				formRow(c, "perf-level-row", i18n.T("Even out each voice"), i18n.T("Brings each character's lines toward one loudness, so a voice does not jump in level from line to line; louder or softer directions keep part of their difference."), func() {
-					if ui.Switch(c.Key("perf-level-switch"), &level).Label(i18n.T("Even out each voice")).Disabled(locked).Changed() {
+				formRow("perf-level-row", i18n.T("Even out each voice"), i18n.T("Brings each character's lines toward one loudness, so a voice does not jump in level from line to line; louder or softer directions keep part of their difference."), func() {
+					ui.Switch(usePtr(a, &level), "").Key("perf-level-switch").Label(i18n.T("Even out each voice")).Disabled(locked).OnChange(func() {
+						a.pullPtr(&level)
+						defer a.bump()
 						d.Production.NoLevel = !level
-					}
+					})
 				})
 				emoGaps := !d.Production.NoEmotionGaps
-				formRow(c, "perf-emotion-gaps-row", i18n.T("Pauses follow the emotion"), i18n.T("Lines with an emotion change the pauses around them: excited or angry lines come quicker, hesitant or sad ones after a longer pause."), func() {
-					if ui.Switch(c.Key("perf-emotion-gaps"), &emoGaps).Label(i18n.T("Pauses follow the emotion")).Disabled(locked).Changed() {
+				formRow("perf-emotion-gaps-row", i18n.T("Pauses follow the emotion"), i18n.T("Lines with an emotion change the pauses around them: excited or angry lines come quicker, hesitant or sad ones after a longer pause."), func() {
+					ui.Switch(usePtr(a, &emoGaps), "").Key("perf-emotion-gaps").Label(i18n.T("Pauses follow the emotion")).Disabled(locked).OnChange(func() {
+						a.pullPtr(&emoGaps)
+						defer a.bump()
 						d.Production.NoEmotionGaps = !emoGaps
-					}
+					})
 				})
 				tracks := !d.Production.NoTracks
-				formRow(c, "perf-tracks-row", i18n.T("Each character's part in one go"), i18n.T("A character's lines with emotions are said in one synthesis per stretch of one feeling, so the voice carries on from line to line, and cut apart again with the forced aligner (%s). Narration, and a stretch that cannot be cut cleanly, are made line by line. Off: every line on its own.", modelRefID(catalog.DefaultAlign)), func() {
-					if ui.Switch(c.Key("perf-tracks"), &tracks).Label(i18n.T("Each character's part in one go")).Disabled(locked).Changed() {
+				formRow("perf-tracks-row", i18n.T("Each character's part in one go"), i18n.T("A character's lines with emotions are said in one synthesis per stretch of one feeling, so the voice carries on from line to line, and cut apart again with the forced aligner (%s). Narration, and a stretch that cannot be cut cleanly, are made line by line. Off: every line on its own.", modelRefID(catalog.DefaultAlign)), func() {
+					ui.Switch(usePtr(a, &tracks), "").Key("perf-tracks").Label(i18n.T("Each character's part in one go")).Disabled(locked).OnChange(func() {
+						a.pullPtr(&tracks)
+						defer a.bump()
 						d.Production.NoTracks = !tracks
-					}
+					})
 				})
 			}
-			a.lfProduction(c, p, locked)
-			formRow(c, "book-stems-row", i18n.T("A stem per character"), i18n.T("Each character's lines on the book's timeline, silent elsewhere, for mixing. As large as the book per character."), func() {
-				ui.Switch(c.Key("book-stems"), &d.Stems).Label(i18n.T("A stem per character")).Disabled(locked)
+			a.lfProduction(p, locked)
+			formRow("book-stems-row", i18n.T("A stem per character"), i18n.T("Each character's lines on the book's timeline, silent elsewhere, for mixing. As large as the book per character."), func() {
+				ui.Switch(usePtr(a, &d.Stems), "").Key("book-stems").Label(i18n.T("A stem per character")).Disabled(locked)
 			})
 			if p.kind == core.ProjectStory {
-				sectionTitle(c, i18n.T("As an audiobook"))
-				a.lfFormat(c, p, locked)
+				sectionTitle(i18n.T("As an audiobook"))
+				a.lfFormat(p, locked)
 				if d.Format == services.FormatM4B {
-					a.lfBookCard(c, p, locked)
+					a.lfBookCard(p, locked)
 				}
 				return
 			}
-			sectionTitle(c, i18n.T("Pronunciation"))
-			a.lexiconCard(c, p, locked)
+			sectionTitle(i18n.T("Pronunciation"))
+			a.lexiconCard(p, locked)
 		})
 	})
 }

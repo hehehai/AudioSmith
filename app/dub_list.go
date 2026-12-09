@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -36,50 +37,55 @@ type dubListState struct {
 }
 
 // dubListPage is /dub: the composer and the list.
-func (a *app) dubListPage(c *ui.Context) {
-	a.dubListHeader(c)
-	a.dubListView(c, func() {
-		a.dubComposer(c)
+func (a *app) dubListPage() {
+	a.dubListHeader()
+	a.dubListView(func() {
+		a.dubComposer()
 		if a.dubErr != "" {
-			a.dubErrorNotice(c)
+			a.dubErrorNotice()
 		}
 	})
-	a.dubConfirmDialog(c)
+	a.dubConfirmDialog()
 }
 
 // dubComposer: the drop zone (the file, or a link), the language and 「配音」.
-func (a *app) dubComposer(c *ui.Context) {
+func (a *app) dubComposer() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	ready := a.dubPend != "" || strings.TrimSpace(a.dubURL) != ""
-	toolComposer(c, "dub-composer", a.dubComposerDrop, func() {
+	toolComposer("dub-composer", a.dubComposerDrop, func() {
 		if a.dubPend != "" {
-			fileChip(c, "dub-pend", dubIcon, a.dubPend, func() { a.dubPend = "" })
+			fileChip("dub-pend", dubIcon, a.dubPend, func() { a.dubPend = "" })
 		} else {
-			composerPrompt(c, icons.UploadMinimalistic, i18n.T("Drop a video or audio file here"), "MP4 · MOV · M4V · MKV · WEBM · MP3 · WAV · M4A · FLAC", a.toolCompact(c))
-			if ghostIconButton(c.Key("dub-choose"), icons.UploadMinimalistic, i18n.T("Choose file")).Label(i18n.T("Choose file")).Clicked() {
+			composerPrompt(icons.UploadMinimalistic, i18n.T("Drop a video or audio file here"), "MP4 · MOV · M4V · MKV · WEBM · MP3 · WAV · M4A · FLAC", a.toolCompact())
+			ghostIconButton(icons.UploadMinimalistic, i18n.T("Choose file")).Label(i18n.T("Choose file")).OnClick(func() {
+				defer a.bump()
 				a.chooseDubSource()
-			}
+			})
 		}
 		if a.dubPend != "" {
 			return // a file goes first: no link with it
 		}
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).FillWidth().MaxWidth(px(t, 520)).Children(func() {
-			ui.Icon(c, icons.Link.Linear).Size(px(t, 16), px(t, 16)).TextColor(k.Text3).Shrink(0)
-			in := ui.TextInput(c.Key("dub-url"), &a.dubURL).Placeholder(i18n.T("…or paste a YouTube or video link")).Label(i18n.T("Video link")).Grow(1).MinWidth(0)
-			if in.Submitted() && ready {
-				a.dubSubmit()
-			}
+		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Width(s.Fill), s.MaxWidth(px(t, 520))).Children(func() {
+			ui.Icon(icons.Link.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text3), s.NoShrink(true))
+			ui.TextInput(usePtr(a, &a.dubURL)).Placeholder(i18n.T("…or paste a YouTube or video link")).OnSubmit(func() {
+				if ready {
+					a.dubSubmit()
+					a.bump()
+				}
+			}).Key("dub-url").Label(i18n.T("Video link")).Style(s.Grow(1), s.MinWidth(0))
 		})
 		if strings.TrimSpace(a.dubURL) != "" {
-			ui.Column(c).FillWidth().MaxWidth(px(t, 520)).Children(func() { a.dubLinkOptions(c) })
+			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(px(t, 520))).Children(func() { a.dubLinkOptions() })
 		}
 	}, func() {
-		a.dubTargetChip(c)
-		ui.Spacer(c)
-		if submitButton(c.Key("dub-go"), tip(i18n.X("action", "Dub"), "↩"), ready).Clicked() {
+		a.dubTargetChip()
+		ui.Spacer()
+		submitButton(tip(i18n.X("action", "Dub"), "↩"), ready).OnClick(func() {
+			defer a.bump()
 			a.dubSubmit()
-		}
+		})
 	})
 }
 
@@ -95,43 +101,51 @@ func (a *app) dubComposerDrop(paths []string) {
 }
 
 // dubLinkOptions: the captions and the sign-in cookies of a link.
-func (a *app) dubLinkOptions(c *ui.Context) {
-	t := c.Theme()
-	collapsible(c.Key("dub-url-more"), i18n.T("Link options"), &a.dubURLMore, nil, func() {
-		ui.Checkbox(c.Key("dub-captions"), &a.dubCaptions, i18n.T("Use the video's captions when it has them (written by people)"))
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+func (a *app) dubLinkOptions() {
+	c := ui.Current()
+	t := curTheme(c)
+	collapsible(i18n.T("Link options"), usePtr(a, &a.dubURLMore), nil, func() {
+		ui.Checkbox(usePtr(a, &a.dubCaptions), i18n.T("Use the video's captions when it has them (written by people)")).Key("dub-captions")
+		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 			label := i18n.T("Sign-in cookies (cookies.txt)")
 			if a.dubCookies != "" {
 				label = shortPath(a.dubCookies)
 			}
-			if ui.Button(c.Key("dub-cookies"), label).Shrink(1).MinWidth(0).Clicked() {
+			ui.Button(label).Key("dub-cookies").Style(s.Shrink(1), s.MinWidth(0)).OnClick(func() {
+				defer a.bump()
 				a.dubChooseCookies()
+			})
+			if a.dubCookies != "" {
+				iconButton(icons.Close, i18n.T("Remove the cookies")).OnClick(func() {
+					a.dubCookies = ""
+					a.bump()
+				})
 			}
-			if a.dubCookies != "" && iconButton(c.Key("dub-cookies-x"), icons.Close, i18n.T("Remove the cookies")).Clicked() {
-				a.dubCookies = ""
-			}
-			infoTip(c.Key("dub-cookies-tip"), i18n.T("Cookies are used for this download only and never saved."))
+			infoTip(i18n.T("Cookies are used for this download only and never saved."))
 		})
 	})
 }
 
 // dubTargetChip is the language a new dub is made in: Settings →
 // Dubbing's (Chinese, English for a Chinese video) until one is chosen.
-func (a *app) dubTargetChip(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubTargetChip() {
+	c := ui.Current()
+	t := curTheme(c)
 	label := i18n.T("Into: %s", dubLangPlain(a.dubDefaultTarget()))
 	if a.dubTarget == "" && len(a.prefs.Dubbing.Targets) == 0 {
 		label = i18n.T("Into: %s (auto)", dubLangPlain(dub.DefaultTarget))
 	}
-	dropButton(c.Key("dub-target"), icons.Global, label).MaxWidth(px(t, 260)).Tooltip(dubAutoTargetHint()).Menu(func(m *ui.Menu) {
-		if m.Item(i18n.T("Default (%s)", dubLangPlain(firstOf(firstTarget(a.prefs.Dubbing.Targets), dub.DefaultTarget)))).Checked(a.dubTarget == "").Chosen() {
+	dropButton(icons.Global, label).Style(s.MaxWidth(px(t, 260))).Tooltip(dubAutoTargetHint()).Menu(func(m *ui.Menu) {
+		m.Item(i18n.T("Default (%s)", dubLangPlain(firstOf(firstTarget(a.prefs.Dubbing.Targets), dub.DefaultTarget)))).Checked(a.dubTarget == "").OnClick(func() {
+			defer a.bump()
 			a.dubTarget = ""
-		}
+		})
 		m.Separator()
 		for _, l := range dubTargetLangs {
-			if m.Item(dubLangName(l)).Checked(a.dubTarget == l).Chosen() {
+			m.Item(dubLangName(l)).Checked(a.dubTarget == l).OnClick(func() {
+				defer a.bump()
 				a.dubTarget = l
-			}
+			})
 		}
 	})
 }
@@ -263,23 +277,23 @@ func (a *app) dubRowJob(id string) jobs.Job {
 // dubListView is the page (head on top: the composer, notices) and the
 // dubs searched and filtered (ghost rows when none). One ui.List: only
 // the rows in view are built (perf review 11-02 H2).
-func (a *app) dubListView(c *ui.Context, head func()) {
-	narrow := a.toolNarrow(c)
+func (a *app) dubListView(head func()) {
+	narrow := a.toolNarrow()
 	var rows []store.DubRecord
 	if len(a.dubList) > 0 {
 		rows = a.dubShown()
 	}
-	a.toolListPage(c, toolList{key: "dub-list-page", state: &a.lists.dub, head: head, n: len(rows),
+	a.toolListPage(toolList{key: "dub-list-page", head: head, n: len(rows),
 		lead: func() {
 			switch {
 			case len(a.dubList) == 0:
-				ghostRows(c.Key("dub-ghost"), 4, dubIcon, i18n.T("No dubs yet"), i18n.T("Drop a video above or paste its link: the dub starts at once and shows here."))
+				ghostRows(4, dubIcon, i18n.T("No dubs yet"), i18n.T("Drop a video above or paste its link: the dub starts at once and shows here."))
 			case len(rows) == 0:
-				listNoMatch(c, i18n.T("No dubs match."))
+				listNoMatch(i18n.T("No dubs match."))
 			}
 		},
 		keyOf: func(i int) any { return rows[i].ID },
-		row:   func(i int) { a.dubListRow(c, rows[i], narrow) }})
+		row:   func(i int) { a.dubListRow(rows[i], narrow) }})
 }
 
 // dubStatusNames are the list's status filters, by a.dubFilter.
@@ -289,26 +303,29 @@ func dubStatusNames() []string {
 
 // dubListHeader is the list's header: 视频配音 ‹ › how many | the search,
 // the status and the language (in ⋯ when narrow).
-func (a *app) dubListHeader(c *ui.Context) {
+func (a *app) dubListHeader() {
 	langLabel := i18n.T("All languages")
 	if a.dubLangF != "" {
 		langLabel = dubLangName(a.dubLangF)
 	}
 	status := func(m *ui.Menu) {
 		for i, name := range dubStatusNames() {
-			if m.Item(name).Checked(a.dubFilter == i).Chosen() {
+			m.Item(name).Checked(a.dubFilter == i).OnClick(func() {
+				defer a.bump()
 				a.dubFilter = i
-			}
+			})
 		}
 	}
 	langs := func(m *ui.Menu) {
-		if m.Item(i18n.T("All languages")).Checked(a.dubLangF == "").Chosen() {
+		m.Item(i18n.T("All languages")).Checked(a.dubLangF == "").OnClick(func() {
+			defer a.bump()
 			a.dubLangF = ""
-		}
+		})
 		for _, l := range a.dubListLangs() {
-			if m.Item(dubLangName(l)).Checked(a.dubLangF == l).Chosen() {
+			m.Item(dubLangName(l)).Checked(a.dubLangF == l).OnClick(func() {
+				defer a.bump()
 				a.dubLangF = l
-			}
+			})
 		}
 	}
 	head := pageHead{title: pageTitle("/dub"), count: listCount(len(a.dubList), a.dubLoaded)}
@@ -318,15 +335,15 @@ func (a *app) dubListHeader(c *ui.Context) {
 			if narrow {
 				return
 			}
-			headerSelect(c.Key("dub-status-f"), ifStr(a.dubFilter == 0, i18n.T("All statuses"), dubStatusNames()[a.dubFilter]), a.dubFilter != 0).Label(i18n.T("Status")).Menu(status)
-			headerSelect(c.Key("dub-lang-f"), langLabel, a.dubLangF != "").Label(i18n.T("Languages")).Menu(langs)
+			headerSelect(ifStr(a.dubFilter == 0, i18n.T("All statuses"), dubStatusNames()[a.dubFilter]), a.dubFilter != 0).Label(i18n.T("Status")).Menu(status)
+			headerSelect(langLabel, a.dubLangF != "").Label(i18n.T("Languages")).Menu(langs)
 		}
 		head.more = func(m *ui.Menu) {
 			m.Submenu(i18n.T("Status"), status)
 			m.Submenu(i18n.T("Languages"), langs)
 		}
 	}
-	pageHeaderBar(c, head)
+	pageHeaderBar(head)
 }
 
 // dubListLangs are the target languages of the list's dubs.
@@ -345,7 +362,8 @@ func (a *app) dubListLangs() []string {
 
 // dubListRow is a dub: its cover, title and source, languages, length,
 // status (live while it runs) and ⋯ (Open, Export, Delete).
-func (a *app) dubListRow(c *ui.Context, r store.DubRecord, narrow bool) {
+func (a *app) dubListRow(r store.DubRecord, narrow bool) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	id := r.ID
@@ -353,36 +371,42 @@ func (a *app) dubListRow(c *ui.Context, r store.DubRecord, narrow bool) {
 	j := a.dubRowJob(id)
 	del := func() { a.dubConfirm, a.dubConfirmOpen = "delete:"+id, true }
 	menu := func(m *ui.Menu) {
-		if m.Item(i18n.T("Open")).Chosen() {
+		m.Item(i18n.T("Open")).OnClick(func() {
+			defer a.bump()
 			a.openDub(id)
-		}
-		if m.Item(i18n.T("Export")).Disabled(dub.Phase(r.Phase) != dub.PhaseDone).Chosen() {
+		})
+		m.Item(i18n.T("Export")).Disabled(dub.Phase(r.Phase) != dub.PhaseDone).OnClick(func() {
+			defer a.bump()
 			a.dubWant = dubStepExport
 			a.openDub(id)
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.T("Delete")).Chosen() {
+		m.Item(i18n.T("Delete")).OnClick(func() {
+			defer a.bump()
 			del()
-		}
+		})
 	}
-	open := listRow(c, listRowSpec{key: "dub-row-" + id, label: title, del: del, menu: menu, menuTip: i18n.T("Dub actions")}, func() {
+	listRow(listRowSpec{key: "dub-row-" + id, label: title, del: del, menu: menu, menuTip: i18n.T("Dub actions"), onClick: func() {
+		a.openDub(id)
+		a.bump()
+	}}, func() {
 		ic := dubIcon
 		if ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(r.Source), ".")); slices.Contains(homeAudioExts, ext) {
 			ic = icons.Soundwave // sound alone
 		}
-		listThumb(c, ic, a.coverBitmap(a.dubCovers[id]))
+		listThumb(ic, a.coverBitmap(a.dubCovers[id]))
 		sub := ago(r.UpdatedAt)
 		if src := dubSourceLabel(r.Source); src != "" {
 			sub = src + " · " + sub
 		}
-		listTitle(c, title, sub)
+		listTitle(title, sub)
 		if !narrow {
-			a.dubLangBadges(c, r.Languages)
+			a.dubLangBadges(r.Languages)
 			d := ""
 			if r.Duration > 0 {
 				d = clock(r.Duration)
 			}
-			metaCell(c, icons.ClockCircle, i18n.T("Length"), d, 76)
+			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
 		}
 		status, col, frac := dubPhaseText(dub.Phase(r.Phase)), k.Text2, -1.0
 		if j.ID != "" {
@@ -394,30 +418,29 @@ func (a *app) dubListRow(c *ui.Context, r store.DubRecord, narrow bool) {
 		} else if dub.Phase(r.Phase) == dub.PhaseFailed {
 			col = k.Danger
 		}
-		listStatus(c, status, j.ID != "", frac, col, 150)
+		listStatus(status, j.ID != "", frac, col, 150)
 	}, nil)
-	if open {
-		a.openDub(id)
-	}
 }
 
 // dubLangBadges are a row's target languages: the first a badge that
 // sets the language filter to it (thread #129; again: clears it), "+n"
 // naming the rest.
-func (a *app) dubLangBadges(c *ui.Context, codes []string) {
-	badgeCell(c, "langs", 136, func() {
+func (a *app) dubLangBadges(codes []string) {
+	badgeCell("langs", 136, func() {
 		if len(codes) == 0 {
 			return
 		}
 		on := a.dubLangF == codes[0]
-		if metaBadge(c, badgeSpec{key: "b-lang", ic: noIcon, value: dubLangName(codes[0]), on: on}) {
-			a.dubLangF = ifStr(on, "", codes[0])
-		}
+		code := codes[0]
+		metaBadge(badgeSpec{key: "b-lang", ic: noIcon, value: dubLangName(code), on: on, onClick: func() {
+			a.dubLangF = ifStr(on, "", code)
+			a.bump()
+		}})
 		var names []string
 		for _, l := range codes {
 			names = append(names, dubLangName(l))
 		}
-		badgeMore(c, len(codes)-1, i18n.T("%s: %s", i18n.T("Languages"), strings.Join(names, i18n.T(", "))))
+		badgeMore(len(codes)-1, i18n.T("%s: %s", i18n.T("Languages"), strings.Join(names, i18n.T(", "))))
 	})
 }
 
@@ -436,8 +459,8 @@ func dubSourceLabel(src string) string {
 
 // dubErrorNotice is the last error, with its fix (a download, the
 // writing help, Settings → Dubbing).
-func (a *app) dubErrorNotice(c *ui.Context) {
-	notice(c, "b-error", noticeError, a.dubErr, "", func() {
+func (a *app) dubErrorNotice() {
+	notice("b-error", noticeError, a.dubErr, "", func() {
 		if a.dubNeed == nil && a.dubErrCode != services.DubCodeNoTranslator {
 			kind := kindDub
 			if a.dubErrCode != "" {
@@ -447,24 +470,27 @@ func (a *app) dubErrorNotice(c *ui.Context) {
 			if a.dub != nil {
 				id = a.dub.ID
 			}
-			a.reportLink(c, failure{key: id, title: i18n.T("The dub failed"), code: codeDub, kind: kind, where: "Dub", message: a.dubErr})
+			a.reportLink(failure{key: id, title: i18n.T("The dub failed"), code: codeDub, kind: kind, where: "Dub", message: a.dubErr})
 		}
 		if a.dubNeed != nil {
 			e := *a.dubNeed
-			if secondaryIconButton(c.Key("b-download"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Clicked() {
+			secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).OnClick(func() {
+				defer a.bump()
 				a.download(e)
 				a.dubErr, a.dubNeed = "", nil
-			}
+			})
 		}
 		switch a.dubErrCode {
 		case services.DubCodeNoTranslator:
-			if ui.Button(c.Key("b-llm"), i18n.T("Set up writing help")).Clicked() {
+			ui.Button(i18n.T("Set up writing help")).Key("b-llm").OnClick(func() {
+				defer a.bump()
 				a.navigate("/settings/writing")
-			}
+			})
 		case dub.CodeNoYtDlp:
-			if ui.Button(c.Key("b-ytdlp"), i18n.T("Open Settings → Dubbing")).Clicked() {
+			ui.Button(i18n.T("Open Settings → Dubbing")).Key("b-ytdlp").OnClick(func() {
+				defer a.bump()
 				a.navigate("/settings/dubbing")
-			}
+			})
 		}
 	}, func() { a.dubErr, a.dubErrCode, a.dubNeed = "", "", nil })
 }

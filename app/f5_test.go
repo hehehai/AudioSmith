@@ -27,7 +27,7 @@ import (
 func TestProjectsTemplates(t *testing.T) {
 	useSamples(t, fstest.MapFS{})
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	a.navigate("/projects")
 	tt.Frame()
 	for _, s := range []string{"Samples", "A story for two voices", "An audiobook chapter", "A product narration", "Coming soon", "No projects yet"} {
@@ -86,7 +86,7 @@ func TestProjectsTemplates(t *testing.T) {
 // The list: every kind, the type filter, cards, rename, duplicate, delete.
 func TestProjectsListFlow(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	ctx := context.Background()
 	for _, k := range []core.ProjectKind{core.ProjectStory, core.ProjectAudiobook} {
 		d := services.NewLongformDoc(k, kokoro)
@@ -142,6 +142,7 @@ func TestProjectsListFlow(t *testing.T) {
 	// Rename and duplicate the book.
 	book := a.projItems(projBook, "")[0]
 	a.projects.renaming, a.projects.renameText = book.key(), "Renamed book"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save name"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -158,6 +159,7 @@ func TestProjectsListFlow(t *testing.T) {
 	}
 	// Delete the transcript, asked first.
 	a.projects.filter = slices.Index(projFilters, projTranscript)
+	a.bump()
 	tt.Frame()
 	chooseAway(t, tt, "Project actions", "Delete")
 	if !a.projects.confirmOpen || !tt.HasText("Delete “Team meeting.m4a”?") {
@@ -176,7 +178,7 @@ func TestProjectsListFlow(t *testing.T) {
 // send to a tool's composer, the read-aloud of a take's script.
 func TestAssetsFlow(t *testing.T) {
 	a, _, tt, _ := isoTest(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	addTake(t, a, core.Take{ID: "T1", CreatedAt: time.Now().Add(-time.Hour), Text: "The quick brown fox.", Model: kokoro, Voice: "af_heart", AudioSeconds: 1}, 0.3)
 	src := filepath.Join(t.TempDir(), "Song.mp4")
 	os.WriteFile(src, []byte("video"), 0o644)
@@ -226,6 +228,7 @@ func TestAssetsFlow(t *testing.T) {
 	a.navigate("/assets")
 	a.history.kind = slices.Index(assetKinds, assetImport)
 	a.history.source = slices.Index(assetSources, "/transcripts")
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Song.mp4") || !tt.HasText("interview.m4a") {
 		t.Fatalf("imported from Speech to text: %q", tt.Texts())
@@ -241,6 +244,7 @@ func TestAssetsFlow(t *testing.T) {
 	// A take: Send to Text to speech (its script), the source opens it.
 	a.navigate("/assets")
 	a.history.kind, a.history.source = slices.Index(assetKinds, assetSpeech), 0
+	a.bump()
 	tt.Frame()
 	tt.Click("Asset actions")
 	if err := tt.ChooseMenuItem("Send to", "Text to speech (the text)"); err != nil {
@@ -255,7 +259,7 @@ func TestAssetsFlow(t *testing.T) {
 // goes to Text to speech; the last row reads the query aloud.
 func TestPaletteSearchEverything(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	ctx := context.Background()
 	addTake(t, a, core.Take{ID: "T1", CreatedAt: time.Now(), Text: "The last ferry left at nine.", Model: kokoro, Voice: "af_heart", AudioSeconds: 1}, 0.3)
 	d := services.NewLongformDoc(core.ProjectStory, kokoro)
@@ -284,6 +288,7 @@ func TestPaletteSearchEverything(t *testing.T) {
 	// Typing: grouped results.
 	a.openPalette()
 	a.paletteQuery = "ferry"
+	a.bump()
 	tt.Frame()
 	groups := map[string]bool{}
 	for _, r := range a.paletteRows() {
@@ -303,6 +308,7 @@ func TestPaletteSearchEverything(t *testing.T) {
 	}
 	// A voice: Enter uses it in Text to speech.
 	a.paletteQuery, a.paletteSel = "mara", 0
+	a.bump()
 	tt.Frame()
 	rows = a.paletteRows()
 	if len(rows) == 0 || rows[0].group != "Voices" || rows[0].title != "Mara" {
@@ -336,7 +342,7 @@ func TestPaletteSearchEverything(t *testing.T) {
 // list shows it; going back saves what changed.
 func TestLongformComposer(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	a.navigate("/stories")
 	tt.Frame()
 	p := a.lfStories
@@ -344,6 +350,7 @@ func TestLongformComposer(t *testing.T) {
 		t.Fatalf("entry: %q", tt.Texts())
 	}
 	p.entryText = "Two friends meet on a night train.\nThey talk until dawn."
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("New story"); err != nil {
 		t.Fatal(err)
@@ -384,6 +391,7 @@ func TestLongformComposer(t *testing.T) {
 	}
 	b.entryText = "Chapter One\n\nThe fog rolled in over the river."
 	b.entryVoice = "speaker:Vivian"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("New audiobook"); err != nil {
 		t.Fatal(err)

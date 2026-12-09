@@ -132,4 +132,5 @@ func (a *app) micCancel(m *micState) {
 	if rec != nil {
 		a.background(rec.Cancel)
 	}
+	a.bump()
 }

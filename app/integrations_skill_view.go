@@ -6,6 +6,7 @@ package main
 // skill… and Copy skill. integrations_skill*.go make the text.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -25,8 +26,9 @@ func skillWhere(slug string) string {
 }
 
 // agentSkillCard is the skill's card of an agent page.
-func (a *app) agentSkillCard(c *ui.Context, in integration) {
-	t := c.Theme()
+func (a *app) agentSkillCard(in integration) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	ag := promptAgents[in.Slug]
 	env := a.promptEnvOf()
@@ -37,23 +39,25 @@ func (a *app) agentSkillCard(c *ui.Context, in integration) {
 	}
 	dir, perr := skillTarget(in.Slug)
 	canInstall := ag.Client != "" && perr == nil
-	card(c.Key("integ-skill")).Children(func() {
-		ui.Column(c).Gap(px(t, sp1)).Children(func() {
-			ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-				sectionHeading(c, i18n.T("Agent skill"))
-				infoTip(c.Key("integ-skill-where"), skillWhere(in.Slug))
+	card().Children(func() {
+		ui.Column().Style(s.Gap(px(t, sp1))).Children(func() {
+			ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+				sectionHeading(i18n.T("Agent skill"))
+				infoTip(skillWhere(in.Slug))
 			})
-			caption(c, i18n.T("A skill (SKILL.md and a tool reference) that tells %s, in every new chat, what AudioSmith does and how to use it: its pages and tools, your voices, long jobs, recipes and manners. The setup prompt installs it; you can also do it here.", name)).Wrap()
+			caption(i18n.T("A skill (SKILL.md and a tool reference) that tells %s, in every new chat, what AudioSmith does and how to use it: its pages and tools, your voices, long jobs, recipes and manners. The setup prompt installs it; you can also do it here.", name)).Style(s.Wrap(true))
 		})
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			if canInstall {
 				l := i18n.T("Install skill")
-				if secondaryIconButton(c.Key("integ-skill-install"), icons.DownloadMinimalistic, l).Label(l).Clicked() {
+				secondaryIconButton(icons.DownloadMinimalistic, l).Label(l).OnClick(func() {
+					defer a.bump()
 					a.skillAsk = true
-				}
+				})
 			}
 			save := i18n.T("Save skill")
-			if secondaryIconButton(c.Key("integ-skill-save"), icons.Export, save).Label(save).Clicked() {
+			secondaryIconButton(icons.Export, save).Label(save).OnClick(func() {
+				defer a.bump()
 				// A ZIP of the skill's folder: what claude.ai and Claude
 				// Desktop upload, and what any agent's skills folder unzips.
 				if data, err := agentSkillZip(in.Slug, env); err != nil {
@@ -61,22 +65,23 @@ func (a *app) agentSkillCard(c *ui.Context, in integration) {
 				} else {
 					a.saveBlock(integBlock{Code: string(data), File: skillName + "-skill.zip"})
 				}
-			}
+			})
 			cp := i18n.T("Copy skill")
-			if ghostIconButton(c.Key("integ-skill-copy"), icons.Copy, cp).Label(cp).Clicked() {
-				c.Services().WriteClipboard(agentSkillText(in.Slug, env))
+			ghostIconButton(icons.Copy, cp).Label(cp).OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(agentSkillText(in.Slug, env))
 				a.toast(i18n.T("Copied"))
-			}
+			})
 		})
 		if canInstall {
 			switch skillState(dir, files) {
 			case "same":
-				ui.Row(c.Key("integ-skill-state")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.CheckCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Success).Shrink(0)
-					truncText(c, i18n.T("Installed: %s", skillDir(in.Slug)+"/")).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+				ui.Row().Key("integ-skill-state").Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
+					ui.Icon(icons.CheckCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Success), s.NoShrink(true))
+					truncText(i18n.T("Installed: %s", skillDir(in.Slug)+"/")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 				})
 			case "differs":
-				caption(c.Key("integ-skill-state"), i18n.T("%s holds another version (your voices or settings changed since): install again to update it.", skillDir(in.Slug)+"/")).Wrap()
+				caption(i18n.T("%s holds another version (your voices or settings changed since): install again to update it.", skillDir(in.Slug)+"/")).Style(s.Wrap(true))
 			}
 		}
 	})
@@ -84,26 +89,28 @@ func (a *app) agentSkillCard(c *ui.Context, in integration) {
 		return
 	}
 	state := skillState(dir, files)
-	dialogFrame(c, "skill-dialog", &a.skillAsk, i18n.T("Install the skill for %s?", ag.Name), skillDir(in.Slug)+"/", px(t, 480), func() {
-		ui.Text(c, i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", skillDir(in.Slug)+"/", skillRefPath, ag.Name)).Wrap()
+	dialogFrame("skill-dialog", usePtr(a, &a.skillAsk), i18n.T("Install the skill for %s?", ag.Name), skillDir(in.Slug)+"/", px(t, 480), func() {
+		ui.Text(i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", skillDir(in.Slug)+"/", skillRefPath, ag.Name))
 		switch state {
 		case "differs":
-			caption(c, i18n.T("Different files are there: each is kept beside it as a backup (SKILL.md.bak-…).")).Wrap()
+			caption(i18n.T("Different files are there: each is kept beside it as a backup (SKILL.md.bak-…).")).Style(s.Wrap(true))
 		case "same":
-			caption(c, i18n.T("This skill is already installed: nothing changes.")).Wrap()
+			caption(i18n.T("This skill is already installed: nothing changes.")).Style(s.Wrap(true))
 		}
 	}, func() {
-		ui.Box(c).Grow(1)
-		if ghostButton(c.Key("skill-cancel"), i18n.T("Cancel")).Clicked() {
+		ui.Box().Style(s.Grow(1))
+		ghostButton(i18n.T("Cancel")).OnClick(func() {
+			defer a.bump()
 			a.skillAsk = false
-		}
-		if primaryButton(c.Key("skill-install"), i18n.T("Install")).Clicked() {
+		})
+		primaryButton(i18n.T("Install")).OnClick(func() {
 			a.skillAsk = false
 			if _, err := installSkill(dir, files); err != nil {
 				a.toastWarn(i18n.T("Could not save: %v", err))
 				return
 			}
 			a.toast(i18n.T("Skill installed: start a new chat in %s", ag.Name))
-		}
+			a.bump()
+		})
 	})
 }

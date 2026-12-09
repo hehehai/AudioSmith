@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/doc"
@@ -134,7 +135,7 @@ func scriptTheme(t *ui.Theme) *editor.Theme {
 	k := tok(t)
 	th := editor.DefaultTheme(t)
 	th.Cursor = k.Text
-	for kind, col := range map[editor.TokenKind]ui.Color{
+	for kind, col := range map[editor.TokenKind]style.Color{
 		editor.TokenKeyword:  k.AccentInk,
 		editor.TokenType:     k.AccentInk,
 		editor.TokenFunction: k.AccentInk,
@@ -214,21 +215,31 @@ func (a *app) scriptStats() scriptStats {
 }
 
 // scriptView builds the editor.
-func (a *app) scriptView(c *ui.Context) {
-	t := c.Theme()
+func (a *app) scriptView() {
+	c := ui.Current()
+	t := curTheme(c)
 	a.syncScript()
 	st := a.script.st
-	st.Font = ui.Font{Family: "system-ui", Size: px(t, 15)}
+	st.Font = editor.Font{Family: "system-ui", Size: px(t, 15)}
 	st.Theme = scriptTheme(t)
 	st.Placeholder = i18n.T("Type or paste the text to speak…")
+	st.Refresh()
 	st.Label = i18n.T("Script")
 	// No box (0.5 F3): the script is the page, as ElevenLabs' is.
-	box := ui.Column(c.Key("script-box")).Grow(1).MinHeight(px(t, 120)).Background(editor.DefaultTheme(t).Background).
-		Padding(px(t, sp2), 0)
+	box := ui.Column().Key("script-box").Style(style.Grow(1), style.MinHeight(px(t, 120)), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), 0))
 	box.Children(func() {
-		editor.View(c.Key("script"), st).Grow(1).MinHeight(0)
+		editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
 	})
 	a.syncScript()
+	firstVer := true
+	ui.Watch(st.Version, func(_, _ uint64) {
+		if firstVer {
+			firstVer = false
+			return
+		}
+		a.syncScript()
+		a.autosaveStudio()
+	})
 }
 
 // insertScript inserts text at the caret (replacing the selection), as

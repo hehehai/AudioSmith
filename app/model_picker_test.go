@@ -17,6 +17,7 @@ func TestModelPicker(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"model": true}
+	a.bump()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
 	for _, want := range []string{"Recommended", "Fast English voices", "The fastest, most natural built-in English voices; light on memory.", "Built-in voices", "Speed ●●● · Quality ●●●", "English clone", "Show all models (7)"} {
@@ -61,7 +62,7 @@ func TestModelPickerDub(t *testing.T) {
 	a.pickerAll = map[string]bool{"gen-model": true}
 	// Tall enough for the whole list (Irodori and the VOICEVOX connector
 	// lengthened it): MyGo 0.10's Click needs the row on screen.
-	tt.SetSize(1100, 1600)
+	tt.Resize(1100, 1600)
 	tt.Frame()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")

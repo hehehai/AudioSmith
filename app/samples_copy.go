@@ -405,23 +405,25 @@ func (a *app) useBuiltinSample(key string) {
 }
 
 // sampleAskDialog asks what to do with a sample opened before.
-func (a *app) sampleAskDialog(c *ui.Context) {
+func (a *app) sampleAskDialog() {
 	if !a.sampleAskOpen {
 		return
 	}
 	key := a.sampleAsk
 	s, _ := a.sampleCardOf(key)
-	dialogFrame(c, "sample-ask", &a.sampleAskOpen, i18n.T("You opened this sample before"), s.title, 440, func() {
-		ui.Text(c, i18n.T("Open the copy you made then, or make a new copy of the sample?")).Wrap()
+	dialogFrame("sample-ask", usePtr(a, &a.sampleAskOpen), i18n.T("You opened this sample before"), s.title, 440, func() {
+		ui.Text(i18n.T("Open the copy you made then, or make a new copy of the sample?"))
 	}, func() {
-		ui.Spacer(c)
-		if ghostButton(c.Key("sample-new"), i18n.T("Make a new copy")).Clicked() {
+		ui.Spacer()
+		ghostButton(i18n.T("Make a new copy")).OnClick(func() {
+			defer a.bump()
 			a.sampleAskOpen = false
 			a.copySample(s)
-		}
-		if primaryButton(c.Key("sample-open"), i18n.T("Open my copy")).Clicked() {
+		})
+		primaryButton(i18n.T("Open my copy")).OnClick(func() {
+			defer a.bump()
 			a.sampleAskOpen = false
 			a.openSampleCopy(key, a.prefs.Setup.Samples[key])
-		}
+		})
 	})
 }

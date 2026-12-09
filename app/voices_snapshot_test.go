@@ -78,9 +78,9 @@ func snapshotsVoices(t *testing.T, out string) {
 		save("voice-editor")
 		a.edit.consentOpen = true
 		a.edit.exportOpen = true
-		tt.SetSize(1100, 1700)
+		tt.Resize(1100, 1700)
 		save("voice-editor-tall")
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 		a.edit = nil
 
 		a.startClone("")
@@ -94,17 +94,17 @@ func snapshotsVoices(t *testing.T, out string) {
 		answerTranscribe(t, eng, "So the first thing I tell every new narrator is: slow down, and let the sentence breathe.")
 		a.clone.name = "Interview voice"
 		save("clone")
-		tt.SetSize(1100, 1300)
+		tt.Resize(1100, 1300)
 		save("clone-tall")
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 
 		a.navigate("/design")
 		a.design.description = "a warm elderly British storyteller, slightly raspy, sparkly"
 		a.design.seed = 1234567
 		save("design")
-		tt.SetSize(1100, 1500)
+		tt.Resize(1100, 1500)
 		save("design-tall")
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 
 		a.navigate("/gallery")
 		save("gallery")

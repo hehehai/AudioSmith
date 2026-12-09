@@ -141,6 +141,7 @@ func TestSidebarSearch(t *testing.T) {
 		t.Fatal("a click did not open the palette")
 	}
 	a.paletteOpen = false
+	a.bump()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Frame()
@@ -155,6 +156,7 @@ func TestSidebarSearch(t *testing.T) {
 		t.Fatalf("typing: open %v query %q side %q", a.paletteOpen, a.paletteQuery, a.sideQuery)
 	}
 	a.paletteOpen = false
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Command palette"); err != nil {
 		t.Fatal(err)
@@ -172,6 +174,7 @@ func TestSidebarSearch(t *testing.T) {
 		t.Error("the rail's magnifier did not open the palette")
 	}
 	a.paletteOpen = false
+	a.bump()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyF)
 	tt.Frame()
@@ -279,7 +282,7 @@ func TestProjectsHeader(t *testing.T) {
 func TestHeaderNarrow(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	clear(headSearchOpen) // what earlier tests opened
-	tt.SetSize(820, 520)
+	tt.Resize(820, 520)
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = 1.25 })
 	a.navigate("/assets")
 	tt.Frame()

@@ -5,6 +5,7 @@ package main
 // menu, and the play buttons.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -17,119 +18,141 @@ func labelIcon(t *ui.Theme) float32 { return t.FontSize * 1.15 }
 
 // primaryButton is the view's one core action (Generate, Export, Start):
 // MyGo's primary button in ink, near-black (near-white in the dark).
-//
-//	if primaryButton(c.Key("generate"), i18n.T("Generate")).Disabled(!ok).Clicked() { … }
-func primaryButton(c *ui.Context, label string) ui.Element {
+func primaryButton(label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	c.SetTheme(inkTheme(t))
-	b := ui.PrimaryButton(c, label).Border(1, ui.Color{}) // as tall as ui.Button, which has a hairline
-	c.SetTheme(t)
-	return headerFit(c, b)
+	k := tok(t)
+	b := ui.PrimaryButton(label).Style(
+		s.Background(k.Ink),
+		s.TextColor(k.OnInk),
+		s.Hover(s.Background(k.InkHover)),
+		s.Pressed(s.Background(k.InkPressed)),
+		s.BorderWidth(1),
+		s.BorderColor(s.Transparent),
+	)
+	return headerFit(b)
 }
 
 // primaryIconButton is primaryButton with an icon before its label.
-func primaryIconButton(c *ui.Context, ic icons.Icon, label string) ui.Element {
+func primaryIconButton(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	c.SetTheme(inkTheme(t))
-	b := ui.PrimaryButton(c, "").Border(1, ui.Color{}) // as tall as ui.Button
+	k := tok(t)
+	b := ui.PrimaryButton("").Style(
+		s.Background(k.Ink),
+		s.TextColor(k.OnInk),
+		s.Hover(s.Background(k.InkHover)),
+		s.Pressed(s.Background(k.InkPressed)),
+		s.BorderWidth(1),
+		s.BorderColor(s.Transparent),
+	)
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(labelIcon(t), labelIcon(t))
-		ui.Text(c, label).SingleLine()
+		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
+		ui.Text(label).Style(s.SingleLine(true))
 	})
-	c.SetTheme(t)
-	return headerFit(c, b)
+	return headerFit(b)
 }
 
 // recordButton is a record or destructive action (Record, Stop
 // recording, Erase…): MyGo's primary button in the red-orange.
-func recordButton(c *ui.Context, label string) ui.Element {
+func recordButton(label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	rec := *t
-	rec.Accent, rec.AccentText = k.Record, ui.Hex("#ffffff")
-	rec.AccentHover, rec.AccentPressed = k.Record.Mix(ui.Hex("#000000"), 0.1), k.Record.Mix(ui.Hex("#000000"), 0.2)
-	c.SetTheme(&rec)
-	b := ui.PrimaryButton(c, label).Border(1, ui.Color{}) // as tall as ui.Button
-	c.SetTheme(t)
-	return b
+	recHover := k.Record.Mix(s.Hex("#000000"), 0.1)
+	recPressed := k.Record.Mix(s.Hex("#000000"), 0.2)
+	return ui.PrimaryButton(label).Style(
+		s.Background(k.Record),
+		s.TextColor(s.Hex("#ffffff")),
+		s.Hover(s.Background(recHover)),
+		s.Pressed(s.Background(recPressed)),
+		s.BorderWidth(1),
+		s.BorderColor(s.Transparent),
+	)
 }
 
 // secondaryIconButton is a secondary button (ui.Button's look) with an
 // icon before its label.
-func secondaryIconButton(c *ui.Context, ic icons.Icon, label string) ui.Element {
+func secondaryIconButton(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ui.Button(c, "")
+	b := ui.Button("")
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(labelIcon(t), labelIcon(t))
-		ui.Text(c, label).SingleLine()
+		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
+		ui.Text(label).Style(s.SingleLine(true))
 	})
-	return headerFit(c, b)
+	return headerFit(b)
 }
 
 // ghostButton is a quiet action: no face until the pointer is on it.
-func ghostButton(c *ui.Context, label string) ui.Element {
+func ghostButton(label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ghostBase(c).Padding(t.Space(1.5), t.Space(2.5))
-	b.Children(func() { ui.Text(c, label).SingleLine() })
-	return headerFit(c, b)
+	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2.5)))
+	b.Children(func() { ui.Text(label).Style(s.SingleLine(true)) })
+	return headerFit(b)
 }
 
 // ghostIconButton is a ghost button with an icon before its label.
-func ghostIconButton(c *ui.Context, ic icons.Icon, label string) ui.Element {
-	return ghostIconButtonSized(c, ic, label, labelIcon(c.Theme()))
+func ghostIconButton(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
+	return ghostIconButtonSized(ic, label, labelIcon(c.Theme()))
 }
 
 // ghostIconButtonSized is ghostIconButton with its icon at size: smaller
 // for glyphs that fill their box (Play, Stop).
-func ghostIconButtonSized(c *ui.Context, ic icons.Icon, label string, size float32) ui.Element {
+func ghostIconButtonSized(ic icons.Icon, label string, size float32) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ghostBase(c).Padding(t.Space(1.5), t.Space(2.5)).Gap(t.Space(1.5))
+	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2.5)), s.Gap(t.Space(1.5)))
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(size, size).TextColor(tok(t).Text2)
-		ui.Text(c, label).SingleLine()
+		ui.Icon(ic.Linear).Style(s.Width(size), s.Height(size), s.TextColor(tok(t).Text2))
+		ui.Text(label).Style(s.SingleLine(true))
 	})
-	return headerFit(c, b)
+	return headerFit(b)
 }
 
 // labelOrIcon is a ghost button with an icon and its label, or only the
 // icon (with the label as its tooltip) when narrow.
-func labelOrIcon(c *ui.Context, ic icons.Icon, label string, narrow bool) ui.Element {
+func labelOrIcon(ic icons.Icon, label string, narrow bool) ui.Element {
 	if narrow {
-		return iconButton(c, ic, label)
+		return iconButton(ic, label)
 	}
-	return ghostIconButton(c, ic, label).Label(label)
+	return ghostIconButton(ic, label).Label(label)
 }
 
 // dropButton is a ghost button that opens a menu or a popover: its icon,
 // its label and a chevron. Its label names it.
-func dropButton(c *ui.Context, ic icons.Icon, label string) ui.Element {
+func dropButton(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := ghostBase(c).Padding(t.Space(1.5), t.Space(2)).Gap(t.Space(1.5)).Label(label).MinWidth(0).Shrink(1)
+	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2)), s.Gap(t.Space(1.5)), s.MinWidth(0), s.Shrink(1)).Label(label)
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(labelIcon(t), labelIcon(t)).TextColor(k.Text2)
-		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0)
-		ui.Icon(c, icons.AltArrowDown.Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text3)
+		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)), s.TextColor(k.Text2))
+		ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 	})
-	return headerFit(c, b)
+	return headerFit(b)
 }
 
 // dropText is a ghost button that opens a menu: its label and a
 // chevron, on the grey fill while on (a filter is set).
-func dropText(c *ui.Context, label string, on bool) ui.Element {
-	t := c.Theme()
+func dropText(label string, on bool) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ghostBase(c).Padding(px(t, 4), px(t, 6), px(t, 4), px(t, 10)).Gap(px(t, sp1)).AlignItems(ui.Center).Label(label).MinWidth(0).Shrink(1)
+	b := ghostBase().Style(s.Padding(px(t, 4), px(t, 6), px(t, 4), px(t, 10)), s.Gap(px(t, sp1)), s.Align(s.Center), s.MinWidth(0), s.Shrink(1)).Label(label)
 	if on {
-		b.Background(k.Pressed)
+		b.Style(s.Background(k.Pressed))
 	}
 	b.Children(func() {
 		col := k.Text2
 		if on {
 			col = k.Text
 		}
-		ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0)
-		ui.Icon(c, icons.AltArrowDown.Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text3)
+		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 	})
 	return b
 }
@@ -137,55 +160,59 @@ func dropText(c *ui.Context, label string, on bool) ui.Element {
 // quietButton is an action in a row of dropText filters (Reset): the
 // same size, type and colour as they are, so the row keeps its height
 // when it appears.
-func quietButton(c *ui.Context, ic icons.Icon, label string) ui.Element {
+func quietButton(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := ghostBase(c).Padding(px(t, 4), px(t, 10), px(t, 4), px(t, 8)).Gap(px(t, sp1)).AlignItems(ui.Center).Label(label).Shrink(0)
+	b := ghostBase().Style(s.Padding(px(t, 4), px(t, 10), px(t, 4), px(t, 8)), s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Label(label)
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text3)
-		ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine()
+		ui.Icon(ic.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
+		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true))
 	})
 	return b
 }
 
 // ghostBase is the face of ghost and icon buttons.
-func ghostBase(c *ui.Context) ui.Element {
+func ghostBase() ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	// A clear hairline: ghost buttons stand as tall as ui.Button (which
-	// has a visible one) and line up beside it.
-	b := ui.ButtonBase(c).Radius(px(t, radiusControl)).TextColor(k.Text).Border(1, ui.Color{})
-	probeBox("button", b)
 	hover, pressed := k.Hover, k.Pressed
 	if inRowActs { // over a row's own tint: a face that shows on it
 		hover, pressed = k.ActHover, k.ActPressed
 	}
-	switch {
-	case b.Pressed():
-		b.Background(pressed)
-	case b.Hovered():
-		b.Background(hover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Radius(px(t, radiusControl)),
+		s.TextColor(k.Text),
+		s.BorderWidth(1),
+		s.BorderColor(s.Transparent),
+		s.Hover(s.Background(hover)),
+		s.Pressed(s.Background(pressed)),
+	)
+	probeBox("button", b)
 	return b
 }
 
 // iconButton is a square ghost button showing only an icon, 28 DIPs (in
 // a page header, headerControlH); tip names it (for the tooltip,
 // assistive technology and tests).
-//
-//	if iconButton(c.Key("close"), icons.Close, i18n.T("Close")).Clicked() { … }
-func iconButton(c *ui.Context, ic icons.Icon, tip string) ui.Element {
+func iconButton(ic icons.Icon, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ghostBase(c).Size(iconSide(t), iconSide(t)).Center().Label(tip).Tooltip(tip)
+	k := tok(t)
+	b := ghostBase().Style(
+		s.Width(iconSide(t)),
+		s.Height(iconSide(t)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.TextColor(k.Text2),
+		s.Hover(s.TextColor(k.Text)),
+	).Label(tip).Tooltip(tip)
 	if inHeader && headerProbe != nil {
 		headerProbe(b)
 	}
 	b.Children(func() {
-		col := tok(t).Text2
-		if b.Hovered() {
-			col = tok(t).Text
-		}
-		ui.Icon(c, ic.Linear).Size(px(t, 16), px(t, 16)).TextColor(col)
+		ui.Icon(ic.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 	})
 	return b
 }
@@ -193,40 +220,54 @@ func iconButton(c *ui.Context, ic icons.Icon, tip string) ui.Element {
 // floatIconButton is an icon-only button with a face of its own (the
 // surface, a hairline), to float over content such as a code box's
 // corner; tip names it.
-func floatIconButton(c *ui.Context, ic icons.Icon, tip string) ui.Element {
-	t := c.Theme()
+func floatIconButton(ic icons.Icon, tip string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ui.ButtonBase(c).Size(iconSide(t), iconSide(t)).Center().Radius(px(t, radiusControl)).
-		Background(k.Bg).Border(1, k.Line).Label(tip).Tooltip(tip)
+	b := ui.ButtonBase().Style(
+		s.Width(iconSide(t)),
+		s.Height(iconSide(t)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.Radius(px(t, radiusControl)),
+		s.Background(k.Bg),
+		s.BorderWidth(1),
+		s.BorderColor(k.Line),
+		s.TextColor(k.Text2),
+		s.Hover(s.Background(k.Hover), s.TextColor(k.Text)),
+	).Label(tip).Tooltip(tip)
 	b.Children(func() {
-		col := k.Text2
-		if b.Hovered() {
-			col = k.Text
-			b.Background(k.Hover)
-		}
-		ui.Icon(c, ic.Linear).Size(px(t, 16), px(t, 16)).TextColor(col)
+		ui.Icon(ic.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 	})
 	return b
 }
 
 // iconToggle is an icon button for something on or off (Star, the
 // inspector): Bold and in the pressed face while on.
-func iconToggle(c *ui.Context, ic icons.Icon, on bool, tip string) ui.Element {
+func iconToggle(ic icons.Icon, on bool, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := ghostBase(c).Size(iconSide(t), iconSide(t)).Center().Label(tip).Tooltip(tip).Checked(on)
+	col := k.Text2
+	if on {
+		col = k.Text
+	}
+	b := ghostBase().Style(
+		s.Width(iconSide(t)),
+		s.Height(iconSide(t)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.TextColor(col),
+		s.Hover(s.TextColor(k.Text)),
+	).Label(tip).Tooltip(tip).Checked(on)
 	if inHeader && headerProbe != nil {
 		headerProbe(b)
 	}
 	if on {
-		b.Background(k.Pressed)
+		b.Style(s.Background(k.Pressed))
 	}
 	b.Children(func() {
-		col := k.Text2
-		if on || b.Hovered() {
-			col = k.Text
-		}
-		ui.Icon(c, ic.Get(on)).Size(px(t, 16), px(t, 16)).TextColor(col)
+		ui.Icon(ic.Get(on)).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 	})
 	return b
 }
@@ -235,30 +276,28 @@ func iconToggle(c *ui.Context, ic icons.Icon, on bool, tip string) ui.Element {
 // (the Studio's inspector, a page's list): its icon (panel-left or
 // panel-right, the side of the panel) on the pressed face while the
 // panel shows.
-func panelToggle(c *ui.Context, ic icons.Icon, shown bool, tip string) ui.Element {
-	b := iconButton(c, ic, tip).Checked(shown)
+func panelToggle(ic icons.Icon, shown bool, tip string) ui.Element {
+	c := ui.Current()
+	b := iconButton(ic, tip).Checked(shown)
 	if shown {
-		b.Background(tok(c.Theme()).Pressed)
+		b.Style(s.Background(tok(c.Theme()).Pressed))
 	}
 	return b
 }
 
 // moreMenu is the "⋯" overflow menu of a view, a card or a row: the
 // secondary actions that do not need a button of their own.
-//
-//	moreMenu(c.Key("take-more"), "", func(m *ui.Menu) {
-//		if m.Item(i18n.T("Show in Finder")).Chosen() { … }
-//	})
-func moreMenu(c *ui.Context, tip string, build func(m *ui.Menu)) ui.Element {
+func moreMenu(tip string, build func(m *ui.Menu)) ui.Element {
 	if tip == "" {
 		tip = i18n.T("More actions")
 	}
-	return iconButton(c, icons.MenuDots, tip).Menu(build)
+	return iconButton(icons.MenuDots, tip).Menu(build)
 }
 
 // playButton is the round ink play button of a take or a clip: the
 // pause glyph while it plays (labelled Stop, with stop). size is in DIPs at 100 %.
-func playButton(c *ui.Context, playing, stop bool, size float32) ui.Element {
+func playButton(playing, stop bool, size float32) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	label, ic := i18n.T("Play"), icons.Play
@@ -268,55 +307,60 @@ func playButton(c *ui.Context, playing, stop bool, size float32) ui.Element {
 			label, ic = i18n.T("Stop"), icons.Pause
 		}
 	}
-	b := ui.ButtonBase(c).Size(px(t, size), px(t, size)).Radius(px(t, size/2)).Center().Label(label).Tooltip(label).Shrink(0)
-	switch {
-	case b.Pressed():
-		b.Background(k.InkPressed)
-	case b.Hovered():
-		b.Background(k.InkHover)
-	default:
-		b.Background(k.Ink)
-	}
+	b := ui.ButtonBase().Style(
+		s.Width(px(t, size)),
+		s.Height(px(t, size)),
+		s.Radius(px(t, size/2)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Background(k.Ink),
+		s.Hover(s.Background(k.InkHover)),
+		s.Pressed(s.Background(k.InkPressed)),
+	).Label(label).Tooltip(label)
 	b.Children(func() {
-		ui.Icon(c, ic.Bold).Size(px(t, size*0.44), px(t, size*0.44)).TextColor(k.OnInk)
+		ui.Icon(ic.Bold).Style(s.Width(px(t, size*0.44)), s.Height(px(t, size*0.44)), s.TextColor(k.OnInk))
 	})
 	return b
 }
 
 // playToggle is a small play / pause icon button: playTip while
 // stopped, pauseTip while playing (the label follows).
-func playToggle(c *ui.Context, playing bool, playTip, pauseTip string) ui.Element {
+func playToggle(playing bool, playTip, pauseTip string) ui.Element {
 	if playing {
-		return iconButton(c, icons.Pause, pauseTip)
+		return iconButton(icons.Pause, pauseTip)
 	}
-	return iconButton(c, icons.Play, playTip)
+	return iconButton(icons.Play, playTip)
 }
 
 // headerSelect is a filter menu in a page header (Type, Source, Status):
-// it stands as tall as the header's search field and wears its look (the
-// field's fill, hairline and corners, the same type size), its value and
-// a chevron; the value is in full ink while a filter is set (user, 10-31:
-// the header's selects match its input).
-func headerSelect(c *ui.Context, label string, on bool) ui.Element {
+// it stands as tall as the header's search field and wears its look.
+func headerSelect(label string, on bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := ui.ButtonBase(c).Padding(t.Space(1.5), t.Space(2), t.Space(1.5), t.Space(2.5)).Gap(px(t, sp1)).AlignItems(ui.Center).
-		Radius(t.Radius).Background(t.Surface).Border(1, t.Border).Label(label).MinWidth(0).Shrink(1)
-	switch {
-	case b.Pressed():
-		b.Background(k.Pressed)
-	case b.Hovered():
-		b.Background(k.Hover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Padding(t.Space(1.5), t.Space(2), t.Space(1.5), t.Space(2.5)),
+		s.Gap(px(t, sp1)),
+		s.Align(s.Center),
+		s.Radius(t.Radius),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border),
+		s.MinWidth(0),
+		s.Shrink(1),
+		s.Hover(s.Background(k.Hover)),
+		s.Pressed(s.Background(k.Pressed)),
+	).Label(label)
 	b.Children(func() {
 		col := k.Text2
 		if on {
 			col = k.Text
 		}
-		ui.Text(c, label).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0)
-		ui.Icon(c, icons.AltArrowDown.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text3)
+		ui.Text(label).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3))
 	})
-	return headerFit(c, b)
+	return headerFit(b)
 }
 
 // ifStr is a when ok, else b.

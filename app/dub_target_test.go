@@ -70,6 +70,7 @@ func TestDubDefaultTargetPage(t *testing.T) {
 		t.Errorf("note %q", dubRetargetNote(a.dub))
 	}
 	a.dubStep = dubStepTranslate
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText(note) {
@@ -108,7 +109,7 @@ func snapshotsDubTarget(t *testing.T, out string) {
 				s.General.Language = l
 			}
 		})
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 		save := func(name string) {
 			tt.Frame()
 			tt.Frame()

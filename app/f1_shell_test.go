@@ -46,6 +46,7 @@ func TestHomeStart(t *testing.T) {
 	// Samples: coming soon.
 	a.navigate("/home")
 	a.homeUI.tab = 1
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("A story for two voices") || !tt.HasText("A meeting transcript") {
 		t.Errorf("samples: %q", tt.Texts())
@@ -59,6 +60,7 @@ func TestHomeRouting(t *testing.T) {
 	a.navigate("/home")
 	tt.Frame()
 	a.homeUI.text = "Welcome to the spring sale."
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Start (↩)"); err != nil {
 		t.Fatal(err)
@@ -90,6 +92,7 @@ func TestHomeRouting(t *testing.T) {
 	video := write("trailer.mp4", "not really a video")
 	a.navigate("/home")
 	a.homeUI.file = video
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("→ Dub") {
 		t.Errorf("file chip: %q", tt.Texts())

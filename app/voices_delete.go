@@ -113,7 +113,7 @@ func usageText(u *voiceUsage) string {
 		len(u.places), strings.Join(names, i18n.T(", ")), more)
 }
 
-func (a *app) voiceDeleteAlert(c *ui.Context) {
+func (a *app) voiceDeleteAlert() {
 	v := a.findVoice(a.deleteVoice)
 	if v == nil {
 		a.deleteOpen = false
@@ -126,14 +126,19 @@ func (a *app) voiceDeleteAlert(c *ui.Context) {
 	case usageText(u) != "":
 		msg = usageText(u) + "\n\n" + msg
 	}
-	if ui.AlertDialog(c, &a.deleteOpen, i18n.T("Delete “%s”?", v.Name), msg, i18n.T("Cancel"), i18n.T("Delete voice")) == 1 {
-		places := 0
-		if u := a.deleteUsage; u != nil && u.id == v.ID {
-			places = len(u.places)
-		}
-		oplog.Info("voice.delete.ask", "id", v.ID, "name", v.Name, "places", places)
-		a.deleteVoiceNow(v.ID)
-	}
+	vid, vname := v.ID, v.Name
+	ui.AlertDialog(usePtr(a, &a.deleteOpen), i18n.T("Delete “%s”?", vname), msg,
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Delete voice"), Destructive: true, OnClick: func() {
+			places := 0
+			if u := a.deleteUsage; u != nil && u.id == vid {
+				places = len(u.places)
+			}
+			oplog.Info("voice.delete.ask", "id", vid, "name", vname, "places", places)
+			a.deleteVoiceNow(vid)
+			a.bump()
+		}},
+	)
 }
 
 // deleteVoiceNow deletes a voice in the background; VoiceChanged updates
@@ -150,10 +155,26 @@ func (a *app) deleteVoiceNow(id string) {
 				a.toastWarn(i18n.T("Could not delete: %v", err))
 				return
 			}
+			undone := false
 			a.toastAction(ui.Toast{
 				ID: "voice-deleted-" + id, Title: i18n.T("Voice deleted"), Timeout: undoTime,
-				Action: i18n.T("Undo"), OnAction: func() { a.undoDeleteVoice(id) },
-				OnClose: func() { a.purgeDeletedVoice(id) },
+				Action: i18n.T("Undo"), OnAction: func() {
+					undone = true
+					a.undoDeleteVoice(id)
+				},
+				OnClose: func() {
+					if a.uiCtx != nil {
+						a.uiCtx.Post(func() {
+							if !undone {
+								a.purgeDeletedVoice(id)
+							}
+						})
+						return
+					}
+					if !undone {
+						a.purgeDeletedVoice(id)
+					}
+				},
 			})
 		})
 	})

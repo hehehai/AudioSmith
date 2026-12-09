@@ -7,43 +7,43 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
 // templateCards are the samples as cards in cols columns of one width.
-func (a *app) templateCards(c *ui.Context, cols int) {
+func (a *app) templateCards(cols int) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	compact := a.toolCompact(c) // a short or narrow window: the titles only
-	cardGrid(c, "pj-templates", cols, func() {
+	compact := a.toolCompact() // a short or narrow window: the titles only
+	cardGrid("pj-templates", cols, func() {
 		for _, s := range a.sampleCards() {
-			b := ui.ButtonBase(c.Key("sample-" + s.key)).Column().Gap(px(t, sp2)).Padding(px(t, sp3)).Radius(px(t, radiusCard)).Background(k.Subtle).
-				AlignItems(ui.Stretch).Justify(ui.Start).MinWidth(0).Label(s.title)
-			if b.Hovered() {
-				b.Background(k.Hover)
-			}
+			b := ui.ButtonBase().Key("sample-"+s.key).Style(style.Direction(style.Vertical), style.Gap(px(t, sp2)), style.Padding(px(t, sp3)), style.Radius(px(t, radiusCard)), style.Background(k.Subtle), style.Align(style.Stretch), style.Justify(style.Start), style.MinWidth(0)).Label(s.title)
+			b.Style(style.Hover(style.Background(k.Hover)))
 			b.Children(func() {
-				ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 					col := k.Text2
 					if s.bundled != nil && strings.HasPrefix(s.bundled.Cover.Color, "#") {
-						col = ui.Hex(s.bundled.Cover.Color)
+						col = style.Hex(s.bundled.Cover.Color)
 					}
-					ui.Icon(c, s.icon.Linear).Size(px(t, 18), px(t, 18)).TextColor(col)
-					ui.Spacer(c)
+					ui.Icon(s.icon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
+					ui.Spacer()
 					if s.soon {
-						ui.Text(c, i18n.T("Coming soon")).FontSize(px(t, fsMicro)).TextColor(k.Text3).Padding(px(t, 1), px(t, 6)).Radius(px(t, 8)).Border(1, k.Line).SingleLine()
+						ui.Text(i18n.T("Coming soon")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Padding(px(t, 1), px(t, 6)), style.Radius(px(t, 8)), style.BorderWidth(1), style.BorderColor(k.Line), style.SingleLine(true))
 					}
 				})
-				ui.Text(c, s.title).FontWeight(600).MaxLines(2).Ellipsis("…")
+				ui.Text(s.title).Style(style.FontWeight(600), style.MaxLines(2), style.Ellipsis("…"))
 				if !compact {
-					ui.Text(c, s.about).FontSize(px(t, fsCaption)).TextColor(k.Text2).MaxLines(2).Ellipsis("…")
+					ui.Text(s.about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
 				}
 			})
-			if b.Clicked() {
+			b.OnClick(func() {
+				defer a.bump()
 				a.openSample(s.key)
-			}
+			})
 		}
 	})
 }
@@ -78,7 +78,8 @@ func cardCols(t *ui.Theme, avail float32) int {
 
 // cardGrid lays cards out in cols columns of one width: a short last row
 // keeps the others' width (user, 11-02: cards must all be as wide).
-func cardGrid(c *ui.Context, key string, cols int, body func()) {
+func cardGrid(key string, cols int, body func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Grid(c.Key(key)).Columns(max(1, cols)).GapX(px(t, sp3)).GapY(px(t, sp3)).Children(body)
+	ui.Box().Key(key).Style(style.Columns(style.Repeat(max(1, cols), style.Fr(1))), style.GapX(px(t, sp3)), style.GapY(px(t, sp3))).Children(body)
 }

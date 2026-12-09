@@ -64,7 +64,7 @@ func TestDictationSoundRows(t *testing.T) {
 	m := newM2Test(t)
 	a, tt := m.a, m.tt
 	rec := useTestSounds(t, a)
-	tt.SetSize(1000, 2400)
+	tt.Resize(1000, 2400)
 	a.navigate("/settings/dictation")
 	tt.Frame()
 	for _, s := range []string{"When listening starts", "When listening stops", "When something goes wrong", "Tally", "Wrap", "Shrug"} {
@@ -103,7 +103,7 @@ func TestDictationSoundPanel(t *testing.T) {
 	m := newM2Test(t)
 	a, tt := m.a, m.tt
 	rec := useTestSounds(t, a)
-	tt.SetSize(1000, 2400)
+	tt.Resize(1000, 2400)
 	a.navigate("/settings/dictation")
 	tt.Frame()
 	if err := tt.Click("Start sound"); err != nil {
@@ -162,7 +162,7 @@ func TestDictationSoundTry(t *testing.T) {
 	m := newM2Test(t)
 	a, tt := m.a, m.tt
 	rec := useTestSounds(t, a)
-	tt.SetSize(1000, 2400)
+	tt.Resize(1000, 2400)
 	a.navigate("/settings/dictation")
 	tt.Frame()
 	for range 2 {

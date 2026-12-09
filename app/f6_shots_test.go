@@ -50,7 +50,7 @@ func snapshotsF6(t *testing.T, out string) {
 		e, _ := catalog.Builtin().ByID(catalog.DefaultLLM)
 		a.setLocal(e, hub.Local{State: hub.Downloaded, Snapshot: t.TempDir()}, nil)
 		useFakeLLM(a, &fakeLLM{local: true, answer: func(llm.Request) (string, error) { return "", nil }})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()

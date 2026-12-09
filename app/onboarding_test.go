@@ -149,6 +149,7 @@ func TestOnboardingDownloadsAndMirror(t *testing.T) {
 		t.Fatalf("pack %q %q", a.obPack, tt.Texts())
 	}
 	a.obStep = 3
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Start using AudioSmith"); err != nil {
 		t.Fatal(err)

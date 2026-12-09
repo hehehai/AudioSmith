@@ -49,10 +49,10 @@ func rbShooter(t *testing.T, a *app, tt *ui.Tester, out, cfg string) func(string
 // off the window when nothing.
 func rbHover(tt *ui.Tester, s string) {
 	if r, ok := tt.Find(s); ok {
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		return
 	}
-	tt.Move(1, 1)
+	tt.MoveTo(ui.Point{X: 1, Y: 1})
 }
 
 func snapshotsRowBadges(t *testing.T, out string) {
@@ -82,7 +82,7 @@ func snapshotsRowBadges(t *testing.T, out string) {
 				s.Appearance.Theme = "dark"
 			}
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := rbShooter(t, a, tt, out, cfg.name)
 		loc := i18n.Locale()
@@ -93,7 +93,7 @@ func snapshotsRowBadges(t *testing.T, out string) {
 		tt.Frame()
 		shoot("01-discover-play-hover", func() {
 			if r, ok := tt.Find(i18n.X("voice row", "Use")); ok {
-				tt.Move(r.X-float32(16*cfg.scale), r.Y+r.H/2)
+				tt.MoveTo(ui.Point{X: r.X - float32(16*cfg.scale), Y: r.Y + r.H/2})
 			}
 		})
 		if len(a.gallery.page.Items) > 0 {
@@ -104,11 +104,11 @@ func snapshotsRowBadges(t *testing.T, out string) {
 		}
 		if cfg.scale > 1 { // the table under 「推荐」
 			shoot("02b-discover-table", func() {
-				tt.Move(float32(cfg.w)*0.6, float32(cfg.h)*0.6)
-				tt.Scroll(float32(cfg.w)*0.6, float32(cfg.h)*0.6, 0, float32(cfg.h))
+				tt.MoveTo(ui.Point{X: float32(cfg.w) * 0.6, Y: float32(cfg.h) * 0.6})
+				tt.Scroll(ui.Point{X: float32(cfg.w) * 0.6, Y: float32(cfg.h) * 0.6}, 0, float32(cfg.h))
 			})
 		}
-		tt.Move(1, 1)
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
 
 		// Mine.
 		addVoice(t, a, core.Voice{Name: i18n.T("My narrator voice"), Kind: core.VoiceCloned, Language: "zh", RefText: "大家好，欢迎收听今天的节目。",
@@ -123,7 +123,7 @@ func snapshotsRowBadges(t *testing.T, out string) {
 		shoot("03-mine-use-hover", func() { rbHover(tt, i18n.X("voice row", "Use")) })
 		shoot("04-mine-badge-hover", func() { rbHover(tt, i18n.T("Filter by “%s”", i18n.T("Cloned"))) })
 		shoot("04b-mine-lang-filtered", func() {
-			tt.Move(1, 1)
+			tt.MoveTo(ui.Point{X: 1, Y: 1})
 			a.voiceLang = "zh" // as a click on a 中文 badge sets it
 		})
 		a.voiceLang = ""
@@ -155,12 +155,12 @@ func snapshotsRowBadges(t *testing.T, out string) {
 		tt.Frame()
 		shoot("05-projects-more-hover", func() { rbHover(tt, i18n.T("Project actions")) })
 		shoot("06-projects-badge-hover", func() { rbHover(tt, i18n.T("Filter by “%s”", i18n.T("Story"))) })
-		tt.Move(1, 1)
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
 		a.navigate("/assets")
 		tt.Frame()
 		shoot("07-assets-more-hover", func() { rbHover(tt, i18n.T("Asset actions")) })
 		shoot("08-assets-badge-hover", func() { rbHover(tt, i18n.T("Filter by “%s”", pageTitle("/studio"))) })
-		tt.Move(1, 1)
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
 		i18n.SetLocale("en")
 	}
 }

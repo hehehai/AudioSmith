@@ -71,9 +71,9 @@ type callsState struct {
 	callLoaded bool
 	callSel    string // the call shown
 	callTab    int    // narrow windows: 0 new call, 1 the call
-	callPageH  ui.Handle
+	callPageH  ui.Element
 	callHistOn bool // narrow windows: the recent calls' drawer open
-	twPageH    ui.Handle
+	twPageH    ui.Element
 	callForm   callForm
 	callBusy   bool // placing a call
 	callErr    string

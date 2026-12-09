@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp/refcheck"
@@ -21,31 +22,33 @@ import (
 
 // editorReference is the reference's quality and cleaning, or a designed
 // voice's reference.
-func (a *app) editorReference(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorReference(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	id := v.ID
 	if v.Kind == core.VoiceDesigned {
 		if v.Locked {
 			return // it clones from its locked take
 		}
-		a.designedReference(c, v)
+		a.designedReference(v)
 		return
 	}
 	if v.Kind != core.VoiceCloned || v.RefCheck == nil && v.RefOriginal == "" {
 		return
 	}
-	ui.Column(c.Key("editor-ref")).Gap(px(t, sp1)).Children(func() {
-		refCheckView(c, "editor-ref-check", v.RefCheck, refcheck.UseClone)
+	ui.Column().Key("editor-ref").Style(style.Gap(px(t, sp1))).Children(func() {
+		refCheckView("editor-ref-check", v.RefCheck, refcheck.UseClone)
 		if v.RefOriginal == "" {
 			return
 		}
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-			caption(c, cleanedText(v.RefCheck)).Grow(1).Basis(px(t, 160)).MinWidth(0)
-			if ghostButton(c.Key("editor-ref-revert"), i18n.T("Use the original")).Tooltip(i18n.T("Undo the automatic cleaning of the reference")).Clicked() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			caption(cleanedText(v.RefCheck)).Style(style.Grow(1), style.Basis(px(t, 160)), style.MinWidth(0))
+			ghostButton(i18n.T("Use the original")).Tooltip(i18n.T("Undo the automatic cleaning of the reference")).OnClick(func() {
+				defer a.bump()
 				a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
 					return svc.RevertReference(ctx, id)
 				}, i18n.T("The original reference is back"))
-			}
+			})
 		})
 	})
 }
@@ -71,46 +74,49 @@ func cleanedText(q *core.RefQuality) string {
 
 // designedReference is a designed voice's reference: its state, play,
 // make (again).
-func (a *app) designedReference(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) designedReference(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Column(c.Key("editor-dref")).Gap(px(t, sp1)).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("Reference for cloning and dialogue")).FontSize(px(t, fsCaption)).FontWeight(600).Grow(1).MinWidth(0)
-			infoTip(c, i18n.T("Models that clone, and Stories' whole dialogue, copy this voice from a reference: about 12 seconds of lively everyday speech, the best of three takes. The sample above is for previews."))
+	ui.Column().Key("editor-dref").Style(style.Gap(px(t, sp1))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Text(i18n.T("Reference for cloning and dialogue")).Style(style.FontSize(px(t, fsCaption)), style.FontWeight(600), style.Grow(1), style.MinWidth(0))
+			infoTip(i18n.T("Models that clone, and Stories' whole dialogue, copy this voice from a reference: about 12 seconds of lively everyday speech, the best of three takes. The sample above is for previews."))
 		})
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 			switch m := a.refMaking(v.ID); {
 			case m != nil:
 				done, total := m.progress()
-				ui.Spinner(c)
-				caption(c, i18n.T("Making a reference… %d of %d takes", done, total)).Grow(1).MinWidth(0)
+				ui.Spinner()
+				caption(i18n.T("Making a reference… %d of %d takes", done, total)).Style(style.Grow(1), style.MinWidth(0))
 				return
 			case v.RefAudio != "":
 				pid := "voiceref:" + v.ID
-				if playToggle(c.Key("editor-dref-play"), a.pl.Playing(pid), i18n.T("Play the reference"), i18n.T("Play the reference")).Clicked() {
+				playToggle(a.pl.Playing(pid), i18n.T("Play the reference"), i18n.T("Play the reference")).OnClick(func() {
+					defer a.bump()
 					if err := a.pl.Toggle(pid, a.voicePath(v, v.RefAudio)); err != nil {
 						a.toastWarn(i18n.T("Could not play: %v", err))
 					}
-				}
-				caption(c, i18n.T("%.1f s", v.RefSeconds)).Tooltip(v.RefText)
-				truncText(c, v.RefText).FontSize(px(t, fsCaption)).TextColor(k.Text3).Grow(1).Basis(px(t, 80))
+				})
+				caption(i18n.T("%.1f s", v.RefSeconds)).Tooltip(v.RefText)
+				truncText(v.RefText).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.Grow(1), style.Basis(px(t, 80)))
 			default:
-				caption(c, i18n.T("None yet: it is made when first needed.")).Grow(1).MinWidth(0)
+				caption(i18n.T("None yet: it is made when first needed.")).Style(style.Grow(1), style.MinWidth(0))
 			}
 			label := i18n.T("Make reference")
 			if v.RefAudio != "" {
 				label = i18n.T("Make it again")
 			}
-			if ghostButton(c.Key("editor-dref-make"), label).Clicked() {
+			ghostButton(label).OnClick(func() {
+				defer a.bump()
 				a.makeReference(v, nil)
-			}
+			})
 		})
 		if err := a.refFailed(v.ID); err != "" {
-			statusMark(c, icons.DangerCircle, t.Danger, i18n.T("Could not make the reference: %s", err)).Tooltip(err)
+			statusMark(icons.DangerCircle, style.Palette.Danger, i18n.T("Could not make the reference: %s", err)).Tooltip(err)
 		}
 		if v.RefAudio != "" {
-			refCheckView(c, "editor-dref-check", v.RefCheck, refcheck.UseDialogue)
+			refCheckView("editor-dref-check", v.RefCheck, refcheck.UseDialogue)
 		}
 	})
 }

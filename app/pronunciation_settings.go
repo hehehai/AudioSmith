@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -226,18 +227,19 @@ func (a *app) exportPronunciation() {
 	})
 }
 
-func (a *app) pronunciationSettings(c *ui.Context) {
-	a.revealAnchor(c, "pronunciation")
+func (a *app) pronunciationSettings() {
+	c := ui.Current()
+	a.revealAnchor("pronunciation")
 	t := c.Theme()
 	p := &a.pron
 	if !p.loaded {
 		a.loadPronunciation()
 	}
-	subHeading(c, i18n.T("Pronunciation"))
-	caption(c, i18n.T("Say how names, brands and abbreviations are read. In a script, [[word|say it like this]] changes one place only."))
+	subHeading(i18n.T("Pronunciation"))
+	caption(i18n.T("Say how names, brands and abbreviations are read. In a script, [[word|say it like this]] changes one place only."))
 
-	a.pronTestGroup(c)
-	settingGroupBlock(c, i18n.T("Entries"), "pron-entries", func() {
+	a.pronTestGroup()
+	settingGroupBlock(i18n.T("Entries"), "pron-entries", func() {
 		issues := map[int][]lexicon.Issue{}
 		for _, is := range lexicon.Validate(p.entries) {
 			issues[is.Index] = append(issues[is.Index], is)
@@ -254,71 +256,57 @@ func (a *app) pronunciationSettings(c *ui.Context) {
 				}
 			}
 		}
-		changed := false
 		if len(p.entries) == 0 {
-			ui.Text(c, i18n.T("No entries yet.")).FontSize(px(t, 12)).TextColor(t.TextMuted)
+			ui.Text(i18n.T("No entries yet.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		} else {
-			pronHeader(c)
+			pronHeader()
 		}
-		remove := -1
 		for i := range p.entries {
-			e := &p.entries[i]
-			if ch, rm := a.pronEntryRow(c, i, e, labels, issues[i]); rm {
-				remove = i
-			} else if ch {
-				changed = true
-			}
+			a.pronEntryRow(i, &p.entries[i], labels, issues[i])
 		}
-		if remove >= 0 {
-			p.entries = append(p.entries[:remove:remove], p.entries[remove+1:]...)
-			p.types = nil
-			changed = true
-		}
-		if a.pronFooter(c) {
-			changed = true
-		}
-		if changed {
-			a.savePronunciation()
-		}
+		a.pronFooter()
 	})
 }
 
 // pronTestGroup is Pronunciation's test sentence: what the model reads,
 // and Listen.
-func (a *app) pronTestGroup(c *ui.Context) {
+func (a *app) pronTestGroup() {
+	c := ui.Current()
 	t := c.Theme()
 	p := &a.pron
-	settingGroupBlock(c, i18n.T("Test a sentence"), "pron-test-block", func() {
-		ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c.Key("pron-test"), &p.test).Placeholder(i18n.T("A sentence with your terms")).Label(i18n.T("Test sentence")).Grow(1)
+	settingGroupBlock(i18n.T("Test a sentence"), "pron-test-block", func() {
+		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+			ui.TextInput(usePtr(a, &p.test)).Placeholder(i18n.T("A sentence with your terms")).Key("pron-test").Label(i18n.T("Test sentence")).Style(style.Grow(1))
 			label := i18n.T("Listen")
 			if p.previewJob != "" {
 				label = i18n.T("Rendering…")
 			}
-			if ui.Button(c.Key("pron-listen"), label).Disabled(strings.TrimSpace(p.test) == "" || p.previewJob != "" || a.engState != engineReady).
-				Tooltip(i18n.T("Render it with the Studio's model and voice")).Clicked() {
+			ui.Button(label).Key("pron-listen").Disabled(strings.TrimSpace(p.test) == "" || p.previewJob != "" || a.engState != engineReady).
+				Tooltip(i18n.T("Render it with the Studio's model and voice")).OnClick(func() {
+				defer a.bump()
 				a.previewPronunciation()
-			}
+			})
 		})
 		if strings.TrimSpace(p.test) != "" {
-			ui.Text(c, i18n.T("The model reads: %s", a.testedText())).FontSize(px(t, 12)).Selectable()
+			ui.Text(i18n.T("The model reads: %s", a.testedText())).Style(style.FontSize(px(t, 12))).Selectable()
 		}
 	})
 }
 
 // pronHeader titles the entries' columns.
-func pronHeader(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(px(t, 8)).Children(func() {
+func pronHeader() {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
 		for _, h := range []struct {
 			label string
 			w     float32
 		}{{i18n.T("Term"), 0}, {i18n.T("Say it as"), 0}, {i18n.T("Type"), 130}, {i18n.T("Languages"), 90}, {i18n.T("On"), 44}, {"", 40}} {
-			txt := ui.Text(c, h.label).FontSize(px(t, 11)).Bold().TextColor(t.TextMuted)
+			txt := ui.Text(h.label).Style(style.FontSize(px(t, 11)), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
 			if h.w > 0 {
-				txt.Width(px(t, h.w)).Shrink(0)
+				txt.Style(style.Width(px(t, h.w)), style.Shrink(0))
 			} else {
-				txt.Grow(1).MinWidth(0).Width(0)
+				txt.Style(style.Grow(1), style.MinWidth(0), style.Width(0))
 			}
 		}
 	})
@@ -326,65 +314,81 @@ func pronHeader(c *ui.Context) {
 
 // pronEntryRow is entry i of the dictionary, with its issues: it reports
 // whether the entry changed and whether its Remove was clicked.
-func (a *app) pronEntryRow(c *ui.Context, i int, e *lexicon.Entry, labels []string, issues []lexicon.Issue) (changed, remove bool) {
-	t := c.Theme()
+func (a *app) pronEntryRow(i int, e *lexicon.Entry, labels []string, issues []lexicon.Issue) {
+	c := ui.Current()
+	t := curTheme(c)
 	p := &a.pron
-	ui.Column(c.Key(fmt.Sprintf("pron-%d", i))).Gap(px(t, 2)).Children(func() {
-		ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-			if ui.TextInput(c.Key("term"), &e.Term).Placeholder(i18n.T("Term")).Label(i18n.T("Term")).Grow(1).MinWidth(0).Width(0).Changed() {
-				changed = true
-			}
-			if ui.TextInput(c.Key("say"), &e.Replacement).Placeholder(i18n.T("Say it as")).Label(i18n.T("Say it as")).Grow(1).MinWidth(0).Width(0).Changed() {
-				changed = true
-			}
-			if ui.Select(c.Key("type"), &p.types[i], labels).Label(i18n.T("Type")).Width(px(t, 130)).Shrink(0).Changed() {
+	ui.Column().Key(fmt.Sprintf("pron-%d", i)).Style(style.Gap(px(t, 2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+			ui.TextInput(usePtr(a, &e.Term)).Placeholder(i18n.T("Term")).Key("term").Label(i18n.T("Term")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
+				a.pullPtr(&e.Term)
+				a.savePronunciation()
+			})
+			ui.TextInput(usePtr(a, &e.Replacement)).Placeholder(i18n.T("Say it as")).Key("say").Label(i18n.T("Say it as")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
+				a.pullPtr(&e.Replacement)
+				a.savePronunciation()
+			})
+			ui.Select(usePtr(a, &p.types[i]), labels).Key("type").Label(i18n.T("Type")).Style(style.Width(px(t, 130)), style.NoShrink(true)).OnChange(func() {
+				a.pullPtr(&p.types[i])
+				defer a.bump()
 				for k, l := range labels {
 					if p.types[i] == l {
 						e.Type = entryTypes[k]
 					}
 				}
-				changed = true
-			}
-			if ui.TextInput(c.Key("scope"), &e.Scope).Placeholder(lexicon.Global).Label(i18n.T("Languages")).Width(px(t, 90)).Shrink(0).
-				Tooltip(i18n.T("“global”, or a language code such as en or zh")).Changed() {
-				changed = true
-			}
-			if ui.Switch(c.Key("on"), &e.Enabled).Label(i18n.T("On")).Changed() {
-				changed = true
-			}
-			if iconButton(c.Key("remove"), icons.Close, i18n.T("Remove")).Tooltip(i18n.T("Remove")).Shrink(0).Clicked() {
-				remove = true
-			}
+				a.savePronunciation()
+			})
+			ui.TextInput(usePtr(a, &e.Scope)).Placeholder(lexicon.Global).Key("scope").Label(i18n.T("Languages")).Style(style.Width(px(t, 90)), style.NoShrink(true)).
+				Tooltip(i18n.T("“global”, or a language code such as en or zh")).OnChange(func() {
+				a.pullPtr(&e.Scope)
+				a.savePronunciation()
+			})
+			ui.Switch(usePtr(a, &e.Enabled), "").Key("on").Label(i18n.T("On")).OnChange(func() {
+				a.pullPtr(&e.Enabled)
+				defer a.bump()
+				a.savePronunciation()
+			})
+			iconButton(icons.Close, i18n.T("Remove")).Tooltip(i18n.T("Remove")).Style(style.NoShrink(true)).OnClick(func() {
+				defer a.bump()
+				if i < len(p.entries) {
+					p.entries = append(p.entries[:i:i], p.entries[i+1:]...)
+					p.types = nil
+					a.savePronunciation()
+				}
+			})
 		})
 		for _, is := range issues {
-			ui.Text(c, issueText(is)).FontSize(px(t, 11)).TextColor(t.Warning)
+			ui.Text(issueText(is)).Style(style.FontSize(px(t, 11)), style.TextColor(style.Palette.Warning))
 		}
 	})
-	return changed, remove
 }
 
-// pronFooter is Add an entry, Import and Export: it reports whether an
-// entry was added.
-func (a *app) pronFooter(c *ui.Context) (added bool) {
-	t := c.Theme()
+// pronFooter is Add an entry, Import and Export.
+func (a *app) pronFooter() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := &a.pron
-	ui.Row(c).Gap(px(t, 8)).Children(func() {
-		if ui.Button(c.Key("pron-add"), i18n.T("Add an entry")).Clicked() {
+	ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
+		ui.Button(i18n.T("Add an entry")).Key("pron-add").OnClick(func() {
+			defer a.bump()
 			p.entries = append(p.entries, lexicon.Entry{Type: lexicon.Respelling, Scope: lexicon.Global, Enabled: true})
 			p.types = nil
-			added = true
-		}
-		ui.MenuButton(c.Key("pron-import"), i18n.T("Import"), func(m *ui.Menu) {
-			if m.Item(i18n.T("Add to the dictionary")).Chosen() {
-				a.importPronunciation(lexicon.Merge)
-			}
-			if m.Item(i18n.T("Replace the dictionary")).Chosen() {
-				a.importPronunciation(lexicon.Replace)
-			}
+			a.savePronunciation()
 		})
-		if ui.Button(c.Key("pron-export"), i18n.T("Export")).Disabled(len(p.entries) == 0).Clicked() {
+		ui.MenuButton(i18n.T("Import"), func(m *ui.Menu) {
+			m.Item(i18n.T("Add to the dictionary")).OnClick(func() {
+				defer a.bump()
+				a.importPronunciation(lexicon.Merge)
+			})
+			m.Item(i18n.T("Replace the dictionary")).OnClick(func() {
+				defer a.bump()
+				a.importPronunciation(lexicon.Replace)
+			})
+		}).Key("pron-import")
+
+		ui.Button(i18n.T("Export")).Key("pron-export").Disabled(len(p.entries) == 0).OnClick(func() {
+			defer a.bump()
 			a.exportPronunciation()
-		}
+		})
 	})
-	return added
 }

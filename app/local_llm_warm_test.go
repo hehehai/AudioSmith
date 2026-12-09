@@ -120,6 +120,7 @@ func TestLocalLLMWarm(t *testing.T) {
 		t.Errorf("empty note: %d warm-ups", n)
 	}
 	a.dir.note = "more urgent, a little scared"
+	a.bump()
 	tt.Frame()
 	if n := len(warmLoads(m)); n != 2 {
 		t.Errorf("note: %d warm-ups", n)

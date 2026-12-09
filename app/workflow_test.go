@@ -87,7 +87,7 @@ func newWfTest(t *testing.T) *wfTest {
 	savedDir := wfExportDir
 	wfExportDir = d.out
 	t.Cleanup(func() { wfExportDir = savedDir })
-	tt.SetSize(1700, 900)
+	tt.Resize(1700, 900)
 	a.navigate("/workflows")
 	tt.Frame()
 	return d
@@ -144,6 +144,7 @@ func TestWorkflowsTemplateRunAndResults(t *testing.T) {
 	start.P.Scripts[0].Text = "Hello there.\n---\nGood morning."
 	a.wfEdit(func(*workflow.Workflow) {})
 	a.wfSel = d.node(workflow.KindExport).ID
+	a.bump()
 	tt.Frame()
 	d.click(t, "Choose")
 	if d.node(workflow.KindExport).P.Folder != d.out {
@@ -239,10 +240,10 @@ func TestWorkflowsCanvasGestures(t *testing.T) {
 	// Drag the Speak card by 60, 40.
 	x0, y0 := sp.X, sp.Y
 	px, py := d.screen(t, sp.X+wfCardW/2, sp.Y+20)
-	tt.Press(px, py)
-	tt.Move(px+30, py+20)
-	tt.Move(px+60, py+40)
-	tt.Release(px+60, py+40)
+	tt.Press(ui.Point{X: px, Y: py}, 0)
+	tt.MoveTo(ui.Point{X: px + 30, Y: py + 20})
+	tt.MoveTo(ui.Point{X: px + 60, Y: py + 40})
+	tt.Release(ui.Point{X: px + 60, Y: py + 40})
 	tt.Frame()
 	z := a.wf.View.Zoom
 	if a.wfSel != sp.ID || sp.X != x0+float64(60)/z || sp.Y != y0+float64(40)/z {
@@ -266,10 +267,10 @@ func TestWorkflowsCanvasGestures(t *testing.T) {
 	ix, iy := wfPortAt(norm, workflow.PortIn, true)
 	fx, fy := d.screen(t, ox, oy)
 	tx, ty := d.screen(t, ix, iy)
-	tt.Press(fx, fy)
-	tt.Move((fx+tx)/2, (fy+ty)/2)
-	tt.Move(tx, ty)
-	tt.Release(tx, ty)
+	tt.Press(ui.Point{X: fx, Y: fy}, 0)
+	tt.MoveTo(ui.Point{X: (fx + tx) / 2, Y: (fy + ty) / 2})
+	tt.MoveTo(ui.Point{X: tx, Y: ty})
+	tt.Release(ui.Point{X: tx, Y: ty})
 	tt.Frame()
 	in := a.wf.Incoming(norm.ID)
 	if len(in) != 1 || in[0].From != sp.ID || a.wfSelEdge != in[0].ID {
@@ -286,8 +287,8 @@ func TestWorkflowsCanvasGestures(t *testing.T) {
 	c, _ := wfEdgeCurve(a.wf, e)
 	mx, my := wfBezier(c, 0.5)
 	sx, sy := d.screen(t, mx, my)
-	tt.Press(sx, sy)
-	tt.Release(sx, sy)
+	tt.Press(ui.Point{X: sx, Y: sy}, 0)
+	tt.Release(ui.Point{X: sx, Y: sy})
 	tt.Frame()
 	if a.wfSelEdge != e.ID {
 		t.Errorf("edge not selected: %q", a.wfSelEdge)
@@ -295,16 +296,16 @@ func TestWorkflowsCanvasGestures(t *testing.T) {
 	// Dragging the background pans; ⌘-scroll zooms.
 	v0 := a.wf.View
 	bx, by := d.screen(t, v0.X+5, v0.Y+5)
-	tt.Press(bx, by)
-	tt.Move(bx+50, by+30)
-	tt.Release(bx+50, by+30)
+	tt.Press(ui.Point{X: bx, Y: by}, 0)
+	tt.MoveTo(ui.Point{X: bx + 50, Y: by + 30})
+	tt.Release(ui.Point{X: bx + 50, Y: by + 30})
 	tt.Frame()
 	if a.wf.View.X != v0.X-50/v0.Zoom || a.wfSel != "" || a.wfSelEdge != "" {
 		t.Errorf("pan: %+v from %+v", a.wf.View, v0)
 	}
 	tt.HoldModifiers(ui.Cmd)
 	tt.Frame()
-	tt.Scroll(bx+100, by+100, 0, -40)
+	tt.Scroll(ui.Point{X: bx + 100, Y: by + 100}, 0, -40)
 	tt.HoldModifiers(0)
 	tt.Frame()
 	if a.wf.View.Zoom <= v0.Zoom {
@@ -341,6 +342,7 @@ func TestWorkflowsLibrary(t *testing.T) {
 		t.Errorf("rename: %q", tt.Texts())
 	}
 	a.wfConfirm, a.wfAsk = a.wf.ID, true
+	a.bump()
 	tt.Frame()
 	d.click(t, "Delete")
 	if len(a.wfList) != 1 || a.wf == nil || a.wf.ID != first {

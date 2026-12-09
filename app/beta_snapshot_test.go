@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"testing"
 
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -60,7 +61,7 @@ func snapshotsBeta(t *testing.T, out string) {
 		e.tt.Frame()
 		e.tt.Frame()
 		// Down to Software updates, at the foot of the page.
-		e.tt.Scroll(float32(run.w)*0.6, float32(run.h)/3, 0, 4000)
+		e.tt.Scroll(ui.Point{X: float32(run.w) * 0.6, Y: float32(run.h) / 3}, 0, 4000)
 		s.save(e.tt, "local-settings-about")
 	}
 }
@@ -117,11 +118,11 @@ func snapshotsUpdates(t *testing.T, out string) {
 		// Settings → About, then the changelog.
 		e = newUpdatesApp(t, "0.4.0-beta.5", true)
 		s.setup(e.a, e.tt)
-		e.tt.SetSize(run.w, 1300)
+		e.tt.Resize(float32(run.w), 1300)
 		e.a.updateSettings(func(st *settings.Settings) { st.Updates.LastCheck = snapEpoch })
 		e.a.navigate("/settings/about")
 		s.save(e.tt, "updates-settings")
-		e.tt.SetSize(run.w, run.h)
+		e.tt.Resize(float32(run.w), float32(run.h))
 		e.a.openHistory()
 		s.save(e.tt, "updates-history")
 	}

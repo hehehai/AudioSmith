@@ -4,16 +4,12 @@ package main
 // they run on a goroutine of their own; the choice comes back on the UI
 // thread (a.post). A cancel or an error does nothing. Parent defaults to
 // the window.
-//
-//	a.openFile(mygo.OpenDialogOptions{Title: i18n.T("Reference audio"),
-//		Filters: fileTypes(i18n.T("Audio"), "wav", "mp3")}, func(p string) { … })
-//	a.saveFileOr(myTestDir, mygo.SaveDialogOptions{Title: …, DefaultPath: name},
-//		func(dst string) { a.writeInBackground(dst, func(dst string) error { … }) })
 
 import (
 	"path/filepath"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
@@ -101,15 +97,25 @@ func (a *app) exportCopy(src, name string, filters []mygo.FileFilter) {
 
 // dropZone makes zone a drop target for files: a dashed border, the
 // accent while files are dragged over it; drop gets what is dropped on
-// it. Batch and Dub's source zones can adopt it.
+// it.
 func dropZone(t *ui.Theme, zone ui.Element, drop func(paths []string)) ui.Element {
 	k := tok(t)
-	zone.Border(1, k.G[5]).BorderStyle(ui.BorderDashed)
-	if files := zone.DroppedFiles(); len(files) > 0 {
-		drop(files)
-	}
-	if zone.FileDragOver() {
-		zone.Border(2, k.Accent).Background(k.AccentSoft)
-	}
+	over := ui.NewSignal(false)
+	zone.Style(
+		s.BorderStyle(s.Dashed),
+		s.Dynamic(func() s.Attr {
+			if over.Get() {
+				return s.Of(s.BorderWidth(2), s.BorderColor(k.Accent), s.Background(k.AccentSoft))
+			}
+			return s.Of(s.BorderWidth(1), s.BorderColor(k.G[5]))
+		}),
+	).OnFileDragOver(func(in bool) {
+		over.Set(in)
+	}).OnFileDrop(func(files []string) {
+		over.Set(false)
+		if len(files) > 0 && drop != nil {
+			drop(files)
+		}
+	})
 	return zone
 }

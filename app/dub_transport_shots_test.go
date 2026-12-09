@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -24,7 +25,7 @@ func TestShotsDubTransport(t *testing.T) {
 			d := gutterSeed(t, cfg)
 			a, tt := d.a, d.tt
 			save := func(name string) {
-				tt.Move(2, float32(cfg.h)-2)
+				tt.MoveTo(ui.Point{X: 2, Y: float32(cfg.h) - 2})
 				tt.Frame()
 				tt.Frame()
 				f, err := os.Create(filepath.Join(out, cfg.name+"-"+name+".png"))

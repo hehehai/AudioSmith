@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/family"
@@ -294,100 +295,108 @@ func (a *app) eraseAll() {
 }
 
 // storageSettings is Settings → Storage.
-func (a *app) storageSettings(c *ui.Context) {
+func (a *app) storageSettings() {
 	if a.stReport == nil && !a.stLoading {
 		a.loadStorage()
 	}
-	a.stDataGroup(c)
-	a.stRoomGroup(c, a.stReport)
-	a.stModelsGroup(c, a.stReport)
-	a.stResetGroup(c)
+	a.stDataGroup()
+	a.stRoomGroup(a.stReport)
+	a.stModelsGroup(a.stReport)
+	a.stResetGroup()
 }
 
 // stMuted is a muted line of Storage.
-func stMuted(c *ui.Context, s string) {
-	t := c.Theme()
-	ui.Text(c, s).FontSize(px(t, 12)).TextColor(t.TextMuted)
+func stMuted(s string) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Text(s).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 }
 
 // stOpen is an Open button that shows dir in the Finder (none without a
 // folder or a window).
-func (a *app) stOpen(c *ui.Context, key, dir string) {
-	if dir != "" && a.win != nil && ui.Button(c.Key(key), i18n.T("Open")).Clicked() {
-		mygo.Shell.OpenPath(dir)
+func (a *app) stOpen(key, dir string) {
+	if dir != "" && a.win != nil {
+		ui.Button(i18n.T("Open")).Key(key).OnClick(func() {
+			defer a.bump()
+			mygo.Shell.OpenPath(dir)
+		})
 	}
 }
 
 // stDataGroup is Storage's data folder: where it is, Move, and what a
 // move left behind.
-func (a *app) stDataGroup(c *ui.Context) {
-	t := c.Theme()
-	settingGroup(c, i18n.T("Data folder"), func() {
-		settingRow(c, "st-data", shortPath(a.dataDir()), i18n.T("Your library: takes, voices, projects, dubs, transcripts and the database."), func() {
-			a.stOpen(c, "st-open-data", a.dataDir())
-			if ui.Button(c.Key("st-move"), i18n.T("Move")).Disabled(a.moving).Clicked() {
+func (a *app) stDataGroup() {
+	settingGroup(i18n.T("Data folder"), func() {
+		settingRow("st-data", shortPath(a.dataDir()), i18n.T("Your library: takes, voices, projects, dubs, transcripts and the database."), func() {
+			a.stOpen("st-open-data", a.dataDir())
+			ui.Button(i18n.T("Move")).Key("st-move").Disabled(a.moving).OnClick(func() {
+				defer a.bump()
 				chooseMoveDir(a, a.startMove)
-			}
+			})
 		})
 		if l := a.stLoc; l.Previous != "" {
-			settingRowNote(c, "st-prev", i18n.T("The previous data folder is still there"), shortPath(l.Previous), func() {
-				if ui.Button(c.Key("st-prev-rm"), i18n.T("Remove it")).Clicked() {
+			settingRowNote("st-prev", i18n.T("The previous data folder is still there"), shortPath(l.Previous), func() {
+				ui.Button(i18n.T("Remove it")).Key("st-prev-rm").OnClick(func() {
+					defer a.bump()
 					a.removePrevious()
-				}
+				})
 			})
 		}
 		if l := a.stLoc; l.Failed != "" {
-			settingRowNote(c, "st-failed", i18n.T("The last move did not happen"), l.Failed, func() {
-				if ui.Button(c.Key("st-failed-ok"), i18n.T("Dismiss")).Clicked() {
+			settingRowNote("st-failed", i18n.T("The last move did not happen"), l.Failed, func() {
+				ui.Button(i18n.T("Dismiss")).Key("st-failed-ok").OnClick(func() {
+					defer a.bump()
 					a.dismissMoveFailure()
-				}
+				})
 			})
 		}
 		if a.moveErr != "" {
-			settingNote(c, "st-move-err", a.moveErr).TextColor(t.Danger)
+			settingNote("st-move-err", a.moveErr).Style(style.TextColor(style.Palette.Danger))
 		}
 	})
 }
 
 // stRoomGroup is what takes room in the data folder (r nil: measuring).
-func (a *app) stRoomGroup(c *ui.Context, r *storageReport) {
+func (a *app) stRoomGroup(r *storageReport) {
+	c := ui.Current()
 	t := c.Theme()
-	settingGroupBlock(c, i18n.T("What takes room"), "st-room", func() {
+	settingGroupBlock(i18n.T("What takes room"), "st-room", func() {
 		if r == nil {
-			ui.Row(c).Gap(px(t, 8)).Children(func() {
-				ui.Spinner(c)
-				stMuted(c, i18n.T("Measuring…"))
+			ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
+				ui.Spinner()
+				stMuted(i18n.T("Measuring…"))
 			})
 		} else {
-			stMuted(c, i18n.T("Data folder: %s · free on its disk: %s", humanBytes(r.data), humanBytes(r.free)))
-			ui.Grid(c.Key("st-cats")).ColumnTracks(ui.Fr(1), ui.Fixed(px(t, 90)), ui.Fixed(px(t, 80))).GapX(px(t, 12)).GapY(px(t, 6)).Children(func() {
+			stMuted(i18n.T("Data folder: %s · free on its disk: %s", humanBytes(r.data), humanBytes(r.free)))
+			ui.Box().Key("st-cats").Style(style.Columns(style.Tracks(style.Fr(1), style.Fixed(px(t, 90)), style.Fixed(px(t, 80)))), style.GapX(px(t, 12)), style.GapY(px(t, 6))).Children(func() {
 				for _, cat := range r.cats {
-					ui.Text(c, cat.title)
-					ui.Text(c, humanBytes(cat.bytes)).TextColor(t.TextMuted).TextAlign(ui.End)
-					ui.Row(c.Key("cat-" + cat.id)).Children(func() {
-						if !a.stClearButton(c, cat) { // storage_clean.go
-							a.stOpen(c, "open", cat.dir)
+					ui.Text(cat.title)
+					ui.Text(humanBytes(cat.bytes)).Style(style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
+					ui.Row().Key("cat-" + cat.id).Children(func() {
+						if !a.stClearButton(cat) { // storage_clean.go
+							a.stOpen("open", cat.dir)
 						}
 					})
 				}
 			})
-			stMuted(c, i18n.T("Caches are rebuilt when needed: waveforms, rendered chunks, voice previews."))
-			stMuted(c, i18n.T("A dub frees its working files (the decoded audio, the separated stems) a week after its last export; they are made again when needed."))
+			stMuted(i18n.T("Caches are rebuilt when needed: waveforms, rendered chunks, voice previews."))
+			stMuted(i18n.T("A dub frees its working files (the decoded audio, the separated stems) a week after its last export; they are made again when needed."))
 		}
 	})
 }
 
 // stModelsGroup is the model folder, its Time Machine switch and
 // AudioSmith's models in it.
-func (a *app) stModelsGroup(c *ui.Context, r *storageReport) {
+func (a *app) stModelsGroup(r *storageReport) {
+	c := ui.Current()
 	t := c.Theme()
-	settingGroup(c, i18n.T("Models"), func() {
+	settingGroup(i18n.T("Models"), func() {
 		shared := i18n.T("Change it in Settings → Models & network.")
 		if len(a.famOthers) > 0 {
 			shared = i18n.T("Shared by all ActNow apps. Change it in Settings → Models & network.") // spec §7.10.2
 		}
-		settingRow(c, "st-models", shortPath(modelCache(a.prefs)), shared, func() {
-			a.stOpen(c, "st-open-models", modelCache(a.prefs))
+		settingRow("st-models", shortPath(modelCache(a.prefs)), shared, func() {
+			a.stOpen("st-open-models", modelCache(a.prefs))
 		})
 		if fam := a.lib.fam; fam != nil {
 			// Time Machine (family spec §7.12): the family's models.backup,
@@ -397,115 +406,134 @@ func (a *app) stModelsGroup(c *ui.Context, r *storageReport) {
 			if len(a.famOthers) > 0 {
 				hint = i18n.T("Models can be downloaded again, so Time Machine leaves them out. Applies to all ActNow apps.")
 			}
-			settingRow(c, "st-models-backup", i18n.T("Back up models with Time Machine"), hint, func() {
-				if ui.Switch(c.Key("st-models-backup-switch"), &on).Changed() {
+			settingRow("st-models-backup", i18n.T("Back up models with Time Machine"), hint, func() {
+				ui.Switch(usePtr(a, &on), "").Key("st-models-backup-switch").OnChange(func() {
+					a.pullPtr(&on)
+					defer a.bump()
 					go func(on bool) {
 						if err := fam.SetBackup(context.Background(), on); err != nil {
 							log.Printf("family: Time Machine: %v", err)
 						}
 					}(on)
-				}
+				})
 			})
 		}
 		if r != nil {
-			settingBlock(c, "st-models-use", func() {
-				stMuted(c, i18n.T("AudioSmith's models: %s of %s in the folder · free on its disk: %s", humanBytes(r.ours), humanBytes(r.modelsAll), humanBytes(r.freeModel)))
-				ui.Grid(c.Key("st-models-list")).ColumnTracks(ui.Fr(1), ui.Fixed(px(t, 90))).GapX(px(t, 12)).GapY(px(t, 4)).Children(func() {
+			settingBlock("st-models-use", func() {
+				stMuted(i18n.T("AudioSmith's models: %s of %s in the folder · free on its disk: %s", humanBytes(r.ours), humanBytes(r.modelsAll), humanBytes(r.freeModel)))
+				ui.Box().Key("st-models-list").Style(style.Columns(style.Tracks(style.Fr(1), style.Fixed(px(t, 90)))), style.GapX(px(t, 12)), style.GapY(px(t, 4))).Children(func() {
 					for i, m := range r.models {
 						if i >= 8 {
 							break
 						}
-						ui.Text(c, m.title).FontSize(px(t, 12))
-						ui.Text(c, humanBytes(m.bytes)).FontSize(px(t, 12)).TextColor(t.TextMuted).TextAlign(ui.End)
+						ui.Text(m.title).Style(style.FontSize(px(t, 12)))
+						ui.Text(humanBytes(m.bytes)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
 					}
 				})
 			})
-			a.familyStorage(c, r) // storage_family.go
+			a.familyStorage(r) // storage_family.go
 		}
 	})
 }
 
 // stResetGroup is Reset: the look, the settings, everything.
-func (a *app) stResetGroup(c *ui.Context) {
-	settingGroup(c, i18n.T("Reset"), func() {
-		settingRow(c, "st-reset-look", i18n.T("Reset the look"), i18n.T("Theme, colours, size, sidebar and language."), func() {
-			if ui.Button(c.Key("st-reset-look"), i18n.T("Reset")).Clicked() {
+func (a *app) stResetGroup() {
+	settingGroup(i18n.T("Reset"), func() {
+		settingRow("st-reset-look", i18n.T("Reset the look"), i18n.T("Theme, colours, size, sidebar and language."), func() {
+			ui.Button(i18n.T("Reset")).Key("st-reset-look").OnClick(func() {
+				defer a.bump()
 				a.resetLook()
-			}
+			})
 		})
-		settingRow(c, "st-reset-settings", i18n.T("Reset all settings"), i18n.T("Every setting goes back to its default. Your library, models and saved keys stay."), func() {
-			if ui.Button(c.Key("st-reset-settings"), i18n.T("Reset")).Clicked() {
+		settingRow("st-reset-settings", i18n.T("Reset all settings"), i18n.T("Every setting goes back to its default. Your library, models and saved keys stay."), func() {
+			ui.Button(i18n.T("Reset")).Key("st-reset-settings").OnClick(func() {
+				defer a.bump()
 				a.resetAsk = "settings"
-			}
+			})
 		})
-		settingRow(c, "st-erase", i18n.T("Erase everything"), i18n.T("Deletes your library (takes, voices, projects, dubs, transcripts), settings, caches and logs, then restarts AudioSmith as new."), func() {
-			if ui.Button(c.Key("st-erase"), i18n.T("Erase")).Clicked() {
+		settingRow("st-erase", i18n.T("Erase everything"), i18n.T("Deletes your library (takes, voices, projects, dubs, transcripts), settings, caches and logs, then restarts AudioSmith as new."), func() {
+			ui.Button(i18n.T("Erase")).Key("st-erase").OnClick(func() {
+				defer a.bump()
 				a.resetAsk, a.resetText = "everything", ""
 				a.eraseKeeps()
-			}
+			})
 		})
-		a.storageDialogs(c)
+		a.storageDialogs()
 	})
 }
 
 // storageDialogs are the confirmations and the move's progress.
-func (a *app) storageDialogs(c *ui.Context) {
+func (a *app) storageDialogs() {
+	c := ui.Current()
 	t := c.Theme()
 	open := a.resetAsk == "settings"
-	ui.Modal(c.Key("st-ask-settings"), &open, func() {
-		ui.Text(c, i18n.T("Reset all settings?")).Bold()
-		ui.Text(c, i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Width(px(t, 380))
-		ui.Row(c).Gap(px(t, 8)).Justify(ui.End).Children(func() {
-			if ui.Button(c.Key("st-ask-cancel"), i18n.T("Cancel")).AutoFocus().Clicked() {
+	ui.Dialog(usePtr(a, &open), func(_ ui.Element) {
+		ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
+		ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
+		ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
+			ui.Button(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
+				defer a.bump()
 				a.resetAsk = ""
-			}
-			if ui.Button(c.Key("st-ask-ok"), i18n.T("Reset the settings")).Clicked() {
+			})
+			ui.Button(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
+				defer a.bump()
 				a.resetAsk = ""
 				a.resetSettings()
-			}
+			})
 		})
 	})
+
 	if !open && a.resetAsk == "settings" {
 		a.resetAsk = ""
 	}
 	erase := a.resetAsk == "everything"
-	ui.Modal(c.Key("st-ask-erase"), &erase, func() {
-		ui.Text(c, i18n.T("Erase everything?")).Bold()
-		ui.Text(c, i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Width(px(t, 420))
-		ui.Checkbox(c.Key("st-erase-models"), &a.resetModel, i18n.T("Also delete the models AudioSmith downloaded"))
+	ui.Dialog(usePtr(a, &erase), func(_ ui.Element) {
+		ui.Text(i18n.T("Erase everything?")).Style(style.FontWeight(style.Bold))
+		ui.Text(i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Style(style.Width(px(t, 420)))
+		ui.Checkbox(usePtr(a, &a.resetModel), i18n.T("Also delete the models AudioSmith downloaded")).Key("st-erase-models")
 		if a.resetModel && a.resetKeeps != "" {
-			ui.Text(c, a.resetKeeps).FontSize(px(t, 12)).TextColor(t.TextMuted).Width(px(t, 420))
+			ui.Text(a.resetKeeps).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Width(px(t, 420)))
 		}
-		ui.Checkbox(c.Key("st-erase-keys"), &a.resetKeys, i18n.T("Also delete the tokens and keys saved in the Keychain"))
-		ui.Text(c, i18n.T("Type DELETE to confirm.")).FontSize(px(t, 12)).TextColor(t.TextMuted)
-		ui.TextInput(c.Key("st-erase-text"), &a.resetText).Placeholder("DELETE").Width(px(t, 200)).Label(i18n.T("Type DELETE to confirm."))
-		ui.Row(c).Gap(px(t, 8)).Justify(ui.End).Children(func() {
-			if ui.Button(c.Key("st-erase-cancel"), i18n.T("Cancel")).AutoFocus().Clicked() {
+		ui.Checkbox(usePtr(a, &a.resetKeys), i18n.T("Also delete the tokens and keys saved in the Keychain")).Key("st-erase-keys")
+		ui.Text(i18n.T("Type DELETE to confirm.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+		ui.TextInput(usePtr(a, &a.resetText)).Placeholder("DELETE").Key("st-erase-text").Style(style.Width(px(t, 200))).Label(i18n.T("Type DELETE to confirm."))
+		ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
+			ui.Button(i18n.T("Cancel")).Key("st-erase-cancel").AutoFocus().OnClick(func() {
+				defer a.bump()
 				a.resetAsk = ""
-			}
-			if ui.Button(c.Key("st-erase-ok"), i18n.T("Erase and restart")).Disabled(strings.TrimSpace(a.resetText) != "DELETE").Clicked() {
+			})
+			ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(strings.TrimSpace(a.resetText) != "DELETE").OnClick(func() {
+				defer a.bump()
 				a.eraseAll()
-			}
+			})
 		})
 	})
+
 	if !erase && a.resetAsk == "everything" {
 		a.resetAsk = ""
 	}
 	moving := a.moving
-	ui.DialogBase(c.Key("st-moving"), &moving, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.3))
-		panel.Width(px(t, 440)).Radius(12).Background(t.Background).Border(1, t.Border).Padding(px(t, 20)).Label(i18n.T("Moving the data folder"))
-		ui.Column(c).Gap(px(t, 10)).Children(func() {
-			ui.Text(c, i18n.T("Moving the data folder")).Bold()
-			ui.Text(c, i18n.T("Copying to %s. AudioSmith restarts when the copy is checked, and finishes the move as it starts.", shortPath(a.moveTo))).FontSize(px(t, 12))
+	ui.DialogBase(usePtr(a, &moving), func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.3)))
+		panel.Key("st-move-dialog").Style(
+			style.Width(px(t, 440)),
+			style.Radius(12),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1),
+			style.BorderColor(style.Palette.Border),
+			style.Padding(px(t, 20)),
+		).Label(i18n.T("Moving the data folder"))
+		ui.Column().Style(style.Gap(px(t, 10))).Children(func() {
+			ui.Text(i18n.T("Moving the data folder")).Style(style.FontWeight(style.Bold))
+			ui.Text(i18n.T("Copying to %s. AudioSmith restarts when the copy is checked, and finishes the move as it starts.", shortPath(a.moveTo))).Style(style.FontSize(px(t, 12)))
 			frac := 0.0
 			if a.moveTotal > 0 {
 				frac = float64(a.moveDone) / float64(a.moveTotal)
 			}
 			if a.moveStage == moveCopying || a.moveStage == "" {
-				ui.Progress(c, frac)
+				ui.ProgressBar(frac)
 			} else {
-				ui.Progress(c, -1)
+				ui.ProgressBar(-1)
 			}
 			status := fmt.Sprintf("%s / %s", humanBytes(a.moveDone), humanBytes(a.moveTotal))
 			switch a.moveStage {
@@ -514,12 +542,16 @@ func (a *app) storageDialogs(c *ui.Context) {
 			case moveRollingBack:
 				status = i18n.T("Removing the partial copy…")
 			}
-			ui.Text(c, status).FontSize(px(t, 12)).TextColor(t.TextMuted)
-			ui.Row(c).Justify(ui.End).Children(func() {
-				if ui.Button(c.Key("st-move-cancel"), i18n.T("Cancel")).Disabled(a.moveCancel == nil).Clicked() && a.moveCancel != nil {
-					a.moveCancel()
-				}
+			ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Justify(style.End)).Children(func() {
+				ui.Button(i18n.T("Cancel")).Key("st-move-cancel").Disabled(a.moveCancel == nil).OnClick(func() {
+					defer a.bump()
+					if a.moveCancel != nil {
+						a.moveCancel()
+					}
+				})
 			})
 		})
 	})
+
 }

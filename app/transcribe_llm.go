@@ -145,6 +145,7 @@ func (a *app) openLLM() {
 
 // applyLLM configures the registry and the router from a.prefs.
 func (a *app) applyLLM() {
+	defer a.bump()
 	if a.llmReg == nil {
 		return
 	}

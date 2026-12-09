@@ -273,6 +273,7 @@ func TestRemovedNotOffered(t *testing.T) {
 		a.lfStories.open["setup"], a.lfBook.open["setup"] = true, true
 		a.pickerOpen = map[string]bool{page.key: true}
 		a.pickerAll = map[string]bool{page.key: true}
+		a.bump()
 		tt.Frame()
 		tt.Frame()
 		if !tt.HasText("Custom Hugging Face repo") && page.key == "model" {
@@ -335,11 +336,13 @@ func TestModelsCleanup(t *testing.T) {
 	}
 	// Only on All and TTS.
 	a.modelsKind = 2
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Removed models still take 6 MB") {
 		t.Error("the row on the ASR tab")
 	}
 	a.modelsKind = 0
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Clean up"); err != nil {
 		t.Fatal(err)
@@ -350,7 +353,7 @@ func TestModelsCleanup(t *testing.T) {
 		!strings.Contains(texts, "• Pocket TTS · 3 MB") { // Pocket with its tokenizer
 		t.Fatalf("dialog: %q", texts)
 	}
-	tt.Key(0, ui.KeyEnter)
+	tt.Click("Clean up")
 	tt.Frame()
 	for _, repo := range []string{kittenRepo, pocketRepo, "kyutai/moshiko-pytorch-bf16"} {
 		if _, err := os.Stat(hub.RepoDir(cache, repo)); !os.IsNotExist(err) {

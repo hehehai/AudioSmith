@@ -266,14 +266,15 @@ func (a *app) selectModel(e catalog.Entry) {
 // modelChanged resets the voice and language to the new model's defaults
 // and remembers the model in the settings.
 func (a *app) modelChanged() {
+	defer a.bump()
 	p := a.preset()
 	a.needDownload = nil
+	a.studioAuto = false
+	a.loadPreset(p, a.prefs.Studio.Overrides[p.ID])
 	if p.ID != "" && p.ID != "custom" && !p.IsExternal() && p.ID != a.prefs.Studio.Model {
 		id := p.ID
 		a.updateSettings(func(s *settings.Settings) { s.Studio.Model = id })
 	}
-	a.studioAuto = false
-	a.loadPreset(p, a.prefs.Studio.Overrides[p.ID])
 	if p.IsExternal() {
 		a.voice = a.vvLast // the character spoken with last (voicevox_app.go)
 	}
@@ -493,8 +494,8 @@ func (a *app) chooseRefAudio() {
 // snapped rounds a slider's value to a step, so labels and requests show
 // 1.05 rather than 1.0473; the slider moves smoothly in between.
 func snapped(e ui.Element, v *float64, step float64) ui.Element {
-	if e.Changed() {
+	e.OnChange(func() {
 		*v = float64(int(*v/step+0.5)) * step
-	}
+	})
 	return e
 }

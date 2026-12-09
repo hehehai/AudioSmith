@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
@@ -113,117 +114,118 @@ func (a *app) checkTake(t *core.Take) {
 }
 
 // dragHandle lets the take's file be dragged to Finder or another app.
-func (a *app) dragHandle(c *ui.Context, t *core.Take) {
-	th := c.Theme()
+func (a *app) dragHandle(t *core.Take) {
+	c := ui.Current()
+	th := curTheme(c)
 	path := a.takeStore.AudioPath(*t)
-	h := ui.ButtonBase(c.Key("drag-out")).Size(px(th, 24), px(th, 28)).Center().Radius(px(th, 6)).Label(i18n.T("Drag the file")).
-		Tooltip(i18n.T("Drag to Finder or another app")).Cursor(ui.CursorGrab)
+	h := ui.ButtonBase().Key("drag-out").Style(style.Width(px(th, 24)), style.Height(px(th, 28)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(th, 6)), style.Cursor(style.CursorGrab)).Label(i18n.T("Drag the file")).
+		Tooltip(i18n.T("Drag to Finder or another app"))
 	h.DragDataFrom(func() transfer.Data {
 		d, _ := transfer.FileData(path)
 		return d
 	})
-	if h.Hovered() {
-		h.Background(tok(th).Hover)
-	}
-	h.Children(func() { ui.Text(c, "⠿").TextColor(tok(th).Text3) })
+	h.Style(style.Hover(style.Background(tok(th).Hover)))
+	h.Children(func() {
+		ui.Text("⠿").Style(style.TextColor(tok(th).Text3))
+	})
 }
 
 // noticeList shows notices; those with a place in the audio seek there.
-func (a *app) noticeList(c *ui.Context, t *core.Take, key string, notices []core.TakeNotice) {
-	th := c.Theme()
-	ui.Column(c.Key(key)).Gap(px(th, 2)).Children(func() {
+func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice) {
+	c := ui.Current()
+	th := curTheme(c)
+	ui.Column().Key(key).Style(style.Gap(px(th, 2))).Children(func() {
 		for i, n := range notices {
-			color := th.Warning
+			color := style.Palette.Warning
 			if n.Severity == "error" {
-				color = th.Danger
+				color = style.Palette.Danger
 			} else if n.Severity == "info" {
-				color = th.TextMuted
+				color = style.Palette.TextMuted
 			}
-			row := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Padding(px(th, 3), px(th, 6)).Radius(px(th, 6)).Label(noticeText(n))
+			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, 6))).Label(noticeText(n))
 			seek := n.Start > 0 || n.End > 0
 			if seek {
-				if row.Hovered() {
-					row.Background(tok(th).Hover)
-				}
-				if row.Clicked() {
+				row.Style(style.Hover(style.Background(tok(th).Hover)))
+				row.OnClick(func() {
+					defer a.bump()
 					a.seekTake(t, n.Start)
-				}
+				})
 				row.Tooltip(i18n.T("Play from here"))
 			}
 			row.Children(func() {
-				ui.Box(c).Size(px(th, 6), px(th, 6)).Radius(px(th, 3)).Background(color).Shrink(0)
+				ui.Box().Style(style.Width(px(th, 6)), style.Height(px(th, 6)), style.Radius(px(th, 3)), style.Background(color), style.NoShrink(true))
 				if seek {
-					ui.Text(c, noticeTime(n.Start)).Font(monoFont).FontSize(px(th, fsMicro)).TextColor(tok(th).Text3).Width(px(th, 52)).Shrink(0)
+					ui.Text(noticeTime(n.Start)).Style(style.Font(monoFont), style.FontSize(px(th, fsMicro)), style.TextColor(tok(th).Text3), style.Width(px(th, 52)), style.NoShrink(true))
 				}
-				ui.Text(c, noticeText(n)).FontSize(px(th, fsCaption)).Grow(1).MinWidth(0)
+				ui.Text(noticeText(n)).Style(style.FontSize(px(th, fsCaption)), style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})
 }
 
 // checkResults shows what Check audio found.
-func (a *app) checkResults(c *ui.Context, t *core.Take) {
-	th := c.Theme()
+func (a *app) checkResults(t *core.Take) {
+	c := ui.Current()
+	th := curTheme(c)
 	switch {
 	case a.checking[t.ID]:
-		caption(c, i18n.T("Checking…"))
+		caption(i18n.T("Checking…"))
 	case t.Render == nil || !t.Render.QCDone:
 	case len(t.Render.Issues) == 0:
-		ui.Row(c).Gap(px(th, 6)).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.CheckCircle.Linear).Size(px(th, 14), px(th, 14)).TextColor(th.Success).Shrink(0)
-			ui.Text(c, i18n.T("No problems found: no clipping, silences or sudden jumps in loudness.")).FontSize(px(th, fsCaption)).TextColor(th.Success)
+		ui.Row().Style(style.Gap(px(th, 6)), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(th, 14)), style.Height(px(th, 14)), style.TextColor(style.Palette.Success), style.NoShrink(true))
+			ui.Text(i18n.T("No problems found: no clipping, silences or sudden jumps in loudness.")).Style(style.FontSize(px(th, fsCaption)), style.TextColor(style.Palette.Success))
 		})
 	default:
-		ui.Text(c, i18n.N(len(t.Render.Issues), "Check audio found %d thing to look at:", "Check audio found %d things to look at:", len(t.Render.Issues))).
-			FontSize(px(th, fsCaption)).FontWeight(600)
-		a.noticeList(c, t, "qc", t.Render.Issues)
+		ui.Text(i18n.N(len(t.Render.Issues), "Check audio found %d thing to look at:", "Check audio found %d things to look at:", len(t.Render.Issues))).
+			Style(style.FontSize(px(th, fsCaption)), style.FontWeight(600))
+		a.noticeList(t, "qc", t.Render.Issues)
 	}
 }
 
 // outputPanel is a take's panel: the Studio's latest take, or the
 // History's selected one (detailed: the recipe follows). A flat card:
 // play, the waveform, what the take is, and its actions as icons.
-func (a *app) outputPanel(c *ui.Context, t *core.Take, latest bool) {
-	a.takePanel(c, t, latest, false)
+func (a *app) outputPanel(t *core.Take, latest bool) {
+	a.takePanel(t, latest, false)
 }
 
 // takePanel is outputPanel; studio adds Text to speech's hand-offs (0.5
 // F3): 「换个音色」 beside the actions, and the rest in ⋯ (takeHandoffs).
-func (a *app) takePanel(c *ui.Context, t *core.Take, latest, studio bool) {
-	th := c.Theme()
+func (a *app) takePanel(t *core.Take, latest, studio bool) {
+	c := ui.Current()
+	th := curTheme(c)
 	k := tok(th)
-	card(c.Key("out-"+t.ID)).Padding(px(th, sp3), px(th, sp4)).Gap(px(th, sp2)).Children(func() {
-		ui.Row(c).Gap(px(th, sp3)).AlignItems(ui.Center).Children(func() {
+	card().Style(style.Padding(px(th, sp3), px(th, sp4)), style.Gap(px(th, sp2))).Children(func() {
+		ui.Row().Style(style.Gap(px(th, sp3)), style.Align(style.Center)).Children(func() {
 			playing := a.pl.Playing(t.ID)
 			label, ic := i18n.T("Play"), icons.Play
 			if playing {
 				label, ic = i18n.T("Pause"), icons.Pause
 			}
-			play := ui.ButtonBase(c.Key("play")).Size(px(th, 36), px(th, 36)).Radius(px(th, 18)).Center().Label(label).Tooltip(label)
-			switch {
-			case play.Pressed():
-				play.Background(k.InkPressed)
-			case play.Hovered():
-				play.Background(k.InkHover)
-			default:
-				play.Background(k.Ink)
-			}
+			play := ui.ButtonBase().Key("play").Style(style.Width(px(th, 36)), style.Height(px(th, 36)), style.Radius(px(th, 18)), style.Align(style.Center), style.Justify(style.Center)).Label(label).Tooltip(label)
+			play.Style(
+				style.Background(k.Ink),
+				style.Hover(style.Background(k.InkHover)),
+				style.Pressed(style.Background(k.InkPressed)),
+			)
 			play.Children(func() {
-				ui.Icon(c, ic.Bold).Size(px(th, 16), px(th, 16)).TextColor(k.OnInk)
+				ui.Icon(ic.Bold).Style(style.Width(px(th, 16)), style.Height(px(th, 16)), style.TextColor(k.OnInk))
 			})
-			if play.Clicked() {
+			play.OnClick(func() {
+				defer a.bump()
 				a.play(t)
-			}
-			a.waveform(c, t)
-			a.dragHandle(c, t)
+			})
+			a.waveform(t)
+			a.dragHandle(t)
 		})
-		ui.Row(c).Gap(px(th, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(th, 2)).Children(func() {
+		ui.Row().Style(style.Gap(px(th, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(th, 2))).Children(func() {
 				title := t.Text
 				if latest {
 					title = i18n.T("Latest take")
 				}
-				ui.Text(c, title).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				meta := renderedIn(t) + " · " + fileDetails(t)
 				switch {
 				case studio:
@@ -231,63 +233,68 @@ func (a *app) takePanel(c *ui.Context, t *core.Take, latest, studio bool) {
 				case latest:
 					meta = clipMeta(t) + " · " + fileDetails(t)
 				}
-				m := truncText(c, meta).FontSize(px(th, fsCaption)).TextColor(k.Text2)
+				m := truncText(meta).Style(style.FontSize(px(th, fsCaption)), style.TextColor(k.Text2))
 				if studio {
 					m.Tooltip(clipMeta(t) + "\n" + fileDetails(t))
 				}
 			})
 			if studio {
-				if labelOrIcon(c.Key("revoice"), icons.UserSpeakRounded, i18n.T("Another voice"), a.studioNarrow(c)).
-					Tooltip(i18n.T("Regenerate with another voice")).Clicked() {
+				labelOrIcon(icons.UserSpeakRounded, i18n.T("Another voice"), a.studioNarrow()).
+					Tooltip(i18n.T("Regenerate with another voice")).OnClick(func() {
+					defer a.bump()
 					a.revoice(t)
-				}
+				})
 			}
-			a.starButton(c, t)
+			a.starButton(t)
 			checked := t.Render != nil && t.Render.QCDone
-			check := iconToggle(c.Key("check"), icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
+			check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
 				Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
-			if check.Clicked() {
+			check.OnClick(func() {
+				defer a.bump()
 				if checked {
 					a.checkOpen[t.ID] = !a.checkOpen[t.ID]
 				} else {
 					a.checkTake(t)
 				}
-			}
-			if iconButton(c.Key("export"), icons.Export, i18n.T("Export audio")).Tooltip(i18n.T("Export the audio: format, quality, loudness")).Clicked() {
+			})
+			iconButton(icons.Export, i18n.T("Export audio")).Tooltip(i18n.T("Export the audio: format, quality, loudness")).OnClick(func() {
+				defer a.bump()
 				a.openExport(t) // export_dialog.go
-			}
+			})
 			path := a.takeStore.AudioPath(*t)
-			moreMenu(c.Key("take-more"), "", func(m *ui.Menu) {
+			moreMenu("", func(m *ui.Menu) {
 				if studio {
 					a.takeHandoffs(m, t, false)
 					return
 				}
-				if m.Item(i18n.T("Show in Finder")).Chosen() {
+				m.Item(i18n.T("Show in Finder")).OnClick(func() {
+					defer a.bump()
 					mygo.Shell.ShowItemInFolder(path)
-				}
+				})
 			})
 		})
 		if t.Credit != "" {
-			a.creditLine(c, t.Credit) // voicevox_view.go (thread #171)
+			a.creditLine(t.Credit) // voicevox_view.go (thread #171)
 		}
 		if t.Render != nil && len(t.Render.Warnings) > 0 {
-			a.noticeList(c, t, "warn", t.Render.Warnings)
+			a.noticeList(t, "warn", t.Render.Warnings)
 		}
 		if a.checkOpen[t.ID] {
-			a.checkResults(c, t)
+			a.checkResults(t)
 		}
 	})
 }
 
 // starButton stars or unstars a take; starred takes are never pruned.
-func (a *app) starButton(c *ui.Context, t *core.Take) {
+func (a *app) starButton(t *core.Take) {
 	tip := i18n.T("Star: keep this take")
 	if t.Starred {
 		tip = i18n.T("Unstar")
 	}
-	if iconToggle(c.Key("star"), icons.Star, t.Starred, tip).Clicked() {
+	iconToggle(icons.Star, t.Starred, tip).OnClick(func() {
+		defer a.bump()
 		a.setStarred(t, !t.Starred)
-	}
+	})
 }
 
 // setStarred stars a take in the background (TakeUpdated follows).

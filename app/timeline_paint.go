@@ -8,6 +8,7 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -76,7 +77,8 @@ func timelinePaint(p *ui.Painter, r ui.Rect, k *tokens, s *timelineState, m tlMo
 			}
 			// A label the playhead's handle would cover is left out.
 			if covered := hasKnob && knob+6*u > tx && knob-6*u < tx+3*u+24*u; tx+3*u < r.X+r.W-20*u && !covered {
-				p.Text(tx+3*u, r.Y+2*u, tlRulerLabel(at, step), 9*u, text.Alpha(0.55))
+				tl := p.ShapeText(tlRulerLabel(at, step), style.FontSize(9*u), 0)
+				p.Text(tl, tx+3*u, r.Y+2*u, text.Alpha(0.55))
 			}
 		}
 	}
@@ -135,14 +137,14 @@ func timelinePaint(p *ui.Painter, r ui.Rect, k *tokens, s *timelineState, m tlMo
 		rect := ui.Rect{X: bx, Y: body.Y + 5*u, W: bw, H: body.H - 12*u}
 		p.Fill(rect, col.Alpha(fill), 3)
 		if b.ID == s.sel {
-			p.Stroke(rect, col, 3, 2)
+			p.Border(rect, col, 2, 3)
 			if s.edit {
 				p.Line(bx, rect.Y-3*u, bx, rect.Y+rect.H+3*u, 2, col)
 			}
 		} else if b.Flag {
-			p.Stroke(rect, k.Warning, 3, 1)
+			p.Border(rect, k.Warning, 1, 3)
 		} else {
-			p.Stroke(rect, text.Alpha(0.14), 3, 1)
+			p.Border(rect, text.Alpha(0.14), 1, 3)
 		}
 		if b.Label != "" {
 			lx, lw, lroom, lbl = append(lx, bx+3), append(lw, float32(len(b.Label)*tlLabelCharPx)*u), append(lroom, bw), append(lbl, b.Label)
@@ -150,7 +152,8 @@ func timelinePaint(p *ui.Painter, r ui.Rect, k *tokens, s *timelineState, m tlMo
 	}
 	for i, ok := range tlLabels(lx, lw, lroom) {
 		if ok {
-			p.Text(lx[i], body.Y+6*u, lbl[i], 10*u, text.Alpha(0.8))
+			tl := p.ShapeText(lbl[i], style.FontSize(10*u), 0)
+			p.Text(tl, lx[i], body.Y+6*u, text.Alpha(0.8))
 		}
 	}
 	// The playhead: its line, and its handle in the ruler (a tab with a
@@ -193,7 +196,7 @@ func overviewPaint(p *ui.Painter, r ui.Rect, k *tokens, s *timelineState, m tlMo
 	}
 	win := ui.Rect{X: x(s.offset), Y: r.Y + 1, W: max(x(s.offset+s.span(d))-x(s.offset), 4), H: r.H - 2}
 	p.Fill(win, k.Accent.Alpha(0.16), 3)
-	p.Stroke(win, k.Accent, 3, 1.5)
+	p.Border(win, k.Accent, 1.5, 3)
 	if m.Playhead >= 0 {
 		px := x(m.Playhead)
 		p.Line(px, r.Y, px, r.Y+r.H, 1.5, k.Accent)

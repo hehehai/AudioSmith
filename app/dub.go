@@ -76,11 +76,11 @@ type dubState struct {
 	dubEditL     string // its language ("" = the source)
 	dubBuf       string // the text being edited
 	dubOpen      string // the segment whose options are open
-	dubList2     ui.ListState
-	dubEdFocus   ui.Handle // the editor's own focus: the Edit menu's undo and redo come to it
-	dubSideFocus ui.Handle // the step's panel (the editor leaves its focus alone)
-	dubWork      ui.Handle // the workspace's scroll, whose height the workspace fills
-	dubWorkWin   float32   // the window's height when the workspace was laid out
+	dubListEl    *ui.ListElement[int, any]
+	dubEdFocus   ui.Element // the editor's own focus: the Edit menu's undo and redo come to it
+	dubSideFocus ui.Element // the step's panel (the editor leaves its focus alone)
+	dubWork      ui.Element // the workspace's scroll, whose height the workspace fills
+	dubWorkWin   float32    // the window's height when the workspace was laid out
 
 	dubURL         string
 	dubURLMore     bool
@@ -488,6 +488,7 @@ func (a *app) dubSettings(fn func(*dub.Settings)) {
 		return
 	}
 	fn(&a.dub.Settings)
+	a.bump()
 	a.dubSave(func(p *dub.Project) { fn(&p.Settings) })
 }
 
@@ -497,6 +498,7 @@ func (a *app) dubSet(fn func(*dub.Project)) {
 		return
 	}
 	fn(a.dub)
+	a.bumpLater()
 	a.dubSave(fn)
 }
 

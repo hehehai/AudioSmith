@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -47,22 +48,26 @@ func changesLabel(changes []string) string {
 // from the recommendation (the header counts them, its tooltip lists
 // them), reset restores the recommendation (nil: no button), body the
 // controls.
-func (a *app) advancedSection(c *ui.Context, page string, changes []string, locked bool, reset func(), body func()) {
-	t := c.Theme()
-	open := a.advancedOpen(page)
-	collapsible(c.Key("adv-"+page), i18n.T("Advanced"), &open, func() {
-		caption(c, changesLabel(changes)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(strings.Join(changes, " · "))
+func (a *app) advancedSection(page string, changes []string, locked bool, reset func(), body func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	openSig := ui.NewSignal(a.advancedOpen(page))
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		a.setAdvancedOpen(page, v)
+	})
+	collapsible(i18n.T("Advanced"), openSig, func() {
+		caption(changesLabel(changes)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(strings.Join(changes, " · "))
 	}, func() {
 		if reset != nil {
-			ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				if ghostIconButton(c.Key("adv-reset"), icons.Restart, i18n.T("Restore recommended")).Label(i18n.T("Restore recommended")).
-					Tooltip(i18n.T("Use the model's tuned settings again")).Disabled(locked || len(changes) == 0).Clicked() {
+			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+				ghostIconButton(icons.Restart, i18n.T("Restore recommended")).Label(i18n.T("Restore recommended")).
+					Tooltip(i18n.T("Use the model's tuned settings again")).Disabled(locked || len(changes) == 0).OnClick(func() {
+					defer a.bump()
 					reset()
-				}
-				infoTip(c.Key("adv-reset-tip"), i18n.T("Pre-filled with the model's tuned settings."))
+				})
+				infoTip(i18n.T("Pre-filled with the model's tuned settings."))
 			})
 		}
 		body()
 	})
-	a.setAdvancedOpen(page, open)
 }

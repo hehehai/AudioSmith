@@ -63,7 +63,7 @@ type wfState struct {
 	wfErr      string // why the last action failed (translated)
 	wfExpanded map[string]bool
 	wfCanvas   wfCanvasState
-	wfCanvasH  ui.Handle
+	wfCanvasH  ui.Element
 
 	// The side panels (0.3): the library rail can be hidden; when the
 	// page is narrow the rail and the step/run panel are drawers.

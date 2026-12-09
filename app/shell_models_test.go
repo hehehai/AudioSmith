@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -66,7 +65,7 @@ func TestModelsPage(t *testing.T) {
 	if !a.deleteAsk || !tt.HasText("Delete “Fast English voices”?") {
 		t.Fatalf("delete alert: %q", tt.Texts())
 	}
-	tt.Key(0, ui.KeyEnter)
+	tt.Click("Delete")
 	tt.Frame()
 	if a.models[kokoro.ID].local.State != hub.Missing {
 		t.Errorf("after delete: %+v", a.models[kokoro.ID].local)
@@ -74,6 +73,7 @@ func TestModelsPage(t *testing.T) {
 	// A loaded model cannot be deleted.
 	a.loadedModel = kokoro.Repo
 	a.models[kokoro.ID].local.State = hub.Downloaded
+	a.bump()
 	tt.Frame()
 	if ui := a.engineSummary(); len(ui.Loaded) != 1 {
 		t.Fatal("not loaded")
@@ -117,6 +117,8 @@ func TestLicenceGate(t *testing.T) {
 	// Settings lists it, and withdrawing gates the model again.
 	openModels(a)
 	a.settingsReveal = "licences" // under the list of models
+	a.bump()
+	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("CC BY-NC 4.0") {
 		t.Fatalf("settings: %q", tt.Texts())

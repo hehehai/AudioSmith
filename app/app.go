@@ -23,6 +23,7 @@ import (
 //
 // Add fields to your area's struct, not here.
 type app struct {
+	uiSync
 	lists        pageLists    // the tool pages' lists (ui_kit_tool.go)
 	palMemo      paletteMemo  // ⌘K's projects and takes found (palette.go)
 	modelsKind   int          // the Models page's tab (modelKinds)
@@ -78,6 +79,7 @@ func newApp(eng *engineHost, lib *library) *app {
 		shellState:  newShellState(),
 		studioState: newStudioState(lib.settings.Get()),
 	}
+	a.initUI()
 	a.engineLink.eng = eng
 	a.openShell(lib)
 	a.openTakes(lib)
@@ -100,14 +102,23 @@ func newApp(eng *engineHost, lib *library) *app {
 // post runs fn on the main thread and redraws; directly in tests.
 func (a *app) post(fn func()) {
 	if a.win == nil {
+		run := func() {
+			fn()
+			if a.uiCtx != nil {
+				a.uiCtx.Post(a.bump)
+			}
+		}
 		if a.postQueue != nil {
-			a.postQueue(fn)
+			a.postQueue(run)
 			return
 		}
-		fn()
+		run()
 		return
 	}
-	a.win.Update(fn)
+	a.win.Update(func() {
+		fn()
+		a.bump()
+	})
 }
 
 // async runs fn on a goroutine; in tests (no window) at once, so that
@@ -136,10 +147,24 @@ func (a *app) background(fn func()) {
 	}()
 }
 
+func (a *app) bumpToast() {
+	if a.toastRev == nil {
+		return
+	}
+	if a.uiCtx != nil {
+		a.uiCtx.Post(func() {
+			a.toastRev.Set(a.toastRev.Peek() + 1)
+		})
+		return
+	}
+	a.toastRev.Set(a.toastRev.Peek() + 1)
+}
+
 // toast shows msg (already translated) as a toast, and logs it.
 func (a *app) toast(msg string) {
 	oplog.Info("toast", "text", oplog.Msg(msg))
 	a.toasts = append(a.toasts, msg)
+	a.bumpToast()
 }
 
 // toastAction shows a toast with an action, as Undo after a delete, and
@@ -147,6 +172,7 @@ func (a *app) toast(msg string) {
 func (a *app) toastAction(t ui.Toast) {
 	oplog.Info("toast", "text", oplog.Msg(t.Title), "action", t.Action)
 	a.actionToasts = append(a.actionToasts, t)
+	a.bumpToast()
 }
 
 // toastWarn shows msg as a toast and logs it as a warning: an error the
@@ -154,6 +180,7 @@ func (a *app) toastAction(t ui.Toast) {
 func (a *app) toastWarn(msg string) {
 	oplog.Warn("toast", "text", oplog.Msg(msg))
 	a.toasts = append(a.toasts, msg)
+	a.bumpToast()
 }
 
 // quit releases what the app holds; it runs in App.OnQuit.

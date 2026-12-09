@@ -105,6 +105,7 @@ func TestDubProbingFooter(t *testing.T) {
 	u := "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 	a.newDub(dub.Source{Kind: dub.SourceURL, URL: u, Name: u})
 	a.dubProbes[a.dub.ID] = true
+	a.bump()
 	tt.Frame()
 	if !slices.Contains(tt.Texts(), "Reading the video's details…") {
 		t.Fatalf("texts %q", tt.Texts())
@@ -117,6 +118,7 @@ func TestDubProbingFooter(t *testing.T) {
 		t.Error("still probing")
 	}
 	delete(a.dubProbes, a.dub.ID)
+	a.bump()
 	tt.Frame()
 	if !slices.Contains(tt.Texts(), "Read the video's details") {
 		t.Errorf("no way to read them again: %q", tt.Texts())

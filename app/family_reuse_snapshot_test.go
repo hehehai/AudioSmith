@@ -36,7 +36,7 @@ func snapshotsFamilyReuse(t *testing.T, out string) {
 		a, eng, tt := newTestApp(t)
 		i18n.SetLocale("en")
 		a.updateSettings(func(s *settings.Settings) { s.General.Language = cfg.lang })
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()

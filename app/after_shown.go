@@ -6,15 +6,35 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// afterShown asks for another build after d, as c.After, unless nothing of
-// the window shows (closed to the menu bar, minimized, covered: Context.
-// WindowHidden). AudioSmith's clocks and progress (engine busy, a
-// transcription running, playback, the recorder) then stop building the
-// page; asking WindowHidden makes MyGo build the view once as the window
-// hides and again as it shows, so what changed meanwhile shows at once
-// (code review 11-02 M2, thread #155; TestNoTimedBuildsWhileHidden).
-func afterShown(c *ui.Context, d time.Duration) {
-	if !c.WindowHidden() {
-		c.After(d)
+// afterShown schedules fn after d, unless the window is hidden
+// (closed to the menu bar, minimized, covered: Context.WindowHidden).
+// Calling from a binding or effect that reads WindowHidden automatically
+// resumes when the window becomes visible again.
+func afterShown(d time.Duration, fn func()) func() {
+	c := ui.Current()
+	if c == nil || fn == nil {
+		return func() {}
 	}
+	if c.WindowHidden().Get() {
+		return func() {}
+	}
+	cancel := c.After(d, fn)
+	ui.OnCleanup(cancel)
+	return cancel
+}
+
+// afterShownEffect schedules fn after d whenever active() is true and
+// the window is visible, cancelling any pending timer on hide or cleanup.
+func afterShownEffect(d time.Duration, active func() bool, fn func()) {
+	c := ui.Current()
+	hidden := c.WindowHidden()
+	ui.Effect(func() {
+		isHidden := hidden.Get()
+		isActive := active()
+		if isHidden || !isActive {
+			return
+		}
+		cancel := c.After(d, fn)
+		ui.OnCleanup(cancel)
+	})
 }

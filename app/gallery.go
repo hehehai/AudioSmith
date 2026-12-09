@@ -125,7 +125,10 @@ func archetypePreview(arch gallery.Archetype) voicePreview {
 }
 
 // previewArchetype plays (or stops) a gallery voice's preview.
-func (a *app) previewArchetype(arch gallery.Archetype) { a.togglePreview(archetypePreview(arch)) }
+func (a *app) previewArchetype(arch gallery.Archetype) {
+	a.togglePreview(archetypePreview(arch))
+	a.bumpLater()
+}
 
 // useArchetype saves a gallery voice to the voices (once: a second use
 // finds the voice it saved) and opens it in Design (a designed voice) or

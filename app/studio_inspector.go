@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -24,19 +25,20 @@ type studioInspectorState struct {
 	refTranscribing string // the reference clip being transcribed ("" = none)
 }
 
-func (a *app) inspector(c *ui.Context) {
-	t := c.Theme()
+func (a *app) inspector() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.preset()
 	custom := a.modelLabel == catalog.CustomLabel
 
 	// The voice first (0.5 F3): what most takes change.
-	a.studioVoiceField(c, p)
+	a.studioVoiceField(p)
 	if p.IsExternal() {
-		a.characterNotes(c) // voicevox_view.go: the character's terms and credit
+		a.characterNotes() // voicevox_view.go: the character's terms and credit
 	}
 	if studioNeedsDescription(p) && !a.studioUsesSavedVoice(p) {
-		ui.Field(c, i18n.T("Voice description"), func() {
-			ui.TextArea(c.Key("description"), &a.voice).Lines(2, 5).Placeholder(i18n.T("e.g. a calm, warm female narrator, mid-thirties")).
+		ui.Field(i18n.T("Voice description"), func() {
+			ui.TextArea(usePtr(a, &a.voice)).Lines(2, 5).Placeholder(i18n.T("e.g. a calm, warm female narrator, mid-thirties")).Key("description").
 				Label(i18n.T("Voice description"))
 		})
 	}
@@ -46,12 +48,12 @@ func (a *app) inspector(c *ui.Context) {
 	if p.ID != "custom" {
 		about += "\n\n" + p.TechnicalSummary()
 	}
-	ui.Column(c).Gap(px(t, 6)).Children(func() {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("Model")).FontWeight(600).Grow(1)
-			infoTip(c.Key("model-about"), about)
+	ui.Column().Style(mygostyle.Gap(px(t, 6))).Children(func() {
+		ui.Row().Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
+			ui.Text(i18n.T("Model")).Style(mygostyle.FontWeight(600), mygostyle.Grow(1))
+			infoTip(about)
 		})
-		a.modelPicker(c, "model", catalog.WorkflowStudio, p, func(e catalog.Entry) {
+		a.modelPicker("model", catalog.WorkflowStudio, p, func(e catalog.Entry) {
 			if e.ID == "custom" {
 				a.modelLabel = catalog.CustomLabel
 			} else {
@@ -60,20 +62,20 @@ func (a *app) inspector(c *ui.Context) {
 			a.modelChanged()
 		}, pickerOpts{Custom: true, Row: true, Langs: []string{a.studioScriptLang()}, Characters: true})
 		if custom {
-			ui.TextInput(c.Key("repo"), &a.customRepo).Placeholder("owner/model-name").Label(i18n.T("Repo"))
+			ui.TextInput(usePtr(a, &a.customRepo)).Placeholder("owner/model-name").Key("repo").Label(i18n.T("Repo"))
 		}
 		if !p.Licence.Commercial {
-			caption(c, i18n.T("Non-commercial use only")).TextColor(t.Warning).Tooltip(p.Licence.Name)
+			caption(i18n.T("Non-commercial use only")).Style(mygostyle.TextColor(mygostyle.Palette.Warning)).Tooltip(p.Licence.Name)
 		}
 	})
 	if p.Has(catalog.CapSpeed) {
-		a.speedField(c)
+		a.speedField()
 	}
-	ui.Column(c).Gap(px(t, sp1)).Children(func() {
-		a.settingsRows(c, p)
+	ui.Column().Style(mygostyle.Gap(px(t, sp1))).Children(func() {
+		a.settingsRows(p)
 	})
-	ui.Divider(c)
-	a.advancedSection(c, "studio", a.studioChanges(), false, a.restoreRecommended, func() { a.studioAdvanced(c, p) })
+	ui.Divider()
+	a.advancedSection("studio", a.studioChanges(), false, a.restoreRecommended, func() { a.studioAdvanced(p) })
 }
 
 // studioNeedsDescription: the model speaks a voice made from a
@@ -131,144 +133,164 @@ func (a *app) studioVoiceLabel(e catalog.Entry) string {
 // studioVoiceField is the voice: one list of the model's speakers, the
 // saved voices it can speak with, a clip to clone (models that clone)
 // and Manage voices…; under it, what the choice needs saying.
-func (a *app) studioVoiceField(c *ui.Context, e catalog.Entry) {
-	t := c.Theme()
+func (a *app) studioVoiceField(e catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Column(c.Key("voice-field")).Gap(px(t, 6)).Children(func() {
-		a.voiceHeader(c)
-		a.studioVoicePicker(c, e)
+	ui.Column().Key("voice-field").Style(mygostyle.Gap(px(t, 6))).Children(func() {
+		a.voiceHeader()
+		a.studioVoicePicker(e)
 
 		switch v := a.findVoice(a.studioVoice); {
 		case v != nil:
-			ui.Row(c.Key("studio-voice-info")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Key("studio-voice-info").Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
 				col := k.Text2
 				text := voiceKindLabel(v)
 				if ok, why := voiceUsable(v, e); !ok {
-					col, text = t.Warning, why
+					col, text = mygostyle.Palette.Warning, why
 				}
-				caption(c, text).TextColor(col).Grow(1).MinWidth(0)
+				caption(text).Style(mygostyle.TextColor(col), mygostyle.Grow(1), mygostyle.MinWidth(0))
 				if ok, _ := voiceUsable(v, e); !ok && canMakePortable(v) && e.Has(catalog.CapClone) {
-					if ghostButton(c.Key("studio-voice-portable"), i18n.T("Make portable")).Tooltip(i18n.T("Save an approximate clone of this voice that models that clone can speak with")).Clicked() {
+					ghostButton(i18n.T("Make portable")).Tooltip(i18n.T("Save an approximate clone of this voice that models that clone can speak with")).OnClick(func() {
+						defer a.bump()
 						a.makePortable(v)
-					}
-				} else if ghostButton(c.Key("studio-voice-edit"), i18n.T("Edit")).Clicked() {
-					a.openVoiceEditor(v.ID)
+					})
+				} else {
+					ghostButton(i18n.T("Edit")).Key("voice-edit").OnClick(func() {
+						a.openVoiceEditor(v.ID)
+						a.bump()
+					})
 				}
 			})
 		case e.Has(catalog.CapClone) && a.studioClip == nil && strings.TrimSpace(a.refAudio) != "":
-			ui.Row(c.Key("ref-clip")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Key("ref-clip").Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
 				text := i18n.T("Cloned from this clip; its transcript is under Advanced.")
 				if a.inspectorUI.refTranscribing == a.refAudio {
 					text = i18n.T("Transcribing the clip…")
 				}
-				caption(c, text).Grow(1).MinWidth(0)
-				if iconButton(c.Key("clear-ref"), icons.Close, i18n.T("Clear")).Tooltip(i18n.T("Stop cloning this clip")).Clicked() {
+				caption(text).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+				iconButton(icons.Close, i18n.T("Clear")).Tooltip(i18n.T("Stop cloning this clip")).OnClick(func() {
+					defer a.bump()
 					a.refAudio, a.refText = "", ""
-				}
+				})
 			})
 		case e.NeedsReference && !a.studioUsesSavedVoice(e):
-			caption(c.Key("ref-required"), i18n.T("Required: %s only clones voices.", modelRef(e))).TextColor(t.Warning)
+			caption(i18n.T("Required: %s only clones voices.", modelRef(e))).Style(mygostyle.TextColor(mygostyle.Palette.Warning))
 		}
 	})
 }
 
 // studioAdvanced are the Studio's 「高级」 controls, those the model takes.
-func (a *app) studioAdvanced(c *ui.Context, p catalog.Entry) {
-	t := c.Theme()
+func (a *app) studioAdvanced(p catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
 	if p.IsExternal() {
-		a.characterAdvanced(c) // voicevox_view.go
+		a.characterAdvanced() // voicevox_view.go
 	}
 	saved := a.studioUsesSavedVoice(p)
 	if services.CloneTakesInstruct(capNames(p)) && (saved || strings.TrimSpace(a.refAudio) != "") {
 		// VoxCPM2 (thread #165): the clone keeps its voice and takes how to
 		// say this take; cloneDelivery adds it after the voice's own style.
-		fieldInfo(c, i18n.T("Delivery"), i18n.T("How the cloned voice says this take, in a few words: “a little faster, cheerful”, “whispering”."), func() {
-			ui.TextInput(c.Key("clone-delivery"), &a.voice).Placeholder(i18n.T("e.g. a little faster, cheerful")).Label(i18n.T("Delivery"))
+		fieldInfo(i18n.T("Delivery"), i18n.T("How the cloned voice says this take, in a few words: “a little faster, cheerful”, “whispering”."), func() {
+			ui.TextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("e.g. a little faster, cheerful")).Key("clone-delivery").Label(i18n.T("Delivery"))
 		})
 	} else if p.Has(catalog.CapVoiceStyle) && !studioNeedsDescription(p) && !saved {
 		if ids := p.AllVoiceIDs(); len(ids) > 0 {
 			speaker, style := splitVoice(a.voice, ids)
-			fieldInfo(c, i18n.T("Style"), i18n.T("How the speaker sounds, in a few words: “calm and warm”, “excited”."), func() {
-				if ui.TextInput(c.Key("style"), &style).Placeholder(i18n.T("e.g. calm and warm")).Label(i18n.T("Style")).Changed() {
+			fieldInfo(i18n.T("Style"), i18n.T("How the speaker sounds, in a few words: “calm and warm”, “excited”."), func() {
+				ui.TextInput(usePtr(a, &style)).Placeholder(i18n.T("e.g. calm and warm")).Key("style").Label(i18n.T("Style")).OnChange(func() {
+					a.pullPtr(&style)
 					a.voice = joinVoice(speaker, style)
-				}
+				})
 			})
 		} else {
-			ui.Field(c, i18n.T("Voice description"), func() {
-				ui.TextArea(c.Key("description"), &a.voice).Lines(1, 4).Placeholder(i18n.T("Optional: describe the voice to make")).Label(i18n.T("Voice description"))
+			ui.Field(i18n.T("Voice description"), func() {
+				ui.TextArea(usePtr(a, &a.voice)).Lines(1, 4).Placeholder(i18n.T("Optional: describe the voice to make")).Key("description").Label(i18n.T("Voice description"))
 			})
 		}
 	}
 	if p.ID == "custom" && !saved {
-		ui.Field(c, i18n.T("Voice"), func() {
-			ui.TextInput(c.Key("custom-voice"), &a.voice).Placeholder(i18n.T("Model default")).Label(i18n.T("Voice"))
+		ui.Field(i18n.T("Voice"), func() {
+			ui.TextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("Model default")).Key("custom-voice").Label(i18n.T("Voice"))
 		})
 	}
 	if p.Has(catalog.CapClone) && strings.TrimSpace(a.refAudio) != "" && !saved && a.studioClip == nil {
-		ui.Field(c, i18n.T("Reference transcript"), func() {
-			ui.TextArea(c.Key("ref-text"), &a.refText).Lines(2, 4).Placeholder(i18n.T("What the reference clip says")).Label(i18n.T("Reference transcript"))
+		ui.Field(i18n.T("Reference transcript"), func() {
+			ui.TextArea(usePtr(a, &a.refText)).Lines(2, 4).Placeholder(i18n.T("What the reference clip says")).Key("ref-text").Label(i18n.T("Reference transcript"))
 		})
 	}
 	if p.Has(catalog.CapDuration) {
-		fieldInfo(c, i18n.T("Duration (seconds, 0 = natural)"), i18n.T("A duration overrides the speed."), func() {
-			numberInput(c.Key("duration"), &a.duration, 0, 600, 0.5, numOpts{Label: i18n.T("Duration")})
+		fieldInfo(i18n.T("Duration (seconds, 0 = natural)"), i18n.T("A duration overrides the speed."), func() {
+			numberInput(usePtr(a, &a.duration), 0, 600, 0.5, numOpts{Label: i18n.T("Duration")})
 		})
 	}
 	if a.traits().Steps {
 		tiers := tierSteps(a.recommended())
 		tier := slices.Index(tiers, a.shownSteps())
-		fieldInfo(c, i18n.T("Voice refinement"), i18n.T("More steps sound cleaner and take longer."), func() {
-			if segmentedFit(c.Key("tier"), &tier, i18n.T("Fast"), i18n.T("Balanced"), i18n.T("Quality")).Label(i18n.T("Voice refinement")).Changed() && tier >= 0 {
-				a.steps = tiers[tier]
-			}
+		fieldInfo(i18n.T("Voice refinement"), i18n.T("More steps sound cleaner and take longer."), func() {
+			tierSig := ui.NewSignal(tier)
+			segmentedFit(tierSig, i18n.T("Fast"), i18n.T("Balanced"), i18n.T("Quality")).Key("steps-tier").Label(i18n.T("Voice refinement")).OnChange(func() {
+				if idx := tierSig.Peek(); idx >= 0 && idx < len(tiers) {
+					a.steps = tiers[idx]
+					a.bump()
+				}
+			})
 		})
 	}
 	rec := a.recommended()
 	if p.Has(catalog.CapGuidance) {
 		g := shown(a.guidance, rec.Guidance, 2)
-		ui.Field(c, i18n.T("Prompt guidance  %.1f", g), func() {
-			if snapped(ui.Slider(c.Key("guidance"), &g, 1, 4).Label(i18n.T("Prompt guidance")), &g, 0.1).Changed() {
+		ui.Field(i18n.T("Prompt guidance  %.1f", g), func() {
+			snapped(ui.Slider(usePtr(a, &g), 1, 4).Key("guidance").Label(i18n.T("Prompt guidance")), &g, 0.1).OnChange(func() {
+				a.pullPtr(&g)
+				defer a.bump()
 				a.guidance = g
-			}
+			})
 		})
 	}
 	if p.Has(catalog.CapSampling) {
 		temp, topP := shown(a.temperature, rec.Temperature, 0.9), shown(a.topP, rec.TopP, 1)
-		ui.Field(c, i18n.T("Temperature  %.2f", temp), func() {
-			if snapped(ui.Slider(c.Key("temperature"), &temp, 0.05, 1.5).Label(i18n.T("Temperature")), &temp, 0.05).Changed() {
+		ui.Field(i18n.T("Temperature  %.2f", temp), func() {
+			snapped(ui.Slider(usePtr(a, &temp), 0.05, 1.5).Key("temperature").Label(i18n.T("Temperature")), &temp, 0.05).OnChange(func() {
+				a.pullPtr(&temp)
+				defer a.bump()
 				a.temperature = temp
-			}
+			})
 		})
-		ui.Field(c, i18n.T("Top P  %.2f", topP), func() {
-			if snapped(ui.Slider(c.Key("topp"), &topP, 0.05, 1).Label(i18n.T("Top P")), &topP, 0.05).Changed() {
+		ui.Field(i18n.T("Top P  %.2f", topP), func() {
+			snapped(ui.Slider(usePtr(a, &topP), 0.05, 1).Key("topp").Label(i18n.T("Top P")), &topP, 0.05).OnChange(func() {
+				a.pullPtr(&topP)
+				defer a.bump()
 				a.topP = topP
-			}
+			})
 		})
 	}
-	formRow(c, "seed-pin-row", i18n.T("Pin the seed"), i18n.T("The same seed and settings make the same take."), func() {
-		ui.Switch(c.Key("seed-pin"), &a.seedPinned).Label(i18n.T("Pin the seed"))
+	formRow("seed-pin-row", i18n.T("Pin the seed"), i18n.T("The same seed and settings make the same take."), func() {
+		ui.Switch(usePtr(a, &a.seedPinned), "").Key("seed-pin").Label(i18n.T("Pin the seed"))
 	})
 	if a.seedPinned {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			numberInput(c.Key("seed"), &a.seed, 1, 1<<31-1, 1, numOpts{Label: i18n.T("Seed"), Grow: true})
-			if iconButton(c.Key("new-seed"), icons.Refresh, i18n.T("New seed")).Clicked() {
+		ui.Row().Style(mygostyle.Gap(px(t, sp2)), mygostyle.Align(mygostyle.Center)).Children(func() {
+			numberInput(usePtr(a, &a.seed), 1, 1<<31-1, 1, numOpts{Label: i18n.T("Seed"), Grow: true})
+			iconButton(icons.Refresh, i18n.T("New seed")).OnClick(func() {
+				defer a.bump()
 				a.newSeed()
-			}
+			})
 		})
 	}
-	formRow(c, "normalize-row", i18n.T("Read numbers as words"), i18n.T("Numbers, times, dates, money and abbreviations, before the model reads them."), func() {
-		ui.Switch(c.Key("normalize"), &a.normalize).Label(i18n.T("Read numbers as words"))
+	formRow("normalize-row", i18n.T("Read numbers as words"), i18n.T("Numbers, times, dates, money and abbreviations, before the model reads them."), func() {
+		ui.Switch(usePtr(a, &a.normalize), "").Key("normalize").Label(i18n.T("Read numbers as words"))
 	})
-	formRow(c, "even-out-row", i18n.T("Even out volume"), i18n.T("Masters the take to broadcast loudness (−18 LUFS)."), func() {
-		ui.Switch(c.Key("even-out"), &a.evenOut).Label(i18n.T("Even out volume"))
+	formRow("even-out-row", i18n.T("Even out volume"), i18n.T("Masters the take to broadcast loudness (−18 LUFS)."), func() {
+		ui.Switch(usePtr(a, &a.evenOut), "").Key("even-out").Label(i18n.T("Even out volume"))
 	})
 }
 
 // studioSummary is the generate bar's caption: the model and the voice
 // that will speak, the speed, how many settings differ from the
 // recommended ones. A click shows the panel's settings.
-func (a *app) studioSummary(c *ui.Context) {
-	t := c.Theme()
+func (a *app) studioSummary() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := a.preset()
 	parts := []string{p.DisplayName(), a.studioVoiceLabel(p)}
@@ -283,13 +305,14 @@ func (a *app) studioSummary(c *ui.Context) {
 		parts = append(parts, changesLabel(changes))
 	}
 	text := strings.Join(parts, " · ")
-	b := ghostBase(c.Key("studio-summary")).Padding(px(t, 4), px(t, 6)).Label(text).Tooltip(i18n.T("Model and voice: change them in Settings")).MinWidth(0).Shrink(1)
+	b := ghostBase().Style(mygostyle.Padding(px(t, 4), px(t, 6)), mygostyle.MinWidth(0), mygostyle.Shrink(1)).Label(text).Tooltip(i18n.T("Model and voice: change them in Settings"))
 	b.Children(func() {
-		ui.Text(c, text).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Text(text).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(k.Text2), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MinWidth(0))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
+		defer a.bump()
 		a.showStudioPanel(studioTabSettings)
-	}
+	})
 }
 
 // transcribeRef fills the reference transcript of a clip just chosen, in

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		a.sys = &sysInfo{Memory: 24 << 30}
 		for _, id := range []string{"qwen3-tts-0.6b-customvoice-8bit", "qwen3-tts-0.6b-base-8bit", "soulx-podcast-1.7b-8bit"} {
@@ -71,8 +72,8 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 			if !ok {
 				t.Fatalf("%s: no picker", cfg.name)
 			}
-			tt.Scroll(r.X+r.W/2, r.Y+r.H+60, 0, 4000)
-			tt.Move(1, float32(cfg.h)-1) // no row under the pointer
+			tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H + 60}, 0, 4000)
+			tt.MoveTo(ui.Point{X: 1, Y: float32(cfg.h) - 1}) // no row under the pointer
 		}
 		a.navigate("/stories")
 		p := a.lfStories

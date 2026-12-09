@@ -45,12 +45,14 @@ func TestTextLangScripts(t *testing.T) {
 // clone model that can't speak it; the Studio's model stays.
 func TestVoxCPM2RecommendedStudio(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	base, vox := entry(t, "qwen3-tts-1.7b-base-8bit"), entry(t, "voxcpm2-8bit")
 	a.selectModel(base)
 	a.text = "Xin chào, tôi là người Việt Nam."
+	a.bump()
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"model": true}
+	a.bump()
 	tt.Frame()
 	if !pickerRecommends(tt.Texts(), vox.DisplayName()) || pickerRecommends(tt.Texts(), base.DisplayName()) {
 		t.Errorf("vi picker: %q", tt.Texts())
@@ -66,6 +68,7 @@ func TestVoxCPM2RecommendedStudio(t *testing.T) {
 	// English: as before, VoxCPM2 not recommended.
 	a.text = "Hello, welcome to the show."
 	a.pickerOpen = map[string]bool{"model": true}
+	a.bump()
 	tt.Frame()
 	if pickerRecommends(tt.Texts(), vox.DisplayName()) || !pickerRecommends(tt.Texts(), "Fast English voices") {
 		t.Errorf("en picker: %q", tt.Texts())
@@ -81,7 +84,7 @@ func TestVoxCPM2RecommendedStudio(t *testing.T) {
 func TestVoxCPM2RecommendedDub(t *testing.T) {
 	d := newDubTest(t, 4)
 	a, tt := d.a, d.tt
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.dubSourceFile(d.src)
 	a.dubSide.set, a.dubSide.open = true, true
 	a.dubStart()
@@ -89,12 +92,14 @@ func TestVoxCPM2RecommendedDub(t *testing.T) {
 	a.dubSet(func(p *dub.Project) { p.ChooseTargets([]string{"es", "vi"}) })
 	a.dubSettings(func(s *dub.Settings) { s.Model = base.Repo })
 	a.dubStep = dubStepGenerate
+	a.bump()
 	tt.Frame()
 	note := "“" + base.DisplayName() + "” doesn't speak " + dubLangName("vi") + "; “" + vox.DisplayName() + "” does and is recommended for it."
 	if !tt.HasText(note) {
 		t.Errorf("note: %q", tt.Texts())
 	}
 	a.pickerOpen = map[string]bool{"gen-model": true}
+	a.bump()
 	tt.Frame()
 	if !pickerRecommends(tt.Texts(), vox.DisplayName()) || pickerRecommends(tt.Texts(), base.DisplayName()) {
 		t.Errorf("vi dub picker: %q", tt.Texts())
@@ -104,6 +109,7 @@ func TestVoxCPM2RecommendedDub(t *testing.T) {
 	}
 	a.dubSet(func(p *dub.Project) { p.ChooseTargets([]string{"es"}) })
 	a.pickerOpen = map[string]bool{"gen-model": true}
+	a.bump()
 	tt.Frame()
 	if pickerRecommends(tt.Texts(), vox.DisplayName()) || !pickerRecommends(tt.Texts(), base.DisplayName()) {
 		t.Errorf("es dub picker: %q", tt.Texts())
@@ -121,23 +127,27 @@ func TestVoxCPM2RecommendedDialect(t *testing.T) {
 	a.navigate("/design")
 	d := &a.design
 	d.detailsOpen = true
+	a.bump()
 	tt.Frame()
 	before := d.model
 	if before == vox.Label {
 		t.Fatal("VoxCPM2 is the design default")
 	}
 	d.attrs = vd.Attributes{Dialect: "sichuan"}
+	a.bump()
 	tt.Frame()
 	note, use := "For Chinese dialects, “"+vox.DisplayName()+"” is recommended.", "Use "+vox.DisplayName()
 	if !tt.HasText(note) || d.model != before {
 		t.Fatalf("dialect note: %q (model %s)", tt.Texts(), d.model)
 	}
 	a.pickerOpen = map[string]bool{"design-model": true}
+	a.bump()
 	tt.Frame()
 	if !pickerRecommends(tt.Texts(), vox.DisplayName()) {
 		t.Errorf("dialect picker: %q", tt.Texts())
 	}
 	a.pickerOpen = map[string]bool{}
+	a.bump()
 	tt.Frame()
 	if err := tt.Click(use); err != nil {
 		t.Fatal(err)
@@ -148,6 +158,7 @@ func TestVoxCPM2RecommendedDialect(t *testing.T) {
 	}
 	d.model, d.attrs = before, vd.Attributes{}
 	a.pickerOpen = map[string]bool{"design-model": true}
+	a.bump()
 	tt.Frame()
 	if tt.HasText(note) || pickerRecommends(tt.Texts(), vox.DisplayName()) {
 		t.Errorf("no dialect: %q", tt.Texts())
@@ -160,7 +171,7 @@ func TestVoxCPM2RecommendedDialect(t *testing.T) {
 // models don't speak. The story's model stays.
 func TestVoxCPM2RecommendedStories(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1600)
+	tt.Resize(1100, 1600)
 	a.navigate("/stories")
 	p := a.lfStories
 	vox := entry(t, "voxcpm2-8bit")
@@ -169,6 +180,7 @@ func TestVoxCPM2RecommendedStories(t *testing.T) {
 	model := p.doc.Model
 	open := func() []string {
 		a.pickerOpen = map[string]bool{"lf-model": true}
+		a.bump()
 		tt.Frame()
 		tt.Frame()
 		return tt.Texts()

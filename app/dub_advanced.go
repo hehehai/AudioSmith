@@ -8,14 +8,13 @@ package main
 // parameters (Generate), a WAV's bit depth (Export).
 
 import (
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
 
 // dubAdvanced is step's 「高级」 section.
-func (a *app) dubAdvanced(c *ui.Context, step int, locked bool, body func()) {
-	a.advancedSection(c, "dub", a.dubChanges(step), locked, func() { a.dubRestoreStep(step) }, body)
+func (a *app) dubAdvanced(step int, locked bool, body func()) {
+	a.advancedSection("dub", a.dubChanges(step), locked, func() { a.dubRestoreStep(step) }, body)
 }
 
 // dubChanges names what step's advanced settings change from a new

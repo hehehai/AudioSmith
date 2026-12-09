@@ -47,7 +47,7 @@ func snapshotsF4(t *testing.T, out string) {
 				s.Appearance.Theme = "dark"
 			}
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		pinTester(tt)
 		shoot := func(name string, fn func()) {

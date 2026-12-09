@@ -63,6 +63,7 @@ func (a *app) dubBeginEdit(id, lang string) {
 	a.dubCommitEdit()
 	a.dubEdit, a.dubEditL, a.dubCur = id, lang, id
 	a.dubBuf = shownText(p, *s, lang)
+	a.bump()
 }
 
 // shownText is the text a line shows in lang: its translation, or the

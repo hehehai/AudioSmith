@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/jobs"
@@ -67,7 +68,7 @@ func TestDubTransportRow(t *testing.T) {
 	if fit || !more {
 		t.Errorf("beside the panel: Fit all %v, ⋯ %v", fit, more)
 	}
-	tt.SetSize(1500, 800)
+	tt.Resize(1500, 800)
 	tt.Frame()
 	tt.Frame()
 	for _, l := range []string{"Fit all", "Back 5 s", "Forward 5 s", "Zoom out"} {
@@ -130,7 +131,7 @@ func TestDubTimelinePlayhead(t *testing.T) {
 	near := func(got, want float64) bool { return math.Abs(got-want) < dur*3/float64(r.W) }
 	rulerY := r.Y + 5
 	// The ruler: a click seeks there.
-	tt.ClickAt(r.X+r.W/2, rulerY)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: rulerY})
 	tt.Frame()
 	if got := a.dubPosition(); !near(got, at(r.X+r.W/2)) {
 		t.Fatalf("ruler click: at %.2f, want %.2f", got, at(r.X+r.W/2))
@@ -138,18 +139,18 @@ func TestDubTimelinePlayhead(t *testing.T) {
 	// The handle: a press beside its middle does not jump; a drag moves it.
 	ph := r.X + r.W/2
 	before := a.dubPosition()
-	tt.Move(ph+3, rulerY)
+	tt.MoveTo(ui.Point{X: ph + 3, Y: rulerY})
 	tt.Frame()
-	if c := tt.Cursor(); c != ui.CursorResizeEW {
+	if c := tt.Cursor(); c != style.CursorResizeEW {
 		t.Errorf("cursor over the handle %v", c)
 	}
-	tt.Press(ph+3, rulerY)
+	tt.Press(ui.Point{X: ph + 3, Y: rulerY}, 0)
 	tt.Frame()
 	if got := a.dubPosition(); math.Abs(got-before) > 1e-6 {
 		t.Errorf("pressing the handle jumped %.3f → %.3f", before, got)
 	}
-	tt.Move(ph+103, rulerY+30) // the drag goes on below the ruler
-	tt.Release(ph+103, rulerY+30)
+	tt.MoveTo(ui.Point{X: ph + 103, Y: rulerY + 30}) // the drag goes on below the ruler
+	tt.Release(ui.Point{X: ph + 103, Y: rulerY + 30})
 	tt.Frame()
 	if got, want := a.dubPosition(), before+at(r.X+100); !near(got, want) {
 		t.Errorf("handle drag: at %.2f, want %.2f", got, want)
@@ -175,20 +176,20 @@ func TestDubTimelinePlayhead(t *testing.T) {
 		t.Fatalf("no empty room in the lane: %+v (%.0f wide, %.2f s)", m.Blocks, r.W, dur)
 	}
 	bodyY := r.Y + r.H - 10
-	tt.Move(ex, rulerY)
+	tt.MoveTo(ui.Point{X: ex, Y: rulerY})
 	tt.Frame()
-	if c := tt.Cursor(); c != ui.CursorPointer {
+	if c := tt.Cursor(); c != style.CursorPointer {
 		t.Errorf("cursor over the ruler %v", c)
 	}
 	before = a.dubPosition()
-	tt.Press(ex, bodyY)
-	tt.Move(ex+30, bodyY)
-	tt.Release(ex+30, bodyY)
+	tt.Press(ui.Point{X: ex, Y: bodyY}, 0)
+	tt.MoveTo(ui.Point{X: ex + 30, Y: bodyY})
+	tt.Release(ui.Point{X: ex + 30, Y: bodyY})
 	tt.Frame()
 	if got := a.dubPosition(); math.Abs(got-before) > 1e-6 {
 		t.Errorf("a drag on the empty lane seeked %.3f → %.3f", before, got)
 	}
-	tt.ClickAt(ex, bodyY)
+	tt.ClickAt(ui.Point{X: ex, Y: bodyY})
 	tt.Frame()
 	if got := a.dubPosition(); math.Abs(got-before) > 1e-6 {
 		t.Errorf("a click on the empty lane seeked %.3f → %.3f", before, got)
@@ -201,11 +202,11 @@ func TestDubTimelinePlayhead(t *testing.T) {
 	if a.dubPosition() != 0 {
 		t.Errorf("back to the start: %.2f", a.dubPosition())
 	}
-	a.dubTransportKeys(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyL})
+	a.dubTransportKeys(ui.KeyEvent{Key: ui.KeyL})
 	if got := a.dubPosition(); !near(got, min(dubSkip, dur)) {
 		t.Errorf("L: %.2f", got)
 	}
-	a.dubTransportKeys(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyJ})
+	a.dubTransportKeys(ui.KeyEvent{Key: ui.KeyJ})
 	if a.dubPosition() != 0 {
 		t.Errorf("J: %.2f", a.dubPosition())
 	}
@@ -240,15 +241,17 @@ func TestDubTransportNarrow(t *testing.T) {
 		// A step runs: the header still fits (the step's icon has the
 		// ring, ⋯ has Cancel).
 		a.dubJobs["fake"] = jobs.Job{ID: "fake", Kind: services.KindDubSynthesize, State: jobs.StateRunning, Progress: jobs.Progress{Fraction: 0.5, Message: "3/6"}}
-		var tools ui.Rect
-		gutterProbe = func(kind string, r ui.Rect) {
+		var toolsEl ui.Element
+		gutterProbe = func(kind string, e ui.Element) {
 			if kind == "head-r" {
-				tools = r
+				toolsEl = e
 			}
 		}
+		a.bump()
 		tt.Frame()
 		tt.Frame()
 		gutterProbe = nil
+		tools := toolsEl.Bounds()
 		last := find(t, tt, i18n.T("Step %d: %s", 6, i18n.T("Export")))
 		if last.X+last.W > tools.X+0.5 {
 			t.Errorf("%s running: the steps end at %.1f, past the tools at %.1f", cfg.name, last.X+last.W, tools.X)

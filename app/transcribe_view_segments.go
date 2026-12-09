@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -18,23 +19,24 @@ import (
 // transcriptSegments lists the sentences: time (click to play from
 // there), speaker, text (click to edit), and the timed words of the
 // sentence playing (click one to play from it).
-func (a *app) transcriptSegments(c *ui.Context, tr *core.Transcript) {
-	t := c.Theme()
+func (a *app) transcriptSegments(tr *core.Transcript) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	pos := a.trPosition()
 	labels := transcriptSpeakers(*tr)
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Margin(px(t, sp2), 0, 0, 0).Children(func() {
-		sectionHeading(c, i18n.N(len(tr.Segments), "%d segment", "%d segments", len(tr.Segments))).Grow(1)
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Margin(px(t, sp2), 0, 0, 0)).Children(func() {
+		sectionHeading(i18n.N(len(tr.Segments), "%d segment", "%d segments", len(tr.Segments))).Style(style.Grow(1))
 		if len(labels) == 0 && len(tr.Segments) > 0 {
-			ui.Text(c, i18n.T("No speaker labels")).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().
+			ui.Text(i18n.T("No speaker labels")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.SingleLine(true)).
 				Tooltip(i18n.T("Turn on Speakers in the toolbar before transcribing to tell who says what."))
 		}
 	})
 	if len(labels) > 0 {
-		a.trSpeakersBar(c, tr, labels)
+		a.trSpeakersBar(tr, labels)
 	}
 	if len(tr.Segments) == 0 {
-		caption(c, i18n.T("No speech was found."))
+		caption(i18n.T("No speech was found."))
 		return
 	}
 	shown := max(a.trShown, trPage)
@@ -44,83 +46,91 @@ func (a *app) transcriptSegments(c *ui.Context, tr *core.Transcript) {
 			shown = (i/trPage + 1) * trPage
 		}
 	}
-	ui.Column(c).Gap(px(t, 2)).Children(func() {
+	ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 		for i, s := range tr.Segments {
 			if i >= shown {
 				rest := len(tr.Segments) - shown
-				if ghostButton(c.Key("tr-more"), i18n.N(min(rest, trPage), "Show %d more segment", "Show %d more segments", min(rest, trPage))).Clicked() {
+				ghostButton(i18n.N(min(rest, trPage), "Show %d more segment", "Show %d more segments", min(rest, trPage))).OnClick(func() {
+					defer a.bump()
 					a.trShown = shown + trPage
-				}
+				})
 				break
 			}
 			playing := pos >= 0 && pos >= s.Start && pos < s.End
-			row := ui.Row(c.Key(fmt.Sprintf("tr-seg-%d", i))).Gap(px(t, sp2)).AlignItems(ui.Start).Padding(px(t, 4), px(t, 4)).Radius(px(t, radiusControl))
+			row := ui.Row().Key(fmt.Sprintf("tr-seg-%d", i)).Style(style.Gap(px(t, sp2)), style.Align(style.Start), style.Padding(px(t, 4), px(t, 4)), style.Radius(px(t, radiusControl)))
 			if playing {
-				row.Background(k.AccentSoft)
+				row.Style(style.Background(k.AccentSoft))
 			}
 			row.Children(func() {
-				tb := ui.ButtonBase(c.Key("time")).Padding(px(t, 3), px(t, 6)).Radius(px(t, 6)).Label(clock(s.Start)).Tooltip(i18n.T("Play from here")).Shrink(0)
-				if tb.Hovered() {
-					tb.Background(k.Hover)
-				}
-				if tb.Clicked() {
+				tb := ui.ButtonBase().Key("time").Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.NoShrink(true)).Label(clock(s.Start)).Tooltip(i18n.T("Play from here"))
+				tb.Style(style.Hover(style.Background(k.Hover)))
+				tb.OnClick(func() {
+					defer a.bump()
 					a.playTranscriptAt(s.Start)
-				}
-				tb.Children(func() { ui.Text(c, clock(s.Start)).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(k.AccentInk) })
+				})
+				tb.Children(func() {
+					ui.Text(clock(s.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk))
+				})
 				if len(labels) > 0 {
 					// One column for the speakers, so the text lines up.
-					ui.Row(c).Width(px(t, 72)).Shrink(0).AlignItems(ui.Start).Children(func() {
+					ui.Row().Style(style.Width(px(t, 72)), style.NoShrink(true), style.Align(style.Start)).Children(func() {
 						if s.Speaker != "" {
 							name := speakerLabel(*tr, s.Speaker)
-							tagChip(c, name).Margin(px(t, 2), 0, 0, 0).MaxWidth(px(t, 72)).Ellipsis("…").Tooltip(name)
+							tagChip(name).Style(style.Margin(px(t, 2), 0, 0, 0), style.MaxWidth(px(t, 72)), style.Ellipsis("…")).Tooltip(name)
 						}
 					})
 				}
-				ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 6)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 6))).Children(func() {
 					if a.trEdit == i {
-						area := ui.TextArea(c.Key("edit"), &a.trEditBuf).Lines(1, 6).Label(i18n.T("Segment text")).AutoFocus()
-						if area.Shortcut(0, ui.KeyEscape) {
-							a.trEdit = -1
-						}
-						if area.Shortcut(ui.Cmd, ui.KeyEnter) {
-							a.saveSegmentEdit()
-						}
-						ui.Row(c).Gap(px(t, 6)).Children(func() {
-							if ui.Button(c.Key("edit-save"), i18n.T("Save")).Tooltip("⌘↩").Clicked() {
-								a.saveSegmentEdit()
-							}
-							if ghostButton(c.Key("edit-cancel"), i18n.T("Cancel")).Tooltip("Esc").Clicked() {
+						ui.TextArea(usePtr(a, &a.trEditBuf)).Lines(1, 6).Key("edit").Label(i18n.T("Segment text")).AutoFocus().
+							OnShortcut(0, ui.KeyEscape, func() {
 								a.trEdit = -1
-							}
+								a.bump()
+							}).
+							OnShortcut(ui.Cmd, ui.KeyEnter, func() {
+								a.saveSegmentEdit()
+								a.bump()
+							})
+						ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+							ui.Button(i18n.T("Save")).Key("edit-save").Tooltip("⌘↩").OnClick(func() {
+								defer a.bump()
+								a.saveSegmentEdit()
+							})
+							ghostButton(i18n.T("Cancel")).Tooltip("Esc").OnClick(func() {
+								defer a.bump()
+								a.trEdit = -1
+							})
 						})
 						return
 					}
-					txt := ui.ButtonBase(c.Key("text")).Label(s.Text).Tooltip(i18n.T("Click to edit")).Padding(px(t, 2), px(t, 4)).Radius(px(t, 6)).Gap(px(t, sp2)).Cursor(ui.CursorText)
-					if txt.Hovered() && !playing {
-						txt.Background(k.Hover)
+					txt := ui.ButtonBase().Key("text").Label(s.Text).Tooltip(i18n.T("Click to edit")).Style(style.Padding(px(t, 2), px(t, 4)), style.Radius(px(t, 6)), style.Gap(px(t, sp2)), style.Cursor(style.CursorText))
+					if !playing {
+						txt.Style(style.Hover(style.Background(k.Hover)))
 					}
-					if txt.Clicked() {
+					txt.OnClick(func() {
+						defer a.bump()
 						a.editSegment(i)
-					}
+					})
 					txt.Children(func() {
-						ui.Text(c, s.Text).Grow(1).MinWidth(0)
+						ui.Text(s.Text).Style(style.Grow(1), style.MinWidth(0))
 						if s.Edited {
-							tagChip(c, i18n.T("edited"))
+							tagChip(i18n.T("edited"))
 						}
 					})
 					if playing && len(s.Words) > 0 && !s.Edited {
-						ui.Row(c.Key("words")).Gap(px(t, 4)).Wrap().Children(func() {
+						ui.Row().Key("words").Style(style.Gap(px(t, 4)), style.Wrap(true)).Children(func() {
 							for wi, w := range s.Words {
-								b := ui.ButtonBase(c.Key(wi)).Padding(px(t, 1), px(t, 4)).Radius(px(t, 4)).Label(w.Text)
+								b := ui.ButtonBase().Key(wi).Style(style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, 4))).Label(w.Text)
 								if pos >= w.Start && pos < w.End {
-									b.Background(t.Selection)
-								} else if b.Hovered() {
-									b.Background(k.Hover)
+									b.Style(style.Background(style.Palette.Selection))
+								} else {
+									b.Style(style.Hover(style.Background(k.Hover)))
 								}
-								if b.Clicked() {
+								b.OnClick(func() {
+									defer a.bump()
 									a.playTranscriptAt(w.Start)
-								}
-								b.Children(func() { ui.Text(c, w.Text).FontSize(px(t, fsCaption)) })
+								})
+								b.Children(func() { ui.Text(w.Text).Style(style.FontSize(px(t, fsCaption))) })
 							}
 						})
 					}
@@ -129,7 +139,7 @@ func (a *app) transcriptSegments(c *ui.Context, tr *core.Transcript) {
 		}
 	})
 	if a.pl.Playing(trPlayID(tr.ID)) {
-		afterShown(c, 150*time.Millisecond)
+		afterShown(150*time.Millisecond, a.bump)
 	}
 }
 
@@ -147,11 +157,12 @@ func transcriptSpeakers(t core.Transcript) []string {
 
 // trSpeakersBar lists the transcript's speakers with their lines; a
 // click renames one (the name shows on its segments and in exports).
-func (a *app) trSpeakersBar(c *ui.Context, tr *core.Transcript, labels []string) {
-	t := c.Theme()
+func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("tr-speakers-bar")).Gap(px(t, sp1)).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.Icon(c, icons.UsersGroupRounded.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text3).Margin(0, px(t, 2), 0, 0)
+	ui.Row().Key("tr-speakers-bar").Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+		ui.Icon(icons.UsersGroupRounded.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.Margin(0, px(t, 2), 0, 0))
 		for _, l := range labels {
 			n := 0
 			for _, s := range tr.Segments {
@@ -161,31 +172,40 @@ func (a *app) trSpeakersBar(c *ui.Context, tr *core.Transcript, labels []string)
 			}
 			name := speakerLabel(*tr, l)
 			rename := i18n.T("Rename %s", name)
-			b := chip(c.Key("tr-spk-"+l), name, strconv.Itoa(n), a.trRename == l && a.trRenOpen).Label(rename).Tooltip(rename)
-			if b.Clicked() {
+			b := chip(name, strconv.Itoa(n), a.trRename == l && a.trRenOpen).Label(rename).Tooltip(rename)
+			b.OnClick(func() {
+				defer a.bump()
 				a.trRename, a.trRenBuf, a.trRenOpen = l, tr.Speakers[l], true
-			}
-			open := a.trRename == l && a.trRenOpen
-			ui.Popover(c, b, &open, func() {
-				ui.Column(c.Key("tr-spk-rename")).Width(px(t, 240)).Gap(px(t, sp2)).Padding(px(t, sp2)).Children(func() {
-					ui.Text(c, i18n.T("Name of %s", l)).FontSize(px(t, fsCaption)).FontWeight(600)
-					in := ui.TextInput(c.Key("tr-spk-name"), &a.trRenBuf).Placeholder(l).Label(i18n.T("Name of %s", l)).AutoFocus()
-					if in.Shortcut(0, ui.KeyEnter) {
-						a.renameSpeaker(l, a.trRenBuf)
-					}
-					ui.Row(c).Gap(px(t, 6)).Justify(ui.End).Children(func() {
-						if ghostButton(c.Key("tr-spk-cancel"), i18n.T("Cancel")).Clicked() {
+			})
+			spk := l
+			openSig := ui.NewSignal(a.trRename == spk && a.trRenOpen)
+			ui.Watch(openSig.Get, func(v, _ bool) {
+				if !v && a.trRename == spk && a.trRenOpen {
+					a.trRenOpen = false
+					a.bump()
+				}
+			})
+			ui.Popover(b, openSig, func(_ ui.Element) {
+				ui.Column().Key("tr-spk-rename").Style(style.Width(px(t, 240)), style.Gap(px(t, sp2)), style.Padding(px(t, sp2))).Children(func() {
+					ui.Text(i18n.T("Name of %s", spk)).Style(style.FontSize(px(t, fsCaption)), style.FontWeight(600))
+					ui.TextInput(usePtr(a, &a.trRenBuf)).Placeholder(spk).OnSubmit(func() {
+						a.renameSpeaker(spk, a.trRenBuf)
+						a.bump()
+					}).Key("tr-spk-name").Label(i18n.T("Name of %s", spk)).AutoFocus()
+					ui.Row().Style(style.Gap(px(t, 6)), style.Justify(style.End)).Children(func() {
+						ghostButton(i18n.T("Cancel")).OnClick(func() {
 							a.trRename, a.trRenOpen = "", false
-						}
-						if ui.Button(c.Key("tr-spk-save"), i18n.T("Save")).Clicked() {
-							a.renameSpeaker(l, a.trRenBuf)
-						}
+							openSig.Set(false)
+							a.bump()
+						})
+						ui.Button(i18n.T("Save")).Key("tr-spk-save").OnClick(func() {
+							a.renameSpeaker(spk, a.trRenBuf)
+							openSig.Set(false)
+							a.bump()
+						})
 					})
 				})
 			})
-			if a.trRename == l && a.trRenOpen && !open {
-				a.trRenOpen = false // dismissed
-			}
 		}
 	})
 }

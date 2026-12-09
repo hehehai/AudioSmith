@@ -2,46 +2,61 @@ package main
 
 // Pieces of the kit the 0.5 structure needs (F1: Home, Voices, New
 // voice), in the current tokens: underline tabs, the tool tile, the round
-// submit of a composer, the entry card, and ghost rows (an empty list's
-// placeholder). Taken from #113's kit (ui_kit_*.go there), without its
-// colours.
+// submit of a composer, the entry card, and ghost rows.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// underlineTabs is a row of tabs, of which *selected is the chosen one:
-// the chosen tab in the text colour, semibold, over a 2 px ink underline;
-// the others in the secondary grey; a hairline runs under the row. A
-// click, the arrows, Home and End choose (MyGo's TabsBase); Changed
-// reports a new choice. Name it with Label.
-func underlineTabs(c *ui.Context, selected *int, labels ...string) ui.Element {
-	t := c.Theme()
+// underlineTabs is a row of tabs, of which selected is the chosen one.
+func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	tabs := ui.TabsBase(c, selected, len(labels))
-	list := tabs.List.Gap(px(t, sp5)).AlignItems(ui.Stretch).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(k.Line)
+	tabs := ui.TabsBase(selected)
+	list := tabs.List.Style(
+		s.Gap(px(t, sp5)),
+		s.Align(s.Stretch),
+		s.Shrink(0),
+		s.BorderWidth(0, 0, 1, 0),
+		s.BorderColor(k.Line),
+	)
 	list.Children(func() {
 		for i, label := range labels {
-			on := i == *selected
-			tab := tabs.Tab(i).Padding(px(t, 7), px(t, 2), px(t, 9)).Label(label)
-			col := k.Text2
-			if on || tab.Hovered() {
-				col = k.Text
-			}
+			idx := i
+			tab := tabs.Tab().Style(
+				s.Padding(px(t, 7), px(t, 2), px(t, 9)),
+				s.TextColor(func() s.Color {
+					if selected.Get() == idx {
+						return k.Text
+					}
+					return k.Text2
+				}),
+				s.Hover(s.TextColor(k.Text)),
+			).Label(label)
 			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if on {
-					// A 3-DIP bar with round ends (user, 11-01).
+				if selected.Peek() == idx {
 					h := px(t, 3)
 					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}, k.Ink, h/2)
 				}
 			})
+			ui.Effect(func() {
+				_ = selected.Get()
+				tab.Repaint()
+			})
 			tab.Children(func() {
-				tx := ui.Text(c, label).SingleLine().TextColor(col)
-				if on {
-					tx.FontWeight(600)
-				}
+				ui.Text(label).Style(
+					s.SingleLine(true),
+					s.FontWeight(func() s.Weight {
+						if selected.Get() == idx {
+							return 600
+						}
+						return 400
+					}),
+				)
 			})
 		}
 	})
@@ -49,161 +64,178 @@ func underlineTabs(c *ui.Context, selected *int, labels ...string) ui.Element {
 }
 
 // toolTile is a tool to open (Speech, Clone, Dub…): its icon in a 44 px
-// outlined square, and one word under it. Act on Clicked.
-func toolTile(c *ui.Context, ic icons.Icon, label string) ui.Element {
-	t := c.Theme()
+// outlined square, and one word under it.
+func toolTile(ic icons.Icon, label string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ui.ButtonBase(c).Column().Gap(px(t, 6)).AlignItems(ui.Center).Width(px(t, 64)).Label(label).Shrink(0)
+	hov := ui.NewSignal(false)
+	b := ui.ButtonBase().Style(
+		s.Direction(s.Vertical),
+		s.Gap(px(t, 6)),
+		s.Align(s.Center),
+		s.Width(px(t, 64)),
+		s.NoShrink(true),
+	).Label(label).OnHover(func(in bool) { hov.Set(in) })
 	b.Children(func() {
-		sq := ui.Box(c).Size(px(t, 44), px(t, 44)).Radius(px(t, radiusCard)).Border(1, k.Line).Background(k.Bg).Center()
-		switch {
-		case b.Pressed():
-			sq.Background(k.Pressed)
-		case b.Hovered():
-			sq.Background(k.Hover)
-		}
+		sq := ui.Box().Style(
+			s.Width(px(t, 44)),
+			s.Height(px(t, 44)),
+			s.Radius(px(t, radiusCard)),
+			s.BorderWidth(1),
+			s.BorderColor(k.Line),
+			s.Background(func() s.Color {
+				if hov.Get() {
+					return k.Hover
+				}
+				return k.Bg
+			}),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+		)
 		sq.Children(func() {
-			ui.Icon(c, ic.Linear).Size(px(t, 20), px(t, 20)).TextColor(k.Text)
+			ui.Icon(ic.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
 		})
-		ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MaxWidth(px(t, 64))
+		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MaxWidth(px(t, 64)))
 	})
 	return b
 }
 
-// submitButton is the round submit button at the right end of a composer
-// (an arrow up in a circle, 32 across): grey and disabled until ready,
-// then ink. tip names it.
-func submitButton(c *ui.Context, tip string, ready bool) ui.Element {
-	t := c.Theme()
+// submitButton is the round submit button at the right end of a composer.
+func submitButton(tip string, ready bool) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	d := px(t, 32)
-	b := ui.ButtonBase(c).Size(d, d).Radius(d / 2).Center().Label(tip).Tooltip(tip).Disabled(!ready).Shrink(0)
 	face, fg := k.G[3], k.Text3
+	b := ui.ButtonBase().Style(
+		s.Width(d),
+		s.Height(d),
+		s.Radius(d/2),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+	).Label(tip).Tooltip(tip).Disabled(!ready)
 	if ready {
 		face, fg = k.Ink, k.OnInk
-		switch {
-		case b.Pressed():
-			face = k.InkPressed
-		case b.Hovered():
-			face = k.InkHover
-		}
+		b.Style(
+			s.Background(face),
+			s.Hover(s.Background(k.InkHover)),
+			s.Pressed(s.Background(k.InkPressed)),
+		)
+	} else {
+		b.Style(s.Background(face))
 	}
-	b.Background(face)
 	b.Children(func() {
-		ui.Icon(c, icons.ArrowUp.Linear).Size(px(t, 16), px(t, 16)).TextColor(fg)
+		ui.Icon(icons.ArrowUp.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(fg))
 	})
 	return b
 }
 
-// ghostRows is the empty state of a list: rows of grey bars (an avatar,
-// a name, a column) shaped as the row kit's (ui_list.go: no lines between
-// them), each fainter than the one above, then ic, title and
-// body ("" none) under them, as a hint of what the list will hold.
-func ghostRows(c *ui.Context, rows int, ic icons.Icon, title, body string) ui.Element {
+// ghostRows is the empty state of a list: rows of grey bars.
+func ghostRows(rows int, ic icons.Icon, title, body string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	bar := k.G[3]
-	return ui.Column(c).AlignItems(ui.Stretch).Shrink(0).Children(func() {
+	return ui.Column().Style(s.Align(s.Stretch), s.NoShrink(true)).Children(func() {
 		for i := range rows {
 			fade := 1 - float32(i)/float32(rows)
-			ui.Row(c.Key(i)).Height(px(t, listRowH)).Gap(px(t, sp3)).AlignItems(ui.Center).Padding(0, px(t, sp2)).
-				Radius(px(t, radiusControl)).Opacity(fade).Children(func() {
-				ui.Box(c).Size(px(t, listThumbD), px(t, listThumbD)).Radius(px(t, radiusControl)).Background(bar).Shrink(0)
-				ui.Column(c).Gap(px(t, 6)).Grow(1).Children(func() {
-					ui.Box(c).Height(px(t, 8)).Width(px(t, float32(150-20*(i%3)))).Radius(px(t, 4)).Background(bar)
-					ui.Box(c).Height(px(t, 6)).Width(px(t, float32(90+25*(i%2)))).Radius(px(t, 3)).Background(bar)
+			ui.Row().Key(i).Style(s.Height(px(t, listRowH)), s.Gap(px(t, sp3)), s.Align(s.Center), s.Padding(0, px(t, sp2)), s.Radius(px(t, radiusControl)), s.Opacity(fade)).Children(func() {
+				ui.Box().Style(s.Width(px(t, listThumbD)), s.Height(px(t, listThumbD)), s.Radius(px(t, radiusControl)), s.Background(bar), s.NoShrink(true))
+				ui.Column().Style(s.Gap(px(t, 6)), s.Grow(1)).Children(func() {
+					ui.Box().Style(s.Height(px(t, 8)), s.Width(px(t, float32(150-20*(i%3)))), s.Radius(px(t, 4)), s.Background(bar))
+					ui.Box().Style(s.Height(px(t, 6)), s.Width(px(t, float32(90+25*(i%2)))), s.Radius(px(t, 3)), s.Background(bar))
 				})
-				ui.Box(c).Height(px(t, 8)).Width(px(t, 56)).Radius(px(t, 4)).Background(bar).Shrink(0)
+				ui.Box().Style(s.Height(px(t, 8)), s.Width(px(t, 56)), s.Radius(px(t, 4)), s.Background(bar), s.NoShrink(true))
 			})
 		}
-		ui.Column(c).Gap(px(t, 6)).AlignItems(ui.Center).Padding(px(t, sp4), px(t, sp6)).Children(func() {
-			ui.Icon(c, ic.Linear).Size(px(t, 22), px(t, 22)).TextColor(k.Text3)
-			ui.Text(c, title).FontWeight(600).TextAlign(ui.Center)
+		ui.Column().Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Padding(px(t, sp4), px(t, sp6))).Children(func() {
+			ui.Icon(ic.Linear).Style(s.Width(px(t, 22)), s.Height(px(t, 22)), s.TextColor(k.Text3))
+			ui.Text(title).Style(s.FontWeight(600), s.TextAlign(s.Center))
 			if body != "" {
-				ui.Text(c, body).FontSize(px(t, fsCaption)).TextColor(k.Text2).TextAlign(ui.Center).MaxWidth(px(t, 420))
+				ui.Text(body).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.TextAlign(s.Center), s.MaxWidth(px(t, 420)))
 			}
 		})
 	})
 }
 
-// selectorRowFace is the inside of a selector row (Text to speech's
-// Voice, 0.5 F3): a portrait (or the name's initial) in a circle, the
-// name over sub, and › at the end. The caller's button is the row.
-func selectorRowFace(c *ui.Context, name, sub string, img *ui.Bitmap, warn bool) {
-	t := c.Theme()
+// selectorRowFace is the inside of a selector row.
+func selectorRowFace(name, sub string, img *ui.Bitmap, warn bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Avatar(c, name, img).Size(px(t, 28), px(t, 28)).Shrink(0)
-	ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-		tx := ui.Text(c, name).SingleLine().Ellipsis("…").MinWidth(0)
+	ui.Avatar(name, img).Style(s.Width(px(t, 28)), s.Height(px(t, 28)), s.NoShrink(true))
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+		tx := ui.Text(name).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		if warn {
-			tx.TextColor(t.Warning)
+			tx.Style(s.TextColor(s.Palette.Warning))
 		}
 		if sub != "" {
-			ui.Text(c, sub).FontSize(px(t, fsMicro)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Text(sub).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		}
 	})
-	ui.Icon(c, icons.AltArrowRight.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2).Shrink(0)
+	ui.Icon(icons.AltArrowRight.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 }
 
-// stepper is a guided flow's step indicator (New voice's clone and
-// design, 0.5 F4): numbered steps joined by hairlines, the current one in
-// ink, those done with a check. A done step is a button back to it when
-// back is not nil.
-func stepper(c *ui.Context, key string, labels []string, cur int, back func(i int)) {
-	t := c.Theme()
+// stepper is a guided flow's step indicator.
+func stepper(key string, labels []string, cur int, back func(i int)) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key(key)).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Role(ui.RoleGroup).Label(i18n.T("Steps")).Shrink(0).Children(func() {
+	ui.Row().Key(key).Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)).Role(ui.RoleGroup).Label(i18n.T("Steps")).Children(func() {
 		for i, label := range labels {
+			idx := i
 			if i > 0 {
-				ui.Box(c).Size(px(t, 24), 1).Background(k.Line).Shrink(0)
+				ui.Box().Style(s.Width(px(t, 24)), s.Height(1), s.Background(k.Line), s.NoShrink(true))
 			}
 			done, on := i < cur, i == cur
-			face := func(hover bool) {
+			face := func() {
 				d := px(t, 22)
-				dot := ui.Box(c).Size(d, d).Radius(d / 2).Center().Shrink(0)
+				dot := ui.Box().Style(s.Width(d), s.Height(d), s.Radius(d/2), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 				col := k.Text2
 				switch {
 				case on:
-					dot.Background(k.Ink)
+					dot.Style(s.Background(k.Ink))
 				case done:
-					dot.Background(k.Pressed)
+					dot.Style(s.Background(k.Pressed))
 					col = k.Text
 				default:
-					dot.Border(1, k.Line)
+					dot.Style(s.BorderWidth(1), s.BorderColor(k.Line))
 				}
 				dot.Children(func() {
 					switch {
 					case done:
-						ui.Icon(c, icons.Check.Linear).Size(px(t, 12), px(t, 12)).TextColor(col)
+						ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(col))
 					case on:
-						ui.Text(c, itoa(i+1)).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.OnInk)
+						ui.Text(itoa(idx+1)).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.OnInk))
 					default:
-						ui.Text(c, itoa(i+1)).FontSize(px(t, fsMicro)).TextColor(col)
+						ui.Text(itoa(idx+1)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(col))
 					}
 				})
-				tx := ui.Text(c, label).FontSize(px(t, fsCaption)).SingleLine()
-				switch {
-				case on:
-					tx.FontWeight(600)
-				case done && hover:
-					tx.TextColor(k.Text).Underline()
-				default:
-					tx.TextColor(k.Text2)
+				tx := ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.SingleLine(true))
+				if on {
+					tx.Style(s.FontWeight(600))
+				} else {
+					tx.Style(s.TextColor(k.Text2))
 				}
 			}
 			if done && back != nil {
-				b := ui.ButtonBase(c.Key(i)).Gap(px(t, 6)).AlignItems(ui.Center).Label(i18n.T("Back to “%s”", label))
-				b.Children(func() { face(b.Hovered()) })
-				if b.Clicked() {
-					back(i)
-				}
+				b := ui.ButtonBase().Key(idx).Style(
+					s.Gap(px(t, 6)),
+					s.Align(s.Center),
+					s.Hover(s.TextColor(k.Text), s.Underline(true)),
+				).Label(i18n.T("Back to “%s”", label)).OnClick(func() {
+					back(idx)
+				})
+				b.Children(face)
 				continue
 			}
-			row := ui.Row(c.Key(i)).Gap(px(t, 6)).AlignItems(ui.Center)
+			row := ui.Row().Key(idx).Style(s.Gap(px(t, 6)), s.Align(s.Center))
 			if on {
-				row.Role(ui.RoleGroup).Label(i18n.T("Step %d of %d: %s", i+1, len(labels), label))
+				row.Role(ui.RoleGroup).Label(i18n.T("Step %d of %d: %s", idx+1, len(labels), label))
 			}
-			row.Children(func() { face(false) })
+			row.Children(face)
 		}
 	})
 }

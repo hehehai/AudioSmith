@@ -36,7 +36,7 @@ func snapshotsPresets(t *testing.T, out string) {
 				s.General.Language = cfg.lang
 				s.Appearance.Scale = cfg.scale
 			})
-			tt.SetSize(cfg.w, cfg.h)
+			tt.Resize(float32(cfg.w), float32(cfg.h))
 			tt.SetDark(cfg.dark)
 			tt.SetScale(2)
 			a.autoStudioModel()

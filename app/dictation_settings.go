@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/dictation"
@@ -35,7 +36,7 @@ type dictSettingsForm struct {
 	recording bool   // the shortcut recorder listens
 	pending   string // the shortcut it heard
 	recErr    string
-	recHandle ui.Handle
+	recHandle ui.Element
 }
 
 // loadDictSettingsForm sets the form from a.prefs.
@@ -261,32 +262,35 @@ func shortcutFromKey(key ui.Key, mods ui.Modifiers) (string, error) {
 }
 
 // recordKey takes a key while the recorder listens.
-func (a *app) recordKey(ev ui.InputEvent) bool {
+func (a *app) recordKey(ev ui.KeyEvent) bool {
 	f := &a.dictSet
-	if !f.recording || ev.Kind != ui.InputKeyDown {
+	if !f.recording {
 		return false
 	}
 	if ev.Key == ui.KeyEscape && ev.Mods == 0 {
 		a.stopShortcutRecording()
+		a.bump()
 		return true
 	}
-	if ev.Key == ui.KeyUnknown && ev.PhysicalKey == ui.KeyUnknown {
+	if ev.Key == ui.KeyUnknown && ev.Physical == ui.KeyUnknown {
 		// A modifier on its own (MyGo sends those since 0.8, named by Code
 		// alone): the user is still pressing the combination.
 		return true
 	}
 	key := ev.Key
-	if _, ok := shortcutKeyNames[key]; !ok && ev.PhysicalKey != ui.KeyUnknown {
-		key = ev.PhysicalKey // a letter of another script: its key's place
+	if _, ok := shortcutKeyNames[key]; !ok && ev.Physical != ui.KeyUnknown {
+		key = ev.Physical // a letter of another script: its key's place
 	}
 	acc, err := shortcutFromKey(key, ev.Mods)
 	if err != nil {
 		if _, known := shortcutKeyNames[key]; known || ev.Mods != 0 {
 			f.recErr = shortcutErrorText(err)
+			a.bump()
 		}
 		return true
 	}
 	f.pending, f.recErr = acc, ""
+	a.bump()
 	return true
 }
 
@@ -311,66 +315,72 @@ func (a *app) saveShortcut(acc string) {
 	}
 }
 
-func (a *app) dictationSettings(c *ui.Context) {
+func (a *app) dictationSettings() {
+	c := ui.Current()
 	t := c.Theme()
 	f := &a.dictSet
 	d := a.prefs.Dictation
-	ui.Text(c, i18n.T("Dictate into any app: press the shortcut, speak, and the text is typed where your cursor is. Speech stays on this Mac.")).
-		FontSize(px(t, 12)).TextColor(t.TextMuted)
-	settingGroup(c, "", func() {
-		settingRow(c, "dict-enabled", i18n.T("Dictation shortcut"), i18n.T("Works in every app while AudioSmith runs."), func() {
-			if ui.Switch(c.Key("dict-enabled-switch"), &f.enabled).Label(i18n.T("Dictation shortcut")).Changed() {
+	ui.Text(i18n.T("Dictate into any app: press the shortcut, speak, and the text is typed where your cursor is. Speech stays on this Mac.")).
+		Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+	settingGroup("", func() {
+		settingRow("dict-enabled", i18n.T("Dictation shortcut"), i18n.T("Works in every app while AudioSmith runs."), func() {
+			ui.Switch(usePtr(a, &f.enabled), "").Key("dict-enabled-switch").Label(i18n.T("Dictation shortcut")).OnChange(func() {
+				a.pullPtr(&f.enabled)
 				on := f.enabled
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Enabled = on })
 				a.applyDictShortcut()
-			}
+			})
 		})
 		if d.Enabled {
-			settingBlock(c, "dict-shortcut-block", func() { a.shortcutRow(c) })
+			settingBlock("dict-shortcut-block", func() { a.shortcutRow() })
 		}
-		settingRow(c, "dict-mode", i18n.T("Mode"), i18n.T("Toggle: press once to start, again to stop. Hold: dictate while the keys are held; a quick tap keeps listening."), func() {
-			if ui.Segmented(c.Key("dict-mode-seg"), &f.mode, i18n.T("Toggle"), i18n.T("Hold")).Label(i18n.T("Mode")).Changed() {
+		settingRow("dict-mode", i18n.T("Mode"), i18n.T("Toggle: press once to start, again to stop. Hold: dictate while the keys are held; a quick tap keeps listening."), func() {
+			ui.Segmented(usePtr(a, &f.mode), i18n.T("Toggle"), i18n.T("Hold")).Key("dict-mode-seg").Label(i18n.T("Mode")).OnChange(func() {
+				a.pullPtr(&f.mode)
 				m := settings.DictationToggle
 				if f.mode == 1 {
 					m = settings.DictationHold
 				}
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Mode = m })
-			}
+			})
 		})
 
 	})
-	settingGroup(c, i18n.T("Speech recognition"), func() {
+	settingGroup(i18n.T("Speech recognition"), func() {
 		e := a.dictModel()
 		desc := i18n.T("%s answers fastest; %s covers the other languages.", modelRef(catalog.Builtin().STTFor("", false)), modelRef(catalog.Builtin().STTFor("", true)))
 		if ready, known := a.modelOnDisk(e); known && !ready {
 			desc = i18n.T("%s is not downloaded yet.", modelRef(e))
 		}
-		settingRowNote(c, "dict-model", i18n.T("Model"), desc, func() {
+		settingRowNote("dict-model", i18n.T("Model"), desc, func() {
 			cur, _ := catalog.Builtin().ByLabel(f.model)
-			if x, ok := modelSelect(c, "dict-model-select", cur, sttEntries(), i18n.T("Model"), px(t, 260)); ok {
+			modelSelect("dict-model-select", cur, sttEntries(), i18n.T("Model"), px(t, 260), func(x catalog.Entry) {
 				f.model = x.Label
 				id := x.ID
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Model = id })
-			}
+				a.bump()
+			})
 			if ready, known := a.modelOnDisk(e); known && !ready {
 				m := a.model(e)
 				label := i18n.T("Download")
 				if m.downloading {
 					label = i18n.T("Downloading…")
 				}
-				if ui.Button(c.Key("dict-model-download"), label).Disabled(m.downloading).Clicked() {
+				ui.Button(label).Key("dict-model-download").Disabled(m.downloading).OnClick(func() {
+					defer a.bump()
 					a.download(e)
-				}
+				})
 			}
 		})
-		settingRow(c, "dict-lang", i18n.T("Language"), i18n.T("Choosing your language makes short dictations more accurate."), func() {
+		settingRow("dict-lang", i18n.T("Language"), i18n.T("Choosing your language makes short dictations more accurate."), func() {
 			labels, codes := dictLanguages()
-			if ui.Select(c.Key("dict-lang-select"), &f.language, labels).Label(i18n.T("Language")).Width(px(t, 260)).Changed() {
+			ui.Select(usePtr(a, &f.language), labels).Key("dict-lang-select").Label(i18n.T("Language")).Style(style.Width(px(t, 260))).OnChange(func() {
+				a.pullPtr(&f.language)
 				code := codes[max(slices.Index(labels, f.language), 0)]
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Language = code })
-			}
+			})
 		})
-		settingRow(c, "dict-device", i18n.T("Microphone"), "", func() {
+		settingRow("dict-device", i18n.T("Microphone"), "", func() {
 			a.loadDevices()
 			labels, ids := []string{i18n.T("System default")}, []string{""}
 			for _, dv := range a.clone.devices {
@@ -379,133 +389,145 @@ func (a *app) dictationSettings(c *ui.Context) {
 			if !slices.Contains(labels, f.device) {
 				f.device = labels[max(slices.Index(ids, d.Device), 0)]
 			}
-			if ui.Select(c.Key("dict-device-select"), &f.device, labels).Label(i18n.T("Microphone")).Width(px(t, 260)).Changed() {
+			ui.Select(usePtr(a, &f.device), labels).Key("dict-device-select").Label(i18n.T("Microphone")).Style(style.Width(px(t, 260))).OnChange(func() {
+				a.pullPtr(&f.device)
 				id := ids[max(slices.Index(labels, f.device), 0)]
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Device = id })
-			}
+			})
 		})
 		// Shared by every recording, not only dictation (mic_aec.go).
-		settingRow(c, "rec-aec", i18n.T("Echo cancellation"), echoSettingHint(), func() {
-			a.echoSwitch(c, "rec-aec-switch", false)
+		settingRow("rec-aec", i18n.T("Echo cancellation"), echoSettingHint(), func() {
+			a.echoSwitch("rec-aec-switch", false)
 		})
 		n := utf8.RuneCountInString(f.vocab)
-		settingRow(c, "dict-vocab", i18n.T("Vocabulary"), i18n.T("Names and terms to expect, separated by commas or lines; clean-up keeps them."), func() {})
-		settingFoot(c, "dict-vocab-foot", func() { a.vocabField(c, n) })
+		settingRow("dict-vocab", i18n.T("Vocabulary"), i18n.T("Names and terms to expect, separated by commas or lines; clean-up keeps them."), func() {})
+		settingFoot("dict-vocab-foot", func() { a.vocabField(n) })
 	})
-	a.dictTextSettings(c)
+	a.dictTextSettings()
 }
 
 // vocabField is the vocabulary's text area, its count and Save.
-func (a *app) vocabField(c *ui.Context, n int) {
-	t := c.Theme()
+func (a *app) vocabField(n int) {
+	c := ui.Current()
+	t := curTheme(c)
 	f := &a.dictSet
 	d := a.prefs.Dictation
-	ui.TextArea(c.Key("dict-vocab-area"), &f.vocab).Lines(2, 5).Placeholder(i18n.T("AudioSmith, MLX, Kubernetes, Ana Lucía")).Label(i18n.T("Vocabulary"))
-	ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-		color := t.TextMuted
+	ui.TextArea(usePtr(a, &f.vocab)).Lines(2, 5).Placeholder(i18n.T("AudioSmith, MLX, Kubernetes, Ana Lucía")).Key("dict-vocab-area").Label(i18n.T("Vocabulary"))
+	ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+		color := style.Palette.TextMuted
 		if n > settings.MaxVocabulary {
-			color = t.Danger
+			color = style.Palette.Danger
 		}
-		ui.Text(c, i18n.T("%d / %d characters", n, settings.MaxVocabulary)).FontSize(px(t, 11)).TextColor(color).Grow(1)
-		if ui.Button(c.Key("dict-vocab-save"), i18n.T("Save")).Disabled(f.vocab == d.Vocabulary || n > settings.MaxVocabulary).Clicked() {
+		ui.Text(i18n.T("%d / %d characters", n, settings.MaxVocabulary)).Style(style.FontSize(px(t, 11)), style.TextColor(color), style.Grow(1))
+		ui.Button(i18n.T("Save")).Key("dict-vocab-save").Disabled(f.vocab == d.Vocabulary || n > settings.MaxVocabulary).OnClick(func() {
+			defer a.bump()
 			v := f.vocab
 			a.updateSettings(func(s *settings.Settings) { s.Dictation.Vocabulary = v })
 			a.toast(i18n.T("Vocabulary saved"))
-		}
+		})
 	})
 }
 
 // dictTextSettings is Dictation's Text group: clean-up, the result,
 // sounds, Try it.
-func (a *app) dictTextSettings(c *ui.Context) {
+func (a *app) dictTextSettings() {
+	c := ui.Current()
 	t := c.Theme()
 	f := &a.dictSet
-	settingGroup(c, i18n.T("Text"), func() {
+	settingGroup(i18n.T("Text"), func() {
 		ok, who := a.llmAvailable()
 		cleanDesc := i18n.T("No language model: only the built-in polish runs. Set one up in Writing help.")
 		if ok {
 			cleanDesc = i18n.T("%s removes fillers and applies self-corrections; after 4 seconds the polished text is used instead.", who)
 		}
-		settingRowNote(c, "dict-cleanup", i18n.T("Clean up with a language model"), cleanDesc, func() {
-			if ui.Switch(c.Key("dict-cleanup-switch"), &f.cleanup).Label(i18n.T("Clean up with a language model")).Changed() {
+		settingRowNote("dict-cleanup", i18n.T("Clean up with a language model"), cleanDesc, func() {
+			ui.Switch(usePtr(a, &f.cleanup), "").Key("dict-cleanup-switch").Label(i18n.T("Clean up with a language model")).OnChange(func() {
+				a.pullPtr(&f.cleanup)
 				on := f.cleanup
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Cleanup = on })
 				if on {
 					a.warmLocalLLM(llm.SkillDictationCleanup) // local_llm_warm.go
 				}
-			}
+			})
 			if !ok {
-				if ui.Button(c.Key("dict-writing"), i18n.T("Writing help")).Clicked() {
+				ui.Button(i18n.T("Writing help")).Key("dict-writing").OnClick(func() {
+					defer a.bump()
 					a.navigate("/settings/writing")
-				}
+				})
 			}
 		})
 		outDesc := i18n.T("Typing uses the clipboard and ⌘V, then puts back what you had copied. It needs Accessibility.")
 		if !a.dictSys.AccessibilityTrusted() {
 			outDesc = i18n.T("Typing needs Accessibility (Settings → Dictation): until then the text is copied.")
 		}
-		settingRowNote(c, "dict-output", i18n.T("Result"), outDesc, func() {
-			if ui.Segmented(c.Key("dict-output-seg"), &f.output, i18n.T("Type it"), i18n.T("Copy only")).Label(i18n.T("Result")).Changed() {
+		settingRowNote("dict-output", i18n.T("Result"), outDesc, func() {
+			ui.Segmented(usePtr(a, &f.output), i18n.T("Type it"), i18n.T("Copy only")).Key("dict-output-seg").Label(i18n.T("Result")).OnChange(func() {
+				a.pullPtr(&f.output)
 				o := settings.OutputPaste
 				if f.output == 1 {
 					o = settings.OutputCopy
 				}
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Output = o })
-			}
+			})
 		})
-		settingRow(c, "dict-sounds", i18n.T("Sounds"), i18n.T("A sound when listening starts and stops, and when something goes wrong. Choosing a sound plays it."), func() {
-			if ui.Switch(c.Key("dict-sounds-switch"), &f.sounds).Label(i18n.T("Sounds")).Changed() {
+		settingRow("dict-sounds", i18n.T("Sounds"), i18n.T("A sound when listening starts and stops, and when something goes wrong. Choosing a sound plays it."), func() {
+			ui.Switch(usePtr(a, &f.sounds), "").Key("dict-sounds-switch").Label(i18n.T("Sounds")).OnChange(func() {
+				a.pullPtr(&f.sounds)
 				on := f.sounds
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Sounds = on })
-			}
+			})
 		})
 		if f.sounds {
-			a.dictSoundRows(c)
+			a.dictSoundRows()
 		}
-		settingRow(c, "dict-try", i18n.T("Try it"), i18n.T("Dictates here: the text is copied, since AudioSmith is in front."), func() {
+		settingRow("dict-try", i18n.T("Try it"), i18n.T("Dictates here: the text is copied, since AudioSmith is in front."), func() {
 			label := i18n.T("Start dictation")
 			if s := a.dict; s != nil && (s.phase == dictStarting || s.phase == dictListening) {
 				label = i18n.T("Stop dictation")
 			}
-			if ui.Button(c.Key("dict-try-button"), label).Clicked() {
+			ui.Button(label).Key("dict-try-button").OnClick(func() {
+				defer a.bump()
 				a.dictToggle()
-			}
+			})
 		})
-		settingFoot(c, "dict-not-yet", func() {
-			ui.Text(c, i18n.T("Not yet: live text while you speak.")).
-				FontSize(px(t, fsMicro)).TextColor(t.TextMuted)
+		settingFoot("dict-not-yet", func() {
+			ui.Text(i18n.T("Not yet: live text while you speak.")).
+				Style(style.FontSize(px(t, fsMicro)), style.TextColor(style.Palette.TextMuted))
 		})
 	})
 }
 
 // shortcutRow shows the shortcut, its state, and the recorder.
-func (a *app) shortcutRow(c *ui.Context) {
-	t := c.Theme()
+func (a *app) shortcutRow() {
+	c := ui.Current()
+	t := curTheme(c)
 	f := &a.dictSet
 	d := a.prefs.Dictation
-	status, color := i18n.T("Press it anywhere to check it works."), t.TextMuted
+	status, color := i18n.T("Press it anywhere to check it works."), style.Palette.TextMuted
 	switch {
 	case a.dictRegErr != "":
-		status, color = a.dictRegErr, t.Danger
+		status, color = a.dictRegErr, style.Palette.Danger
 	case a.dictVerified:
-		status, color = i18n.T("Verified: it works on this Mac."), t.Success
+		status, color = i18n.T("Verified: it works on this Mac."), style.Palette.Success
 	case a.dictKeys == nil:
 		status = i18n.T("It is registered when AudioSmith runs.")
 	}
-	ui.Row(c.Key("dict-shortcut")).Gap(px(t, 16)).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-			ui.Text(c, dictation.GlyphsOf(d.Shortcut)).FontSize(px(t, 15)).Bold()
-			ui.Text(c.Key("dict-shortcut-status"), status).FontSize(px(t, 12)).TextColor(color)
+	ui.Row().Key("dict-shortcut").Style(style.Gap(px(t, 16)), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+			ui.Text(dictation.GlyphsOf(d.Shortcut)).Style(style.FontSize(px(t, 15)), style.FontWeight(style.Bold))
+			ui.Text(status).Key("dict-shortcut-status").Style(style.FontSize(px(t, 12)), style.TextColor(color))
 		})
-		rec := ui.ButtonBase(c.Key("dict-record")).Padding(px(t, 5), px(t, 12)).Radius(6).Border(1, t.Border).
-			Label(i18n.T("Record a shortcut")).Bind(&f.recHandle)
+		rec := ui.ButtonBase().Key("dict-record").Style(style.Padding(px(t, 5), px(t, 12)), style.Radius(6), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+			Label(i18n.T("Record a shortcut")).Ref(&f.recHandle)
 		if f.recording {
-			rec.Border(2, t.Accent)
-			rec.HandleInput(a.recordKey)
+			rec.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent)).AutoFocus().OnKey(a.recordKey)
 		}
-		if rec.Clicked() && !f.recording {
-			a.startShortcutRecording()
-		}
+		rec.OnClick(func() {
+			if !f.recording {
+				a.startShortcutRecording()
+				a.bump()
+			}
+		})
 		rec.Children(func() {
 			label := i18n.T("Record a shortcut")
 			switch {
@@ -514,48 +536,54 @@ func (a *app) shortcutRow(c *ui.Context) {
 			case f.recording:
 				label = i18n.T("Press keys…")
 			}
-			ui.Text(c, label)
+			ui.Text(label)
 		})
 		if f.recording {
-			if primaryButton(c.Key("dict-record-save"), i18n.T("Save")).Disabled(f.pending == "").Clicked() {
+			primaryButton(i18n.T("Save")).Disabled(f.pending == "").OnClick(func() {
 				a.saveShortcut(f.pending)
-			}
-			if ui.Button(c.Key("dict-record-cancel"), i18n.T("Cancel")).Clicked() {
+				a.bump()
+			})
+			ui.Button(i18n.T("Cancel")).Key("dict-record-cancel").OnClick(func() {
 				a.stopShortcutRecording()
-			}
-		} else if ui.Button(c.Key("dict-reset"), i18n.T("Reset")).Tooltip(dictation.GlyphsOf(settings.DefaultShortcut)).
-			Disabled(d.Shortcut == settings.DefaultShortcut).Clicked() {
-			a.saveShortcut(settings.DefaultShortcut)
+				a.bump()
+			})
+		} else {
+			ui.Button(i18n.T("Reset")).Key("dict-reset").Tooltip(dictation.GlyphsOf(settings.DefaultShortcut)).
+				Disabled(d.Shortcut == settings.DefaultShortcut).OnClick(func() {
+				a.saveShortcut(settings.DefaultShortcut)
+				a.bump()
+			})
 		}
 	})
 	if f.recording {
 		hint := i18n.T("Press the keys together, e.g. ⌥Space or ⌃⇧D. Esc cancels.")
-		col := t.TextMuted
+		col := style.Palette.TextMuted
 		if f.recErr != "" {
-			hint, col = f.recErr, t.Danger
+			hint, col = f.recErr, style.Palette.Danger
 		} else if f.pending != "" {
 			if s, err := dictation.ParseShortcut(f.pending); err == nil {
 				if cs := dictation.Conflicts(s, appShortcuts()); len(cs) > 0 {
-					hint, col = conflictText(cs[0]), t.Warning
+					hint, col = conflictText(cs[0]), style.Palette.Warning
 				} else if hits := a.shortcutUsedBy(f.pending); len(hits) > 0 {
-					hint, col = usedByText(hits), t.Warning // another ActNow app's (family_coord.go)
+					hint, col = usedByText(hits), style.Palette.Warning // another ActNow app's (family_coord.go)
 				}
 			}
 		}
-		ui.Text(c.Key("dict-record-hint"), hint).FontSize(px(t, 12)).TextColor(col)
+		ui.Text(hint).Key("dict-record-hint").Style(style.FontSize(px(t, 12)), style.TextColor(col))
 	} else {
-		a.familyShortcutWarnings(c) // family_coord.go
+		a.familyShortcutWarnings() // family_coord.go
 	}
 }
 
 // m2GeneralSettings adds M2's rows to Settings → General.
-func (a *app) m2GeneralSettings(c *ui.Context) {
+func (a *app) m2GeneralSettings() {
 	f := &a.dictSet
-	settingRow(c, "close-tray", i18n.T("Keep running in the menu bar"), i18n.T("Closing the window keeps AudioSmith in the menu bar, so dictation keeps working."), func() {
-		if ui.Switch(c.Key("close-tray-switch"), &f.closeTray).Label(i18n.T("Keep running in the menu bar")).Changed() {
+	settingRow("close-tray", i18n.T("Keep running in the menu bar"), i18n.T("Closing the window keeps AudioSmith in the menu bar, so dictation keeps working."), func() {
+		ui.Switch(usePtr(a, &f.closeTray), "").Key("close-tray-switch").Label(i18n.T("Keep running in the menu bar")).OnChange(func() {
+			a.pullPtr(&f.closeTray)
 			on := f.closeTray
 			a.updateSettings(func(s *settings.Settings) { s.General.CloseToTray = on })
-		}
+		})
 	})
 }
 

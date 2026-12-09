@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
@@ -49,6 +50,7 @@ func TestDesignPage(t *testing.T) {
 	}
 	d.model = "OmniVoice"
 	d.detailsOpen = true // 细节与模型: the model, what it hears, the seed
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Describe the voice") || !strings.Contains(strings.Join(tt.Texts(), "|"), "Sent to “Multilingual all-rounder”") {
 		t.Fatalf("design page: %q", tt.Texts())
@@ -56,6 +58,7 @@ func TestDesignPage(t *testing.T) {
 
 	// The description maps to attributes, shown as chips.
 	d.description = "a deep elderly British man, very calm, purple"
+	a.bump()
 	tt.Frame()
 	if d.attrs.Gender != "male" || d.attrs.Age != "elderly" || d.attrs.Accent != "british" || d.attrs.Pitch == "" {
 		t.Fatalf("parsed %+v", d.attrs)
@@ -67,12 +70,14 @@ func TestDesignPage(t *testing.T) {
 	// A pick holds while the description keeps its word on that category…
 	d.pick(vd.Age, "middle_aged")
 	d.description = "a deep elderly British man, very calm, slightly raspy"
+	a.bump()
 	tt.Frame()
 	if d.attrs.Age != "middle_aged" || !d.attrs.HasStyle("raspy") {
 		t.Errorf("pick lost: %+v", d.attrs)
 	}
 	// …and goes when the description changes it.
 	d.description = "a deep young British man, very calm, slightly raspy"
+	a.bump()
 	tt.Frame()
 	if d.attrs.Age != "young_adult" {
 		t.Errorf("description ignored: %+v", d.attrs)
@@ -99,6 +104,7 @@ func TestDesignPage(t *testing.T) {
 	// with the draft's seed.
 	d.seed = 777
 	d.script = "Good evening."
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate candidates")
 	tt.Frame()
@@ -107,6 +113,7 @@ func TestDesignPage(t *testing.T) {
 	}
 	acceptLicences(t, a)
 	a.licenceOpen = false
+	a.bump()
 	tt.Frame()
 	n := len(eng.sent)
 	tt.Click("Generate candidates")
@@ -139,6 +146,7 @@ func TestDesignPage(t *testing.T) {
 	// Save: the picked candidate becomes the voice's sample; then the
 	// hand-offs.
 	d.saveName = "Old Gent"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save voice"); err != nil {
 		t.Fatal(err)
@@ -180,6 +188,7 @@ func TestDesignPage(t *testing.T) {
 	// Open it again from its editor.
 	a.openVoiceEditor(v.ID)
 	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
 	tt.Click("Open in Design")
 	if a.router.Path() != "/voices/new/design" || d.linked != v.ID || int64(d.seed) != 777 {
 		t.Errorf("open in design: %s %v", d.linked, d.seed)
@@ -212,6 +221,7 @@ func TestDesignModels(t *testing.T) {
 	d.model = vdm.Label
 	d.description = "a cheerful young woman, bright voice"
 	d.detailsOpen = true
+	a.bump()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
 	if !strings.Contains(texts, "This model reads your description as written") || !strings.Contains(texts, "a cheerful young woman, bright voice") {
@@ -230,6 +240,7 @@ func TestDesignModels(t *testing.T) {
 		c.Entries = c.Entries[:1]
 		return &c
 	}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("No model here can design voices. Download one that can, such as “Voice design”, in Settings → Models & network.") {
 		t.Errorf("no models: %q", tt.Texts())

@@ -221,6 +221,7 @@ func TestPalette(t *testing.T) {
 		t.Errorf("enter: open %v path %s", a.paletteOpen, a.shownPath())
 	}
 	a.settingsOpen = false
+	a.bump()
 	tt.Frame()
 
 	// Arrows move the choice; Escape closes.
@@ -258,7 +259,7 @@ func TestShortcutSheet(t *testing.T) {
 		t.Fatal("script not focused")
 	}
 	before := strings.Count(a.text, "?")
-	tt.TypeKey(ui.Shift, ui.KeySlash, "?")
+	tt.Type("?")
 	// Where the click put the caret depends on the platform's fonts.
 	if a.sheetOpen || strings.Count(a.text, "?") != before+1 {
 		t.Errorf("? in the script: sheet %v text %q", a.sheetOpen, a.text)

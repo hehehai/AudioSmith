@@ -68,9 +68,9 @@ func snapshotsTimeline(t *testing.T, out string) {
 		a.dubPeaks = tlTestPeaks(dur, spans)
 		a.dubStep = dubStepTranscribe
 		a.dubTL = timelineState{zoom: 1}
-		tt.SetSize(1800, 760) // a wide window, as the user's: some numbers fit, side by side
+		tt.Resize(1800, 760) // a wide window, as the user's: some numbers fit, side by side
 		save("dub-timeline-dense")
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 
 		a.dubCur = "s030"
 		a.dubTL.zoom, a.dubTL.offset = 8, 170

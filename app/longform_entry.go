@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -119,7 +120,8 @@ func (a *app) lfEntryNew(path string) {
 }
 
 // lfEntryPage is a page's composer over its list.
-func (a *app) lfEntryPage(c *ui.Context, p *lfPage) {
+func (a *app) lfEntryPage(p *lfPage) {
+	c := ui.Current()
 	t := c.Theme()
 	if p.listing && !a.lfLocked(p) {
 		a.lfClose(p) // its render ended: close it now
@@ -139,16 +141,12 @@ func (a *app) lfEntryPage(c *ui.Context, p *lfPage) {
 		}
 		head.search = &headSearch{key: "lf-search-" + string(p.kind), value: &p.entryQuery, placeholder: ph}
 	}
-	pageHeaderBar(c, head)
-	st := &a.lists.lfEntry[0]
-	if p.kind == core.ProjectAudiobook {
-		st = &a.lists.lfEntry[1]
-	}
+	pageHeaderBar(head)
 	if len(all) == 0 {
 		items = nil
 	}
-	narrow := a.toolNarrow(c)
-	a.toolListPage(c, toolList{key: "lf-entry-" + string(p.kind), state: st, head: func() { a.lfComposer(c, p) },
+	narrow := a.toolNarrow()
+	a.toolListPage(toolList{key: "lf-entry-" + string(p.kind), head: func() { a.lfComposer(p) },
 		lead: func() {
 			switch {
 			case len(all) == 0:
@@ -156,62 +154,68 @@ func (a *app) lfEntryPage(c *ui.Context, p *lfPage) {
 				if p.kind == core.ProjectAudiobook {
 					title, body = i18n.T("No audiobooks yet"), i18n.T("Paste or import a manuscript above: it opens in the editor and shows here.")
 				}
-				ghostRows(c.Key("lf-ghost"), 4, projKindIcon(kind), title, body)
+				ghostRows(4, projKindIcon(kind), title, body)
 			case len(items) == 0:
-				ui.Column(c).Padding(px(t, sp5)).AlignItems(ui.Center).Children(func() { caption(c, i18n.T("No projects match.")) })
+				ui.Column().Style(s.Padding(px(t, sp5)), s.Align(s.Center)).Children(func() { caption(i18n.T("No projects match.")) })
 			}
 		},
 		n: len(items), keyOf: func(i int) any { return items[i].key() },
-		row: func(i int) { a.projRow(c, items[i], false, narrow) }})
-	a.projConfirm(c)
+		row: func(i int) { a.projRow(items[i], false, narrow) }})
+	a.projConfirm()
 }
 
 // lfComposer is the composer: the text (a story's description or script,
 // a book's manuscript; files dropped on it are imported), then Import…,
 // a book's narrator, the sample and 「新建」.
-func (a *app) lfComposer(c *ui.Context, p *lfPage) {
+func (a *app) lfComposer(p *lfPage) {
+	c := ui.Current()
 	t := c.Theme()
 	book := p.kind == core.ProjectAudiobook
 	ph, create := i18n.T("Describe a story in a sentence, or paste a script…"), i18n.X("create", "New story")
 	if book {
 		ph, create = i18n.T("Paste a manuscript, or drop a TXT, Markdown, EPUB or DOCX file…"), i18n.X("create", "New audiobook")
 	}
-	toolComposer(c, "lf-composer", func(files []string) { a.lfCreateFrom(p, files[0]) }, func() {
-		box := ui.TextArea(c.Key("lf-entry-text"), &p.entryText).Placeholder(ph).Label(ph).Lines(3, 8).FillWidth().MinHeight(0)
+	toolComposer("lf-composer", func(files []string) { a.lfCreateFrom(p, files[0]) }, func() {
+		box := ui.TextArea(usePtr(a, &p.entryText)).Placeholder(ph).Lines(3, 8).Key("lf-entry-text").Label(ph).Style(s.Width(s.Fill), s.MinHeight(0))
 		if p.entryFocus {
 			p.entryFocus = false
 			box.Focus()
 		}
-		if files := box.DroppedFiles(); len(files) > 0 {
-			a.lfCreateFrom(p, files[0])
-		}
+		box.OnFileDrop(func(files []string) {
+			if len(files) > 0 {
+				a.lfCreateFrom(p, files[0])
+			}
+		})
 	}, func() {
 		if p.writing {
-			a.storyWriteProgress(c, p) // stories_write.go
+			a.storyWriteProgress(p) // stories_write.go
 			return
 		}
-		narrow := a.toolNarrow(c)
-		if labelOrIcon(c.Key("lf-entry-import"), icons.Import, i18n.T("Import"), narrow).Clicked() {
+		narrow := a.toolNarrow()
+		labelOrIcon(icons.Import, i18n.T("Import"), narrow).OnClick(func() {
+			defer a.bump()
 			a.lfEntryImport(p)
-		}
+		})
 		if book {
 			if p.entryVoice == "" {
 				p.entryVoice = p.doc.Voice
 			}
-			ui.Row(c).MaxWidth(px(t, 240)).Shrink(1).MinWidth(0).Children(func() {
-				a.lfVoiceSelect(c, "ab-entry-voice", &p.entryVoice, entryFor(p.doc.Model), i18n.T("Narrator voice"), false)
+			ui.Row().Style(s.MaxWidth(px(t, 240)), s.Shrink(1), s.MinWidth(0)).Children(func() {
+				a.lfVoiceSelect("ab-entry-voice", &p.entryVoice, entryFor(p.doc.Model), i18n.T("Narrator voice"), false)
 			})
 		}
 		if !book && a.storyWriteReady() {
-			a.storyWriteToggle(c, p)
+			a.storyWriteToggle(p)
 		}
-		if ghostButton(c.Key("lf-entry-sample"), i18n.T("Load sample")).Clicked() {
+		ghostButton(i18n.T("Load sample")).OnClick(func() {
+			defer a.bump()
 			a.lfCreate(p, func() { a.lfFillSample(p) })
-		}
-		ui.Spacer(c)
-		if primaryButton(c.Key("lf-entry-new"), create).Clicked() {
+		})
+		ui.Spacer()
+		primaryButton(create).OnClick(func() {
+			defer a.bump()
 			a.lfSubmit(p)
-		}
+		})
 	})
 }
 
@@ -294,7 +298,7 @@ func (a *app) lfEditorHead(p *lfPage, count string, tools func(bool)) pageHead {
 	if title == "" {
 		title = lfProjectName(p)
 	}
-	return pageHead{title: title, parent: pageTitle("/" + lfRoute(p.kind)), up: "/" + lfRoute(p.kind), upFn: func() { a.lfClose(p) },
+	return pageHead{title: title, parent: pageTitle("/" + lfRoute(p.kind)), up: "/" + lfRoute(p.kind), upFn: func() { a.lfClose(p); a.bump() },
 		count: count, tools: tools}
 }
 
@@ -305,15 +309,20 @@ func (a *app) lfSaveItems(m *ui.Menu, p *lfPage) {
 	if p.project != "" && p.unsaved() {
 		save = i18n.T("Save (unsaved changes)")
 	}
-	if m.Item(save).Chosen() {
+	m.Item(save).OnClick(func() {
+		defer a.bump()
 		a.saveLf(p, false)
+	})
+	if p.project != "" {
+		m.Item(i18n.T("Save a copy")).OnClick(func() {
+			defer a.bump()
+			a.saveLf(p, true)
+		})
 	}
-	if p.project != "" && m.Item(i18n.T("Save a copy")).Chosen() {
-		a.saveLf(p, true)
-	}
-	if m.Item(i18n.T("All projects")).Chosen() {
+	m.Item(i18n.T("All projects")).OnClick(func() {
+		defer a.bump()
 		a.navigate("/projects")
-	}
+	})
 	m.Separator()
 }
 
@@ -330,9 +339,10 @@ func (a *app) lfDeleteItem(m *ui.Menu, p *lfPage, locked bool) {
 	if locked {
 		label = i18n.T("%s (stop the render first)", label)
 	}
-	if m.Item(label).Disabled(locked).Chosen() {
+	m.Item(label).Disabled(locked).OnClick(func() {
+		defer a.bump()
 		p.confirm, p.confirmOpen = "delete:"+p.project, true
-	}
+	})
 }
 
 // lfDeleteOpen deletes the project a page has open (or discards its

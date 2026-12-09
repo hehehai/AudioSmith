@@ -7,7 +7,6 @@ package main
 // clears it).
 
 import (
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/gallery"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -40,43 +39,50 @@ func archUseTab(arch gallery.Archetype) int {
 }
 
 // archLangBadge is a voice's language as a badge.
-func (a *app) archLangBadge(c *ui.Context, arch gallery.Archetype, small bool) {
+func (a *app) archLangBadge(arch gallery.Archetype, small bool) {
 	g := &a.gallery
 	if len(arch.Languages) == 0 {
 		return
 	}
 	code := arch.Languages[0]
 	on := g.filters[gallery.FacetLanguage] == code
-	if metaBadge(c, badgeSpec{key: "b-lang", ic: noIcon, value: archLanguage(arch), on: on, small: small}) {
+	metaBadge(badgeSpec{key: "b-lang", ic: noIcon, value: archLanguage(arch), on: on, small: small, onClick: func() {
 		g.setFacet(gallery.FacetLanguage, ifStr(on, "", code))
-	}
+		a.bump()
+	}})
 }
 
 // archGenderBadge is a voice's gender and age as one badge: it sets both
 // menus (the age left free when the voice has none).
-func (a *app) archGenderBadge(c *ui.Context, arch gallery.Archetype) {
+func (a *app) archGenderBadge(arch gallery.Archetype) {
 	g := &a.gallery
 	on := arch.Gender != "" && g.filters[gallery.FacetGender] == arch.Gender && g.filters[gallery.FacetAge] == arch.Age
-	if metaBadge(c, badgeSpec{key: "b-gender", ic: icons.UserRounded, value: archGenderAge(arch, i18n.Locale()), on: on}) {
+	metaBadge(badgeSpec{key: "b-gender", ic: icons.UserRounded, value: archGenderAge(arch, i18n.Locale()), on: on, onClick: func() {
 		g.setFacet(gallery.FacetGender, ifStr(on, "", arch.Gender))
 		g.setFacet(gallery.FacetAge, ifStr(on, "", arch.Age))
-	}
+		a.bump()
+	}})
 }
 
 // archUseBadge is a voice's first use as a badge, and "+n" for the rest
 // (more, in the table: its tooltip names them all).
-func (a *app) archUseBadge(c *ui.Context, arch gallery.Archetype, small, more bool) {
+func (a *app) archUseBadge(arch gallery.Archetype, small, more bool) {
 	g := &a.gallery
 	loc := i18n.Locale()
 	tab := archUseTab(arch)
 	on := tab != 0 && g.tab == tab
-	if metaBadge(c, badgeSpec{key: "b-use", ic: icons.Tag, value: archUse(arch, loc), on: on, small: small}) && tab != 0 {
-		g.tab, g.limit = tab, galleryPageSize
-		if on {
-			g.tab = 0
+	var onClick func()
+	if tab != 0 {
+		onClick = func() {
+			g.tab, g.limit = tab, galleryPageSize
+			if on {
+				g.tab = 0
+			}
+			a.bump()
 		}
 	}
+	metaBadge(badgeSpec{key: "b-use", ic: icons.Tag, value: archUse(arch, loc), on: on, small: small, onClick: onClick})
 	if more {
-		badgeMore(c, len(archUseNames(arch, loc))-1, i18n.T("%s: %s", i18n.T("Use cases"), archUses(arch, loc)))
+		badgeMore(len(archUseNames(arch, loc))-1, i18n.T("%s: %s", i18n.T("Use cases"), archUses(arch, loc)))
 	}
 }

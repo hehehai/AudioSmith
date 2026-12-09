@@ -59,7 +59,7 @@ func chooseAway(t *testing.T, tt *ui.Tester, menu, item string) {
 	if tt.Menu() == nil {
 		t.Fatalf("%s: no menu", menu)
 	}
-	tt.Move(2, 2)
+	tt.MoveTo(ui.Point{X: 2, Y: 2})
 	if err := tt.ChooseMenuItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestVoiceCardMenuDelete(t *testing.T) {
 	if !ok {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2) // hover the card: its ⋯ shows
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}) // hover the card: its ⋯ shows
 	tt.Frame()
 	chooseAway(t, tt, "More actions", "Delete")
 	if !a.deleteOpen || !tt.HasText("Delete “c1”?") {

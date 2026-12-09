@@ -22,6 +22,7 @@ func TestStoriesAutoCastRenderAndOutputs(t *testing.T) {
 	}
 	p := a.lfStories
 	p.doc.ImportText = screenplay
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Auto-cast"); err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func TestStoriesAutoCastRenderAndOutputs(t *testing.T) {
 	if !tt.HasText("Story ready") {
 		t.Errorf("outputs: %q", tt.Texts())
 	}
-	tt.SetSize(2400, 1000) // the outputs in view, clear of the toasts
+	tt.Resize(2400, 1000) // the outputs in view, clear of the toasts
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -77,7 +78,7 @@ func TestStoriesAutoCastRenderAndOutputs(t *testing.T) {
 		t.Errorf("the Save menu: %q", m)
 	}
 	tt.CloseMenu()
-	tt.SetSize(1100, 720)
+	tt.Resize(1100, 720)
 	// Save the cue sheet and the chapters (as the dialogs would).
 	dir := t.TempDir()
 	a.writeOutput(a.lib.svc.Library, r.rec, "cues", r.body.Output.Cues, filepath.Join(dir, "cues.txt"), "txt", 0)
@@ -106,7 +107,7 @@ func TestStoriesAutoCastRenderAndOutputs(t *testing.T) {
 func TestStoryLines(t *testing.T) {
 	a, eng, tt := newTestApp(t)
 	useLfSynth(a)
-	tt.SetSize(1100, 1800) // every line in view
+	tt.Resize(1100, 1800) // every line in view
 	a.navigate("/stories")
 	p := a.lfStories
 	tt.Frame()
@@ -120,6 +121,7 @@ func TestStoryLines(t *testing.T) {
 	}
 	// Options of line 2: a tone, a speed, a pause after.
 	p.sel = 2
+	a.bump()
 	tt.Frame()
 	tt.Click("Insert")
 	if err := tt.ChooseMenuItem("Laughter"); err != nil {
@@ -184,6 +186,7 @@ func TestStoryLines(t *testing.T) {
 	for i := range p.doc.Lines {
 		p.doc.Lines[i].Character = ""
 	}
+	a.bump()
 	tt.Frame()
 	if msg := a.lfBlocker(p); !strings.Contains(msg, "has no voice") {
 		t.Errorf("blocker %q", msg)
@@ -196,6 +199,7 @@ func TestStorySplitAndImport(t *testing.T) {
 	p := a.lfStories
 	p.doc.ImportText = "# One\n\nFirst sentence. Second sentence.\n\nA paragraph."
 	p.doc.SplitBy = "sentences"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Split into lines"); err != nil {
 		t.Fatal(err)
@@ -220,6 +224,7 @@ func TestStoriesClearWithUndo(t *testing.T) {
 	tt.Frame()
 	p := a.lfStories
 	p.doc.ImportText = screenplay
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Auto-cast"); err != nil {
 		t.Fatal(err)

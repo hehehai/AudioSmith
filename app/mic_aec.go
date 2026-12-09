@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -36,23 +37,28 @@ func echoSettingHint() string {
 }
 
 // echoSwitch is the setting's switch (key names it), off while busy.
-func (a *app) echoSwitch(c *ui.Context, key string, busy bool) {
+func (a *app) echoSwitch(key string, busy bool) {
 	on := a.echoOn()
-	if ui.Switch(c.Key(key), &on).Label(i18n.T("Echo cancellation")).Tooltip(echoHint()).Disabled(busy).Changed() {
+	ui.Switch(usePtr(a, &on), "").Key(key).Label(i18n.T("Echo cancellation")).Tooltip(echoHint()).Disabled(busy).OnChange(func() {
+		a.pullPtr(&on)
+		defer a.bump()
 		a.setEcho(on)
-	}
+	})
 }
 
 // echoControl is the setting as a checkbox with its hint beside a
 // recorder's input picker (the clone recorder, the consent statement).
-func (a *app) echoControl(c *ui.Context, key string, busy bool) {
-	t := c.Theme()
-	ui.Row(c.Key(key)).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
+func (a *app) echoControl(key string, busy bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Key(key).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 		on := a.echoOn()
-		if ui.Checkbox(c.Key("check"), &on, i18n.T("Echo cancellation")).Tooltip(echoHint()).Disabled(busy).Changed() {
+		ui.Checkbox(usePtr(a, &on), i18n.T("Echo cancellation")).Key("check").Tooltip(echoHint()).Disabled(busy).OnChange(func() {
+			a.pullPtr(&on)
+			defer a.bump()
 			a.setEcho(on)
-		}
-		infoTip(c.Key("hint"), echoHint())
+		})
+		infoTip(echoHint())
 	})
 }
 

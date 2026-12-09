@@ -32,7 +32,7 @@ func snapshotsM6(t *testing.T, out string) {
 		}
 		tt.SetDark(run.dark)
 		tt.SetScale(2)
-		tt.SetSize(1280, 760)
+		tt.Resize(1280, 760)
 		suffix := "light"
 		if run.dark {
 			suffix = "dark"

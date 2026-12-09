@@ -109,6 +109,7 @@ func TestShortcutConflictEarlierAppOnlyWarns(t *testing.T) {
 	}
 	// A new shortcut: the stale conflict is not shown while the check runs.
 	a.prefs.Dictation.Shortcut = "Cmd+Alt+D"
+	a.bump()
 	tt.Frame()
 	if hasAnyText(tt.Texts(), "is also the Transcribe shortcut") {
 		t.Error("warning for keys no longer used")
@@ -128,6 +129,7 @@ func TestShortcutConflictsIgnoreDevBuilds(t *testing.T) {
 	a.navigate("/settings/dictation")
 	a.startShortcutRecording()
 	a.dictSet.pending = "Cmd+Shift+Space"
+	a.bump()
 	tt.Frame()
 	if hasAnyText(tt.Texts(), "Also used by") || hasAnyText(tt.Texts(), "ActNow") {
 		t.Errorf("family text without another release build: %q", tt.Texts())
@@ -144,6 +146,7 @@ func TestRecorderAlsoUsedBy(t *testing.T) {
 	a.navigate("/settings/dictation")
 	a.startShortcutRecording()
 	a.dictSet.pending = "Cmd+Alt+J"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Also used by Auralink (Transcribe)") {
 		t.Fatalf("recorder hint: %q", tt.Texts())
@@ -203,6 +206,7 @@ func TestShortcutConflictCardAfterOnboarding(t *testing.T) {
 		t.Error("the card shows over the first-run setup")
 	}
 	a.obOpen = false
+	a.bump()
 	tt.Frame()
 	if !hasAnyText(tt.Texts(), "is also the Transcribe shortcut") {
 		t.Error("no card after the setup")

@@ -66,10 +66,11 @@ func TestVoxCPM2Wiring(t *testing.T) {
 // the clip, the delivery and 10-step tiers.
 func TestVoxCPM2StudioDelivery(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1000)
+	tt.Resize(1100, 1000)
 	a.selectModel(entry(t, "voxcpm2-8bit"))
 	a.setAdvancedOpen("studio", true)
 	a.refAudio, a.refText = "/tmp/ref.wav", "what it says"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Delivery") || !tt.HasText("Voice refinement") || tt.HasText("Voice description") {
 		t.Fatalf("advanced: %q", tt.Texts())
@@ -84,6 +85,7 @@ func TestVoxCPM2StudioDelivery(t *testing.T) {
 	}
 	// Without a clip it designs: the field is the voice description.
 	a.refAudio = ""
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Delivery") || !tt.HasText("Voice description") {
 		t.Errorf("no clip: %q", tt.Texts())
@@ -96,7 +98,7 @@ func TestVoxCPM2StudioDelivery(t *testing.T) {
 func TestDubLanguageNote(t *testing.T) {
 	d := newDubTest(t, 4)
 	a, tt := d.a, d.tt
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.dubSourceFile(d.src)
 	a.dubSide.set, a.dubSide.open = true, true
 	a.dubStart()
@@ -104,6 +106,7 @@ func TestDubLanguageNote(t *testing.T) {
 	a.dubSet(func(p *dub.Project) { p.ChooseTargets([]string{"es", "vi"}) })
 	a.dubSettings(func(s *dub.Settings) { s.Model = base.Repo })
 	a.dubStep = dubStepGenerate
+	a.bump()
 	tt.Frame()
 	use := "Use " + vox.DisplayName()
 	if !tt.HasText(use) {

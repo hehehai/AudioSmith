@@ -1,26 +1,16 @@
 package main
 
-// The kit's side panels: floating cards over the page (#126). A panel
-// sits at the right of the page's body against the window's edge, a gap
-// above its bottom, rounded on the page's side, with a hairline and a
-// small soft shadow; it slides in from the edge as it
-// fades in, and slides out before it goes. An inspector (a voice's, a
-// take's details) leaves the page's layout alone: the list under it keeps
-// its width and stays usable where the panel does not cover it. A tool
-// panel (the Studio's settings, a dub step's, a story's inspector) keeps
-// a lane beside the page while the page leaves its main column room, so
-// that it covers nothing, and floats over the page when it does not.
+// The kit's side panels: floating cards over the page (#126).
 
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// The panels' motion: in, easing out (cubic); out, faster, easing in
-// (quadratic: a cubic hardly moves in its first third).
 const (
 	panelInDur  = 240 * time.Millisecond
 	panelOutDur = 180 * time.Millisecond
@@ -29,12 +19,16 @@ const (
 func easeInQuad(t float32) float32 { return t * t }
 
 // pageWidth is the width of the page beside the sidebar (or the rail).
-func (a *app) pageWidth(c *ui.Context) float32 {
-	if a.sectionW > 0 { // a Settings section builds: its width
+func (a *app) pageWidth() float32 {
+	if a.sectionW > 0 {
 		return a.sectionW
 	}
+	c := a.uiCtx
+	if c == nil {
+		c = ui.Current()
+	}
 	t := c.Theme()
-	w, _ := c.Size()
+	w := c.Size().Peek().Width
 	side := a.sideW
 	if a.railMode() {
 		side = px(t, railWidth)
@@ -42,26 +36,25 @@ func (a *app) pageWidth(c *ui.Context) float32 {
 	return w - side
 }
 
-// floatState is a floating panel's life: mounted while it shows or slides
-// out; closing once its ✕ or Escape sent it out (the host's close runs
-// when it is out); item is what it shows.
+// floatState is a floating panel's life.
 type floatState struct {
 	seen, mounted, closing bool
+	wasLane                bool
 	item                   any
+	val                    float32
+	slide                  *ui.Animated
 }
 
 // floatPanel describes a floating panel.
 type floatPanel struct {
 	key, label string
-	w          float32 // its width (DIPs, px'd); narrowed to fit the page
-	left       bool    // at the left of the page, sliding from there
-	lane       bool    // the page keeps a lane for it (a tool panel that fits)
-	fill       bool    // the content fills the panel (it scrolls itself)
-	x          bool    // a ✕ row tops the content (a tool panel over the page, whose content has none)
-	item       any     // what it shows: another item swaps the content
-	// close runs once the panel slid out after its ✕ or Escape (nil:
-	// only the host's own controls close it).
-	close func()
+	w          float32
+	left       bool
+	lane       bool
+	fill       bool
+	x          bool
+	item       any
+	close      func()
 }
 
 // float returns key's floating panel's state.
@@ -77,141 +70,186 @@ func (a *app) float(key string) *floatState {
 	return st
 }
 
-// dismissPanel returns what sends key's panel out, for its ✕: it slides
-// out, then its close runs.
+// dismissPanel returns what sends key's panel out, for its ✕.
 func (a *app) dismissPanel(key string) func() {
 	return func() {
 		if st := a.float(key); st.mounted {
 			st.closing = true
+			if st.slide != nil {
+				st.slide.Animate(0, ui.Animation{Duration: panelOutDur, Ease: easeInQuad})
+			}
+			a.bump()
 		}
 	}
 }
 
-// floating builds p's panel while open, and while it slides out: call it
-// last in the page's body (a row filling the page under its header). Out
-// of a host that closed it, a panel slides out with build when there is
-// one (a tool panel's content outlives its toggle), else goes at once (an
-// inspector whose item went away).
-func (a *app) floating(c *ui.Context, p floatPanel, open bool, build func()) {
-	t := c.Theme()
+// floating builds p's panel while open, and while it slides out.
+func (a *app) floating(p floatPanel, open bool, build func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	st := a.float(p.key)
 	first := !st.seen
+	laneChanged := st.seen && st.wasLane != p.lane
 	st.seen = true
+	st.wasLane = p.lane
 	if open && p.item != st.item {
-		st.item, st.closing = p.item, false // another item: it stays, new content
+		st.item, st.closing = p.item, false
 	}
 	if !open {
 		st.closing = false
-		if build == nil || !st.mounted {
+		if build == nil || !st.mounted || laneChanged {
 			st.mounted = false
+			st.slide = nil
+			st.val = 0
 			return
 		}
 	}
-	gap := px(t, sp4) // above the window's bottom (user, 11-01: a little more)
-	w := max(min(p.w, a.pageWidth(c)-px(t, 48)-gap), px(t, 200))
-	var lane ui.Element
-	if p.lane && !p.left {
-		lane = ui.Box(c).Shrink(0)
-	}
-	// Just under the page's header (bodyTop, sp2, as the page's content; user, 10-31: not up to the
-	// window's top, and no more room above it than that), against the window's edge (no gap, square corners there),
-	// rounded on the page's side, a gap above the window's bottom, with a
-	// small soft shadow.
-	r := px(t, radiusCard)
-	card := ui.Column(c.Key(p.key+"-float")).Absolute().Top(bodyTop(t)).Bottom(gap).Width(w).
-		Background(k.Bg).BorderColor(k.Line).Clip().
-		Shadow(0, 1, 6, 0, ui.RGBA(0, 0, 0, 0.06)).Label(p.label)
-	if p.left {
-		card.Left(0).Radius(0, r, r, 0).BorderWidth(1, 1, 1, 0)
-	} else {
-		card.Right(0).Radius(r, 0, 0, r).BorderWidth(1, 0, 1, 1)
-	}
+	gap := px(t, sp4)
+	w := max(min(p.w, a.pageWidth()-px(t, 48)-gap), px(t, 200))
 	in := open && !st.closing
-	if !st.mounted && !first {
-		card.Jump("slide", 0) // it comes in; on the page's first build it is there
+	noAnim := (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion
+	initVal := st.val
+	if noAnim {
+		if in {
+			initVal = 1
+		} else {
+			initVal = 0
+		}
+	} else if st.slide != nil {
+		initVal = st.slide.Peek()
+	} else if !st.mounted {
+		if first {
+			initVal = 1
+		} else {
+			initVal = 0
+		}
 	}
+	slide := ui.NewAnimated(initVal, ui.Animation{Duration: panelInDur, Ease: ui.EaseOut})
+	st.slide = slide
+	ui.OnCleanup(func() {
+		if st.slide == slide {
+			st.val = slide.Peek()
+			st.slide = nil
+		}
+	})
 	st.mounted = true
-	target, anim := float32(1), ui.Animation{Duration: panelInDur, Ease: ui.EaseOut}
-	if !in {
-		target, anim = 0, ui.Animation{Duration: panelOutDur, Ease: easeInQuad}
+	if in {
+		if initVal < 1 {
+			slide.Animate(1, ui.Animation{Duration: panelInDur, Ease: ui.EaseOut})
+		}
+	} else {
+		if initVal > 0 {
+			slide.Animate(0, ui.Animation{Duration: panelOutDur, Ease: easeInQuad})
+		}
 	}
-	v := card.AnimateTo("slide", target, anim)
-	if lane.Valid() {
-		lane.Width(v * (w + gap))
-	}
-	if !in && v < 0.001 { // out: gone, and the host closes it
+	v := slide.Peek()
+	if !in && v < 0.001 && ui.Untrack(slide.Settled) {
 		st.mounted = false
-		card.Opacity(0)
+		st.slide = nil
+		st.val = 0
 		if st.closing {
 			st.closing = false
 			if p.close != nil {
 				p.close()
 			}
 		}
-		c.AnimationFrame()
 		return
 	}
-	dx := (1 - v) * (w + gap)
-	if p.left {
-		dx = -dx
+	// Watch slide settling when closing so we unmount once slid out.
+	ui.Effect(func() {
+		cur := slide.Get()
+		settled := slide.Settled()
+		if !in && cur < 0.001 && settled {
+			c.Post(func() {
+				if st.slide != slide {
+					return
+				}
+				wasClosing := st.closing
+				st.closing = false
+				st.mounted = false
+				st.slide = nil
+				st.val = 0
+				if wasClosing && p.close != nil {
+					p.close()
+				}
+				a.bump()
+			})
+		}
+	})
+
+	if p.lane && !p.left {
+		ui.Box().Style(
+			s.NoShrink(true),
+			s.Width(func() float32 { return slide.Get() * (w + gap) }),
+		)
 	}
-	card.Translate(dx, 0).Opacity(v)
-	if in && p.close != nil {
-		// Escape, wherever the focus is; built before the panel's content,
-		// so that the pickers and popovers it opens take theirs first.
-		ui.Overlay(c, func() {
-			if ui.Box(c.Key(p.key+"-esc")).Absolute().Width(0).Height(0).OverlayShortcut(0, ui.KeyEscape) {
-				a.dismissPanel(p.key)()
+	r := px(t, radiusCard)
+	edgeAttr := s.Of(s.Right(0), s.Radius(r, 0, 0, r), s.BorderWidth(1, 0, 1, 1))
+	if p.left {
+		edgeAttr = s.Of(s.Left(0), s.Radius(0, r, r, 0), s.BorderWidth(1, 1, 1, 0))
+	}
+	card := ui.Column().Key(p.key+"-float").Style(
+		s.Position(s.Absolute),
+		s.Top(bodyTop(t)),
+		s.Bottom(gap),
+		s.Width(w),
+		s.Background(k.Bg),
+		s.BorderColor(k.Line),
+		s.Overflow(s.Clip),
+		s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 6, Spread: 0, Color: s.RGBA(0, 0, 0, 0.06)}),
+		edgeAttr,
+		s.X(func() float32 {
+			dx := (1 - slide.Get()) * (w + gap)
+			if p.left {
+				return -dx
 			}
+			return dx
+		}),
+		s.Opacity(func() float32 { return slide.Get() }),
+	).Label(p.label)
+	if in && p.close != nil {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			a.dismissPanel(p.key)()
+			a.bump()
 		})
 	}
 	card.Children(func() {
 		if p.x && p.close != nil {
-			ui.Row(c).Padding(px(t, sp2), px(t, sp2), 0).Justify(ui.End).Shrink(0).Children(func() {
-				if iconButton(c.Key(p.key+"-x"), icons.Close, i18n.T("Close")).Clicked() {
+			ui.Row().Style(s.Padding(px(t, sp2), px(t, sp2), 0), s.Justify(s.End), s.NoShrink(true)).Children(func() {
+				iconButton(icons.Close, i18n.T("Close")).Key("close").OnClick(func() {
+					defer a.bump()
 					a.dismissPanel(p.key)()
-				}
+				})
 			})
 		}
 		if p.fill {
-			ui.Column(c).Grow(1).MinHeight(0).Children(build)
+			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(build)
 			return
 		}
-		ui.Scroll(c.Key(p.key)).Grow(1).MinHeight(0).Children(build)
+		ui.ScrollView().Key(p.key).Style(s.Grow(1), s.MinHeight(0)).Children(build)
 	})
 }
 
-// panelPad is a panel's content padding on every side, DIPs at 100 %
-// (user, 11-01: the sides as the top and bottom, and less than before).
 const panelPad = sp4
 
-// laneWidth is what a tool panel w wide takes from the page in its lane.
-func laneWidth(t *ui.Theme, w float32) float32 { return w + px(t, sp4) } // floating's gap
+func laneWidth(t *ui.Theme, w float32) float32 { return w + px(t, sp4) }
 
-// panelHeader is a side panel's title row: the title (15, semibold) and
-// a close icon button.
-func panelHeader(c *ui.Context, title string, close func()) {
-	t := c.Theme()
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		sectionHeading(c, title).Grow(1)
-		if iconButton(c.Key("panel-close"), icons.Close, i18n.T("Close")).Clicked() {
-			close()
-		}
+func panelHeader(title string, close func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+		sectionHeading(title).Style(s.Grow(1))
+		iconButton(icons.Close, i18n.T("Close")).Key("close").OnClick(close)
 	})
 }
 
-// panelState is a page's tool panel (a step's settings, an inspector):
-// in its lane beside the main column when both fit, else hidden and
-// opened by its toggle over the page.
 type panelState struct {
-	open, set bool // the toggle's choice, once it was used
+	open, set bool
 }
 
-// layout says whether the panel, width wide, fits beside a main column
-// of at least minMain (in its lane), and whether it shows.
-func (sp *panelState) layout(a *app, c *ui.Context, width, minMain float32) (inline, shown bool) {
-	inline = a.pageWidth(c)-width >= minMain
+func (sp *panelState) layout(a *app, width, minMain float32) (inline, shown bool) {
+	inline = a.pageWidth()-width >= minMain
 	shown = inline
 	if sp.set {
 		shown = sp.open
@@ -219,21 +257,23 @@ func (sp *panelState) layout(a *app, c *ui.Context, width, minMain float32) (inl
 	return inline, shown
 }
 
-// toggle is the panel's header button (like the Studio's inspector
-// toggle): ic on the pressed face while the panel shows.
-func (sp *panelState) toggle(c *ui.Context, ic icons.Icon, shown bool, showTip, hideTip string) {
+func (sp *panelState) toggle(a *app, ic icons.Icon, shown bool, showTip, hideTip string) {
 	tip := showTip
 	if shown {
 		tip = hideTip
 	}
-	if panelToggle(c, ic, shown, tip).Clicked() {
+	panelToggle(ic, shown, tip).OnClick(func() {
 		sp.open, sp.set = !shown, true
-	}
+		if a != nil {
+			a.bump()
+		}
+	})
 }
 
-// view builds the panel at the right of the page's body (call it last
-// in the body's row): in its lane when inline, else over the page.
-func (sp *panelState) view(a *app, c *ui.Context, key, label string, inline, shown bool, width float32, build func()) {
-	hide := func() { sp.open, sp.set = false, true }
-	a.floating(c, floatPanel{key: key, label: label, w: width, lane: inline, x: !inline, close: hide}, shown, build)
+func (sp *panelState) view(a *app, key, label string, inline, shown bool, width float32, build func()) {
+	hide := func() {
+		sp.open, sp.set = false, true
+		a.bump()
+	}
+	a.floating(floatPanel{key: key, label: label, w: width, lane: inline, x: !inline, close: hide}, shown, build)
 }

@@ -26,7 +26,6 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine"
@@ -91,7 +90,6 @@ type lfPage struct {
 	deco     bookDeco  // the manuscript's passage styling (audiobook_dialogue_editor.go)
 
 	// View state.
-	lines       ui.ListState
 	sel         int
 	open        map[string]bool // inspector sections
 	saveName    string

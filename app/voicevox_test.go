@@ -127,6 +127,7 @@ func TestStudioCharacters(t *testing.T) {
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"model": true}
 	a.pickerAll = map[string]bool{"model": true}
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
@@ -135,6 +136,7 @@ func TestStudioCharacters(t *testing.T) {
 	}
 	// Searched, it is the only row (the full list scrolls past it).
 	a.pickerFind["model"] = "VOICEVOX"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Japanese character voices (VOICEVOX / AivisSpeech)"); err != nil {
 		t.Fatal(err)
@@ -170,6 +172,7 @@ func TestStudioCharacters(t *testing.T) {
 		t.Fatalf("no confirmation before No.7 (ask %v, %d sent)", a.vvAsk, len(eng.sent)-n)
 	}
 	a.vvAsk.agree = true
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
@@ -234,6 +237,7 @@ func TestCharacterPickerOffline(t *testing.T) {
 	tt.Frame()
 	a.pickerOpen = map[string]bool{"model": true}
 	a.pickerFind["model"] = "VOICEVOX"
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	for _, want := range []string{"Install and open VOICEVOX or AivisSpeech to use their Japanese characters here.", "Get VOICEVOX", "Get AivisSpeech"} {

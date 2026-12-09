@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -68,7 +69,8 @@ func useModel(u catalog.Use, w catalog.Workflow) (catalog.Entry, bool) {
 // designDialectNote, with a Chinese dialect picked and another model
 // chosen: the model recommended for dialects (VoxCPM2), with a link that
 // picks it.
-func (a *app) designDialectNote(c *ui.Context, cur catalog.Entry, ms []catalog.Entry) {
+func (a *app) designDialectNote(cur catalog.Entry, ms []catalog.Entry) {
+	c := ui.Current()
 	d := &a.design
 	if d.attrs.Dialect == "" {
 		return
@@ -77,10 +79,11 @@ func (a *app) designDialectNote(c *ui.Context, cur catalog.Entry, ms []catalog.E
 	if !ok || rec.ID == cur.ID || !slices.ContainsFunc(ms, func(m catalog.Entry) bool { return m.ID == rec.ID }) {
 		return
 	}
-	ui.Row(c.Key("design-dialect-rec")).Gap(px(c.Theme(), sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-		caption(c, i18n.T("For Chinese dialects, %s is recommended.", modelRef(rec))).TextColor(tok(c.Theme()).Text3).MinWidth(0).Shrink(1)
-		if linkButton(c.Key("design-dialect-use"), i18n.T("Use %s", rec.DisplayName())).Clicked() {
+	ui.Row().Key("design-dialect-rec").Style(s.Gap(px(curTheme(c), sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		caption(i18n.T("For Chinese dialects, %s is recommended.", modelRef(rec))).Style(s.TextColor(tok(curTheme(c)).Text3), s.MinWidth(0), s.Shrink(1))
+		linkButton(i18n.T("Use %s", rec.DisplayName())).OnClick(func() {
+			defer a.bump()
 			d.model = rec.Label
-		}
+		})
 	})
 }

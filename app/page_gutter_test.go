@@ -117,7 +117,7 @@ func gutterSeed(t *testing.T, cfg gutterCfg) *dubTest {
 		}
 		s.Appearance.Rail = cfg.rail
 	})
-	tt.SetSize(cfg.w, cfg.h)
+	tt.Resize(float32(cfg.w), float32(cfg.h))
 	if cfg.rail {
 		tt.SetTitleBar(ui.TitleBar{Height: 52, Left: 78})
 	}
@@ -206,12 +206,31 @@ func measureGutter(tt *ui.Tester, a *app) gutterGeom {
 	if g.unit == 0 {
 		g.unit = 1
 	}
+	var elems []struct {
+		kind string
+		e    ui.Element
+	}
+	gutterProbe = func(kind string, e ui.Element) {
+		elems = append(elems, struct {
+			kind string
+			e    ui.Element
+		}{kind, e})
+	}
+	defer func() { gutterProbe = nil }()
+	a.toasts = nil
+	tt.Frame()
+	tt.Frame()
+	tt.Advance(time.Second)
+	elems = elems[:0]
+	a.bump()
+	tt.Frame()
 	var boxes []struct {
 		kind string
 		r    ui.Rect
 	}
-	gutterProbe = func(kind string, r ui.Rect) {
-		switch kind {
+	for _, el := range elems {
+		r := el.e.Bounds()
+		switch el.kind {
 		case "head":
 			g.head = r
 		case "head-l":
@@ -223,19 +242,15 @@ func measureGutter(tt *ui.Tester, a *app) gutterGeom {
 				g.titleR = max(g.titleR, r.X+r.W)
 			}
 		default:
+			if r.W == 0 && r.H == 0 {
+				continue
+			}
 			boxes = append(boxes, struct {
 				kind string
 				r    ui.Rect
-			}{kind, r})
+			}{el.kind, r})
 		}
 	}
-	defer func() { gutterProbe = nil }()
-	a.toasts = nil
-	tt.Frame()
-	tt.Frame()
-	tt.Advance(time.Second)
-	boxes = boxes[:0]
-	tt.Frame()
 	for _, label := range gutterPanels() {
 		if r, ok := tt.Find(label); ok && r.W > 0 && r.X > g.head.X {
 			g.panel = r

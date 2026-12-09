@@ -19,6 +19,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -55,33 +56,34 @@ const detailAvatarD = 40
 // detailHead is a detail's top: the avatar (or the portrait picker:
 // avatar builds it), the name, a line under it, marks, ⋯ (menu), ✕; then the
 // description and the tags.
-func detailHead(c *ui.Context, name, sub, desc string, tags []string, avatar, marks, menu func(), close func()) {
-	t := c.Theme()
+func detailHead(name, sub, desc string, tags []string, avatar, marks, menu func(), close func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("detail-head")).Gap(px(t, sp3)).AlignItems(ui.Start).Children(func() {
+	ui.Row().Key("detail-head").Style(s.Gap(px(t, sp3)), s.Align(s.Start)).Children(func() {
 		avatar()
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-			ui.Text(c, name).FontSize(px(t, fsTitle)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(name).Role(ui.RoleHeading)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
+			ui.Text(name).Style(s.FontSize(px(t, fsTitle)), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Tooltip(name).Role(ui.RoleHeading)
 			if sub != "" {
-				ui.Text(c, sub).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Text(sub).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			}
 			if marks != nil {
-				ui.Row(c).Gap(px(t, sp2)).Wrap().Children(marks)
+				ui.Row().Style(s.Gap(px(t, sp2)), s.Wrap(true)).Children(marks)
 			}
 		})
 		// The row's ⋯, which the floating panel covers (#126).
 		menu()
-		if iconButton(c.Key("detail-close"), icons.Close, i18n.T("Close")).Clicked() {
+		iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
 			close()
-		}
+		})
 	})
 	if desc != "" {
-		ui.Text(c, desc).TextColor(k.Text2).Selectable()
+		ui.Text(desc).Style(s.TextColor(k.Text2)).Selectable()
 	}
 	if len(tags) > 0 {
-		ui.Row(c.Key("detail-tags")).Gap(px(t, 4)).Wrap().Children(func() {
+		ui.Row().Key("detail-tags").Style(s.Gap(px(t, 4)), s.Wrap(true)).Children(func() {
 			for _, tg := range tags {
-				tagChip(c, tg)
+				tagChip(tg)
 			}
 		})
 	}
@@ -90,29 +92,30 @@ func detailHead(c *ui.Context, name, sub, desc string, tags []string, avatar, ma
 // detailPlayer is the large preview (a voice's detail, its editor): a
 // round ▶ keyed playKey and what plays, or busy with a spinner, then
 // trailing (nil none: the editor's Replace / Open in Design).
-func detailPlayer(c *ui.Context, key, playKey string, playing bool, title, line string, busy string, play, trailing func()) {
-	t := c.Theme()
+func detailPlayer(key, playKey string, playing bool, title, line string, busy string, play, trailing func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key(key)).Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, sp3)).Radius(px(t, radiusCard)).Background(k.Subtle).Children(func() {
+	ui.Row().Key(key).Style(s.Gap(px(t, sp3)), s.Align(s.Center), s.Padding(px(t, sp3)), s.Radius(px(t, radiusCard)), s.Background(k.Subtle)).Children(func() {
 		if busy != "" {
-			ui.Spinner(c)
-			caption(c, busy).Grow(1).MinWidth(0)
+			ui.Spinner()
+			caption(busy).Style(s.Grow(1), s.MinWidth(0))
 			return
 		}
-		b := playButton(c.Key(playKey), playing, true, 44)
+		b := playButton(playing, true, 44)
 		if !playing {
 			b.Label(i18n.T("Preview voice")).Tooltip(i18n.T("Preview voice"))
 		}
-		if b.Clicked() && play != nil {
-			play()
+		if play != nil {
+			b.OnClick(play)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-			tx := ui.Text(c, title).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
+			tx := ui.Text(title).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			if playing {
-				tx.TextColor(k.AccentInk)
+				tx.Style(s.TextColor(k.AccentInk))
 			}
 			if line != "" {
-				ui.Text(c, line).FontSize(px(t, fsCaption)).TextColor(k.Text2).MaxLines(2).Ellipsis("…").MinWidth(0).Tooltip(line)
+				ui.Text(line).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.MaxLines(2), s.Ellipsis("…"), s.MinWidth(0)).Tooltip(line)
 			}
 		})
 		if trailing != nil {
@@ -122,19 +125,21 @@ func detailPlayer(c *ui.Context, key, playKey string, playing bool, title, line 
 }
 
 // detailSection is a titled part of a detail, after a hairline.
-func detailSection(c *ui.Context, key, title string, fn func()) {
-	t := c.Theme()
-	ui.Column(c.Key(key)).Gap(px(t, sp2)).Padding(px(t, sp3), 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(tok(t).Line).Children(func() {
-		ui.Text(c, title).FontWeight(600).Role(ui.RoleHeading)
+func detailSection(key, title string, fn func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Key(key).Style(s.Gap(px(t, sp2)), s.BorderColor(tok(t).Line), s.BorderWidth(1, 0, 0, 0), s.Padding(px(t, sp3), 0, 0)).Children(func() {
+		ui.Text(title).Style(s.FontWeight(600)).Role(ui.RoleHeading)
 		fn()
 	})
 }
 
 // handoffRow is a detail's hand-offs: the primary first (nil none), then
 // the others as plain buttons; they wrap.
-func handoffRow(c *ui.Context, key string, primary func(), others func()) {
-	t := c.Theme()
-	ui.Row(c.Key(key)).Gap(px(t, sp2)).Wrap().AlignItems(ui.Center).Children(func() {
+func handoffRow(key string, primary func(), others func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Key(key).Style(s.Gap(px(t, sp2)), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		if primary != nil {
 			primary()
 		}
@@ -146,25 +151,31 @@ func handoffRow(c *ui.Context, key string, primary func(), others func()) {
 
 // tryResult is a 「试一句」 job's state: progress, an error with Download,
 // or the take with ▶ (and extra, beside it).
-func (a *app) tryResult(c *ui.Context, key string, j *voiceJob, extra func(take *core.Take)) {
-	t := c.Theme()
+func (a *app) tryResult(key string, j *voiceJob, extra func(take *core.Take)) {
+	c := ui.Current()
+	t := curTheme(c)
 	switch {
 	case j == nil:
 	case j.running():
-		ui.Progress(c, j.fraction).Label(j.status)
-		caption(c, j.status)
+		ui.ProgressBar(j.fraction).Label(j.status)
+		caption(j.status)
 	case j.err != "":
-		ui.Text(c, j.err).FontSize(px(t, fsCaption)).TextColor(t.Danger).Selectable()
-		if j.needDownload != nil && secondaryIconButton(c.Key(key+"-download"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Clicked() {
-			a.download(*j.needDownload)
+		ui.Text(j.err).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger)).Selectable()
+		if j.needDownload != nil {
+			dl := *j.needDownload
+			secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).OnClick(func() {
+				defer a.bump()
+				a.download(dl)
+			})
 		}
 	default:
 		take := j.take
-		ui.Row(c.Key(key + "-take")).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-			if playButton(c.Key(key+"-play"), a.pl.Playing(take.ID), true, 28).Clicked() {
+		ui.Row().Key(key+"-take").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			playButton(a.pl.Playing(take.ID), true, 28).OnClick(func() {
+				defer a.bump()
 				a.play(take)
-			}
-			caption(c, i18n.T("%.1f s · seed %d", take.AudioSeconds, take.Seed)).SingleLine().Grow(1)
+			})
+			caption(i18n.T("%.1f s · seed %d", take.AudioSeconds, take.Seed)).Style(s.SingleLine(true), s.Grow(1))
 			if extra != nil {
 				extra(take)
 			}
@@ -175,7 +186,8 @@ func (a *app) tryResult(c *ui.Context, key string, j *voiceJob, extra func(take 
 // --- a Discover voice ---------------------------------------------------
 
 // archetypeDetail is a Discover voice's detail.
-func (a *app) archetypeDetail(c *ui.Context, arch gallery.Archetype) {
+func (a *app) archetypeDetail(arch gallery.Archetype) {
+	c := ui.Current()
 	t := c.Theme()
 	g := &a.gallery
 	loc := i18n.Locale()
@@ -183,14 +195,14 @@ func (a *app) archetypeDetail(c *ui.Context, arch gallery.Archetype) {
 	p := archetypePreview(arch)
 	playing := p.ok() && a.pl.Playing(p.id)
 	saved := a.savedFrom(arch.ID)
-	ui.Column(c.Key("arch-detail-" + arch.ID)).Padding(px(t, panelPad)).Gap(px(t, sp3)).Children(func() {
+	ui.Column().Key("arch-detail-"+arch.ID).Style(s.Padding(px(t, panelPad)), s.Gap(px(t, sp3))).Children(func() {
 		kind := i18n.T("Designed voice")
 		if !arch.Designed() {
 			kind = i18n.T("Built-in voice")
 		}
-		detailHead(c, name, kind, arch.Description.In(loc), archetypeTags(arch, loc),
+		detailHead(name, kind, arch.Description.In(loc), archetypeTags(arch, loc),
 			func() {
-				ui.Avatar(c, name, nil).Size(px(t, detailAvatarD), px(t, detailAvatarD)).Radius(px(t, detailAvatarD/2)).Shrink(0)
+				ui.Avatar(name, nil).Style(s.Width(px(t, detailAvatarD)), s.Height(px(t, detailAvatarD)), s.Radius(px(t, detailAvatarD/2)), s.NoShrink(true))
 			},
 			func() {
 				fav := g.favs.Has(arch.ID)
@@ -198,45 +210,54 @@ func (a *app) archetypeDetail(c *ui.Context, arch gallery.Archetype) {
 				if fav {
 					tip = i18n.T("Remove from favorites")
 				}
-				if iconToggle(c.Key("detail-fav"), icons.Star, fav, tip).Clicked() {
+				iconToggle(icons.Star, fav, tip).OnClick(func() {
+					defer a.bump()
 					a.toggleFavorite(arch.ID)
-				}
+				})
 				if saved != nil {
-					statusMark(c, icons.CheckCircle, t.Success, i18n.T("In My voices"))
+					statusMark(icons.CheckCircle, s.Palette.Success, i18n.T("In My voices"))
 				}
 			},
-			func() { a.archetypeMenu(c, arch, i18n.T("More actions for %s", name)) },
+			func() { a.archetypeMenu(arch, i18n.T("More actions for %s", name)) },
 			a.dismissPanel("voice-detail"))
 		line, _ := arch.PreviewLine()
 		if p.ok() {
-			detailPlayer(c, "detail-player", "detail-play", playing, i18n.T("Preview"), line, "", func() { a.previewArchetype(arch) }, nil)
+			detailPlayer("detail-player", "detail-play", playing, i18n.T("Preview"), line, "", func() { a.previewArchetype(arch) }, nil)
 		}
-		handoffRow(c, "detail-handoffs", func() {
-			if primaryButton(c.Key("detail-tts"), i18n.T("Use in Text to speech")).Disabled(g.using).Clicked() {
+		handoffRow("detail-handoffs", func() {
+			primaryButton(i18n.T("Use in Text to speech")).Disabled(g.using).OnClick(func() {
+				defer a.bump()
 				a.useArchetype(arch, true)
-			}
+			})
 		}, func() {
-			if ui.Button(c.Key("detail-stories"), i18n.T("Use as a story character")).Disabled(g.using).Clicked() {
+			ui.Button(i18n.T("Use as a story character")).Key("detail-stories").Disabled(g.using).OnClick(func() {
+				defer a.bump()
 				a.useArchetypeThen(arch, a.useVoiceInStories)
-			}
-			if ui.Button(c.Key("detail-book"), i18n.T("Narrate an audiobook")).Disabled(g.using).Clicked() {
+			})
+			ui.Button(i18n.T("Narrate an audiobook")).Key("detail-book").Disabled(g.using).OnClick(func() {
+				defer a.bump()
 				a.useArchetypeThen(arch, a.useVoiceInAudiobook)
-			}
+			})
 			if saved == nil {
-				if ui.Button(c.Key("detail-save"), i18n.T("Save to My voices")).Disabled(g.using).Clicked() {
+				ui.Button(i18n.T("Save to My voices")).Key("detail-save").Disabled(g.using).OnClick(func() {
+					defer a.bump()
 					a.saveArchetype(arch)
-				}
-			} else if ghostButton(c.Key("detail-mine"), i18n.T("Open in My voices")+" ›").Clicked() {
-				a.openVoiceEditor(saved.ID)
+				})
+			} else {
+				ghostButton(i18n.T("Open in My voices") + " ›").OnClick(func() {
+					a.openVoiceEditor(saved.ID)
+					a.bump()
+				})
 			}
 		})
-		a.archetypeTry(c, arch)
+		a.archetypeTry(arch)
 		if arch.Designed() && arch.Persona != "" {
-			detailSection(c, "detail-persona", i18n.T("How it was designed"), func() {
-				ui.Text(c, arch.Persona).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Selectable()
-				if ghostButton(c.Key("detail-design"), i18n.T("Open in Design without saving")).Clicked() {
+			detailSection("detail-persona", i18n.T("How it was designed"), func() {
+				ui.Text(arch.Persona).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2)).Selectable()
+				ghostButton(i18n.T("Open in Design without saving")).OnClick(func() {
+					defer a.bump()
 					a.designFromArchetype(arch)
-				}
+				})
 			})
 		}
 	})
@@ -244,29 +265,31 @@ func (a *app) archetypeDetail(c *ui.Context, arch gallery.Archetype) {
 
 // archetypeTry is a Discover voice's 「试一句」: a built-in speaker says
 // it with its model; a designed voice with the model that designed it.
-func (a *app) archetypeTry(c *ui.Context, arch gallery.Archetype) {
-	t := c.Theme()
+func (a *app) archetypeTry(arch gallery.Archetype) {
+	c := ui.Current()
+	t := curTheme(c)
 	g := &a.gallery
 	_, lang := arch.PreviewLine()
 	if !g.try.set {
 		g.try.text, g.try.set = tryLine(lang), true
 	}
 	e, ok := archetypeModel(arch)
-	detailSection(c, "detail-try", i18n.T("Try a line"), func() {
+	detailSection("detail-try", i18n.T("Try a line"), func() {
 		if !ok {
-			caption(c, i18n.T("No model can speak with this voice."))
+			caption(i18n.T("No model can speak with this voice."))
 			return
 		}
-		ui.TextArea(c.Key("try-text"), &g.try.text).Lines(2, 4).Label(i18n.T("Test phrase"))
+		ui.TextArea(usePtr(a, &g.try.text)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
 		key := "arch:" + arch.ID
 		j := a.voiceJob("try", key)
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			caption(c, i18n.T("Said by %s", e.DisplayName())).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
-			if ui.Button(c.Key("try-go"), i18n.T("Generate")).Disabled(j.running() || strings.TrimSpace(g.try.text) == "").Clicked() {
+		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+			caption(i18n.T("Said by %s", e.DisplayName())).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+			ui.Button(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(g.try.text) == "").OnClick(func() {
+				defer a.bump()
 				a.tryArchetype(arch)
-			}
+			})
 		})
-		a.tryResult(c, "try", j, nil)
+		a.tryResult("try", j, nil)
 	})
 }
 

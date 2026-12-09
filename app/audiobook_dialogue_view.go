@@ -10,6 +10,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -19,11 +20,12 @@ import (
 )
 
 // bookDialogueCard is the section's body.
-func (a *app) bookDialogueCard(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) bookDialogueCard(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	d := &p.doc
-	e, on, blocked := a.dialogueModelCard(c, d, "ab", dialogueCardText{
+	e, on, blocked := a.dialogueModelCard(d, "ab", dialogueCardText{
 		title: i18n.T("Dialogue model"),
 		about: func(e catalog.Entry) string {
 			return i18n.T("%s speaks each passage's lines together, each line hearing the lines before it, so they answer each other; the rest of the book stays on its model. Voices in a passage are cloned by the dialogue model and sound a little different from the same voice outside it. Slower than real time.", modelRef(e))
@@ -33,10 +35,10 @@ func (a *app) bookDialogueCard(c *ui.Context, p *lfPage, locked bool) {
 			return i18n.T("%s is light (16 GB of memory) and quick; %s is larger (24 GB), up to five voices, and speaks each passage as one recording.", modelRef(x), modelRef(y))
 		},
 	}, locked)
-	a.bookDialogueFallback(c, p, e, on, blocked, locked)
-	a.bookUncast(c, p, locked)
+	a.bookDialogueFallback(p, e, on, blocked, locked)
+	a.bookUncast(p, locked)
 	_, ready := a.bookDialogueModel(p)
-	ui.Column(c.Key("ab-blocks")).Gap(px(t, 2)).Children(func() {
+	ui.Column().Key("ab-blocks").Style(s.Gap(px(t, 2))).Children(func() {
 		for _, b := range p.blocks {
 			what := blockWhat(b)
 			chTitle := ""
@@ -50,12 +52,12 @@ func (a *app) bookDialogueCard(c *ui.Context, p *lfPage, locked bool) {
 			if b.Unknown > 0 {
 				who = strings.TrimPrefix(who+i18n.X("list separator", ", ")+"？", i18n.X("list separator", ", "))
 			}
-			ui.Row(c.Key(what)).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					truncText(c, chTitle+" · "+who)
-					ui.Text(c, blockSummary(b, e.DisplayName(), ready)+blockWhy(b)).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Row().Key(what).Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					truncText(chTitle + " · " + who)
+					ui.Text(blockSummary(b, e.DisplayName(), ready)+blockWhy(b)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 				})
-				a.auditionButton(c, p, what, i18n.T("Preview the dialogue: %s", chTitle))
+				a.auditionButton(p, what, i18n.T("Preview the dialogue: %s", chTitle))
 			})
 		}
 	})
@@ -74,42 +76,46 @@ func blockWhy(b services.DialogueBlockInfo) string {
 
 // bookDialogueFallback says what happens without the dialogue model, and
 // offers its download.
-func (a *app) bookDialogueFallback(c *ui.Context, p *lfPage, e catalog.Entry, on bool, blocked string, locked bool) {
-	t := c.Theme()
+func (a *app) bookDialogueFallback(p *lfPage, e catalog.Entry, on bool, blocked string, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	lineByLine := i18n.T("Without it, each line is read in its own voice.")
 	switch m := a.model(e); {
 	case blocked != "":
-		caption(c.Key("ab-dialogue-why"), blocked+" "+lineByLine).TextColor(k.Text3)
+		caption(blocked + " " + lineByLine).Style(s.TextColor(k.Text3))
 	case on && m.known && m.local.State != hub.Downloaded:
-		ui.Column(c.Key("ab-dialogue-need")).Gap(px(t, 4)).Children(func() {
-			a.dialogueDownloadRow(c, c, "ab", e, m.downloading, locked)
-			caption(c, i18n.T("You can generate without it: each line is read in its own voice.")).TextColor(k.Text3)
+		ui.Column().Key("ab-dialogue-need").Style(s.Gap(px(t, 4))).Children(func() {
+			a.dialogueDownloadRow("", "ab", e, m.downloading, locked)
+			caption(i18n.T("You can generate without it: each line is read in its own voice.")).Style(s.TextColor(k.Text3))
 		})
 	}
 }
 
 // bookUncast warns of a passage's speakers without a voice: 自动分配
 // gives each one of its own, 去选 opens the cast.
-func (a *app) bookUncast(c *ui.Context, p *lfPage, locked bool) {
+func (a *app) bookUncast(p *lfPage, locked bool) {
+	c := ui.Current()
 	names := uncastNames(p.blocks)
 	if len(names) == 0 {
 		return
 	}
-	t := c.Theme()
-	ui.Column(c.Key("ab-uncast")).Gap(px(t, 6)).Children(func() {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Start).Children(func() {
-			iconMark(c, icons.DangerTriangle, t.Warning, "")
-			caption(c, i18n.N(len(names), "%[2]s has no voice yet: given one of their own when the book is generated.",
-				"%[2]s have no voices yet: given ones of their own when the book is generated.", len(names), strings.Join(names, i18n.X("list separator", ", ")))).Grow(1).MinWidth(0)
+	t := curTheme(c)
+	ui.Column().Key("ab-uncast").Style(s.Gap(px(t, 6))).Children(func() {
+		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Start)).Children(func() {
+			iconMark(icons.DangerTriangle, s.Palette.Warning, "")
+			caption(i18n.N(len(names), "%[2]s has no voice yet: given one of their own when the book is generated.",
+				"%[2]s have no voices yet: given ones of their own when the book is generated.", len(names), strings.Join(names, i18n.X("list separator", ", ")))).Style(s.Grow(1), s.MinWidth(0))
 		})
-		ui.Row(c).Gap(px(t, sp2)).Padding(0, 0, 0, px(t, 22)).Children(func() {
-			if ui.Button(c.Key("ab-uncast-auto"), i18n.T("Assign voices")).Disabled(locked).Clicked() {
+		ui.Row().Style(s.Gap(px(t, sp2)), s.Padding(0, 0, 0, px(t, 22))).Children(func() {
+			ui.Button(i18n.T("Assign voices")).Key("ab-uncast-auto").Disabled(locked).OnClick(func() {
+				defer a.bump()
 				a.autoCastBook(p)
-			}
-			if ghostButton(c.Key("ab-uncast-pick"), i18n.T("Choose")).Disabled(locked).Clicked() {
+			})
+			ghostButton(i18n.T("Choose")).Disabled(locked).OnClick(func() {
+				defer a.bump()
 				p.open["cast"] = true
-			}
+			})
 		})
 	})
 }

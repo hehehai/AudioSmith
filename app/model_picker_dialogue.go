@@ -12,6 +12,7 @@ package main
 // other languages, see them greyed out with the reason.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -56,7 +57,8 @@ func (dl *pickerDialogue) texts() pickerDialogueTexts {
 
 // pickerDialogueRows builds the section, or with find only the models
 // that match it; it returns how many models it showed.
-func (a *app) pickerDialogueRows(c *ui.Context, key string, dl *pickerDialogue, find string, done func()) int {
+func (a *app) pickerDialogueRows(key string, dl *pickerDialogue, find string, done func()) int {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	var shown []catalog.Entry
@@ -69,9 +71,9 @@ func (a *app) pickerDialogueRows(c *ui.Context, key string, dl *pickerDialogue, 
 		return 0
 	}
 	tx := dl.texts()
-	ui.Row(c.Key(key+"-dialogue-head")).Gap(px(t, 6)).AlignItems(ui.Center).Padding(px(t, 4), px(t, sp2), px(t, 2)).Children(func() {
-		ui.Text(c, tx.head).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.Text3).Shrink(1).MinWidth(0)
-		infoTip(c.Key(key+"-dialogue-tip"), tx.tip)
+	ui.Row().Key(key+"-dialogue-head").Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Padding(px(t, 4), px(t, sp2), px(t, 2))).Children(func() {
+		ui.Text(tx.head).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.Text3), s.Shrink(1), s.MinWidth(0))
+		infoTip(tx.tip)
 	})
 	var cur catalog.Entry
 	if dl.On {
@@ -83,7 +85,7 @@ func (a *app) pickerDialogueRows(c *ui.Context, key string, dl *pickerDialogue, 
 		if why != "" {
 			facts = e.Label // the reason says what it needs
 		}
-		a.pickerRowX(c, e, cur.ID != "" && e.ID == cur.ID, e.Description(), why, facts, why == "", func(e catalog.Entry) {
+		a.pickerRowX(e, cur.ID != "" && e.ID == cur.ID, e.Description(), why, facts, why == "", func(e catalog.Entry) {
 			done()
 			if !dl.On || e.ID != dl.Cur.ID {
 				dl.Pick(e)
@@ -92,19 +94,18 @@ func (a *app) pickerDialogueRows(c *ui.Context, key string, dl *pickerDialogue, 
 	}
 	if dl.On && find == "" {
 		label := tx.offLabel
-		b := ui.ButtonBase(c.Key(key+"-dialogue-off")).Padding(px(t, 6), px(t, sp2)).Radius(px(t, radiusControl)).Gap(px(t, sp2)).AlignItems(ui.Center).Label(label)
-		if b.Hovered() {
-			b.Background(k.Hover)
-		}
-		if b.Clicked() {
+		b := ui.ButtonBase().Key(key+"-dialogue-off").Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(label)
+		b.Style(s.Hover(s.Background(k.Hover)))
+		b.OnClick(func() {
+			defer a.bump()
 			done()
 			dl.Off()
-		}
+		})
 		b.Children(func() {
-			ui.Icon(c, icons.CloseCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.Text2).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-				ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
-				ui.Text(c, tx.offNote).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Icon(icons.CloseCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+				ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+				ui.Text(tx.offNote).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			})
 		})
 	}

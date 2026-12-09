@@ -16,7 +16,7 @@ import (
 
 func TestDeleteMenusHistoryAndProjects(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	at := time.Date(2026, 10, 13, 9, 0, 0, 0, time.Local)
 	addTake(t, a, core.Take{ID: "T1", CreatedAt: at, Text: "First take", Model: kokoro, Voice: "af_heart", AudioSeconds: 1}, 0.3)
 	addTake(t, a, core.Take{ID: "T2", CreatedAt: at.Add(time.Minute), Text: "Second take", Model: kokoro, Voice: "af_heart", AudioSeconds: 1}, 0.3)
@@ -148,6 +148,7 @@ func TestDeleteMenusDubAndBatch(t *testing.T) {
 	bid := a.batch.items[0].ID
 	if a.batchStatus(bid) == "done" {
 		a.batch.tab = 1
+		a.bump()
 		tt.Frame()
 	}
 	chooseAway(t, tt, "Dub actions", "Delete")

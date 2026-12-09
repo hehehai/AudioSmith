@@ -38,17 +38,17 @@ func (a *app) longformBadge(path string) (string, bool) {
 }
 
 // longformRoute builds the M3 pages.
-func (a *app) longformRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) longformRoute(r *ui.Route) bool {
 	switch {
 	case r.Match("/stories"):
 		r.Title(i18n.T("Stories"))
-		a.storiesPage(c)
+		a.storiesPage()
 	case r.Match("/audiobook"):
 		r.Title(i18n.T("Audiobook"))
-		a.audiobookPage(c)
+		a.audiobookPage()
 	case r.Match("/projects"):
 		r.Title(i18n.T("Projects"))
-		a.projectsPage(c)
+		a.projectsPage()
 	default:
 		return false
 	}

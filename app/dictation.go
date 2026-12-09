@@ -323,9 +323,7 @@ func (a *app) dictEscape(on bool) {
 
 // dictRefresh redraws the pill after a change.
 func (a *app) dictRefresh() {
-	if w := a.dictPill.win; w != nil {
-		w.Invalidate()
-	}
+	a.dictPill.touch()
 }
 
 // dictStatus is a dictation's state as the pill says it.

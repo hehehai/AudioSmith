@@ -10,6 +10,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/dub"
@@ -59,7 +60,8 @@ func dubModelSpeaking(targets []string, except string) (catalog.Entry, bool) {
 
 // dubLanguageNote is the note under the voice model of a dub into
 // targets with model cur.
-func (a *app) dubLanguageNote(c *ui.Context, cur catalog.Entry, targets []string, locked bool) {
+func (a *app) dubLanguageNote(cur catalog.Entry, targets []string, locked bool) {
+	c := ui.Current()
 	missing := dubUnspoken(cur, targets)
 	if len(missing) == 0 {
 		return
@@ -71,15 +73,18 @@ func (a *app) dubLanguageNote(c *ui.Context, cur catalog.Entry, targets []string
 	list := strings.Join(names, i18n.T(", "))
 	alt, ok := dubModelSpeaking(missing, cur.Repo)
 	if !ok {
-		caption(c.Key("gen-lang-note"), i18n.T("%s doesn't speak %s: those tracks may sound wrong.", modelRef(cur), list)).TextColor(tok(c.Theme()).Warning)
+		caption(i18n.T("%s doesn't speak %s: those tracks may sound wrong.", modelRef(cur), list)).Style(style.TextColor(tok(curTheme(c)).Warning))
 		return
 	}
-	t := c.Theme()
-	ui.Column(c.Key("gen-lang-note")).Gap(px(t, 2)).Children(func() {
-		caption(c, i18n.T("%s doesn't speak %s; %s does and is recommended for it.", modelRef(cur), list, modelRef(alt))).TextColor(tok(t).Warning)
-		if !locked && linkButton(c.Key("gen-lang-use"), i18n.T("Use %s", alt.DisplayName())).AlignSelf(ui.Start).Clicked() {
+	t := curTheme(c)
+	ui.Column().Key("gen-lang-note").Style(style.Gap(px(t, 2))).Children(func() {
+		caption(i18n.T("%s doesn't speak %s; %s does and is recommended for it.", modelRef(cur), list, modelRef(alt))).Style(style.TextColor(tok(t).Warning))
+		if !locked {
 			repo := alt.Repo
-			a.dubSettings(func(s *dub.Settings) { s.Model = repo })
+			linkButton(i18n.T("Use %s", alt.DisplayName())).Style(style.AlignSelf(style.Start)).OnClick(func() {
+				a.dubSettings(func(s *dub.Settings) { s.Model = repo })
+				a.bump()
+			})
 		}
 	})
 }

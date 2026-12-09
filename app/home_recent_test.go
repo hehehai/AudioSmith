@@ -39,7 +39,7 @@ func homeMore(t *testing.T, tt *ui.Tester, title string) {
 	if !ok {
 		t.Fatal("no ⋯")
 	}
-	tt.ClickAt(more.X+more.W/2, row.Y+row.H/2)
+	tt.ClickAt(ui.Point{X: more.X + more.W/2, Y: row.Y + row.H/2})
 	if tt.Menu() == nil {
 		t.Fatalf("%s: no menu", title)
 	}
@@ -48,7 +48,7 @@ func homeMore(t *testing.T, tt *ui.Tester, title string) {
 func TestHomeRecentDeleteEachKind(t *testing.T) {
 	d := listFixture(t)
 	a, tt := d.a, d.tt
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	r := importDraftRender(t, a, core.ProjectAudiobook, "[pause 300ms] The lighthouse keeper counted the ships every night.")
 	show := func() {
 		a.navigate("/home")
@@ -85,8 +85,8 @@ func TestHomeRecentDeleteEachKind(t *testing.T) {
 	}
 	// Delete on a focused row asks too.
 	row, _ := tt.Find("Weekly meeting")
-	tt.Press(row.X+row.W/2, row.Y+row.H/2)
-	tt.Release(1, 1)
+	tt.Press(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, 0)
+	tt.Release(ui.Point{X: 1, Y: 1})
 	settle(tt)
 	tt.Key(0, ui.KeyDelete)
 	settle(tt)
@@ -134,7 +134,7 @@ func TestHomeRecentDeleteEachKind(t *testing.T) {
 func TestHomeRecentMenuOpen(t *testing.T) {
 	d := listFixture(t)
 	a, tt := d.a, d.tt
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	a.navigate("/home")
 	a.homeUI.tab = 0
 	a.homeReadRecent()
@@ -154,7 +154,7 @@ func TestHomeRecentMenuOpen(t *testing.T) {
 // renders of a draft are stored under the first words.
 func TestRenderNameFromFirstWords(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	old := importDraftRender(t, a, core.ProjectStory, "林间小路上，一只狐狸正在追逐月光下的萤火虫，它跑得飞快。")
 	tt.Frame()
 	want := "林间小路上，一只狐狸正在追逐月光下的萤火…"

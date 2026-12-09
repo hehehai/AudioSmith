@@ -108,9 +108,9 @@ func snapshotsLongform(t *testing.T, out string) {
 		tt.Frame()
 		tt.Frame()
 		save("audiobook-ready")
-		tt.SetSize(1100, 1500) // the whole panel, with the read-along
+		tt.Resize(1100, 1500) // the whole panel, with the read-along
 		save("audiobook-ready-tall")
-		tt.SetSize(1100, 720)
+		tt.Resize(1100, 720)
 
 		// Projects: the list, cards, a delete.
 		a.navigate("/projects")

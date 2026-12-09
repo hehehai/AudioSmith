@@ -7,6 +7,7 @@ package main
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dictation"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -35,9 +36,10 @@ func (a *app) recheckPermissions() {
 }
 
 // openPrivacy opens a pane of System Settings.
-func (a *app) openPrivacy(c *ui.Context, url string) {
+func (a *app) openPrivacy(url string) {
+	c := ui.Current()
 	if a.win == nil {
-		c.Services().OpenURL(url)
+		c.OpenURL(url)
 		return
 	}
 	go mygo.Shell.OpenExternal(url)
@@ -57,59 +59,64 @@ func permissionText(p dictation.Permission) (string, bool) {
 	return i18n.T("Unknown"), false
 }
 
-func (a *app) permissionsSettings(c *ui.Context) {
-	a.revealAnchor(c, "permissions")
-	t := c.Theme()
+func (a *app) permissionsSettings() {
+	a.revealAnchor("permissions")
+
 	if !a.perms.checked {
 		a.recheckPermissions()
 	}
-	subHeading(c, i18n.T("Permissions"))
-	caption(c, i18n.T("Used only for what each row says; audio never leaves this Mac."))
-	settingGroup(c, "", func() {
+	subHeading(i18n.T("Permissions"))
+	caption(i18n.T("Used only for what each row says; audio never leaves this Mac."))
+	settingGroup("", func() {
 		badge := func(text string, ok bool) {
 			if ok {
-				statusMark(c, icons.CheckCircle, t.Success, text)
+				statusMark(icons.CheckCircle, s.Palette.Success, text)
 			} else {
-				statusMark(c, icons.DangerTriangle, t.Warning, text)
+				statusMark(icons.DangerTriangle, s.Palette.Warning, text)
 			}
 		}
 		micText, micOK := permissionText(a.perms.mic)
-		settingRow(c, "perm-mic", i18n.T("Microphone"), i18n.T("Recording voices, transcribing recordings, and dictation."), func() {
+		settingRow("perm-mic", i18n.T("Microphone"), i18n.T("Recording voices, transcribing recordings, and dictation."), func() {
 			badge(micText, micOK)
 			if a.perms.mic == dictation.PermissionNotDetermined {
-				if ghostButton(c.Key("perm-mic-ask"), i18n.T("Ask")).Clicked() {
+				ghostButton(i18n.T("Ask")).OnClick(func() {
+					defer a.bump()
 					sys := a.dictSys
 					a.async(func() {
 						sys.RequestMicrophone(func(bool) { a.post(a.recheckPermissions) })
 					})
-				}
+				})
 			}
 			if !micOK {
-				if ghostIconButton(c.Key("perm-mic-open"), icons.SquareArrowRightUp, i18n.T("Open System Settings")).Label(i18n.T("Open System Settings")).Clicked() {
-					a.openPrivacy(c, privacyMicrophone)
-				}
+				ghostIconButton(icons.SquareArrowRightUp, i18n.T("Open System Settings")).Label(i18n.T("Open System Settings")).OnClick(func() {
+					defer a.bump()
+					a.openPrivacy(privacyMicrophone)
+				})
 			}
 		})
 		accText, accOK := i18n.T("Not allowed"), a.perms.access
 		if accOK {
 			accText = i18n.T("Allowed")
 		}
-		settingRow(c, "perm-access", i18n.T("Accessibility"), i18n.T("Lets dictation type the text into other apps (⌘V). Without it the text is copied and you paste it."), func() {
+		settingRow("perm-access", i18n.T("Accessibility"), i18n.T("Lets dictation type the text into other apps (⌘V). Without it the text is copied and you paste it."), func() {
 			badge(accText, accOK)
 			if !accOK {
-				if ghostButton(c.Key("perm-access-ask"), i18n.T("Ask")).Tooltip(i18n.T("Adds AudioSmith to the list in System Settings")).Clicked() {
+				ghostButton(i18n.T("Ask")).Tooltip(i18n.T("Adds AudioSmith to the list in System Settings")).OnClick(func() {
+					defer a.bump()
 					a.dictSys.PromptAccessibility()
 					a.recheckPermissions()
-				}
-				if ghostIconButton(c.Key("perm-access-open"), icons.SquareArrowRightUp, i18n.T("Open System Settings")).Label(i18n.T("Open System Settings")).Clicked() {
-					a.openPrivacy(c, privacyAccessibility)
-				}
+				})
+				ghostIconButton(icons.SquareArrowRightUp, i18n.T("Open System Settings")).Label(i18n.T("Open System Settings")).OnClick(func() {
+					defer a.bump()
+					a.openPrivacy(privacyAccessibility)
+				})
 			}
 		})
-		settingRow(c, "perm-recheck-row", i18n.T("Changed in System Settings"), i18n.T("After you change a permission, macOS may ask to quit and reopen AudioSmith. Global shortcuts need no permission."), func() {
-			if secondaryIconButton(c.Key("perm-recheck"), icons.Refresh, i18n.T("Check again")).Label(i18n.T("Check again")).Clicked() {
+		settingRow("perm-recheck-row", i18n.T("Changed in System Settings"), i18n.T("After you change a permission, macOS may ask to quit and reopen AudioSmith. Global shortcuts need no permission."), func() {
+			secondaryIconButton(icons.Refresh, i18n.T("Check again")).Label(i18n.T("Check again")).OnClick(func() {
+				defer a.bump()
 				a.recheckPermissions()
-			}
+			})
 		})
 	})
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
@@ -131,7 +132,8 @@ func refHintText(code string, denoised bool) string {
 
 // refCheckView shows a reference's grade for use u and its first two
 // hints.
-func refCheckView(c *ui.Context, key string, q *core.RefQuality, u refcheck.Use) {
+func refCheckView(key string, q *core.RefQuality, u refcheck.Use) {
+	c := ui.Current()
 	if q == nil || q.Grade == "" {
 		return
 	}
@@ -139,22 +141,22 @@ func refCheckView(c *ui.Context, key string, q *core.RefQuality, u refcheck.Use)
 	k := tok(t)
 	denoised := slices.Contains(q.Cleaned, "denoised")
 	g := refcheck.GradeOf(q.Hints, u)
-	ic, col := icons.CheckCircle, t.Success
+	ic, col := icons.CheckCircle, style.Palette.Success
 	switch g {
 	case refcheck.OK:
 		ic, col = icons.InfoCircle, k.Text2
 	case refcheck.Poor:
-		ic, col = icons.DangerTriangle, t.Warning
+		ic, col = icons.DangerTriangle, style.Palette.Warning
 	}
-	ui.Column(c.Key(key)).Gap(px(t, 2)).MinWidth(0).Children(func() {
-		statusMark(c, ic, col, refGradeText(string(g)))
+	ui.Column().Key(key).Style(style.Gap(px(t, 2)), style.MinWidth(0)).Children(func() {
+		statusMark(ic, col, refGradeText(string(g)))
 		shown := 0
 		for _, h := range q.Hints {
 			if shown == 2 || !refcheck.ForUse(h, u) {
 				continue
 			}
 			if s := refHintText(h, denoised); s != "" {
-				caption(c, s).MinWidth(0)
+				caption(s).Style(style.MinWidth(0))
 				shown++
 			}
 		}

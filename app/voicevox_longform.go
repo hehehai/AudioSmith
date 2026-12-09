@@ -6,6 +6,7 @@ package main
 // and the outputs name the credits the book must carry.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -62,20 +63,21 @@ func (a *app) unconfirmedCharacter(spec services.LongformSpec) string {
 
 // renderCredits are the credits a render's audio must carry, under its
 // outputs, with Copy: what to name wherever the book is published.
-func (a *app) renderCredits(c *ui.Context, credits []string) {
+func (a *app) renderCredits(credits []string) {
+	c := ui.Current()
 	if len(credits) == 0 {
 		return
 	}
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
 	text := services.CreditsText(credits)
-	ui.Row(c.Key("render-credits")).Gap(px(t, sp2)).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, i18n.T("Credits to name when you publish: %s", joinCredits(credits))).FontSize(px(t, fsCaption)).TextColor(k.Text2).
-			Grow(1).MinWidth(0).MaxLines(3).Ellipsis("…")
-		if linkButton(c.Key("copy-credits"), i18n.T("Copy")).Clicked() {
-			c.Services().WriteClipboard(text)
+	ui.Row().Key("render-credits").Style(s.Gap(px(t, sp2)), s.Align(s.Start)).Children(func() {
+		ui.Text(i18n.T("Credits to name when you publish: %s", joinCredits(credits))).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0), s.MaxLines(3), s.Ellipsis("…"))
+		linkButton(i18n.T("Copy")).OnClick(func() {
+			defer a.bump()
+			c.WriteClipboard(text)
 			a.toast(i18n.T("Credit copied"))
-		}
+		})
 	})
 }
 

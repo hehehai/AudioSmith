@@ -233,7 +233,7 @@ func TestAgentPromptPage(t *testing.T) {
 		t.Fatalf("saved %v:\n%s", err, data)
 	}
 	// The manual setup opens (under the skill's card: a tall window).
-	tt.SetSize(1100, 1600)
+	tt.Resize(1100, 1600)
 	if err := tt.Click("Manual setup"); err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func snapshotsAgentPrompt(t *testing.T, out string) {
 			})
 			a.voices = append(a.voices, core.Voice{ID: "v1", Name: "Narrator", Kind: core.VoiceCloned}, core.Voice{ID: "v2", Name: "Ann", Kind: core.VoiceDesigned})
 			a.apiPort = 3901
-			tt.SetSize(sz.w, sz.h)
+			tt.Resize(float32(sz.w), float32(sz.h))
 			tt.SetDark(run.dark)
 			tt.SetScale(2)
 			suffix := sz.name + "-light"

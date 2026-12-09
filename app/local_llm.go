@@ -18,6 +18,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -175,14 +176,15 @@ func translateLane(router *llm.Router) jobs.Lane {
 }
 
 // localLLMSettings is Settings → Writing help → On this Mac (AudioSmith).
-func (a *app) localLLMSettings(c *ui.Context) {
+func (a *app) localLLMSettings() {
+	c := ui.Current()
 	t := c.Theme()
 	opts := localLLMOptions()
 	if len(opts) == 0 {
 		return
 	}
-	settingGroup(c, i18n.T("On this Mac (AudioSmith)"), func() {
-		settingNote(c, "llm-local-intro", i18n.T("Runs offline inside AudioSmith: nothing leaves your Mac."))
+	settingGroup(i18n.T("On this Mac (AudioSmith)"), func() {
+		settingNote("llm-local-intro", i18n.T("Runs offline inside AudioSmith: nothing leaves your Mac."))
 		cur := a.localLLMEntry()
 		var labels []string
 		for _, e := range opts {
@@ -211,24 +213,30 @@ func (a *app) localLLMSettings(c *ui.Context) {
 		case m.err != "":
 			desc = m.err
 		}
-		settingRowNote(c, "llm-engine", i18n.T("Language model"), desc, func() {
+		settingRowNote("llm-engine", i18n.T("Language model"), desc, func() {
 			if len(opts) == 1 {
-				ui.Text(c, labels[0]).Tooltip(cur.TechnicalSummary()).SingleLine().Ellipsis("…").MinWidth(0)
-			} else if ui.Select(c.Key("llm-engine-select"), &f.localPick, labels).Label(i18n.T("Language model")).Width(px(t, 260)).Changed() {
-				e := opts[max(slices.Index(labels, f.localPick), 0)]
-				id := e.ID
-				if id == catalog.DefaultLLM {
-					id = ""
-				}
-				a.updateSettings(func(s *settings.Settings) { s.LLM.LocalModel = id })
-				a.refreshModel(e)
-				a.applyLLM()
-				a.syncLLMForm()
+				ui.Text(labels[0]).Tooltip(cur.TechnicalSummary()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			} else {
+				pickSig := usePtr(a, &f.localPick)
+				ui.Select(pickSig, labels).Key("llm-engine-select").Label(i18n.T("Language model")).Style(style.Width(px(t, 260))).OnChange(func() {
+					f.localPick = pickSig.Peek()
+					e := opts[max(slices.Index(labels, f.localPick), 0)]
+					id := e.ID
+					if id == catalog.DefaultLLM {
+						id = ""
+					}
+					a.updateSettings(func(s *settings.Settings) { s.LLM.LocalModel = id })
+					a.refreshModel(e)
+					a.applyLLM()
+					a.syncLLMForm()
+					a.bump()
+				})
 			}
 			if !(m.known && m.local.State == hub.Downloaded) && !m.downloading {
-				if ui.Button(c.Key("llm-engine-download"), i18n.T("Download")).Clicked() {
+				ui.Button(i18n.T("Download")).Key("llm-engine-download").OnClick(func() {
+					defer a.bump()
 					a.download(cur)
-				}
+				})
 			}
 		})
 	})

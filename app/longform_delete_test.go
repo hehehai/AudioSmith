@@ -32,7 +32,7 @@ func TestEditorDeletesSavedProject(t *testing.T) {
 	for _, kind := range []core.ProjectKind{core.ProjectStory, core.ProjectAudiobook} {
 		t.Run(string(kind), func(t *testing.T) {
 			a, _, tt := newTestApp(t)
-			tt.SetSize(1300, 1000)
+			tt.Resize(1300, 1000)
 			pr := saveEmptyProject(t, a, kind, "Empty one") // nothing in it: still deletable
 			a.openLfProject(pr.ID)
 			settle(tt)
@@ -63,7 +63,7 @@ func TestEditorDeletesSavedProject(t *testing.T) {
 
 func TestEditorDiscardsDraft(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	p := a.lfStories
 	p.doc.Title = "Only a title" // nearly empty: no lines
 	p.opened = true
@@ -92,13 +92,14 @@ func TestEditorDiscardsDraft(t *testing.T) {
 // page's draft or project elsewhere says why too.
 func TestDeleteWhileRendering(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	pr := saveEmptyProject(t, a, core.ProjectAudiobook, "Busy book")
 	a.openLfProject(pr.ID)
 	settle(tt)
 	p := a.lfBook
 	p.render = "R1"
 	a.lfRenders["R1"] = &lfRender{rec: core.Render{ID: "R1", ProjectID: pr.ID, Kind: core.ProjectAudiobook, State: core.RenderRunning}}
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("More actions"); err != nil {
 		t.Fatal(err)
@@ -125,7 +126,7 @@ func TestDeleteWhileRendering(t *testing.T) {
 // An empty saved project is deleted from its row's ⋯ on the Stories list.
 func TestEmptyProjectDeletesFromRow(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	pr := saveEmptyProject(t, a, core.ProjectStory, "Blank story")
 	a.navigate("/stories")
 	settle(tt)
@@ -166,7 +167,7 @@ func TestClearableWhenAnythingToClear(t *testing.T) {
 func TestStashedDraftShowsInProjects(t *testing.T) {
 	useSamples(t, mustSub(assets.Samples, "samples"))
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	saveEmptyProject(t, a, core.ProjectAudiobook, "Sample book")
 	a.navigate("/projects")
 	settle(tt)

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -179,7 +180,8 @@ func consentStatement() string {
 // voiceEditor is a saved voice's detail (voice_detail.go): its head,
 // the preview, the hand-offs, 「试一句」, then the reference, settings,
 // where it is used, the lock, ownership and export, and Delete.
-func (a *app) voiceEditor(c *ui.Context) {
+func (a *app) voiceEditor() {
+	c := ui.Current()
 	t := c.Theme()
 	e := a.edit
 	v := a.findVoice(e.id)
@@ -187,78 +189,83 @@ func (a *app) voiceEditor(c *ui.Context) {
 		return
 	}
 	if e.consent.phase != "" {
-		afterShown(c, 100*time.Millisecond)
+		afterShown(100*time.Millisecond, a.bump)
 	}
-	ui.Column(c.Key("editor-" + v.ID)).Padding(px(t, panelPad)).Gap(px(t, sp3)).Children(func() {
+	ui.Column().Key("editor-"+v.ID).Style(s.Padding(px(t, panelPad)), s.Gap(px(t, sp3))).Children(func() {
 		id := v.ID
 		desc := firstOf(v.Style, v.Design)
-		detailHead(c, v.Name, voiceKindLabel(v)+" · "+i18n.DateTime(v.CreatedAt), desc, v.Tags, func() {
-			a.portraitPicker(c, "editor-portrait", v.Name, detailAvatarD, a.portrait(v), func(p string) { a.setVoicePortrait(id, p) }, func() {
+		detailHead(v.Name, voiceKindLabel(v)+" · "+i18n.DateTime(v.CreatedAt), desc, v.Tags, func() {
+			a.portraitPicker("editor-portrait", v.Name, detailAvatarD, a.portrait(v), func(p string) { a.setVoicePortrait(id, p) }, func() {
 				cur := *v
 				a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
 					return svc.SaveFiles(ctx, cur, core.VoiceFiles{RemovePortrait: true})
 				}, "")
 			})
-		}, func() { voiceBadges(c, v) }, func() { a.voiceRowMenu(c, v, i18n.T("More actions for %s", v.Name)) }, a.dismissPanel("voice-editor"))
-		a.editorAudio(c, v)
-		handoffRow(c, "editor-handoffs", func() {
+		}, func() { voiceBadges(v) }, func() { a.voiceRowMenu(v, i18n.T("More actions for %s", v.Name)) }, a.dismissPanel("voice-editor"))
+		a.editorAudio(v)
+		handoffRow("editor-handoffs", func() {
 			use := primaryButton
 			if e.dirty() {
 				use = ui.Button // Save is the primary while there are changes
 			}
-			if use(c.Key("editor-studio"), i18n.T("Use in Text to speech")).Clicked() {
+			use(i18n.T("Use in Text to speech")).Key("editor-studio").OnClick(func() {
+				defer a.bump()
 				a.useVoiceInStudio(v)
-			}
+			})
 		}, func() {
-			if ui.Button(c.Key("editor-stories"), i18n.T("Use as a story character")).Clicked() {
+			ui.Button(i18n.T("Use as a story character")).Key("editor-stories").OnClick(func() {
+				defer a.bump()
 				a.useVoiceInStories(v)
-			}
-			if ui.Button(c.Key("editor-book"), i18n.T("Narrate an audiobook")).Clicked() {
+			})
+			ui.Button(i18n.T("Narrate an audiobook")).Key("editor-book").OnClick(func() {
+				defer a.bump()
 				a.useVoiceInAudiobook(v)
-			}
+			})
 		})
-		a.editorTry(c, v)
+		a.editorTry(v)
 		if v.Kind == core.VoiceCloned || v.Kind == core.VoiceDesigned && !v.Locked {
-			detailSection(c, "editor-ref-sec", i18n.T("Reference"), func() {
-				a.editorReference(c, v) // voice_editor_ref.go (#83)
+			detailSection("editor-ref-sec", i18n.T("Reference"), func() {
+				a.editorReference(v) // voice_editor_ref.go (#83)
 				if v.Kind == core.VoiceCloned && v.RefCheck == nil && v.RefOriginal == "" {
-					caption(c, i18n.T("Not checked: it was saved before the reference checker."))
+					caption(i18n.T("Not checked: it was saved before the reference checker."))
 				}
 			})
 		}
-		detailSection(c, "editor-settings", i18n.T("Settings"), func() {
-			a.editorFields(c, v)
-			ui.Row(c).Justify(ui.End).Children(func() {
+		detailSection("editor-settings", i18n.T("Settings"), func() {
+			a.editorFields(v)
+			ui.Row().Style(s.Justify(s.End)).Children(func() {
 				if e.dirty() {
-					if primaryButton(c.Key("editor-save"), i18n.T("Save")).Disabled(e.saving).Clicked() {
+					primaryButton(i18n.T("Save")).Disabled(e.saving).OnClick(func() {
+						defer a.bump()
 						a.saveVoiceEdit()
-					}
+					})
 				} else {
-					ui.Button(c.Key("editor-save"), i18n.T("Save")).Disabled(true)
+					ui.Button(i18n.T("Save")).Key("editor-save").Disabled(true)
 				}
 			})
 		})
-		a.editorUsage(c, v)
-		a.editorLock(c, v)
-		a.editorConsent(c, v)
-		a.editorExport(c, v)
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Padding(px(t, sp2), 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(tok(t).Line).Children(func() {
-			if ghostIconButton(c.Key("editor-delete"), icons.TrashBinMinimalistic, i18n.T("Delete")).Label(i18n.T("Delete")).Clicked() {
+		a.editorUsage(v)
+		a.editorLock(v)
+		a.editorConsent(v)
+		a.editorExport(v)
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.BorderColor(tok(t).Line), s.BorderWidth(1, 0, 0, 0), s.Padding(px(t, sp2), 0, 0)).Children(func() {
+			ghostIconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).Label(i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.askDeleteVoice(v.ID)
-			}
-			ui.Spacer(c)
-			if ghostIconButton(c.Key("editor-dup"), icons.Copy, i18n.T("Duplicate")).Label(i18n.T("Duplicate")).Clicked() {
+			})
+			ui.Spacer()
+			ghostIconButton(icons.Copy, i18n.T("Duplicate")).Label(i18n.T("Duplicate")).OnClick(func() {
+				defer a.bump()
 				a.duplicateVoice(v.ID)
-			}
+			})
 		})
 	})
-	a.editorAlerts(c, v)
+	a.editorAlerts(v)
 }
 
 // editorAudio is the large preview: the voice's sample or reference (a
 // built-in speaker's clip), and Replace / Open in Design.
-func (a *app) editorAudio(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorAudio(v *core.Voice) {
 	what := i18n.T("Reference clip")
 	line := v.RefText
 	switch {
@@ -278,40 +285,48 @@ func (a *app) editorAudio(c *ui.Context, v *core.Voice) {
 	if j := a.voiceJob("sample", v.ID); j.running() {
 		busy = j.status
 	}
-	detailPlayer(c, "editor-audio", "editor-play", a.savedPlaying(v), what, line, busy, func() { a.previewSaved(v) }, func() {
-		if v.Kind == core.VoiceCloned && iconButton(c.Key("editor-replace"), icons.UploadMinimalistic, i18n.T("Replace reference")).Clicked() {
-			a.startClone(v.ID)
+	detailPlayer("editor-audio", "editor-play", a.savedPlaying(v), what, line, busy, func() { a.previewSaved(v) }, func() {
+		if v.Kind == core.VoiceCloned {
+			iconButton(icons.UploadMinimalistic, i18n.T("Replace reference")).Key("replace-ref").OnClick(func() {
+				defer a.bump()
+				a.startClone(v.ID)
+			})
 		}
-		if v.Kind == core.VoiceDesigned && iconButton(c.Key("editor-design"), icons.MagicStick3, i18n.T("Open in Design")).Clicked() {
-			a.openDesignFor(v)
+		if v.Kind == core.VoiceDesigned {
+			iconButton(icons.MagicStick3, i18n.T("Open in Design")).Key("open-design").OnClick(func() {
+				defer a.bump()
+				a.openDesignFor(v)
+			})
 		}
 	})
 	if j := a.voiceJob("sample", v.ID); j != nil && j.err != "" {
-		statusMark(c, icons.DangerCircle, t.Danger, j.err).Tooltip(j.err)
+		statusMark(icons.DangerCircle, s.Palette.Danger, j.err).Tooltip(j.err)
 	}
 }
 
-func (a *app) editorFields(c *ui.Context, v *core.Voice) {
+func (a *app) editorFields(v *core.Voice) {
+	c := ui.Current()
 	e := a.edit
-	ui.Field(c, i18n.T("Profile name"), func() {
-		ui.TextInput(c.Key("editor-name"), &e.name).Label(i18n.T("Profile name"))
+	ui.Field(i18n.T("Profile name"), func() {
+		ui.TextInput(usePtr(a, &e.name)).Key("editor-name").Label(i18n.T("Profile name"))
 	})
 	if v.Kind == core.VoiceCloned {
-		ui.Field(c, i18n.T("Transcript"), func() {
-			ui.TextArea(c.Key("editor-transcript"), &e.transcript).Lines(2, 5).
-				Placeholder(i18n.T("(Optional) What the clip says. Leave it empty to let the engine listen.")).Label(i18n.T("Transcript"))
+		ui.Field(i18n.T("Transcript"), func() {
+			ui.TextArea(usePtr(a, &e.transcript)).Lines(2, 5).
+				Placeholder(i18n.T("(Optional) What the clip says. Leave it empty to let the engine listen.")).Key("editor-transcript").
+				Label(i18n.T("Transcript"))
 		})
-		a.styleField(c, "editor-style", &e.style)
+		a.styleField("editor-style", &e.style)
 	} else if v.Design != "" {
-		ui.Field(c, i18n.T("Description"), func() {
-			ui.Text(c, v.Design).FontSize(px(c.Theme(), 12)).Selectable()
+		ui.Field(i18n.T("Description"), func() {
+			ui.Text(v.Design).Style(s.FontSize(px(curTheme(c), 12))).Selectable()
 		})
 	}
-	ui.Field(c, i18n.T("Language"), func() {
-		ui.Autocomplete(c.Key("editor-language"), &e.language, voiceLanguages()).Placeholder(i18n.T("Auto")).Label(i18n.T("Language"))
+	ui.Field(i18n.T("Language"), func() {
+		ui.Autocomplete(usePtr(a, &e.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("editor-language").Label(i18n.T("Language"))
 	})
-	ui.Field(c, i18n.T("Tags"), func() {
-		ui.TextInput(c.Key("editor-tags"), &e.tags).Placeholder(i18n.T("e.g. narration, warm")).Label(i18n.T("Tags"))
+	ui.Field(i18n.T("Tags"), func() {
+		ui.TextInput(usePtr(a, &e.tags)).Placeholder(i18n.T("e.g. narration, warm")).Key("editor-tags").Label(i18n.T("Tags"))
 	})
 }
 
@@ -328,16 +343,17 @@ func tryModels(v *core.Voice) []catalog.Entry {
 
 // editorTry is "Try this voice": a phrase, a model, a take; the take can
 // become the voice's locked identity.
-func (a *app) editorTry(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorTry(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	e := a.edit
 	if !e.trySet {
 		e.tryText, e.trySet = tryLine(v.Language), true
 	}
-	detailSection(c, "editor-try", i18n.T("Try a line"), func() {
+	detailSection("editor-try", i18n.T("Try a line"), func() {
 		ms := tryModels(v)
 		if len(ms) == 0 {
-			caption(c, i18n.T("No model can speak with this voice."))
+			caption(i18n.T("No model can speak with this voice."))
 			return
 		}
 		labels := make([]string, len(ms))
@@ -356,23 +372,29 @@ func (a *app) editorTry(c *ui.Context, v *core.Voice) {
 			names[i] = m.DisplayName()
 		}
 		pick := names[slices.Index(labels, e.tryModel)]
-		ui.Column(c).Gap(px(t, 8)).Children(func() {
-			ui.TextArea(c.Key("try-text"), &e.tryText).Lines(2, 4).Label(i18n.T("Test phrase"))
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				if ui.Select(c.Key("try-model"), &pick, names).Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Grow(1).MinWidth(0).Changed() {
+		ui.Column().Style(s.Gap(px(t, 8))).Children(func() {
+			ui.TextArea(usePtr(a, &e.tryText)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
+			ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+				ui.Select(usePtr(a, &pick), names).Key("try-model").Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Style(s.Grow(1), s.MinWidth(0)).OnChange(func() {
+					a.pullPtr(&pick)
+					defer a.bump()
 					if i := slices.Index(names, pick); i >= 0 {
 						e.tryModel = labels[i]
 					}
-				}
+				})
 				j := a.voiceJob("try", v.ID)
-				if ui.Button(c.Key("try-go"), i18n.T("Generate")).Disabled(j.running() || strings.TrimSpace(e.tryText) == "").Clicked() {
+				ui.Button(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(e.tryText) == "").OnClick(func() {
+					defer a.bump()
 					a.tryVoice(v.ID)
-				}
+				})
 			})
-			a.tryResult(c, "try", a.voiceJob("try", v.ID), func(take *core.Take) {
-				if v.LockTake != take.ID && ghostIconButton(c.Key("try-lock"), icons.LockKeyhole, i18n.T("Lock voice identity")).Label(i18n.T("Lock voice identity")).
-					Tooltip(i18n.T("Every take with this voice reuses this take's audio and seed")).Clicked() {
-					a.lockVoice(v.ID, take.ID)
+			a.tryResult("try", a.voiceJob("try", v.ID), func(take *core.Take) {
+				if v.LockTake != take.ID {
+					ghostIconButton(icons.LockKeyhole, i18n.T("Lock voice identity")).Key("lock-voice").Label(i18n.T("Lock voice identity")).
+						Tooltip(i18n.T("Every take with this voice reuses this take's audio and seed")).OnClick(func() {
+						a.lockVoice(v.ID, take.ID)
+						a.bump()
+					})
 				}
 			})
 		})
@@ -401,53 +423,57 @@ func (a *app) lockVoice(id, takeID string) {
 	}, i18n.T("Voice locked: every take reuses the same audio and seed."))
 }
 
-func (a *app) editorLock(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorLock(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	if !v.Locked {
 		return
 	}
-	ui.Column(c.Key("editor-lock")).Children(func() {
-		banner(c, icons.LockKeyhole, tok(t).Text2, i18n.T("This voice is reproducible: every take uses the same locked audio and seed (%d).", v.Seed), func() {
-			if ghostButton(c.Key("editor-unlock"), i18n.T("Unlock")).Clicked() {
+	ui.Column().Key("editor-lock").Children(func() {
+		banner(icons.LockKeyhole, tok(t).Text2, i18n.T("This voice is reproducible: every take uses the same locked audio and seed (%d).", v.Seed), func() {
+			ghostButton(i18n.T("Unlock")).OnClick(func() {
+				defer a.bump()
 				a.edit.unlockOpen = true
-			}
+			})
 		})
 	})
 }
 
 // editorConsent is the voice ownership section: the statement, recorded.
-func (a *app) editorConsent(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorConsent(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	e := a.edit
-	collapsible(c.Key("editor-consent"), i18n.T("Voice ownership"), &e.consentOpen, func() {
+	collapsible(i18n.T("Voice ownership"), usePtr(a, &e.consentOpen), func() {
 		if v.Verified() {
-			iconMark(c, icons.VerifiedCheck, t.Success, i18n.T("Verified"))
+			iconMark(icons.VerifiedCheck, s.Palette.Success, i18n.T("Verified"))
 		}
 	}, func() {
 		a.loadDevices() // once
-		ui.Column(c).Gap(px(t, 8)).Children(func() {
+		ui.Column().Style(s.Gap(px(t, 8))).Children(func() {
 			switch {
 			case v.Verified():
-				ui.Text(c, i18n.T("You recorded the consent statement on %s.", i18n.Date(v.Consent.At))).FontSize(px(t, fsCaption))
-				caption(c, "“"+v.Consent.Statement+"”")
-				ui.Row(c).Children(func() {
-					if ghostButton(c.Key("consent-revoke"), i18n.T("Revoke")).Clicked() {
+				ui.Text(i18n.T("You recorded the consent statement on %s.", i18n.Date(v.Consent.At))).Style(s.FontSize(px(t, fsCaption)))
+				caption("“" + v.Consent.Statement + "”")
+				ui.Row().Children(func() {
+					ghostButton(i18n.T("Revoke")).OnClick(func() {
+						defer a.bump()
 						e.revokeOpen = true
-					}
+					})
 				})
 				return
 			case v.Consent.State == core.ConsentIncluded:
-				statusMark(c, icons.DangerTriangle, t.Warning, i18n.T("The imported file says the speaker consented. Record the statement yourself to verify the voice here.")).
+				statusMark(icons.DangerTriangle, s.Palette.Warning, i18n.T("The imported file says the speaker consented. Record the statement yourself to verify the voice here.")).
 					Tooltip(i18n.T("The imported file says the speaker consented. Record the statement yourself to verify the voice here."))
 			}
-			ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, i18n.T("Read this statement aloud:")).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Grow(1).MinWidth(0)
-				infoTip(c.Key("consent-why"), i18n.T("Record yourself reading the statement below to show the voice is yours. Verification will be needed for sharing and agent features, never for making speech on this Mac."))
+			ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
+				ui.Text(i18n.T("Read this statement aloud:")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2), s.Grow(1), s.MinWidth(0))
+				infoTip(i18n.T("Record yourself reading the statement below to show the voice is yours. Verification will be needed for sharing and agent features, never for making speech on this Mac."))
 			})
-			ui.Text(c, "“"+consentStatement()+"”").FontWeight(600).Padding(px(t, sp2), px(t, sp3)).Radius(px(t, radiusControl)).Background(tok(t).Subtle)
+			ui.Text("“"+consentStatement()+"”").Style(s.FontWeight(600), s.Padding(px(t, sp2), px(t, sp3)), s.Radius(px(t, radiusControl)), s.Background(tok(t).Subtle))
 			id, statement, loc := v.ID, consentStatement(), i18n.Locale()
-			ui.Column(c).AlignItems(ui.Center).Gap(px(t, 6)).Children(func() {
-				a.micControls(c, &e.consent, func(path string) {
+			ui.Column().Style(s.Align(s.Center), s.Gap(px(t, 6))).Children(func() {
+				a.micControls(&e.consent, func(path string) {
 					a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
 						return svc.SetConsent(ctx, id, core.ConsentRecording{Audio: path, Statement: statement, Locale: loc})
 					}, i18n.T("Voice ownership verified"))
@@ -458,12 +484,13 @@ func (a *app) editorConsent(c *ui.Context, v *core.Voice) {
 }
 
 // editorUsage says where the voice was used.
-func (a *app) editorUsage(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorUsage(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	u := a.edit.usage
-	detailSection(c, "editor-usage", i18n.T("Where this voice has been used"), func() {
+	detailSection("editor-usage", i18n.T("Where this voice has been used"), func() {
 		if u == nil || (u.Takes == 0 && u.Segments == 0) {
-			caption(c, i18n.T("Not used yet."))
+			caption(i18n.T("Not used yet."))
 			return
 		}
 		parts := []string{i18n.N(u.Takes, "%d take", "%d takes", u.Takes)}
@@ -471,30 +498,32 @@ func (a *app) editorUsage(c *ui.Context, v *core.Voice) {
 			parts = append(parts, i18n.N(len(u.Projects), "%d project", "%d projects", len(u.Projects)),
 				i18n.N(u.Segments, "%d segment", "%d segments", u.Segments))
 		}
-		caption(c, strings.Join(parts, " · "))
+		caption(strings.Join(parts, " · "))
 		for _, p := range u.Projects {
-			a.projectUsageLink(c, p) // M3: opens the project (longform_projects.go, thread #18)
+			a.projectUsageLink(p) // M3: opens the project (longform_projects.go, thread #18)
 		}
 		if u.Takes > 0 {
-			ui.Row(c).Gap(px(t, sp1)).Children(func() {
-				if ghostIconButton(c.Key("usage-history"), icons.History, i18n.T("Show in Assets")).Label(i18n.T("Show in Assets")).Clicked() {
+			ui.Row().Style(s.Gap(px(t, sp1))).Children(func() {
+				ghostIconButton(icons.History, i18n.T("Show in Assets")).Label(i18n.T("Show in Assets")).OnClick(func() {
+					defer a.bump()
 					a.navigate("/assets")
-				}
+				})
 			})
 		}
 	})
 }
 
 // editorExport writes the voice as a .asvoice file.
-func (a *app) editorExport(c *ui.Context, v *core.Voice) {
-	t := c.Theme()
+func (a *app) editorExport(v *core.Voice) {
+	c := ui.Current()
+	t := curTheme(c)
 	e := a.edit
-	collapsible(c.Key("editor-export"), i18n.T("Export voice file"), &e.exportOpen, nil, func() {
-		ui.Column(c).Gap(px(t, sp2)).Children(func() {
+	collapsible(i18n.T("Export voice file"), usePtr(a, &e.exportOpen), nil, func() {
+		ui.Column().Style(s.Gap(px(t, sp2))).Children(func() {
 			if v.Kind == core.VoiceCloned {
-				ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-					ui.Checkbox(c.Key("export-ref"), &e.exportRef, i18n.T("Include the reference clip")).MinWidth(0)
-					infoTip(c.Key("export-ref-info"), i18n.T("Off: the file carries only a short preview, and the voice can't be cloned as faithfully."))
+				ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
+					ui.Checkbox(usePtr(a, &e.exportRef), i18n.T("Include the reference clip")).Key("export-ref").Style(s.MinWidth(0))
+					infoTip(i18n.T("Off: the file carries only a short preview, and the voice can't be cloned as faithfully."))
 				})
 			}
 			labels, ids := licenceChoices()
@@ -502,18 +531,21 @@ func (a *app) editorExport(c *ui.Context, v *core.Voice) {
 			if i := slices.Index(ids, e.exportLicence); i >= 0 {
 				cur = labels[i]
 			}
-			ui.Field(c, i18n.T("Licence"), func() {
-				if ui.Select(c.Key("export-licence"), &cur, labels).Label(i18n.T("Licence")).Changed() {
+			ui.Field(i18n.T("Licence"), func() {
+				ui.Select(usePtr(a, &cur), labels).Key("export-licence").Label(i18n.T("Licence")).OnChange(func() {
+					a.pullPtr(&cur)
+					defer a.bump()
 					e.exportLicence = ids[slices.Index(labels, cur)]
-				}
+				})
 			})
 			if note := ncNote(v); note != "" {
-				banner(c, icons.DangerTriangle, t.Warning, note, nil)
+				banner(icons.DangerTriangle, s.Palette.Warning, note, nil)
 			}
-			ui.Row(c).Children(func() {
-				if secondaryIconButton(c.Key("export-go"), icons.Export, i18n.T("Export")).Label(i18n.T("Export")).Clicked() {
+			ui.Row().Children(func() {
+				secondaryIconButton(icons.Export, i18n.T("Export")).Label(i18n.T("Export")).OnClick(func() {
+					defer a.bump()
 					a.exportVoice(v.ID, e.exportRef && v.Kind == core.VoiceCloned, e.exportLicence)
-				}
+				})
 			})
 		})
 	})
@@ -533,17 +565,23 @@ func ncNote(v *core.Voice) string {
 	return ""
 }
 
-func (a *app) editorAlerts(c *ui.Context, v *core.Voice) {
+func (a *app) editorAlerts(v *core.Voice) {
 	e := a.edit
 	id := v.ID
-	if ui.AlertDialog(c, &e.unlockOpen, i18n.T("Unlock this voice?"), i18n.T("Takes will no longer reuse the locked audio and seed, so they may sound a little different each time."),
-		i18n.T("Cancel"), i18n.T("Unlock voice")) == 1 {
-		a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) { return svc.Unlock(ctx, id) }, i18n.T("Voice unlocked"))
-	}
-	if ui.AlertDialog(c, &e.revokeOpen, i18n.T("Revoke the verification?"), i18n.T("The consent recording is deleted. You can record it again at any time."),
-		i18n.T("Cancel"), i18n.T("Revoke verification")) == 1 {
-		a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
-			return svc.RevokeConsent(ctx, id)
-		}, i18n.T("Verification revoked"))
-	}
+	ui.AlertDialog(usePtr(a, &e.unlockOpen), i18n.T("Unlock this voice?"), i18n.T("Takes will no longer reuse the locked audio and seed, so they may sound a little different each time."),
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Unlock voice"), OnClick: func() {
+			a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) { return svc.Unlock(ctx, id) }, i18n.T("Voice unlocked"))
+			a.bump()
+		}},
+	)
+	ui.AlertDialog(usePtr(a, &e.revokeOpen), i18n.T("Revoke the verification?"), i18n.T("The consent recording is deleted. You can record it again at any time."),
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Revoke verification"), Destructive: true, OnClick: func() {
+			a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
+				return svc.RevokeConsent(ctx, id)
+			}, i18n.T("Verification revoked"))
+			a.bump()
+		}},
+	)
 }

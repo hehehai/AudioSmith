@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -175,46 +176,47 @@ func recipeRows(t *core.Take) [][2]string {
 }
 
 // takeDetails is the History's details pane.
-func (a *app) takeDetails(c *ui.Context, tk *core.Take) {
+func (a *app) takeDetails(tk *core.Take) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	ui.Column(c.Key("details-" + tk.ID)).Padding(px(t, panelPad)).Gap(px(t, sp3)).Children(func() {
-		panelHeader(c, i18n.T("Take details"), a.dismissPanel("details"))
-		a.outputPanel(c, tk, false)
-		ui.Row(c).Gap(px(t, sp2)).Children(func() {
-			if primaryButton(c.Key("details-reuse"), i18n.T("Reuse")).Tooltip(i18n.T("Load the whole recipe into the studio, seed included")).Clicked() {
+	ui.Column().Key("details-"+tk.ID).Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp3))).Children(func() {
+		panelHeader(i18n.T("Take details"), a.dismissPanel("details"))
+		a.outputPanel(tk, false)
+		ui.Row().Style(style.Gap(px(t, sp2))).Children(func() {
+			primaryButton(i18n.T("Reuse")).Tooltip(i18n.T("Load the whole recipe into the studio, seed included")).OnClick(func() {
+				defer a.bump()
 				a.reuse(tk)
-			}
+			})
 		})
-		sectionTitle(c, i18n.T("Script"))
-		ui.Text(c, tk.Text).Selectable()
-		sectionTitle(c, i18n.T("Recipe"))
-		ui.Column(c).Gap(px(t, sp1)).Children(func() {
+		sectionTitle(i18n.T("Script"))
+		ui.Text(tk.Text).Selectable()
+		sectionTitle(i18n.T("Recipe"))
+		ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
 			for _, row := range recipeRows(tk) {
-				ui.Row(c.Key("recipe-" + row[0])).Gap(px(t, sp2)).Children(func() {
-					ui.Text(c, row[0]).FontSize(px(t, fsCaption)).TextColor(k.Text2).Width(px(t, 116)).Shrink(0)
-					ui.Text(c, row[1]).FontSize(px(t, fsCaption)).Selectable().Grow(1).MinWidth(0)
+				ui.Row().Key("recipe-" + row[0]).Style(style.Gap(px(t, sp2))).Children(func() {
+					ui.Text(row[0]).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Width(px(t, 116)), style.NoShrink(true))
+					ui.Text(row[1]).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 				})
 			}
 		})
 		if tk.Render != nil && len(tk.Render.Chunks) > 1 {
-			sectionTitle(c, i18n.N(len(tk.Render.Chunks), "%d chunk", "%d chunks", len(tk.Render.Chunks)))
-			ui.Column(c).Gap(px(t, 2)).Children(func() {
+			sectionTitle(i18n.N(len(tk.Render.Chunks), "%d chunk", "%d chunks", len(tk.Render.Chunks)))
+			ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 				for i, ch := range tk.Render.Chunks {
-					row := ui.ButtonBase(c.Key(fmt.Sprintf("chunk-%d", i))).Padding(px(t, 3), px(t, 6)).Radius(px(t, 6)).Gap(px(t, sp1)).AlignItems(ui.Center).
+					row := ui.ButtonBase().Key(fmt.Sprintf("chunk-%d", i)).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.Gap(px(t, sp1)), style.Align(style.Center)).
 						Label(ch.Text).Tooltip(i18n.T("Play from here"))
-					if row.Hovered() {
-						row.Background(k.Hover)
-					}
-					if row.Clicked() {
+					row.Style(style.Hover(style.Background(k.Hover)))
+					row.OnClick(func() {
+						defer a.bump()
 						a.seekTake(tk, ch.Start)
-					}
+					})
 					row.Children(func() {
-						ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(px(t, fsMicro)).TextColor(k.Text3).Width(px(t, 18)).Shrink(0)
-						ui.Text(c, noticeTime(ch.Start)).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(k.AccentInk).Width(px(t, 48)).Shrink(0)
-						ui.Text(c, ch.Text).FontSize(px(t, fsCaption)).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+						ui.Textf("%d", i+1).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Width(px(t, 18)), style.NoShrink(true))
+						ui.Text(noticeTime(ch.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.Width(px(t, 48)), style.NoShrink(true))
+						ui.Text(ch.Text).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 						if ch.Cached {
-							ui.Text(c, i18n.T("cached")).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+							ui.Text(i18n.T("cached")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 						}
 					})
 				}
@@ -224,19 +226,26 @@ func (a *app) takeDetails(c *ui.Context, tk *core.Take) {
 }
 
 // historySettings is the History's part of Settings → Studio.
-func (a *app) historySettings(c *ui.Context) {
+func (a *app) historySettings() {
+	c := ui.Current()
 	t := c.Theme()
 	a.history.keepTakes = float64(a.prefs.Studio.KeepTakes)
-	settingRow(c, "keep-takes", i18n.T("Keep at most"), i18n.T("Takes in the history; beyond it the oldest ones that are not starred are deleted. 0 keeps every take."), func() {
-		if numberInput(c.Key("keep-takes-input"), &a.history.keepTakes, 0, 100000, 10, numOpts{Label: i18n.T("Keep at most"), Width: px(t, 120)}) {
-			n := int(a.history.keepTakes)
-			a.updateSettings(func(s *settings.Settings) { s.Studio.KeepTakes = n })
-		}
+	settingRow("keep-takes", i18n.T("Keep at most"), i18n.T("Takes in the history; beyond it the oldest ones that are not starred are deleted. 0 keeps every take."), func() {
+		numberInput(usePtr(a, &a.history.keepTakes), 0, 100000, 10, numOpts{
+			Label: i18n.T("Keep at most"),
+			Width: px(t, 120),
+			OnChange: func(v float64) {
+				n := int(v)
+				a.history.keepTakes = v
+				a.updateSettings(func(s *settings.Settings) { s.Studio.KeepTakes = n })
+			},
+		}).Key("keep-takes")
 	})
 }
 
-func (a *app) waveform(c *ui.Context, cl *core.Take) {
-	t := c.Theme()
+func (a *app) waveform(cl *core.Take) {
+	c := ui.Current()
+	t := curTheme(c)
 	peaks, ready := a.peaks[cl.ID]
 	if !ready {
 		// Computed (or read from the disk cache) in the background; a
@@ -244,17 +253,18 @@ func (a *app) waveform(c *ui.Context, cl *core.Take) {
 		a.requestPeaks(cl)
 		peaks, ready = a.peaks[cl.ID]
 	}
-	w := ui.ButtonBase(c.Key("wave")).Grow(1).MinWidth(0).Height(px(t, 44)).Label(i18n.T("Waveform")).Tooltip(i18n.T("Click to seek"))
-	if w.Clicked() {
-		if x, _, ok := w.PointerPosition(); ok {
+	w := ui.ButtonBase().Key("wave").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 44))).Label(i18n.T("Waveform")).Tooltip(i18n.T("Click to seek"))
+	w.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 {
 			if a.pl.Current() != cl.ID || a.pl.Streaming(cl.ID) {
 				a.pl.Stop()
 				a.play(cl)
 			}
-			a.pl.Seek(cl.ID, x/max(w.Bounds().W, 1))
+			a.pl.Seek(cl.ID, ev.X/max(w.Bounds().W, 1))
+			a.bump()
 		}
-	}
-	played, muted := t.Accent, t.TextMuted.Alpha(0.45)
+	})
+	played, muted := style.Palette.Accent, style.Palette.TextMuted.Alpha(0.45)
 	pl := &a.pl
 	id := cl.ID
 	w.Draw(func(p *ui.Painter, r ui.Rect) {

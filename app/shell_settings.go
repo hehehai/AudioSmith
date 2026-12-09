@@ -95,6 +95,10 @@ var settingsAliases = map[string]string{
 // fn must only set fields, as it runs on both.
 func (a *app) updateSettings(fn func(*settings.Settings)) {
 	fn(&a.prefs)
+	a.bump()
+	if a.fbWin != nil {
+		a.fbWin.Invalidate()
+	}
 	st := a.settings
 	a.async(func() {
 		if err := st.Update(context.Background(), fn); err != nil {
@@ -191,7 +195,8 @@ func (a *app) applyLocale() {
 // forced light or dark theme, the UI scale, which grows the text and the
 // spacing (sizes of our own scale with px), and the design tokens
 // (ui_tokens.go) over MyGo's colours.
-func (a *app) applyTheme(c *ui.Context) {
+func (a *app) applyTheme() {
+	c := ui.Current()
 	ap := a.prefs.Appearance
 	sys := c.Theme()
 	th := *sys

@@ -6,26 +6,28 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
 // apiStatusLine says whether the Local API runs, with a link to its settings.
-func (a *app) apiStatusLine(c *ui.Context) {
-	t := c.Theme()
+func (a *app) apiStatusLine() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("api-line")).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, 6), px(t, 6), px(t, 6), px(t, sp3)).Radius(px(t, radiusControl)).Background(k.Subtle).Children(func() {
+	ui.Row().Key("api-line").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(px(t, 6), px(t, 6), px(t, 6), px(t, sp3)), style.Radius(px(t, radiusControl)), style.Background(k.Subtle)).Children(func() {
 		switch {
 		case !a.prefs.API.Enabled:
-			statusDot(c, t.Warning)
-			ui.Text(c, i18n.T("The Local API is off: these setups work once it runs.")).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0).Wrap()
+			statusDot(style.Palette.Warning)
+			ui.Text(i18n.T("The Local API is off: these setups work once it runs.")).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0))
 		case a.apiErr != "":
-			statusDot(c, t.Danger)
-			ui.Text(c, a.apiErr).FontSize(px(t, fsCaption)).TextColor(t.Danger).Grow(1).MinWidth(0).Wrap()
+			statusDot(style.Palette.Danger)
+			ui.Text(a.apiErr).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 		default:
-			statusDot(c, t.Success)
-			truncText(c, i18n.T("Local API at %s", a.apiBaseURL())).FontSize(px(t, fsCaption)).Grow(1)
+			statusDot(style.Palette.Success)
+			truncText(i18n.T("Local API at %s", a.apiBaseURL())).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
 		}
 	})
 }
@@ -33,51 +35,54 @@ func (a *app) apiStatusLine(c *ui.Context) {
 // integrationDetail is Settings → Integrations → one of them
 // (/settings/integrations/{slug}): what it is, its setup prompt and skill
 // (agents), the setup's blocks.
-func (a *app) integrationDetail(c *ui.Context, slug, back string) {
-	t := c.Theme()
+func (a *app) integrationDetail(slug, back string) {
+	c := ui.Current()
+	t := curTheme(c)
 	in, ok := integrationBySlug(slug)
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		if ghostIconButton(c.Key("integ-back"), icons.AltArrowLeft, i18n.T("All integrations")).Label(i18n.T("All integrations")).Clicked() {
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		ghostIconButton(icons.AltArrowLeft, i18n.T("All integrations")).Label(i18n.T("All integrations")).OnClick(func() {
+			defer a.bump()
 			a.navigate(back)
-		}
+		})
 		if ok {
-			ui.Text(c, in.Name).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Text(in.Name).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 		}
 	})
-	ui.Column(c).Gap(px(t, sp4)).Children(func() {
+	ui.Column().Style(style.Gap(px(t, sp4))).Children(func() {
 		if !ok {
-			emptyState(c, icons.Magnifer, i18n.T("No matches"), "", nil)
+			emptyState(icons.Magnifer, i18n.T("No matches"), "", nil)
 			return
 		}
-		ui.Text(c, integAbout(in.Slug)).Wrap()
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.SquareArrowRightUp.Linear).Size(px(t, 14), px(t, 14)).TextColor(tok(t).Text2)
-			ui.Link(c.Key("integ-site"), in.URL, in.URL).FontSize(px(t, fsCaption))
+		ui.Text(integAbout(in.Slug))
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.SquareArrowRightUp.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(tok(t).Text2))
+			ui.Link(in.URL, in.URL).Key("integ-site").Style(style.FontSize(px(t, fsCaption)))
 		})
-		a.apiStatusLine(c)
+		a.apiStatusLine()
 		if a.apiHasKey && a.apiSrv != nil && a.apiSrv.Key() != "" {
-			settingRow(c, "integ-key", i18n.T("Put my API key in the setups"), i18n.T("Off: setups read it from the AUDIOSMITH_API_KEY environment variable when a key is required. Anyone who sees a setup with the key can use AudioSmith."), func() {
-				ui.Switch(c.Key("integ-key-switch"), &a.apiForm.keyIncl).Label(i18n.T("Put my API key in the setups"))
+			settingRow("integ-key", i18n.T("Put my API key in the setups"), i18n.T("Off: setups read it from the AUDIOSMITH_API_KEY environment variable when a key is required. Anyone who sees a setup with the key can use AudioSmith."), func() {
+				ui.Switch(usePtr(a, &a.apiForm.keyIncl), "").Key("integ-key-switch").Label(i18n.T("Put my API key in the setups"))
 			})
 		}
 		blocks := func() {
 			for i, blk := range in.Blocks(a.integEnvOf()) {
-				a.codeBlock(c, in.Slug+"-"+itoa(i), blk)
+				a.codeBlock(in.Slug+"-"+itoa(i), blk)
 			}
 		}
 		if _, ok := promptAgents[in.Slug]; ok { // thread #33: the agent setup prompt, the manual setup folded below it
-			a.agentPromptCard(c, in)
-			a.agentSkillCard(c, in) // thread #34
-			collapsible(c.Key("integ-manual"), i18n.T("Manual setup"), &a.integManual, nil, blocks)
+			a.agentPromptCard(in)
+			a.agentSkillCard(in) // thread #34
+			collapsible(i18n.T("Manual setup"), usePtr(a, &a.integManual), nil, blocks)
 		} else {
 			blocks()
 		}
 		if slices.Contains(in.Caps, "MCP server") {
-			ui.Column(c.Key("integ-voices")).Children(func() {
-				banner(c, icons.UserSpeakRounded, tok(t).Text2, i18n.T("Give each agent its own voice under Local API, on the list of integrations."), func() {
-					if ghostButton(c.Key("integ-voices-go"), i18n.T("Open")).Clicked() {
+			ui.Column().Key("integ-voices").Children(func() {
+				banner(icons.UserSpeakRounded, tok(t).Text2, i18n.T("Give each agent its own voice under Local API, on the list of integrations."), func() {
+					ghostButton(i18n.T("Open")).OnClick(func() {
+						defer a.bump()
 						a.navigate("/developers/api")
-					}
+					})
 				})
 			})
 		}
@@ -86,34 +91,38 @@ func (a *app) integrationDetail(c *ui.Context, slug, back string) {
 
 // codeBlock shows a setup block: its title and hint, the code, Copy and
 // Save….
-func (a *app) codeBlock(c *ui.Context, key string, blk integBlock) {
-	t := c.Theme()
-	ui.Column(c.Key("block-" + key)).Gap(px(t, 6)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, blk.Title).FontWeight(600).Grow(1).MinWidth(0)
+func (a *app) codeBlock(key string, blk integBlock) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Key("block-" + key).Style(style.Gap(px(t, 6))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+			ui.Text(blk.Title).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0))
 			if blk.Hint != "" {
-				infoTip(c.Key("hint"), blk.Hint)
+				infoTip(blk.Hint)
 			}
 		})
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Start).Padding(px(t, sp3), px(t, 6), px(t, sp3), px(t, sp3)).Radius(px(t, radiusControl)).Background(tok(t).Subtle).Children(func() {
-			ui.Text(c, blk.Code).Font(monoFont).FontSize(px(t, fsCaption)).Wrap().Selectable().Grow(1).MinWidth(0)
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Start), style.Padding(px(t, sp3), px(t, 6), px(t, sp3), px(t, sp3)), style.Radius(px(t, radiusControl)), style.Background(tok(t).Subtle)).Children(func() {
+			ui.Text(blk.Code).Style(style.Font(monoFont), style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 			if blk.File != "" {
-				if iconButton(c.Key("save"), icons.Export, i18n.T("Save")).Clicked() {
+				iconButton(icons.Export, i18n.T("Save")).OnClick(func() {
+					defer a.bump()
 					a.saveBlock(blk)
-				}
+				})
 			}
-			if iconButton(c.Key("copy"), icons.Copy, i18n.T("Copy")).Clicked() {
-				c.Services().WriteClipboard(blk.Code)
+			iconButton(icons.Copy, i18n.T("Copy")).OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(blk.Code)
 				a.toast(i18n.T("Copied"))
-			}
+			})
 		})
 	})
 }
 
 // agentPromptCard is the agent setup prompt of a page (thread #33): what
 // it does, the text, Copy prompt and Save as .txt….
-func (a *app) agentPromptCard(c *ui.Context, in integration) {
-	t := c.Theme()
+func (a *app) agentPromptCard(in integration) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := a.promptEnvOf()
 	text := agentPrompt(in.Slug, p)
@@ -121,15 +130,15 @@ func (a *app) agentPromptCard(c *ui.Context, in integration) {
 	if promptAgents[in.Slug].Client == "" {
 		name = i18n.T("your agent")
 	}
-	card(c.Key("integ-prompt")).Children(func() {
-		ui.Column(c).Gap(px(t, sp1)).Children(func() {
-			sectionHeading(c, i18n.T("Agent setup prompt"))
-			caption(c, i18n.T("Copy this text and paste it into %s: it checks that AudioSmith runs, adds AudioSmith's MCP server to its configuration, installs AudioSmith's skill, tests it and tells you what it changed. Nothing to set up by hand.", name)).Wrap()
+	card().Children(func() {
+		ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
+			sectionHeading(i18n.T("Agent setup prompt"))
+			caption(i18n.T("Copy this text and paste it into %s: it checks that AudioSmith runs, adds AudioSmith's MCP server to its configuration, installs AudioSmith's skill, tests it and tells you what it changed. Nothing to set up by hand.", name)).Style(style.Wrap(true))
 		})
-		note := func(ic icons.Icon, col ui.Color, s string) {
-			ui.Row(c.Key("integ-prompt-key")).Gap(px(t, 6)).AlignItems(ui.Start).Children(func() {
-				ui.Icon(c, ic.Linear).Size(px(t, 14), px(t, 14)).TextColor(col).Shrink(0).Margin(px(t, 1), 0, 0, 0)
-				ui.Text(c, s).FontSize(px(t, fsCaption)).TextColor(col).Wrap().Grow(1).MinWidth(0)
+		note := func(ic icons.Icon, col style.Color, s string) {
+			ui.Row().Key("integ-prompt-key").Style(style.Gap(px(t, 6)), style.Align(style.Start)).Children(func() {
+				ui.Icon(ic.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 1), 0, 0, 0))
+				ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
 			})
 		}
 		switch p.keyMode() {
@@ -140,20 +149,22 @@ func (a *app) agentPromptCard(c *ui.Context, in integration) {
 		}
 		// The actions above the text, so that they show without scrolling
 		// in a small window.
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 			copyL := i18n.T("Copy prompt")
-			if primaryIconButton(c.Key("integ-prompt-copy"), icons.Copy, copyL).Label(copyL).Clicked() {
-				c.Services().WriteClipboard(text)
+			primaryIconButton(icons.Copy, copyL).Label(copyL).OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(text)
 				a.toast(i18n.T("Copied: paste it into %s", name))
-			}
+			})
 			save := i18n.T("Save as .txt")
-			if secondaryIconButton(c.Key("integ-prompt-save"), icons.Export, save).Label(save).Clicked() {
+			secondaryIconButton(icons.Export, save).Label(save).OnClick(func() {
+				defer a.bump()
 				a.saveBlock(integBlock{Code: text, File: agentPromptFile(in.Slug)})
-			}
+			})
 		})
-		_, h := c.Size()
-		ui.Scroll(c.Key("integ-prompt-text")).MaxHeight(max(px(t, 120), min(px(t, 240), h*0.35))).Radius(px(t, radiusControl)).Background(k.Subtle).Children(func() {
-			ui.Text(c, text).Font(monoFont).FontSize(px(t, fsCaption)).Wrap().Selectable().Padding(px(t, sp3))
+		h := c.Size().Peek().Height
+		ui.ScrollView().Key("integ-prompt-text").Style(style.MaxHeight(max(px(t, 120), min(px(t, 240), h*0.35))), style.Radius(px(t, radiusControl)), style.Background(k.Subtle)).Children(func() {
+			ui.Text(text).Style(style.Font(monoFont), style.FontSize(px(t, fsCaption)), style.Padding(px(t, sp3))).Selectable()
 		})
 	})
 }
@@ -189,38 +200,37 @@ func (a *app) saveBlock(blk integBlock) {
 
 // integrationList lists the apps and agents; a click opens the setup of
 // one at base/{slug} (Settings → Integrations, or Developers).
-func (a *app) integrationList(c *ui.Context, base string) {
-	t := c.Theme()
+func (a *app) integrationList(base string) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	settingGroup(c, i18n.T("Apps and agents"), func() {
+	settingGroup(i18n.T("Apps and agents"), func() {
 		for _, in := range integrations {
 			caps := make([]string, len(in.Caps))
 			for i, cp := range in.Caps {
 				caps[i] = integCaption(cp)
 			}
-			settingBlock(c, "integ-"+in.Slug, func() {
-				b := ui.ButtonBase(c.Key("open")).Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, 2), 0).Radius(px(t, radiusControl)).Label(in.Name).Tooltip(strings.Join(caps, " · "))
+			settingBlock("integ-"+in.Slug, func() {
+				b := ui.ButtonBase().Key("open").Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, 2), 0), style.Radius(px(t, radiusControl))).Label(in.Name).Tooltip(strings.Join(caps, " · "))
 				b.Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-						ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, in.Name).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
-							tagChip(c, integCaption(in.Kind))
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+						ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+							ui.Text(in.Name).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+							tagChip(integCaption(in.Kind))
 						})
-						caption(c, integAbout(in.Slug)).MaxLines(2).Ellipsis("…")
+						caption(integAbout(in.Slug)).Style(style.MaxLines(2), style.Ellipsis("…"))
 					})
-					col := k.Text3
-					if b.Hovered() {
-						col = k.Text
-					}
-					ui.Icon(c, icons.AltArrowRight.Linear).Size(px(t, 14), px(t, 14)).TextColor(col).Shrink(0)
+					ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.NoShrink(true))
 				})
-				if b.Clicked() {
-					if in.Slug == "twilio" { // M6b: its setup is the Calls page's
+				slug := in.Slug
+				b.OnClick(func() {
+					defer a.bump()
+					if slug == "twilio" { // M6b: its setup is the Calls page's
 						a.navigate("/calls/setup")
 						return
 					}
-					a.navigate(base + "/" + in.Slug)
-				}
+					a.navigate(base + "/" + slug)
+				})
 			})
 		}
 	})

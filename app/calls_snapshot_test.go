@@ -42,7 +42,7 @@ func snapshotsCalls(t *testing.T, out string) {
 			}
 			x.tt.SetDark(run.dark)
 			x.tt.SetScale(2)
-			x.tt.SetSize(1500, 900)
+			x.tt.Resize(1500, 900)
 		}
 		save := func(x *callTest, name string) {
 			x.tt.Frame()

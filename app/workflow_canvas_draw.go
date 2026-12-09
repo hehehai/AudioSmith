@@ -8,6 +8,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -15,11 +16,12 @@ import (
 )
 
 // wfCanvasView builds the canvas.
-func (a *app) wfCanvasView(c *ui.Context) {
-	t := c.Theme()
+func (a *app) wfCanvasView() {
+	c := ui.Current()
+	t := curTheme(c)
 	w := a.wf
 	rep := a.wfReport()
-	if b := a.wfCanvasH.Bounds(c); b.W > 0 {
+	if b := a.wfCanvasH.Bounds(); b.W > 0 {
 		a.wfCanvas.w, a.wfCanvas.h = b.W, b.H
 		if a.wfCanvas.fit {
 			a.wfCanvas.fit = false
@@ -28,31 +30,59 @@ func (a *app) wfCanvasView(c *ui.Context) {
 			}
 		}
 	}
-	v := w.View
-	z := float32(v.Zoom)
-	canvas := ui.Box(c.Key("wf-canvas")).Grow(1).MinWidth(0).MinHeight(0).Clip().Focusable().Bind(&a.wfCanvasH).
-		Background(tok(t).Subtle).Label(i18n.T("Workflow canvas"))
-	held := c.Modifiers() // the view builds again as they change
-	canvas.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputScroll {
-			ev.Mods |= held // ⌘ held on its own
+	_ = w.View
+	canvas := ui.Box().Key("wf-canvas").Style(
+		style.Grow(1),
+		style.MinWidth(0),
+		style.MinHeight(0),
+		style.Overflow(style.Clip),
+		style.Background(tok(t).Subtle),
+		style.Dynamic(func() style.Attr {
+			_ = a.rev.Get()
+			if a.wfCanvas.gesture == wfGesturePan {
+				return style.Cursor(style.CursorGrabbing)
+			}
+			return style.Attr{}
+		}),
+	).Focusable().Ref(&a.wfCanvasH).Label(i18n.T("Workflow canvas"))
+	dragOver := ui.NewSignal(false)
+	canvas.Style(style.Dynamic(func() style.Attr {
+		if dragOver.Get() {
+			return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
 		}
-		return a.wfCanvasInput(ev)
+		return style.Attr{}
+	}))
+	canvas.OnPointer(func(ev ui.PointerEvent) {
+		if a.wfCanvasPointer(ev) {
+			if ev.Kind == ui.PointerRelease || ev.Kind == ui.PointerCancel {
+				a.bump()
+			}
+		}
+	}).OnScroll(func(ev ui.ScrollEvent) bool {
+		ev.Mods |= c.Modifiers()
+		if a.wfCanvasScroll(ev) {
+			a.bump()
+			return true
+		}
+		return false
+	}).OnKey(func(ev ui.KeyEvent) bool {
+		if a.wfCanvasKey(ev.Mods, ev.Key) {
+			a.bump()
+			return true
+		}
+		return false
+	}).OnDragOver(func(_ workflow.Kind, over bool) {
+		dragOver.Set(over)
+	}).OnDrop(func(k workflow.Kind, at ui.Point) {
+		dragOver.Set(false)
+		v := a.wf.View
+		a.wfAddStep(k, v.X+float64(at.X)/v.Zoom-wfCardW/2, v.Y+float64(at.Y)/v.Zoom-wfCardH/2)
+		a.bump()
 	})
-	if a.wfCanvas.gesture == wfGesturePan {
-		canvas.Cursor(ui.CursorGrabbing)
-	}
-	// Steps dragged from the palette land where they are dropped.
-	if _, over := ui.DragOver[workflow.Kind](canvas); over {
-		canvas.Border(2, t.Accent)
-	}
-	if k, ok := ui.Drop[workflow.Kind](canvas); ok {
-		x, y, _ := canvas.PointerPosition()
-		a.wfAddStep(k, v.X+float64(x)/v.Zoom-wfCardW/2, v.Y+float64(y)/v.Zoom-wfCardH/2)
-	}
 	dot := tok(t).G[4]
 	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
-		// Dots every 24 content units, moving with the view.
+		v := a.wf.View
+		z := float32(v.Zoom)
 		gap := 24 * z
 		for gap < 12 {
 			gap *= 2
@@ -65,22 +95,45 @@ func (a *app) wfCanvasView(c *ui.Context) {
 			}
 		}
 	})
+	ui.Effect(func() {
+		_ = a.rev.Get()
+		canvas.Repaint()
+	})
 	_, _, x1, y1 := wfBounds(w)
 	cw, ch := float32(x1)+wfCardW*2, float32(y1)+wfCardH*4
 	canvas.Children(func() {
-		content := ui.Box(c.Key("wf-content")).Absolute().Left(0).Top(0).Size(cw, ch).PassThrough().
-			Transform(ui.Translation(float32(-v.X), float32(-v.Y)).Then(ui.Scaling(z, z))).TransformOrigin(0, 0)
+		content := ui.Box().Key("wf-content").Style(
+			style.Position(style.Absolute),
+			style.Left(0),
+			style.Top(0),
+			style.Width(cw),
+			style.Height(ch),
+			style.Origin(0, 0),
+			ui.Transforms(func() []style.Transform {
+				_ = a.rev.Get()
+				v := a.wf.View
+				z := float32(v.Zoom)
+				return []style.Transform{
+					{X: float32(-v.X), Y: float32(-v.Y)},
+					{Scale: z},
+				}
+			}),
+		).PassThrough(true)
 		content.Draw(func(p *ui.Painter, r ui.Rect) { a.wfDrawEdges(p, r, t, rep) })
 		content.DrawOver(func(p *ui.Painter, r ui.Rect) { a.wfDrawPending(p, r, t, rep) })
+		ui.Effect(func() {
+			_ = a.rev.Get()
+			content.Repaint()
+		})
 		content.Children(func() {
 			for i := range w.Nodes {
-				a.wfCard(c, &w.Nodes[i], rep)
+				a.wfCard(&w.Nodes[i], rep)
 			}
 		})
-		a.wfMinimap(c)
+		a.wfMinimap()
 		if len(w.Nodes) == 0 {
-			ui.Column(c.Key("wf-empty")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-				ui.Text(c, i18n.T("Add a step from the left, or start from a template.")).TextColor(tok(t).Text2)
+			ui.Column().Key("wf-empty").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+				ui.Text(i18n.T("Add a step from the left, or start from a template.")).Style(style.TextColor(tok(t).Text2))
 			})
 		}
 	})
@@ -139,8 +192,9 @@ func (a *app) wfDrawPending(p *ui.Painter, r ui.Rect, t *ui.Theme, rep *workflow
 }
 
 // wfCard builds a step's card.
-func (a *app) wfCard(c *ui.Context, n *workflow.Node, rep *workflow.Report) {
-	t := c.Theme()
+func (a *app) wfCard(n *workflow.Node, rep *workflow.Report) {
+	c := ui.Current()
+	t := curTheme(c)
 	diags := rep.For(n.ID)
 	errs, warns := 0, 0
 	for _, d := range diags {
@@ -154,56 +208,54 @@ func (a *app) wfCard(c *ui.Context, n *workflow.Node, rep *workflow.Report) {
 	border, bw := tok(t).G[4], float32(1)
 	switch {
 	case sel:
-		border, bw = t.Accent, 2
+		border, bw = style.Palette.Accent, 2
 	case errs > 0:
-		border, bw = t.Danger, 1.5
+		border, bw = style.Palette.Danger, 1.5
 	}
 	name := n.StepName(n.Kind.Label())
-	card := ui.Column(c.Key("wf-node-"+n.ID)).Absolute().Left(float32(n.X)).Top(float32(n.Y)).Size(wfCardW, wfCardH).
-		Padding(8, 12).Gap(3).Radius(10).Background(tok(t).Bg).Border(bw, border).Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.08)).
+	card := ui.Column().Key("wf-node-"+n.ID).Style(style.Position(style.Absolute), style.Left(float32(n.X)), style.Top(float32(n.Y)), style.Width(wfCardW), style.Height(wfCardH), style.Padding(8, 12), style.Gap(3), style.Radius(10), style.Background(tok(t).Bg), style.BorderWidth(bw), style.BorderColor(border), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: style.RGBA(0, 0, 0, 0.08)})).
 		Label(i18n.T("Step %s", name)).Role(ui.RoleGroup)
 	card.Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			wfKindTile(c, n.Kind, 24, 15)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, name).Bold().FontSize(13).SingleLine().Ellipsis("…")
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			wfKindTile(n.Kind, 24, 15)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Text(name).Style(style.FontWeight(style.Bold), style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"))
 				if n.Name != "" {
-					ui.Text(c, n.Kind.Label()).FontSize(10.5).TextColor(t.TextMuted).SingleLine()
+					ui.Text(n.Kind.Label()).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 				}
 			})
 			switch s := a.wfStepBadge(n.ID); s {
 			case "":
 			case "✓":
-				ui.Icon(c, icons.CheckCircle.Linear).Size(14, 14).TextColor(t.Success).Shrink(0)
+				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Success), style.NoShrink(true))
 			default:
-				ui.Text(c, s).FontSize(11).TextColor(t.TextMuted).SingleLine().Shrink(0)
+				ui.Text(s).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.NoShrink(true))
 			}
 		})
-		ui.Text(c, a.wfSummary(n)).FontSize(11.5).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+		ui.Text(a.wfSummary(n)).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
 		switch {
 		case errs > 0:
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, icons.DangerTriangle.Linear).Size(12, 12).TextColor(t.Danger).Shrink(0)
-				ui.Text(c, diags[0].Text()).FontSize(11).TextColor(t.Danger).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(12), style.Height(12), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+				ui.Text(diags[0].Text()).Style(style.FontSize(11), style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			})
 		case warns > 0:
-			ui.Text(c, diags[0].Text()).FontSize(11).TextColor(t.Warning).SingleLine().Ellipsis("…")
+			ui.Text(diags[0].Text()).Style(style.FontSize(11), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Ellipsis("…"))
 		}
 		// Ports.
 		ins, outs := wfPorts(n)
 		for _, p := range ins {
-			col := wfTypeColor(rep.In[n.ID], t.TextMuted)
-			ui.Box(c.Key("in-"+p)).Absolute().Left(-wfPortR-bw/2).Top(wfCardH/2-wfPortR-bw).Size(2*wfPortR, 2*wfPortR).Radius(wfPortR).
-				Background(t.Background).Border(2, col).PassThrough()
+			col := wfTypeColor(rep.In[n.ID], style.Palette.TextMuted)
+			ui.Box().Key("in-"+p).Style(style.Position(style.Absolute), style.Left(-wfPortR-bw/2), style.Top(wfCardH/2-wfPortR-bw), style.Width(2*wfPortR), style.Height(2*wfPortR), style.Radius(wfPortR), style.Background(style.Palette.
+				Background), style.BorderWidth(2), style.BorderColor(col)).PassThrough(true)
 		}
 		for _, p := range outs {
 			_, py := wfPortAt(n, p, false)
 			top := float32(py-n.Y) - wfPortR - bw
-			col := wfTypeColor(rep.Out[n.ID], t.TextMuted)
-			ui.Box(c.Key("out-"+p)).Absolute().Left(wfCardW-wfPortR-bw*1.5).Top(top).Size(2*wfPortR, 2*wfPortR).Radius(wfPortR).
-				Background(col).PassThrough()
+			col := wfTypeColor(rep.Out[n.ID], style.Palette.TextMuted)
+			ui.Box().Key("out-"+p).Style(style.Position(style.Absolute), style.Left(wfCardW-wfPortR-bw*1.5), style.Top(top), style.Width(2*wfPortR), style.Height(2*wfPortR), style.Radius(wfPortR), style.Background(col)).PassThrough(true)
 			if l := workflow.PortLabel(p); l != "" {
-				ui.Text(c, l).FontSize(10).TextColor(t.TextMuted).Absolute().Right(10).Top(top - 1).PassThrough()
+				ui.Text(l).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Right(10), style.Top(top-1)).PassThrough(true)
 			}
 		}
 	})
@@ -294,8 +346,9 @@ func (a *app) wfSummary(n *workflow.Node) string {
 
 // wfMinimap is the overview in the canvas's corner: every card, the part
 // the view shows; pressing or dragging in it moves the view there.
-func (a *app) wfMinimap(c *ui.Context) {
-	t := c.Theme()
+func (a *app) wfMinimap() {
+	c := ui.Current()
+	t := curTheme(c)
 	w := a.wf
 	if len(w.Nodes) < 2 {
 		return
@@ -309,40 +362,37 @@ func (a *app) wfMinimap(c *ui.Context) {
 	x1, y1 = math.Max(x1, v.X+vw), math.Max(y1, v.Y+vh)
 	s := math.Min((mw-12)/(x1-x0), (mh-12)/(y1-y0))
 	ox, oy := 6-x0*s, 6-y0*s
-	m := ui.Box(c.Key("wf-minimap")).Absolute().Right(10).Bottom(10).Size(mw, mh).Radius(8).Background(tok(t).Bg).Border(1, tok(t).Line).
-		Opacity(0.95).Label(i18n.T("Minimap"))
-	m.HandleInput(func(ev ui.InputEvent) bool {
+	m := ui.Box().Key("wf-minimap").Style(style.Position(style.Absolute), style.Right(10), style.Bottom(10), style.Width(mw), style.Height(mh), style.Radius(8), style.Background(tok(t).Bg), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Opacity(0.95)).Label(i18n.T("Minimap"))
+	m.OnPointer(func(ev ui.PointerEvent) {
 		center := func() {
 			cx, cy := (float64(ev.X)-ox)/s, (float64(ev.Y)-oy)/s
 			a.wf.View.X, a.wf.View.Y = cx-vw/2, cy-vh/2
+			a.bump()
 		}
 		switch ev.Kind {
-		case ui.InputPointerDown:
+		case ui.PointerPress:
 			a.wfCanvas.gesture = wfGestureMinimap
 			center()
-			return true
-		case ui.InputPointerMove:
+		case ui.PointerMove:
 			if a.wfCanvas.gesture == wfGestureMinimap {
 				center()
-				return true
 			}
-		case ui.InputPointerUp:
+		case ui.PointerRelease, ui.PointerCancel:
 			if a.wfCanvas.gesture == wfGestureMinimap {
 				a.wfCanvas.gesture = wfGestureNone
-				return true
+				a.bump()
 			}
 		}
-		return false
 	})
 	sel := a.wfSel
 	m.Draw(func(p *ui.Painter, r ui.Rect) {
 		for _, n := range w.Nodes {
 			col := tok(t).G[5]
 			if n.ID == sel {
-				col = t.Accent
+				col = style.Palette.Accent
 			}
 			p.Fill(ui.Rect{X: r.X + float32(ox+n.X*s), Y: r.Y + float32(oy+n.Y*s), W: float32(wfCardW * s), H: float32(wfCardH * s)}, col, 2)
 		}
-		p.Stroke(ui.Rect{X: r.X + float32(ox+v.X*s), Y: r.Y + float32(oy+v.Y*s), W: float32(vw * s), H: float32(vh * s)}, t.Accent, 2, 1.5)
+		p.Border(ui.Rect{X: r.X + float32(ox+v.X*s), Y: r.Y + float32(oy+v.Y*s), W: float32(vw * s), H: float32(vh * s)}, style.Palette.Accent, 1.5, 2)
 	})
 }

@@ -55,7 +55,7 @@ func newCallTest(t *testing.T, ready bool) *callTest {
 	}
 	d.a, d.eng, d.tt = newTestApp(t)
 	t.Cleanup(d.a.closeCalls)
-	d.tt.SetSize(1100, 2200) // tall: the forms fit without scrolling
+	d.tt.Resize(1100, 2200) // tall: the forms fit without scrolling
 	if ready {
 		port := freePort(t)
 		d.a.updateSettings(func(s *settings.Settings) {
@@ -81,6 +81,7 @@ func newCallTest(t *testing.T, ready bool) *callTest {
 
 func (d *callTest) click(t *testing.T, label string) {
 	t.Helper()
+	d.a.bump()
 	d.tt.Frame()
 	if err := d.tt.Click(label); err != nil {
 		t.Fatalf("click %q: %v (texts %q)", label, err, d.tt.Texts())
@@ -90,6 +91,7 @@ func (d *callTest) click(t *testing.T, label string) {
 
 func (d *callTest) shows(t *testing.T, texts ...string) {
 	t.Helper()
+	d.a.bump()
 	d.tt.Frame()
 	all := strings.Join(d.tt.Texts(), "\n")
 	for _, s := range texts {
@@ -111,6 +113,7 @@ func TestCallsReadinessAndForm(t *testing.T) {
 	a.callForm.number = "+44 20 7946 0958"
 	d.shows(t, "Calling the United Kingdom")
 	a.callForm.number = "+15550100199"
+	a.bump()
 	d.tt.Frame()
 	if strings.Contains(strings.Join(d.tt.Texts(), "\n"), "Calling") && strings.Contains(strings.Join(d.tt.Texts(), "\n"), "Calling the") {
 		t.Error("+1 is named")

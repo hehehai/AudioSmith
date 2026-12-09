@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -18,26 +19,28 @@ import (
 
 // batchPage is /batch: the setup (videos, languages, voice) beside the
 // queue, or above it when the window is narrow.
-func (a *app) batchPage(c *ui.Context) {
+func (a *app) batchPage() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	b := &a.batch
 	if len(b.jobs) > 0 {
-		afterShown(c, time.Second)
+		afterShown(time.Second, a.bump)
 	}
 	side := px(t, inspectorWidth+40)
-	stacked := a.pageWidth(c)-side < px(t, 440)
-	pageHeader(c, i18n.T("Batch dubbing"), func() {
+	stacked := a.pageWidth()-side < px(t, 440)
+	pageHeader(i18n.T("Batch dubbing"), func() {
 		label := i18n.T("Dub page")
 		var btn ui.Element
 		if stacked {
-			btn = iconButton(c.Key("batch-dub"), dubIcon, label)
+			btn = iconButton(dubIcon, label)
 		} else {
-			btn = ghostIconButton(c.Key("batch-dub"), dubIcon, label).Label(label)
+			btn = ghostIconButton(dubIcon, label).Label(label)
 		}
-		if btn.Clicked() {
+		btn.OnClick(func() {
+			defer a.bump()
 			a.navigate("/dub")
-		}
+		})
 	})
 	right := px(t, sp5) // before the line beside the queue
 	if stacked {
@@ -45,132 +48,142 @@ func (a *app) batchPage(c *ui.Context) {
 	}
 	setup := func() {
 		// On the page's left gutter, in the column or stacked.
-		ui.Column(c).Padding(bodyTop(t), right, px(t, sp5), gutterL(t)).Gap(px(t, sp3)).Children(func() {
-			a.batchSetup(c)
-			ui.Box(c).Height(1).Background(k.Line)
-			a.batchWatchPanel(c)
+		ui.Column().Style(style.Padding(bodyTop(t), right, px(t, sp5), gutterL(t)), style.Gap(px(t, sp3))).Children(func() {
+			a.batchSetup()
+			ui.Box().Style(style.Height(1), style.Background(k.Line))
+			a.batchWatchPanel()
 		})
 	}
 	if stacked {
-		ui.Scroll(c.Key("batch-stack")).Grow(1).MinHeight(0).Children(func() {
+		ui.ScrollView().Key("batch-stack").Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.ClipX)).Children(func() {
 			setup()
-			ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp5), gutterL(t)).Gap(px(t, sp2)).MinHeight(px(t, 240)).Children(func() {
-				a.batchQueue(c, true)
+			ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp5), gutterL(t)), style.Gap(px(t, sp2)), style.MinHeight(px(t, 240))).Children(func() {
+				a.batchQueue(true)
 			})
-		}).ClipX()
+		})
 	} else {
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			ui.Scroll(c.Key("batch-side")).Width(side).Shrink(0).Children(setup)
-			ui.Box(c).Width(1).Background(k.Line)
-			ui.Column(c).Grow(1).MinWidth(0).Padding(bodyTop(t), gutterR(t), px(t, sp4), px(t, sp6)).Gap(px(t, sp3)).Children(func() {
-				a.batchQueue(c, false)
+		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+			ui.ScrollView().Key("batch-side").Style(style.Width(side), style.NoShrink(true)).Children(setup)
+			ui.Box().Style(style.Width(1), style.Background(k.Line))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(bodyTop(t), gutterR(t), px(t, sp4), px(t, sp6)), style.Gap(px(t, sp3))).Children(func() {
+				a.batchQueue(false)
 			})
 		})
 	}
-	a.batchConfirm(c)
+	a.batchConfirm()
 }
 
 // batchSetup: the videos to add and the batch settings.
-func (a *app) batchSetup(c *ui.Context) {
-	t := c.Theme()
+func (a *app) batchSetup() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	b := &a.batch
 	s := &b.settings
-	sectionHeading(c, i18n.T("Videos"))
-	a.batchFilesZone(c)
-	a.batchLangs(c, s)
-	a.batchVoiceFields(c, s)
-	keep := s.KeepBackground
-	if dubSwitch(c, "batch-bg", i18n.T("Keep background (music and effects)"), "", &keep, false) {
-		a.batchSetSettings(func(s *services.BatchSettings) { s.KeepBackground = keep })
-	}
+	sectionHeading(i18n.T("Videos"))
+	a.batchFilesZone()
+	a.batchLangs(s)
+	a.batchVoiceFields(s)
+	dubSwitch("batch-bg", i18n.T("Keep background (music and effects)"), "", s.KeepBackground, false, func(v bool) {
+		a.batchSetSettings(func(s *services.BatchSettings) { s.KeepBackground = v })
+		a.bump()
+	})
 	if es := dubDialogueEntries(); len(es) > 0 { // thread #89: on unless turned off, as a new dub
 		on := s.Dialogue != dub.DialogueOff
 		info := i18n.T("Conversations in Chinese and English tracks are recorded together by %s, each line hearing the one before it (slower); other lines line by line.", modelRef(es[0]))
-		if dubSwitch(c, "batch-dialogue", i18n.T("Multi-speaker dialogue"), info, &on, false) {
+		dubSwitch("batch-dialogue", i18n.T("Multi-speaker dialogue"), info, on, false, func(val bool) {
 			v := dub.DialogueOff
-			if on {
+			if val {
 				v = ""
 			}
 			a.batchSetSettings(func(s *services.BatchSettings) { s.Dialogue = v })
-		}
+			a.bump()
+		})
 	}
 	if ok, name := a.dubTranslatorReady(dub.Settings{Translator: s.Translator}); ok {
-		caption(c, i18n.T("Translator: %s", name)).TextColor(k.Text3)
+		caption(i18n.T("Translator: %s", name)).Style(style.TextColor(k.Text3))
 	} else {
-		a.translatorNeededCard(c, "batch-needs", "batch-llm")
+		a.translatorNeededCard("batch-needs", "batch-llm")
 	}
 	n, m := len(b.files), len(s.Targets)
-	ui.Column(c).Gap(px(t, sp2)).Margin(px(t, sp1), 0, 0, 0).Children(func() {
-		caption(c, i18n.N(n, "%d video", "%d videos", n)+" × "+i18n.N(m, "%d language", "%d languages", m)+" = "+i18n.N(n*m, "%d dub", "%d dubs", n*m))
-		if primaryButton(c.Key("batch-queue"), i18n.T("Add to queue")).Disabled(n == 0 || m == 0).Clicked() {
+	ui.Column().Style(style.Gap(px(t, sp2)), style.Margin(px(t, sp1), 0, 0, 0)).Children(func() {
+		caption(i18n.N(n, "%d video", "%d videos", n) + " × " + i18n.N(m, "%d language", "%d languages", m) + " = " + i18n.N(n*m, "%d dub", "%d dubs", n*m))
+		primaryButton(i18n.T("Add to queue")).Disabled(n == 0 || m == 0).OnClick(func() {
+			defer a.bump()
 			a.batchEnqueue()
-		}
+		})
 	})
 	for _, e := range b.errs {
-		ui.Row(c).Gap(px(t, 6)).Children(func() {
-			iconMark(c, icons.DangerCircle, t.Danger, "")
-			caption(c, e).TextColor(t.Danger).Grow(1).MinWidth(0)
+		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+			iconMark(icons.DangerCircle, style.Palette.Danger, "")
+			caption(e).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 		})
 	}
 }
 
 // batchFilesZone is the drop zone with the videos to add.
-func (a *app) batchFilesZone(c *ui.Context) {
-	t := c.Theme()
+func (a *app) batchFilesZone() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	b := &a.batch
-	dropZone(t, ui.Column(c.Key("batch-drop")).Padding(px(t, sp2)).Gap(px(t, 2)).Radius(px(t, radiusCard)), a.batchDropped).Children(func() {
+	dropZone(t, ui.Column().Key("batch-drop").Style(style.Padding(px(t, sp2)), style.Gap(px(t, 2)), style.Radius(px(t, radiusCard))), a.batchDropped).Children(func() {
 		if len(b.files) == 0 {
-			caption(c, i18n.T("Drop videos here to dub them in a batch.")).TextAlign(ui.Center).Padding(px(t, sp2))
+			caption(i18n.T("Drop videos here to dub them in a batch.")).Style(style.TextAlign(style.Center), style.Padding(px(t, sp2)))
 		}
 		for _, f := range b.files {
 			ff := f
-			ui.Row(c.Key("file-"+f)).Gap(px(t, 6)).AlignItems(ui.Center).Padding(0, 0, 0, px(t, sp2)).Children(func() {
-				iconMark(c, dubIcon, k.Text2, "")
-				truncText(c, filepath.Base(ff)).FontSize(px(t, fsCaption)).Grow(1)
-				if iconButton(c.Key("x"), icons.Close, i18n.T("Remove %s", filepath.Base(ff))).Clicked() {
+			ui.Row().Key("file-"+f).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Padding(0, 0, 0, px(t, sp2))).Children(func() {
+				iconMark(dubIcon, k.Text2, "")
+				truncText(filepath.Base(ff)).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
+				iconButton(icons.Close, i18n.T("Remove %s", filepath.Base(ff))).OnClick(func() {
+					defer a.bump()
 					b.files = slices.DeleteFunc(b.files, func(x string) bool { return x == ff })
-				}
+				})
 			})
 		}
-		ui.Row(c).Justify(ui.Center).Children(func() {
-			if ghostIconButton(c.Key("batch-add"), icons.AddCircle, i18n.T("Add videos")).Label(i18n.T("Add videos")).Clicked() {
+		ui.Row().Style(style.Justify(style.Center)).Children(func() {
+			ghostIconButton(icons.AddCircle, i18n.T("Add videos")).Label(i18n.T("Add videos")).OnClick(func() {
+				defer a.bump()
 				a.batchAddFiles()
-			}
+			})
 		})
 	})
 }
 
 // batchLangs are the target languages, with Add.
-func (a *app) batchLangs(c *ui.Context, s *services.BatchSettings) {
-	t := c.Theme()
-	ui.Text(c, i18n.T("Dub into"))
-	ui.Row(c.Key("batch-langs")).Gap(px(t, 4)).Wrap().AlignItems(ui.Center).Children(func() {
+func (a *app) batchLangs(s *services.BatchSettings) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Text(i18n.T("Dub into"))
+	ui.Row().Key("batch-langs").Style(style.Gap(px(t, 4)), style.Wrap(true), style.Align(style.Center)).Children(func() {
 		for _, l := range s.Targets {
 			ll := l
-			langChip(c, "lang-"+l, l, false, func() {
+			langChip("lang-"+l, l, false, func() {
 				a.batchSetSettings(func(s *services.BatchSettings) {
 					s.Targets, s.TargetsAuto = slices.DeleteFunc(s.Targets, func(x string) bool { return x == ll }), false
 				})
 			})
 		}
-		dropButton(c.Key("batch-lang-add"), icons.AddCircle, i18n.T("Add")).Shrink(0).Menu(func(m *ui.Menu) {
+		dropButton(icons.AddCircle, i18n.T("Add")).Style(style.NoShrink(true)).Menu(func(m *ui.Menu) {
 			for _, l := range dubTargetLangs {
-				if !slices.Contains(s.Targets, l) && m.Item(dubLangName(l)).Chosen() {
+				if !slices.Contains(s.Targets, l) {
 					ll := l
-					a.batchSetSettings(func(s *services.BatchSettings) { s.Targets, s.TargetsAuto = append(s.Targets, ll), false })
+					m.Item(dubLangName(l)).OnClick(func() {
+						a.batchSetSettings(func(s *services.BatchSettings) { s.Targets, s.TargetsAuto = append(s.Targets, ll), false })
+						a.bump()
+					})
 				}
 			}
 		})
 	})
 	if s.TargetsAuto {
-		caption(c, dubAutoTargetHint()).TextColor(tok(t).Text3)
+		caption(dubAutoTargetHint()).Style(style.TextColor(tok(t).Text3))
 	}
 }
 
 // batchVoiceFields are the voice and the voice model.
-func (a *app) batchVoiceFields(c *ui.Context, s *services.BatchSettings) {
+func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	// Voice.
 	choices := []dubVoiceChoice{{"", i18n.T("Auto · each speaker's own voice"), ""}, {dub.VoiceDefault, i18n.T("Default voice"), ""}}
 	model := firstOf(s.Model, a.dubDefaultModel())
@@ -199,11 +212,13 @@ func (a *app) batchVoiceFields(c *ui.Context, s *services.BatchSettings) {
 		}
 	}
 	cur := labels[max(slices.Index(refs, s.Voice), 0)]
-	ui.Field(c, i18n.T("Voice"), func() {
-		if ui.Select(c.Key("batch-voice"), &cur, labels).Label(i18n.T("Voice")).Changed() {
+	ui.Field(i18n.T("Voice"), func() {
+		ui.Select(usePtr(a, &cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
+			a.pullPtr(&cur)
+			defer a.bump()
 			ref := refs[slices.Index(labels, cur)]
 			a.batchSetSettings(func(s *services.BatchSettings) { s.Voice = ref })
-		}
+		})
 	})
 	models := dubTTSModels()
 	mnames := []string{i18n.T("Automatic")}
@@ -213,64 +228,74 @@ func (a *app) batchVoiceFields(c *ui.Context, s *services.BatchSettings) {
 		mrepos = append(mrepos, e.Repo)
 	}
 	mcur := mnames[max(slices.Index(mrepos, s.Model), 0)]
-	ui.Field(c, i18n.T("Voice model"), func() {
-		if ui.Select(c.Key("batch-model"), &mcur, mnames).Label(i18n.T("Voice model")).Changed() {
+	ui.Field(i18n.T("Voice model"), func() {
+		ui.Select(usePtr(a, &mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
+			a.pullPtr(&mcur)
+			defer a.bump()
 			repo := mrepos[slices.Index(mnames, mcur)]
 			a.batchSetSettings(func(s *services.BatchSettings) { s.Model = repo })
-		}
+		})
 	})
 }
 
 // batchWatchPanel is the watch folder.
-func (a *app) batchWatchPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) batchWatchPanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	w := a.batch.watch
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-		sectionHeading(c, i18n.T("Watch folder"))
-		infoTip(c.Key("watch-tip"), i18n.T("New videos dropped into the folder join the queue with the settings above (checked every 5 s, once a file stops growing). Files already there are left alone."))
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+		sectionHeading(i18n.T("Watch folder"))
+		infoTip(i18n.T("New videos dropped into the folder join the queue with the settings above (checked every 5 s, once a file stops growing). Files already there are left alone."))
 	})
 	if !w.Active {
-		ui.Row(c).Children(func() {
-			if ghostIconButton(c.Key("watch-start"), icons.FolderOpen, i18n.T("Watch a folder")).Label(i18n.T("Watch a folder")).Disabled(len(a.batch.settings.Targets) == 0).Clicked() {
+		ui.Row().Children(func() {
+			ghostIconButton(icons.FolderOpen, i18n.T("Watch a folder")).Label(i18n.T("Watch a folder")).Disabled(len(a.batch.settings.Targets) == 0).OnClick(func() {
+				defer a.bump()
 				a.batchWatchChoose()
-			}
+			})
 		})
 		return
 	}
-	fillCard(c.Key("watch-on")).Gap(px(t, 4)).Padding(px(t, sp3)).Children(func() {
+	fillCard().Style(style.Gap(px(t, 4)), style.Padding(px(t, sp3))).Children(func() {
 		state := i18n.T("Watching")
 		col := k.Success
 		if w.Paused {
 			state, col = i18n.T("Paused"), k.G[5]
 		}
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			statusDot(c, col)
-			truncText(c, state+" · "+shortPath(w.Dir)).FontSize(px(t, fsCaption)).Grow(1)
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+			statusDot(col)
+			truncText(state+" · "+shortPath(w.Dir)).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
 		})
-		caption(c, i18n.N(w.Added, "%d video added", "%d videos added", w.Added))
+		caption(i18n.N(w.Added, "%d video added", "%d videos added", w.Added))
 		if w.Err != "" {
-			caption(c, w.Err).TextColor(t.Danger)
+			caption(w.Err).Style(style.TextColor(style.Palette.Danger))
 		}
-		ui.Row(c).Gap(px(t, 6)).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
 			if w.Paused {
-				if ui.Button(c.Key("watch-resume"), i18n.T("Resume watching")).Clicked() {
+				ui.Button(i18n.T("Resume watching")).Key("watch-resume").OnClick(func() {
+					defer a.bump()
 					a.batchWatchPause(false)
-				}
-			} else if ui.Button(c.Key("watch-pause"), i18n.T("Pause")).Clicked() {
-				a.batchWatchPause(true)
+				})
+			} else {
+				ui.Button(i18n.T("Pause")).Key("watch-pause").OnClick(func() {
+					a.batchWatchPause(true)
+					a.bump()
+				})
 			}
-			if ghostButton(c.Key("watch-stop"), i18n.T("Stop")).Clicked() {
+			ghostButton(i18n.T("Stop")).OnClick(func() {
+				defer a.bump()
 				a.batchWatchStop()
-			}
+			})
 		})
 	})
 }
 
 // batchQueue is the tabs (a segmented control) and the job cards;
 // stacked, the page scrolls as a whole.
-func (a *app) batchQueue(c *ui.Context, stacked bool) {
-	t := c.Theme()
+func (a *app) batchQueue(stacked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	b := &a.batch
 	var tabs [3][]store.DubRecord
 	for _, r := range b.items {
@@ -283,20 +308,20 @@ func (a *app) batchQueue(c *ui.Context, stacked bool) {
 			tabs[2] = append(tabs[2], r)
 		}
 	}
-	ui.Row(c).Children(func() {
-		ui.Segmented(c.Key("batch-tabs"), &b.tab, i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).
-			Label(i18n.T("Queue")).Shrink(1).MinWidth(0)
+	ui.Row().Children(func() {
+		ui.Segmented(usePtr(a, &b.tab), i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).Key("batch-tabs").
+			Label(i18n.T("Queue")).Style(style.Shrink(1), style.MinWidth(0))
 	})
 	list := tabs[min(max(b.tab, 0), 2)]
 	if len(list) == 0 {
 		empty := []string{i18n.T("No active dubs. Add videos on the left."), i18n.T("Nothing has completed yet."), i18n.T("No failed dubs.")}[min(max(b.tab, 0), 2)]
-		emptyState(c.Key("batch-empty"), batchIcon, empty, "", nil).MinHeight(px(t, 160))
+		emptyState(batchIcon, empty, "", nil).Style(style.MinHeight(px(t, 160)))
 		return
 	}
 	cards := func() {
-		ui.Column(c).Gap(px(t, sp2)).Children(func() {
+		ui.Column().Style(style.Gap(px(t, sp2))).Children(func() {
 			for _, r := range list {
-				a.batchCard(c, r)
+				a.batchCard(r)
 			}
 		})
 	}
@@ -304,43 +329,46 @@ func (a *app) batchQueue(c *ui.Context, stacked bool) {
 		cards()
 		return
 	}
-	ui.Scroll(c.Key("batch-list")).Grow(1).Children(cards)
+	ui.ScrollView().Key("batch-list").Style(style.Grow(1)).Children(cards)
 }
 
 // batchCard is one video of the queue: a flat card with its title,
 // languages and state, Export ▾ / Retry, Open, and ⋯ (Delete).
-func (a *app) batchCard(c *ui.Context, r store.DubRecord) {
-	t := c.Theme()
+func (a *app) batchCard(r store.DubRecord) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	b := &a.batch
 	p := b.docs[r.ID]
 	id := r.ID
 	status := a.batchStatus(id)
 	menu := func(m *ui.Menu) {
-		if m.Item(i18n.T("Open in the Dub page")).Chosen() {
+		m.Item(i18n.T("Open in the Dub page")).OnClick(func() {
+			defer a.bump()
 			a.openDubAny(id)
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.T("Delete")).Chosen() {
+		m.Item(i18n.T("Delete")).OnClick(func() {
+			defer a.bump()
 			b.confirm = id
-		}
+		})
 	}
-	cd := card(c.Key("card-"+id)).Padding(px(t, sp3), px(t, sp4)).Gap(px(t, 6))
+	cd := card().Style(style.Padding(px(t, sp3), px(t, sp4)), style.Gap(px(t, 6)))
 	cd.ContextMenu(menu) // the ⋯'s items on a secondary click too
 	cd.Children(func() {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			iconMark(c, dubIcon, k.Text2, "")
-			ui.Text(c, firstOf(r.Title, filepath.Base(r.Source))).FontWeight(600).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+			iconMark(dubIcon, k.Text2, "")
+			ui.Text(firstOf(r.Title, filepath.Base(r.Source))).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			for _, l := range r.Languages {
-				tagChip(c, l)
+				tagChip(l)
 			}
-			moreMenu(c.Key("more"), i18n.T("Dub actions"), menu)
+			moreMenu(i18n.T("Dub actions"), menu)
 		})
 		meta := []string{i18n.DateTime(r.CreatedAt)}
 		if r.Duration > 0 {
 			meta = append(meta, tlClock(r.Duration))
 		}
-		caption(c, strings.Join(meta, " · ")).SingleLine().Ellipsis("…")
+		caption(strings.Join(meta, " · ")).Style(style.SingleLine(true), style.Ellipsis("…"))
 		switch status {
 		case "active":
 			j := batchRunning(b.jobs[id])
@@ -356,31 +384,33 @@ func (a *app) batchCard(c *ui.Context, r store.DubRecord) {
 					stage += " " + j.Progress.Message
 				}
 			}
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 				if j.ID != "" && j.State == jobs.StateRunning {
-					ui.Spinner(c)
+					ui.Spinner()
 				} else {
-					statusDot(c, k.G[5])
+					statusDot(k.G[5])
 				}
-				ui.Text(c, stage).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+				ui.Text(stage).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				if j.Progress.Fraction > 0 {
-					ui.Progress(c, j.Progress.Fraction).Width(px(t, 120)).Shrink(1)
+					ui.ProgressBar(j.Progress.Fraction).Style(style.Width(px(t, 120)), style.Shrink(1))
 				}
-				if ghostButton(c.Key("cancel"), i18n.T("Cancel")).Clicked() {
+				ghostButton(i18n.T("Cancel")).OnClick(func() {
+					defer a.bump()
 					a.batchCancel(id)
-				}
+				})
 			})
 		case "done":
-			ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-				iconMark(c, icons.CheckCircle, k.Success, "")
-				caption(c, i18n.T("Done")).Grow(1)
+			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+				iconMark(icons.CheckCircle, k.Success, "")
+				caption(i18n.T("Done")).Style(style.Grow(1))
 				if p != nil {
-					dropButton(c.Key("export"), icons.Export, i18n.T("Export")).Shrink(0).Menu(func(m *ui.Menu) {
+					dropButton(icons.Export, i18n.T("Export")).Style(style.NoShrink(true)).Menu(func(m *ui.Menu) {
 						for _, l := range p.Targets {
 							ll := l
-							if m.Item(i18n.T("Export %s", dubLangName(ll))).Disabled(p.Track(ll).File == "").Chosen() {
+							m.Item(i18n.T("Export %s", dubLangName(ll))).Disabled(p.Track(ll).File == "").OnClick(func() {
+								defer a.bump()
 								a.batchExport(id, ll)
-							}
+							})
 						}
 					})
 				}
@@ -394,12 +424,13 @@ func (a *app) batchCard(c *ui.Context, r store.DubRecord) {
 					break
 				}
 			}
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				iconMark(c, icons.DangerCircle, t.Danger, "")
-				caption(c, why).TextColor(t.Danger).MaxLines(3).Ellipsis("…").Tooltip(why).Grow(1).MinWidth(0)
-				if ui.Button(c.Key("retry"), i18n.T("Retry")).Clicked() {
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				iconMark(icons.DangerCircle, style.Palette.Danger, "")
+				caption(why).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Tooltip(why)
+				ui.Button(i18n.T("Retry")).Key("retry").OnClick(func() {
+					defer a.bump()
 					a.batchRetry(id)
-				}
+				})
 			})
 		}
 	})
@@ -423,21 +454,28 @@ func batchRunning(m map[string]jobs.Job) jobs.Job {
 func (a *app) openDubAny(id string) { a.openDub(id) }
 
 // batchConfirm asks before deleting a queued video's dub.
-func (a *app) batchConfirm(c *ui.Context) {
+func (a *app) batchConfirm() {
 	b := &a.batch
 	if b.confirm == "" {
 		return
 	}
-	open := true
-	switch ui.AlertDialog(c.Key("batch-confirm"), &open, i18n.T("Delete this dub?"), i18n.T("The project and every file made for it are deleted. The source file is kept."), i18n.T("Delete"), i18n.T("Cancel")) {
-	case 0:
-		id := b.confirm
-		b.confirm = ""
-		a.deleteDub(id)
-	case 1:
-		b.confirm = ""
-	}
-	if !open {
-		b.confirm = ""
-	}
+	openSig := ui.NewSignal(true)
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if !v && b.confirm != "" {
+			b.confirm = ""
+			a.bump()
+		}
+	})
+	ui.AlertDialog(openSig, i18n.T("Delete this dub?"), i18n.T("The project and every file made for it are deleted. The source file is kept."),
+		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+			id := b.confirm
+			b.confirm = ""
+			a.deleteDub(id)
+			a.bump()
+		}},
+		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
+			b.confirm = ""
+			a.bump()
+		}},
+	)
 }

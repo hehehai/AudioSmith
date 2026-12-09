@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -131,58 +132,65 @@ func (a *app) openPalette() {
 		a.paletteOpen, a.paletteQuery, a.paletteSel = true, "", 0
 		a.homeReadRecent() // its Recent (palette.go)
 	}
+	a.bump()
 }
 
 // runCommand closes the overlays and runs cmd.
 func (a *app) runCommand(cmd command) {
 	a.paletteOpen, a.sheetOpen = false, false
 	cmd.run()
+	a.bump()
 }
 
 // shortcuts handles the window's keys. Each opens rather than toggles
 // what the native menu's items also open, so a key that reaches both
 // does the same thing once.
-func (a *app) shortcuts(c *ui.Context) {
-	if c.Shortcut(ui.Cmd, ui.KeyEnter) {
+func (a *app) shortcuts() {
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
 		if a.currentPage() == "home" && !a.settingsOpen {
 			a.homeSubmit() // Home's composer: ⌘↩ sends, as Enter does
 		} else {
 			a.generate()
 		}
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyK) {
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyK, func() {
 		a.openPalette()
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyF) {
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
 		a.focusSearch() // shell_search.go
-	}
+	})
 	if runtime.GOOS != "darwin" {
 		// ⌘[ ⌘] are the router's on the Mac (with a mouse's back and
 		// forward buttons); elsewhere it takes Alt+arrows, and these too.
-		if c.Shortcut(ui.Cmd, ui.KeyBracketLeft) {
+		ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, func() {
 			a.goBack()
-		}
-		if c.Shortcut(ui.Cmd, ui.KeyBracketRight) {
+		})
+		ui.Shortcut(ui.Cmd, ui.KeyBracketRight, func() {
 			a.goForward()
-		}
+		})
 	}
-	if c.Shortcut(ui.Cmd, ui.KeyE) {
+	ui.Shortcut(ui.Cmd, ui.KeyE, func() {
 		a.switchOpen = true
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyComma) {
+		a.bump()
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() {
 		a.navigate("/settings")
-	}
+	})
 	for i, path := range shortcutPages {
-		if c.Shortcut(ui.Cmd, ui.Key1+ui.Key(i)) {
+		ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() {
 			a.openPage(path)
-		}
+		})
 	}
-	if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyL) {
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyL, func() {
 		a.logsPanel = !a.logsPanel
-	}
-	if !a.scriptFocused() && c.Shortcut(ui.Shift, ui.KeySlash) { // M1-G: "?" is text in the script editor
-		a.sheetOpen = true
-	}
+		a.bump()
+	})
+	ui.Shortcut(ui.Shift, ui.KeySlash, func() {
+		if !a.scriptFocused() {
+			a.sheetOpen = true
+			a.bump()
+		}
+	})
 }
 
 // commandIcon is a command's icon in the palette: its page's for "Go
@@ -207,21 +215,22 @@ func commandIcon(id string) *icons.Icon {
 }
 
 // kbd shows a shortcut as a key cap.
-func kbd(c *ui.Context, keys string) ui.Element {
-	t := c.Theme()
+func kbd(keys string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	return ui.Text(c, keys).FontSize(px(t, fsMicro)).TextColor(k.Text2).Padding(px(t, 1), px(t, 5)).Radius(px(t, 4)).
-		Background(k.Subtle).Border(1, k.Line).SingleLine().Shrink(0)
+	return ui.Text(keys).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.Padding(px(t, 1), px(t, 5)), style.Radius(px(t, 4)), style.Background(k.Subtle), style.BorderWidth(1), style.BorderColor(k.Line), style.SingleLine(true), style.NoShrink(true))
 }
 
 // shortcutSheet lists the keyboard shortcuts ("?").
-func (a *app) shortcutSheet(c *ui.Context) {
+func (a *app) shortcutSheet() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	ui.Modal(c, &a.sheetOpen, func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Keyboard.Linear).Size(px(t, 18), px(t, 18)).TextColor(k.Text2)
-			sectionHeading(c, i18n.T("Keyboard shortcuts")).Grow(1)
+	ui.Dialog(usePtr(a, &a.sheetOpen), func(_ ui.Element) {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Keyboard.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text2))
+			sectionHeading(i18n.T("Keyboard shortcuts")).Style(style.Grow(1))
 		})
 		groups := []struct {
 			title string
@@ -243,21 +252,22 @@ func (a *app) shortcutSheet(c *ui.Context) {
 				{"⌘↩", i18n.T("Generate")},
 			}},
 		}
-		ui.Column(c).Gap(px(t, sp3)).Width(px(t, 420)).MaxWidth(px(t, 420)).Children(func() {
+		ui.Column().Style(style.Gap(px(t, sp3)), style.Width(px(t, 420)), style.MaxWidth(px(t, 420))).Children(func() {
 			for _, g := range groups {
-				sectionTitle(c, g.title)
-				ui.Grid(c).ColumnTracks(ui.Fixed(px(t, 90)), ui.Fr(1)).GapX(px(t, sp3)).GapY(px(t, 6)).AlignItems(ui.Center).Children(func() {
+				sectionTitle(g.title)
+				ui.Box().Style(style.Columns(style.Tracks(style.Fixed(px(t, 90)), style.Fr(1))), style.GapX(px(t, sp3)), style.GapY(px(t, 6)), style.Align(style.Center)).Children(func() {
 					for _, r := range g.rows {
-						ui.Row(c).Children(func() { kbd(c, r[0]) })
-						ui.Text(c, r[1])
+						ui.Row().Children(func() { kbd(r[0]) })
+						ui.Text(r[1])
 					}
 				})
 			}
 		})
-		ui.Row(c).Justify(ui.End).Children(func() {
-			if ui.Button(c.Key("sheet-close"), i18n.T("Close")).Clicked() {
+		ui.Row().Style(style.Justify(style.End)).Children(func() {
+			ui.Button(i18n.T("Close")).Key("sheet-close").OnClick(func() {
+				defer a.bump()
 				a.sheetOpen = false
-			}
+			})
 		})
 	})
 }

@@ -8,20 +8,14 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 )
 
-// tlWheelZoom is how much a DIP of ⌘/⌥ + scroll zooms: a mouse wheel's
-// notch (40 DIPs) zooms by e^0.2 ≈ 1.22×, as the Workflows canvas's
-// e^(0.01·DIP) at half the rate (a timeline zooms over a wider range).
 const tlWheelZoom = 0.005
 
-// timelineInput handles the lane's pointer and keys.
-func timelineInput(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bool {
-	if e.Kind == ui.InputCommand {
-		return ev.Command != nil && ev.Command(e.Text)
-	}
+func timelinePointer(s *timelineState, m tlModel, ev tlEvents, e ui.PointerEvent, now time.Time) bool {
 	d := m.Duration
 	if s.width <= 0 || d <= 0 {
 		return false
@@ -30,40 +24,33 @@ func timelineInput(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bo
 	toSec := func(x float32) float64 { return s.offset + float64(x/s.width)*span }
 	pxPerSec := float64(s.width) / span
 	switch e.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if e.Button == 2 {
-			// The middle button pans, anywhere.
 			s.pan = &tlPan{x0: e.X, off0: s.offset}
 			return true
 		}
 		if e.Button != 0 {
 			return false
 		}
-		return timelinePress(s, m, ev, e, toSec)
-	case ui.InputPointerMove:
+		return timelinePress(s, m, ev, e, now, toSec)
+	case ui.PointerMove:
 		if g := s.pan; g != nil {
 			s.offset = g.off0 - float64(e.X-g.x0)/pxPerSec
 			s.clampOffset(d)
-			s.panned = e.Time
+			s.panned = now
 			return true
-		}
-		if s.drag == nil && e.Button < 0 {
-			// Hovering: the cursor says what a press does there.
-			before := s.cursor(m)
-			s.hoverX, s.hoverY, s.hover = e.X, e.Y, true
-			return s.cursor(m) != before
 		}
 		if g := s.drag; g != nil && g.mode == tlSeek {
 			g.curS = min(max(toSec(e.X)+g.grab, 0), d)
 			g.moved = true
-			if ev.Seek != nil && e.Time.Sub(g.seeked) >= tlScrubEvery {
+			if ev.Seek != nil && now.Sub(g.seeked) >= tlScrubEvery {
 				ev.Seek(g.curS)
-				g.seeked = e.Time
+				g.seeked = now
 			}
 			return true
 		}
 		return timelineDragMove(s, m, e, pxPerSec)
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		if s.pan != nil {
 			s.pan = nil
 			return true
@@ -79,41 +66,29 @@ func timelineInput(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bo
 		if g == nil || !g.moved || ev.Change == nil {
 			return g != nil
 		}
-		// Alt allows overlap; otherwise the block stays between its neighbours.
 		ev.Change(g.id, g.curS, g.curE, e.Mods&ui.Alt == 0)
 		return true
-	case ui.InputZoom:
-		s.zoomAt(min(max(float64(e.Scale), 0.5), 2), e.X, d)
-		s.panned = e.Time
-		return true
-	case ui.InputScroll:
-		return timelineScroll(s, d, e)
-	case ui.InputKeyDown:
-		return timelineKey(s, m, ev, e) || ev.Key != nil && ev.Key(e)
 	}
 	return false
 }
 
-// tlScrubEvery is how often dragging the playhead seeks the player (the
-// lane draws the playhead under the pointer every frame).
+func timelineHoverMove(s *timelineState, m tlModel, x, y float32) bool {
+	if s.drag != nil || s.pan != nil {
+		return false
+	}
+	before := s.cursor(m)
+	s.hoverX, s.hoverY, s.hover = x, y, true
+	return s.cursor(m) != before
+}
+
 const tlScrubEvery = 40 * time.Millisecond
 
-// Grab zones of the playhead, DIPs either side of it: its handle in the
-// ruler, its line in the lane under it.
 const (
 	tlKnobPx = 7
 	tlLinePx = 4
 )
 
-// timelinePress takes a press of the main button (thread #134, user
-// 11-01: a press anywhere used to seek, so the playhead could not be
-// dragged deliberately). The ruler at the top seeks there and drags on
-// as a scrub; the playhead's handle (or its line, off a block's edge)
-// drags it from where it is, without a jump; a block is selected and
-// moved or resized as before (a double click plays it), the playhead
-// staying put; the empty lane pans while zoomed and otherwise does
-// nothing.
-func timelinePress(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent, toSec func(float32) float64) bool {
+func timelinePress(s *timelineState, m tlModel, ev tlEvents, e ui.PointerEvent, now time.Time, toSec func(float32) float64) bool {
 	d := m.Duration
 	s.hover = false
 	inRuler := e.Y < s.ruler
@@ -130,7 +105,7 @@ func timelinePress(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent, to
 			at = m.Playhead
 			grab = m.Playhead - toSec(e.X)
 		}
-		s.drag = &tlDrag{mode: tlSeek, curS: at, grab: grab, x0: e.X, seeked: e.Time}
+		s.drag = &tlDrag{mode: tlSeek, curS: at, grab: grab, x0: e.X, seeked: now}
 		if !onPH && ev.Seek != nil {
 			ev.Seek(at)
 		}
@@ -152,15 +127,11 @@ func timelinePress(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent, to
 		return true
 	}
 	if s.zoom > 1 {
-		s.pan = &tlPan{x0: e.X, off0: s.offset} // a drag on the empty lane pans
+		s.pan = &tlPan{x0: e.X, off0: s.offset}
 	}
 	return true
 }
 
-// blockAt is the block under the lane's x (-1 none; the last drawn, on
-// top, first) and what a drag of it does there: tlStart or tlEnd at a
-// wide enough block's edge, tlMove inside it, -1 when it only selects
-// (narrow, or just beside it).
 func (s *timelineState) blockAt(m tlModel, x float32) (int, int) {
 	d := m.Duration
 	if s.width <= 0 || d <= 0 {
@@ -188,8 +159,6 @@ func (s *timelineState) blockAt(m tlModel, x float32) (int, int) {
 	return -1, -1
 }
 
-// playheadX is where the lane draws the playhead (where a drag of it
-// is, while it is dragged), and whether it is in view.
 func (s *timelineState) playheadX(m tlModel) (float32, bool) {
 	at := m.Playhead
 	if g := s.drag; g != nil && g.mode == tlSeek {
@@ -202,17 +171,14 @@ func (s *timelineState) playheadX(m tlModel) (float32, bool) {
 	return float32((at-s.offset)/span) * s.width, true
 }
 
-// cursor is the lane's cursor where the pointer hovers: a resize arrow
-// on the playhead's handle and line and on a block's edges, a hand on the
-// ruler, an open hand on the empty lane while zoomed (it pans).
-func (s *timelineState) cursor(m tlModel) ui.Cursor {
+func (s *timelineState) cursor(m tlModel) style.CursorShape {
 	switch {
 	case s.pan != nil:
-		return ui.CursorGrabbing
+		return style.CursorGrabbing
 	case s.drag != nil && s.drag.mode == tlSeek, s.drag != nil && s.drag.mode != tlMove:
-		return ui.CursorResizeEW
+		return style.CursorResizeEW
 	case s.drag != nil || !s.hover:
-		return ui.CursorDefault
+		return style.CursorDefault
 	}
 	ph, onPH := s.playheadX(m)
 	inRuler := s.hoverY < s.ruler
@@ -224,23 +190,23 @@ func (s *timelineState) cursor(m tlModel) ui.Cursor {
 	i, mode := s.blockAt(m, s.hoverX)
 	switch {
 	case inRuler && onPH:
-		return ui.CursorResizeEW
+		return style.CursorResizeEW
 	case inRuler:
-		return ui.CursorPointer
+		return style.CursorPointer
 	case mode == tlStart || mode == tlEnd:
-		return ui.CursorResizeEW
+		return style.CursorResizeEW
 	case onPH:
-		return ui.CursorResizeEW
+		return style.CursorResizeEW
 	case i < 0 && s.zoom > 1:
-		return ui.CursorGrab
+		return style.CursorGrab
 	}
-	return ui.CursorDefault
+	return style.CursorDefault
 }
 
-// timelineScroll takes the wheel and two-finger swipes over the lane:
-// ⌘ or ⌥ zooms around the pointer, ⇧ turns a mouse wheel sideways, and a
-// mostly sideways scroll pans; a vertical one is the page's.
-func timelineScroll(s *timelineState, d float64, e ui.InputEvent) bool {
+func timelineScroll(s *timelineState, d float64, e ui.ScrollEvent, now time.Time) bool {
+	if s.width <= 0 || d <= 0 {
+		return false
+	}
 	dx, dy := e.DX, e.DY
 	switch {
 	case e.Mods&(ui.Cmd|ui.Alt) != 0:
@@ -249,7 +215,7 @@ func timelineScroll(s *timelineState, d float64, e ui.InputEvent) bool {
 			v = dx
 		}
 		s.zoomAt(math.Exp(-float64(v)*tlWheelZoom), e.X, d)
-		s.panned = e.Time
+		s.panned = now
 		return true
 	case e.Mods&ui.Shift != 0 && dx == 0:
 		dx = dy
@@ -260,12 +226,11 @@ func timelineScroll(s *timelineState, d float64, e ui.InputEvent) bool {
 		return false
 	}
 	s.panBy(dx, d)
-	s.panned = e.Time
+	s.panned = now
 	return true
 }
 
-// timelineDragMove follows a block's drag.
-func timelineDragMove(s *timelineState, m tlModel, e ui.InputEvent, pxPerSec float64) bool {
+func timelineDragMove(s *timelineState, m tlModel, e ui.PointerEvent, pxPerSec float64) bool {
 	d := m.Duration
 	g := s.drag
 	if g == nil {
@@ -307,9 +272,7 @@ func timelineDragMove(s *timelineState, m tlModel, e ui.InputEvent, pxPerSec flo
 	return true
 }
 
-// overviewInput drags the overview strip's window, jumps it to a press
-// beside it, and pans with sideways scrolls and the arrow keys.
-func overviewInput(s *timelineState, m tlModel, e ui.InputEvent) bool {
+func overviewPointer(s *timelineState, m tlModel, e ui.PointerEvent, now time.Time) bool {
 	d := m.Duration
 	if s.ovW <= 0 || d <= 0 {
 		return false
@@ -317,57 +280,76 @@ func overviewInput(s *timelineState, m tlModel, e ui.InputEvent) bool {
 	at := float64(e.X/s.ovW) * d
 	span := s.span(d)
 	switch e.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if e.Button != 0 {
 			return false
 		}
 		grab := at - s.offset
 		if grab < 0 || grab > span {
-			grab = span / 2 // beside the window: centre it there
+			grab = span / 2
 		}
 		s.pan = &tlPan{grab: grab}
 		fallthrough
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if s.pan == nil {
 			return false
 		}
 		s.offset = at - s.pan.grab
 		s.clampOffset(d)
-		s.panned = e.Time
+		s.panned = now
 		return true
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		taken := s.pan != nil
 		s.pan = nil
 		return taken
-	case ui.InputScroll:
-		dx := e.DX
-		if e.Mods&ui.Shift != 0 && dx == 0 {
-			dx = e.DY
-		}
-		if dx == 0 || math.Abs(float64(dx)) < math.Abs(float64(e.DY)) && e.Mods&ui.Shift == 0 {
-			return false
-		}
-		s.panBy(dx, d)
-		s.panned = e.Time
-		return true
-	case ui.InputKeyDown:
-		switch e.Key {
-		case ui.KeyLeft, ui.KeyRight:
-			step := span / 10
-			if e.Key == ui.KeyLeft {
-				step = -step
-			}
-			s.offset += step
-			s.clampOffset(d)
-			s.panned = e.Time
-			return true
-		}
 	}
 	return false
 }
 
-// timelineKey handles the lane's keys.
-func timelineKey(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bool {
+func overviewScroll(s *timelineState, m tlModel, e ui.ScrollEvent, now time.Time) bool {
+	d := m.Duration
+	if s.ovW <= 0 || d <= 0 {
+		return false
+	}
+	dx := e.DX
+	if e.Mods&ui.Shift != 0 && dx == 0 {
+		dx = e.DY
+	}
+	if dx == 0 || math.Abs(float64(dx)) < math.Abs(float64(e.DY)) && e.Mods&ui.Shift == 0 {
+		return false
+	}
+	s.panBy(dx, d)
+	s.panned = now
+	return true
+}
+
+func overviewKey(s *timelineState, m tlModel, e ui.KeyEvent, now time.Time) bool {
+	d := m.Duration
+	if s.ovW <= 0 || d <= 0 {
+		return false
+	}
+	span := s.span(d)
+	switch e.Key {
+	case ui.KeyLeft, ui.KeyRight:
+		step := span / 10
+		if e.Key == ui.KeyLeft {
+			step = -step
+		}
+		s.offset += step
+		s.clampOffset(d)
+		s.panned = now
+		return true
+	}
+	return false
+}
+
+func timelineKey(s *timelineState, m tlModel, ev tlEvents, e ui.KeyEvent) bool {
+	if e.Mods&ui.Cmd != 0 && e.Key == ui.KeyZ && ev.Command != nil {
+		if e.Mods&ui.Shift != 0 {
+			return ev.Command("redo")
+		}
+		return ev.Command("undo")
+	}
 	i := -1
 	for k, b := range m.Blocks {
 		if b.ID == s.sel {
@@ -445,10 +427,10 @@ func timelineKey(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bool
 			}
 			return true
 		}
-	case ui.KeyEqual: // = and ⌘=
+	case ui.KeyEqual:
 		s.zoomKey(2, m)
 		return true
-	case ui.KeyMinus: // − and ⌘−
+	case ui.KeyMinus:
 		s.zoomKey(0.5, m)
 		return true
 	case ui.Key0:
@@ -460,7 +442,6 @@ func timelineKey(s *timelineState, m tlModel, ev tlEvents, e ui.InputEvent) bool
 	return false
 }
 
-// reveal scrolls so the block id is in view.
 func (s *timelineState) reveal(m tlModel, id string) {
 	for _, b := range m.Blocks {
 		if b.ID == id {
@@ -473,8 +454,6 @@ func (s *timelineState) reveal(m tlModel, id string) {
 	}
 }
 
-// tlSnap finds what t snaps to (onsets, other blocks' edges, the
-// playhead) within tlSnapPx.
 func tlSnap(m tlModel, id string, t, pxPerSec float64) (float64, bool) {
 	best, bestD := 0.0, float64(tlSnapPx)/pxPerSec
 	found := false
@@ -498,7 +477,6 @@ func tlSnap(m tlModel, id string, t, pxPerSec float64) (float64, bool) {
 	return best, found
 }
 
-// tlNearest is the onset nearest t (within 1 s).
 func tlNearest(onsets []float64, t float64) (float64, bool) {
 	best, bestD := 0.0, 1.0
 	found := false
@@ -510,7 +488,6 @@ func tlNearest(onsets []float64, t float64) (float64, bool) {
 	return best, found
 }
 
-// tlClock is m:ss.s.
 func tlClock(sec float64) string {
 	if sec < 0 {
 		sec = 0

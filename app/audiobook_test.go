@@ -14,7 +14,7 @@ import (
 
 func TestAudiobookManuscriptCastAndWarnings(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.navigate("/audiobook")
 	p := a.lfBook
 	tt.Frame()
@@ -71,7 +71,7 @@ func TestAudiobookManuscriptCastAndWarnings(t *testing.T) {
 	// A word listed twice blocks Generate.
 	p.doc.Lexicon = []services.LexiconEntry{{Word: "Harrow", Say: "Harro"}, {Word: "harrow", Say: "Haro"}}
 	a.setAdvancedOpen("audiobook", true) // the book's pronunciations are under Advanced
-	tt.SetSize(1100, 1800)
+	tt.Resize(1100, 1800)
 	tt.Frame()
 	if msg := a.lfBlocker(p); !strings.Contains(msg, "listed twice") || !hasAnyText(tt.Texts(), "Keep one pronunciation per word") {
 		t.Errorf("duplicate: %q", msg)
@@ -79,6 +79,7 @@ func TestAudiobookManuscriptCastAndWarnings(t *testing.T) {
 	p.doc.Lexicon = p.doc.Lexicon[:1]
 	// No narrator voice: Generate says so.
 	p.doc.Voice = ""
+	a.bump()
 	tt.Frame()
 	if msg := a.lfBlocker(p); !strings.Contains(msg, "default voice") {
 		t.Errorf("no voice: %q", msg)
@@ -88,7 +89,7 @@ func TestAudiobookManuscriptCastAndWarnings(t *testing.T) {
 func TestAudiobookImportRenderAndReadAlong(t *testing.T) {
 	a, eng, tt := newTestApp(t)
 	synth := useLfSynth(a)
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.navigate("/audiobook")
 	p := a.lfBook
 	f := filepath.Join(t.TempDir(), "book.txt")
@@ -101,6 +102,7 @@ func TestAudiobookImportRenderAndReadAlong(t *testing.T) {
 	p.doc.Voice = "speaker:af_heart"
 	p.doc.Book.Loudness = services.LoudnessACX
 	p.doc.Title = "Cold Night"
+	a.bump()
 	tt.Frame()
 
 	// Audition chapter 2.

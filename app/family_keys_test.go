@@ -30,7 +30,7 @@ func keysApp(t *testing.T, withAuralink bool) (*app, *ui.Tester, *family.FakeKey
 	f.Rediscover()
 	kc := family.NewFakeKeychain()
 	a.lib.keys = f.Keys(kc.Keychain())
-	tt.SetSize(1100, 2400) // tall: the settings fit without scrolling
+	tt.Resize(1100, 2400) // tall: the settings fit without scrolling
 	return a, tt, kc, fx
 }
 
@@ -243,6 +243,7 @@ func TestKeyRemoveAsks(t *testing.T) {
 		tt.Frame()
 		typed := "sk-new-000000001"
 		a.llmForm.edits["deepseek"].key = typed
+		a.bump()
 		tt.Frame()
 		if !tt.HasText("Shared across ActNow: the other apps get the new key too.") {
 			t.Errorf("no also-updates: %q", tt.Texts())
@@ -309,6 +310,7 @@ func TestKeyHFAndTranslator(t *testing.T) {
 	au.Save(context.Background(), "huggingface", "hf_auralink_tok_01", credentials.SaveOptions{})
 	openModels(a)
 	a.settingsReveal = "storage-models" // the token, under the list of models
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("Use the Hugging Face key from Auralink (hf_…k_01)") {

@@ -155,7 +155,7 @@ func (a *app) cleared(freed int64, err error) {
 }
 
 // stClearButton is a category's Clear (true when it has one).
-func (a *app) stClearButton(c *ui.Context, cat storageCat) bool {
+func (a *app) stClearButton(cat storageCat) bool {
 	var clear func()
 	switch cat.id {
 	case "caches":
@@ -168,13 +168,14 @@ func (a *app) stClearButton(c *ui.Context, cat storageCat) bool {
 		return false
 	}
 	busy := len(a.activeJobs()) > 0
-	b := ui.Button(c.Key("st-clear-"+cat.id), i18n.T("Clear")).Label(i18n.T("Clear %s", cat.title)).Disabled(busy || cat.bytes == 0)
+	b := ui.Button(i18n.T("Clear")).Key("st-clear-" + cat.id).Label(i18n.T("Clear %s", cat.title)).Disabled(busy || cat.bytes == 0)
 	if busy {
 		b.Tooltip(i18n.T("Wait for the jobs in progress"))
 	}
-	if b.Clicked() {
+	b.OnClick(func() {
+		defer a.bump()
 		clear()
-	}
+	})
 	return true
 }
 

@@ -38,7 +38,7 @@ func snapshotsFamilyKeys(t *testing.T, out string) {
 		f.Rediscover()
 		kc := family.NewFakeKeychain()
 		a.lib.keys = f.Keys(kc.Keychain())
-		tt.SetSize(run.w, 1400)
+		tt.Resize(float32(run.w), 1400)
 		au := auralinkKeys(fx, kc)
 		au.Save(ctx, "deepseek", "sk-auralink-a1b2", credentials.SaveOptions{})
 		au.Save(ctx, "huggingface", "hf_auralink_wxyz", credentials.SaveOptions{})
@@ -95,7 +95,7 @@ func snapshotsFamilyKeysDub(t *testing.T, out string) {
 			}
 			f.Rediscover()
 			a.lib.keys = f.Keys(kc.Keychain())
-			tt.SetSize(run.w, 1400)
+			tt.Resize(float32(run.w), 1400)
 			a.navigate("/dub")
 			a.dubSourceFile(d.src)
 			a.dubStart()

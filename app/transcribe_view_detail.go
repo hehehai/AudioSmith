@@ -6,6 +6,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -18,19 +19,20 @@ import (
 // transcriptDetail is the transcript shown: its title and actions (Copy,
 // Export ▾, Reuse as script, ⋯ Delete), the player, the clean-up and the
 // segments.
-func (a *app) transcriptDetail(c *ui.Context) {
-	t := c.Theme()
+func (a *app) transcriptDetail() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	tr := a.trDetail
 	if tr == nil {
-		ui.Row(c).Gap(px(t, sp2)).Children(func() {
-			ui.Spinner(c)
-			caption(c, i18n.T("Reading the transcript…"))
+		ui.Row().Style(s.Gap(px(t, sp2))).Children(func() {
+			ui.Spinner()
+			caption(i18n.T("Reading the transcript…"))
 		})
 		return
 	}
-	ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Gap(px(t, 2)).Grow(1).MinWidth(0).Children(func() {
+	ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Gap(px(t, 2)), s.Grow(1), s.MinWidth(0)).Children(func() {
 			meta := []string{i18n.DateTime(tr.CreatedAt), langName(tr.Language), clock(tr.Duration), catalog.Builtin().DisplayName(tr.Model)}
 			if tr.Mode == settings.TranscribeFast {
 				meta = append(meta, i18n.T("Fast"))
@@ -38,31 +40,32 @@ func (a *app) transcriptDetail(c *ui.Context) {
 			if tr.App != "" {
 				meta = append(meta, tr.App)
 			}
-			truncText(c, strings.Join(meta, " · ")).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+			truncText(strings.Join(meta, " · ")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 		})
-		if iconButton(c.Key("tr-copy"), icons.Copy, i18n.T("Copy")).Clicked() {
-			mygoClipboard(c, services.PlainText(*tr))
+		iconButton(icons.Copy, i18n.T("Copy")).OnClick(func() {
+			defer a.bump()
+			mygoClipboard(services.PlainText(*tr))
 			a.toast(i18n.T("Copied to the clipboard"))
-		}
+		})
 		var exp ui.Element
 		if a.trNarrow {
-			exp = iconButton(c.Key("tr-export"), icons.Export, i18n.T("Export"))
+			exp = iconButton(icons.Export, i18n.T("Export"))
 		} else {
-			exp = dropButton(c.Key("tr-export"), icons.Export, i18n.T("Export")).Shrink(0)
+			exp = dropButton(icons.Export, i18n.T("Export")).Style(s.NoShrink(true))
 		}
-		if exp.Clicked() {
+		exp.OnClick(func() {
+			defer a.bump()
 			a.trExport = !a.trExport
-		}
-		ui.Popover(c, exp, &a.trExport, func() {
-			ui.Column(c.Key("tr-export-menu")).Padding(px(t, sp1)).Gap(px(t, 2)).Width(px(t, 240)).Children(func() {
+		})
+		ui.Popover(exp, usePtr(a, &a.trExport), func(_ ui.Element) {
+			ui.Column().Key("tr-export-menu").Style(s.Padding(px(t, sp1)), s.Gap(px(t, 2)), s.Width(px(t, 240))).Children(func() {
 				for _, f := range services.ExportFormats {
-					b := ui.ButtonBase(c.Key("tr-export-"+f)).Padding(px(t, 6), px(t, sp2)).Radius(px(t, radiusControl)).Label(exportLabel(f))
-					if b.Hovered() {
-						b.Background(k.Hover)
-					}
-					if b.Children(func() { ui.Text(c, exportLabel(f)).SingleLine() }).Clicked() {
+					b := ui.ButtonBase().Key("tr-export-"+f).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl))).Label(exportLabel(f))
+					b.Style(s.Hover(s.Background(k.Hover)))
+					b.Children(func() { ui.Text(exportLabel(f)).Style(s.SingleLine(true)) }).OnClick(func() {
+						defer a.bump()
 						a.exportTranscript(f)
-					}
+					})
 				}
 			})
 		})
@@ -70,45 +73,50 @@ func (a *app) transcriptDetail(c *ui.Context) {
 		dubLabel := i18n.X("action", "Dub")
 		var db ui.Element
 		if a.trTight {
-			db = iconButton(c.Key("tr-dub"), dubIcon, dubLabel)
+			db = iconButton(dubIcon, dubLabel)
 		} else {
-			db = ghostIconButton(c.Key("tr-dub"), dubIcon, dubLabel).Label(dubLabel).Shrink(0)
+			db = ghostIconButton(dubIcon, dubLabel).Label(dubLabel).Style(s.NoShrink(true))
 		}
-		if db.Tooltip(i18n.T("Dub the same media into another language")).Label(i18n.T("Dub the same media into another language")).Disabled(a.trMediaOf(*tr) == "").Clicked() {
+		db.Tooltip(i18n.T("Dub the same media into another language")).Label(i18n.T("Dub the same media into another language")).Disabled(a.trMediaOf(*tr) == "").OnClick(func() {
+			defer a.bump()
 			a.trToDub(*tr)
-		}
+		})
 		reuse := i18n.T("Read it in Text to speech")
 		var rb ui.Element
 		if a.trTight {
-			rb = iconButton(c.Key("tr-reuse"), icons.Soundwave, reuse)
+			rb = iconButton(icons.Soundwave, reuse)
 		} else {
-			rb = ghostIconButton(c.Key("tr-reuse"), icons.Soundwave, reuse).Label(reuse).Shrink(0)
+			rb = ghostIconButton(icons.Soundwave, reuse).Label(reuse).Style(s.NoShrink(true))
 		}
-		if rb.Tooltip(i18n.T("Open the text in the Studio")).Clicked() {
+		rb.Tooltip(i18n.T("Open the text in the Studio")).OnClick(func() {
+			defer a.bump()
 			a.reuseTranscript()
-		}
-		moreMenu(c.Key("tr-more"), i18n.T("Transcript actions"), func(m *ui.Menu) {
-			if m.Item(i18n.T("Delete")).Chosen() {
+		})
+		moreMenu(i18n.T("Transcript actions"), func(m *ui.Menu) {
+			m.Item(i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.trConfirm = tr.ID
-			}
+			})
 		})
 	})
 	if a.trConfirm == tr.ID {
-		notice(c, "tr-delete-ask", noticeWarn, i18n.T("Delete this transcript?"), "", func() {
-			if ghostButton(c.Key("tr-delete-no"), i18n.T("Keep")).Clicked() {
+		notice("tr-delete-ask", noticeWarn, i18n.T("Delete this transcript?"), "", func() {
+			ghostButton(i18n.T("Keep")).OnClick(func() {
+				defer a.bump()
 				a.trConfirm = ""
-			}
-			if recordButton(c.Key("tr-delete-yes"), i18n.T("Delete")).Clicked() {
+			})
+			recordButton(i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.deleteTranscript(tr.ID)
-			}
+			})
 		}, nil)
 	}
 	if a.trWarn != "" {
-		notice(c, "tr-warn", noticeWarn, a.trWarn, "", nil, nil)
+		notice("tr-warn", noticeWarn, a.trWarn, "", nil, nil)
 	}
-	a.transcriptPlayer(c, tr)
-	a.transcriptCleanup(c, tr)
-	a.transcriptSegments(c, tr)
+	a.transcriptPlayer(tr)
+	a.transcriptCleanup(tr)
+	a.transcriptSegments(tr)
 }
 
 func exportLabel(f string) string {
@@ -126,51 +134,59 @@ func exportLabel(f string) string {
 }
 
 // transcriptPlayer plays the audio kept with the transcript.
-func (a *app) transcriptPlayer(c *ui.Context, tr *core.Transcript) {
-	t := c.Theme()
+func (a *app) transcriptPlayer(tr *core.Transcript) {
+	c := ui.Current()
+	t := curTheme(c)
 	if tr.Audio == "" || tr.Duration <= 0 {
 		return
 	}
 	id := trPlayID(tr.ID)
 	pos := max(a.trPosition(), 0)
-	card(c.Key("tr-player")).Row().Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, sp2), px(t, sp3)).Children(func() {
-		if playButton(c.Key("tr-play"), a.pl.Playing(id), false, 36).Clicked() {
+	card().Style(s.Direction(s.Horizontal), s.Gap(px(t, sp3)), s.Align(s.Center), s.Padding(px(t, sp2), px(t, sp3))).Children(func() {
+		playButton(a.pl.Playing(id), false, 36).OnClick(func() {
+			defer a.bump()
 			a.toggleTranscriptPlayback()
-		}
+		})
 		seek := pos
-		if ui.Slider(c.Key("tr-seek"), &seek, 0, tr.Duration).Grow(1).MinWidth(0).Label(i18n.T("Position")).Changed() {
+		ui.Slider(usePtr(a, &seek), 0, tr.Duration).Key("tr-seek").Style(s.Grow(1), s.MinWidth(0)).Label(i18n.T("Position")).OnChange(func() {
+			a.pullPtr(&seek)
+			defer a.bump()
 			a.playTranscriptAt(seek)
-		}
-		ui.Text(c, clock(pos)+" / "+clock(tr.Duration)).FontSize(px(t, fsMicro)).Font(monoFont).TextColor(tok(t).Text2).SingleLine().Shrink(0)
+		})
+		ui.Text(clock(pos)+" / "+clock(tr.Duration)).Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(tok(t).Text2), s.SingleLine(true), s.NoShrink(true))
 	})
 }
 
 // transcriptCleanup: the clean-up, its original, and the buttons that make it.
-func (a *app) transcriptCleanup(c *ui.Context, tr *core.Transcript) {
-	t := c.Theme()
+func (a *app) transcriptCleanup(tr *core.Transcript) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	cleaning := a.trClean != nil && a.trClean.id == tr.ID
-	ui.Row(c.Key("tr-clean-bar")).Gap(px(t, sp1)).AlignItems(ui.Center).Wrap().Children(func() {
-		if ghostIconButton(c.Key("tr-polish"), icons.PenNewRound, i18n.T("Polish")).Label(i18n.T("Polish")).Disabled(cleaning).
-			Tooltip(i18n.T("Remove fillers, fix spacing, capitals and punctuation, without a language model")).Clicked() {
+	ui.Row().Key("tr-clean-bar").Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ghostIconButton(icons.PenNewRound, i18n.T("Polish")).Label(i18n.T("Polish")).Disabled(cleaning).
+			Tooltip(i18n.T("Remove fillers, fix spacing, capitals and punctuation, without a language model")).OnClick(func() {
+			defer a.bump()
 			a.polishTranscript()
-		}
+		})
 		avail, who := a.llmAvailable()
-		clean := ghostIconButton(c.Key("tr-cleanup"), icons.MagicStick3, i18n.T("Clean up")).Label(i18n.T("Clean up")).Disabled(cleaning || !avail)
+		clean := ghostIconButton(icons.MagicStick3, i18n.T("Clean up")).Label(i18n.T("Clean up")).Disabled(cleaning || !avail)
 		if avail {
 			clean.Tooltip(i18n.T("Remove fillers and apply self-corrections with %s", who))
 		} else {
 			clean.Tooltip(i18n.T("Set up a language model in Settings → Writing help"))
 		}
-		if clean.Clicked() {
+		clean.OnClick(func() {
+			defer a.bump()
 			a.cleanTranscript()
-		}
+		})
 		if cleaning {
-			ui.Spinner(c)
-			caption(c, i18n.T("Cleaning up…"))
-			if ghostButton(c.Key("tr-clean-stop"), i18n.T("Stop")).Clicked() {
+			ui.Spinner()
+			caption(i18n.T("Cleaning up…"))
+			ghostButton(i18n.T("Stop")).OnClick(func() {
+				defer a.bump()
 				a.trClean.cancel()
-			}
+			})
 		}
 	})
 	if tr.Clean == "" {
@@ -180,29 +196,33 @@ func (a *app) transcriptCleanup(c *ui.Context, tr *core.Transcript) {
 	if tr.CleanBy != "polish" && tr.CleanBy != "" {
 		by = i18n.T("Cleaned up by %s", tr.CleanBy)
 	}
-	fillCard(c.Key("tr-clean")).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, by).FontSize(px(t, fsCaption)).FontWeight(600).TextColor(k.Text2).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
-			if !cleaning && ghostButton(c.Key("tr-clean-drop"), i18n.T("Remove the clean-up")).Clicked() {
-				a.dropClean()
+	fillCard().Style(s.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+			ui.Text(by).Style(s.FontSize(px(t, fsCaption)), s.FontWeight(600), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+			if !cleaning {
+				ghostButton(i18n.T("Remove the clean-up")).OnClick(func() {
+					a.dropClean()
+					a.bump()
+				})
 			}
 		})
-		ui.Text(c, tr.Clean).Selectable()
+		ui.Text(tr.Clean).Selectable()
 		label := i18n.T("Show the original transcript")
 		if a.trOrig {
 			label = i18n.T("Hide the original transcript")
 		}
-		ui.Row(c).Children(func() {
+		ui.Row().Children(func() {
 			ic := icons.AltArrowDown
 			if a.trOrig {
 				ic = icons.AltArrowUp
 			}
-			if ghostIconButton(c.Key("tr-orig"), ic, label).Label(label).Clicked() {
+			ghostIconButton(ic, label).Label(label).OnClick(func() {
+				defer a.bump()
 				a.trOrig = !a.trOrig
-			}
+			})
 		})
 		if a.trOrig {
-			caption(c, tr.Text()).Selectable()
+			caption(tr.Text()).Selectable()
 		}
 	})
 }

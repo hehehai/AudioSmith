@@ -15,6 +15,7 @@ package main
 import (
 	"math"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/icons"
 	"github.com/hehehai/AudioSmith/internal/workflow"
@@ -72,22 +73,23 @@ var wfKindIcons = map[workflow.Kind]icons.Icon{
 // wfKindTile is a step kind's icon on a small grey tile (size DIPs,
 // unscaled: the canvas scales itself): the same for every kind, as the
 // 0.3 design keeps colour for state (links and ports keep their type's).
-func wfKindTile(c *ui.Context, k workflow.Kind, size, icon float32) {
-	kt := tok(c.Theme())
-	ui.Box(c).Size(size, size).Radius(size / 4).Background(kt.Hover).Center().Shrink(0).Children(func() {
-		ui.Icon(c, wfKindIcons[k].Linear).Size(icon, icon).TextColor(kt.Text)
+func wfKindTile(k workflow.Kind, size, icon float32) {
+	c := ui.Current()
+	kt := tok(curTheme(c))
+	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(size/4), s.Background(kt.Hover), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Icon(wfKindIcons[k].Linear).Style(s.Width(icon), s.Height(icon), s.TextColor(kt.Text))
 	})
 }
 
 // wfTypeColor is a value type's color (links, ports).
-func wfTypeColor(t workflow.Type, fallback ui.Color) ui.Color {
+func wfTypeColor(t workflow.Type, fallback s.Color) s.Color {
 	switch t {
 	case workflow.TypeText:
-		return ui.RGB(0x3B, 0x82, 0xF6)
+		return s.RGB(0x3B, 0x82, 0xF6)
 	case workflow.TypeAudio:
-		return ui.RGB(0x10, 0xB9, 0x81)
+		return s.RGB(0x10, 0xB9, 0x81)
 	case workflow.TypeTranscript:
-		return ui.RGB(0x8B, 0x5C, 0xF6)
+		return s.RGB(0x8B, 0x5C, 0xF6)
 	}
 	return fallback
 }

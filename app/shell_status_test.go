@@ -38,6 +38,7 @@ func TestNotifications(t *testing.T) {
 	}
 	a.settingsOpen = false
 	a.noticesOpen = true
+	a.bump()
 	tt.Frame()
 	tt.Click("Mark all read")
 	list, _ := a.notes.List(context.Background())
@@ -63,11 +64,13 @@ func TestLogs(t *testing.T) {
 		}
 	}
 	a.logsSource = "engine:"
+	a.bump()
 	tt.Frame()
 	if tt.HasText("app started") || !tt.HasText("weights loaded") {
 		t.Errorf("engine filter: %q", tt.Texts())
 	}
 	a.logsSource, a.logsQuery = "", "FAILED"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("download failed") || tt.HasText("weights loaded") {
 		t.Errorf("text filter: %q", tt.Texts())
@@ -112,11 +115,13 @@ func TestActivityCards(t *testing.T) {
 	}
 	m := a.model(entry(t, "chatterbox-turbo-8bit"))
 	m.downloading, m.progress = true, hub.Progress{Bytes: 50, TotalBytes: 200}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("1 in progress") {
 		t.Errorf("bell: %q", tt.Texts())
 	}
 	a.noticesOpen = true
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Downloading “English clone”") || !tt.HasText("25%") {
 		t.Errorf("download card: %q", tt.Texts())
@@ -129,6 +134,7 @@ func TestActivityCards(t *testing.T) {
 	m.downloading = false
 	a.engState = engineFailed
 	a.noticesOpen = true
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Engine stopped") || a.actCards[0].key != "engine" {
 		t.Errorf("engine card: %q", tt.Texts())
@@ -150,6 +156,7 @@ func TestJobsInCards(t *testing.T) {
 	eng.progress(take, "generating", 0.5, 1)
 	eng.update(other, func(j *jobs.Job) { j.State = jobs.StateQueued })
 	a.noticesOpen = true // the bell's popover
+	a.bump()
 	tt.Frame()
 	if len(a.actCards) != 2 || !tt.HasText(i18n.T("Generate take")) || !tt.HasText("2 in progress") {
 		t.Fatalf("cards %+v: %q", a.actCards, tt.Texts())

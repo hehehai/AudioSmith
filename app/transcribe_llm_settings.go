@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/llm"
@@ -238,24 +239,29 @@ func llmErrorText(err error) string {
 }
 
 // writingSettings is Settings → Writing help.
-func (a *app) writingSettings(c *ui.Context) {
+func (a *app) writingSettings() {
+	c := ui.Current()
 	t := c.Theme()
 	f := &a.llmForm
 	if f.edits == nil {
 		return
 	}
-	caption(c, i18n.T("A language model tidies transcripts and dictations: fillers, self-corrections, punctuation."))
+	caption(i18n.T("A language model tidies transcripts and dictations: fillers, self-corrections, punctuation."))
 
-	settingGroup(c, i18n.T("Which model"), func() {
+	settingGroup(i18n.T("Which model"), func() {
 		labels, ids := a.routeOptions()
-		settingRow(c, "llm-route", i18n.T("Use for writing help"), i18n.T("Automatic: AudioSmith's model, else Ollama."), func() {
-			if ui.Select(c.Key("llm-route-select"), &f.route, labels).Label(i18n.T("Use for writing help")).Width(settingW(t)).Changed() {
+		settingRow("llm-route", i18n.T("Use for writing help"), i18n.T("Automatic: AudioSmith's model, else Ollama."), func() {
+			ui.Select(usePtr(a, &f.route), labels).Key("llm-route-select").Label(i18n.T("Use for writing help")).Style(style.Width(settingW(t))).OnChange(func() {
+				a.pullPtr(&f.route)
+				defer a.bump()
 				a.chooseLLMRoute(ids[max(slices.Index(labels, f.route), 0)])
-			}
+			})
 		})
 		cleanLabels, cleanIDs := cleanOptions(labels, ids)
-		settingRow(c, "llm-clean-route", i18n.T("Dictation clean-up"), i18n.T("Waits at most 4 s: a fast local model works best."), func() {
-			if ui.Select(c.Key("llm-clean-select"), &f.clean, cleanLabels).Label(i18n.T("Dictation clean-up")).Width(settingW(t)).Changed() {
+		settingRow("llm-clean-route", i18n.T("Dictation clean-up"), i18n.T("Waits at most 4 s: a fast local model works best."), func() {
+			ui.Select(usePtr(a, &f.clean), cleanLabels).Key("llm-clean-select").Label(i18n.T("Dictation clean-up")).Style(style.Width(settingW(t))).OnChange(func() {
+				a.pullPtr(&f.clean)
+				defer a.bump()
 				id := cleanIDs[max(slices.Index(cleanLabels, f.clean), 0)]
 				a.updateSettings(func(s *settings.Settings) {
 					m := map[string][]settings.LLMRoute{}
@@ -269,20 +275,22 @@ func (a *app) writingSettings(c *ui.Context) {
 					s.LLM.Skills = m
 				})
 				a.applyLLM()
-			}
+			})
 		})
-		settingRow(c, "llm-local", i18n.T("Keep text on this Mac"), i18n.T("Only local models (Ollama, LM Studio) are used; cloud providers are skipped."), func() {
-			if ui.Switch(c.Key("llm-local-switch"), &f.local).Label(i18n.T("Keep text on this Mac")).Changed() {
+		settingRow("llm-local", i18n.T("Keep text on this Mac"), i18n.T("Only local models (Ollama, LM Studio) are used; cloud providers are skipped."), func() {
+			ui.Switch(usePtr(a, &f.local), "").Key("llm-local-switch").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
+				a.pullPtr(&f.local)
+				defer a.bump()
 				on := f.local
 				a.updateSettings(func(s *settings.Settings) { s.Privacy.LocalOnlyLLM = on })
 				a.applyLLM()
-			}
+			})
 		})
 
 	})
-	a.localLLMSettings(c) // local_llm.go
-	settingGroup(c, i18n.T("Providers"), func() {
-		a.keySecurityHelp(c) // family_keys_view.go: with another ActNow app only
+	a.localLLMSettings() // local_llm.go
+	settingGroup(i18n.T("Providers"), func() {
+		a.keySecurityHelp() // family_keys_view.go: with another ActNow app only
 		ollama := i18n.T("Not running on this Mac.")
 		if a.llmOllama != nil {
 			ollama = i18n.N(len(a.llmOllama), "Running with %d model; it needs no setup.", "Running with %d models; it needs no setup.", len(a.llmOllama))
@@ -290,30 +298,33 @@ func (a *app) writingSettings(c *ui.Context) {
 				ollama = i18n.T("Running, but without a model: pull one, e.g. ollama pull qwen3:4b.")
 			}
 		}
-		settingRowNote(c, "llm-ollama", i18n.T("Ollama on this Mac"), ollama, func() {
-			if ui.Button(c.Key("llm-recheck"), i18n.T("Look for Ollama")).Clicked() {
+		settingRowNote("llm-ollama", i18n.T("Ollama on this Mac"), ollama, func() {
+			ui.Button(i18n.T("Look for Ollama")).Key("llm-recheck").OnClick(func() {
+				defer a.bump()
 				a.checkOllama()
-			}
+			})
 		})
 		for _, p := range a.prefs.LLM.Providers {
-			settingBlock(c, "llm-pb-"+p.ID, func() { a.providerCard(c, p) })
+			settingBlock("llm-pb-"+p.ID, func() { a.providerCard(p) })
 		}
-		settingRow(c, "llm-add", i18n.T("Add a provider"), i18n.T("Cloud services or local servers."), func() {
+		settingRow("llm-add", i18n.T("Add a provider"), i18n.T("Cloud services or local servers."), func() {
 			opts := presetLabels()
 			if f.add == "" {
 				f.add = opts[0]
 			}
-			ui.Select(c.Key("llm-add-select"), &f.add, opts).Label(i18n.T("Provider")).Width(px(t, 180))
-			if ui.Button(c.Key("llm-add-button"), i18n.T("Add")).Clicked() {
+			ui.Select(usePtr(a, &f.add), opts).Key("llm-add-select").Label(i18n.T("Provider")).Style(style.Width(px(t, 180)))
+			ui.Button(i18n.T("Add")).Key("llm-add-button").OnClick(func() {
+				defer a.bump()
 				a.addProvider(f.add)
-			}
+			})
 		})
 	})
 }
 
 // providerCard is one provider: address, model, key, test, remove.
-func (a *app) providerCard(c *ui.Context, p settings.LLMProvider) {
-	t := c.Theme()
+func (a *app) providerCard(p settings.LLMProvider) {
+	c := ui.Current()
+	t := curTheme(c)
 	f := &a.llmForm
 	e := f.edits[p.ID]
 	if e == nil {
@@ -322,31 +333,34 @@ func (a *app) providerCard(c *ui.Context, p settings.LLMProvider) {
 	cfg := a.providerConfig(p.ID)
 	pr, resolveErr := cfg.Resolve()
 	preset, _ := llm.LookupPreset(pid(cfg))
-	ui.Column(c.Key("llm-p-" + p.ID)).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, providerName(p.ID, a.prefs.LLM.Providers)).Bold().Grow(1)
+	ui.Column().Key("llm-p-" + p.ID).Style(style.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+			ui.Text(providerName(p.ID, a.prefs.LLM.Providers)).Style(style.FontWeight(style.Bold), style.Grow(1))
 			where := i18n.T("Cloud: text is sent to this provider")
 			if pr.Local || preset.Local {
 				where = i18n.T("On this Mac")
 			}
-			ui.Text(c, where).FontSize(px(t, 11)).TextColor(t.TextMuted)
-			if ui.Button(c.Key("test"), i18n.T("Test")).Disabled(f.testing[p.ID]).Clicked() {
+			ui.Text(where).Style(style.FontSize(px(t, 11)), style.TextColor(style.Palette.TextMuted))
+			ui.Button(i18n.T("Test")).Key("test").Disabled(f.testing[p.ID]).OnClick(func() {
+				defer a.bump()
 				a.testProvider(p.ID)
-			}
-			if ui.Button(c.Key("remove"), i18n.T("Remove")).Clicked() {
+			})
+			ui.Button(i18n.T("Remove")).Key("remove").OnClick(func() {
+				defer a.bump()
 				a.removeProvider(p.ID)
-			}
+			})
 		})
-		ui.Field(c, i18n.T("Address (Return saves it)"), func() {
-			if ui.TextInput(c.Key("base"), &e.base).Placeholder(preset.BaseURL).Label(i18n.T("Address")).Submitted() {
+		ui.Field(i18n.T("Address (Return saves it)"), func() {
+			ui.TextInput(usePtr(a, &e.base)).Placeholder(preset.BaseURL).OnSubmit(func() {
 				v := strings.TrimSpace(e.base)
 				a.setProvider(p.ID, func(x *settings.LLMProvider) { x.BaseURL = v })
-			}
+			}).Key("base").Label(i18n.T("Address"))
+
 		})
 		if resolveErr != nil {
-			ui.Text(c, i18n.T("The provider's address is missing or wrong.")).FontSize(px(t, 12)).TextColor(t.Danger)
+			ui.Text(i18n.T("The provider's address is missing or wrong.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.Danger))
 		}
-		ui.Field(c, i18n.T("Model"), func() {
+		ui.Field(i18n.T("Model"), func() {
 			if ms := f.models[p.ID]; len(ms) > 0 {
 				if e.model == "" {
 					e.model = pr.DefaultModel
@@ -354,53 +368,61 @@ func (a *app) providerCard(c *ui.Context, p settings.LLMProvider) {
 				if !slices.Contains(ms, e.model) {
 					ms = append([]string{e.model}, ms...)
 				}
-				if ui.Select(c.Key("model-select"), &e.model, ms).Label(i18n.T("Model")).Width(px(t, 260)).Changed() {
+				ui.Select(usePtr(a, &e.model), ms).Key("model-select").Label(i18n.T("Model")).Style(style.Width(px(t, 260))).OnChange(func() {
+					a.pullPtr(&e.model)
+					defer a.bump()
 					v := e.model
 					a.setProvider(p.ID, func(x *settings.LLMProvider) { x.Model = v })
-				}
-			} else if ui.TextInput(c.Key("model"), &e.model).Placeholder(pr.DefaultModel).Label(i18n.T("Model")).Width(px(t, 260)).Submitted() {
-				v := strings.TrimSpace(e.model)
-				a.setProvider(p.ID, func(x *settings.LLMProvider) { x.Model = v })
+				})
+			} else {
+				pid := p.ID
+				ui.TextInput(usePtr(a, &e.model)).Placeholder(pr.DefaultModel).OnSubmit(func() {
+					v := strings.TrimSpace(e.model)
+					a.setProvider(pid, func(x *settings.LLMProvider) { x.Model = v })
+				}).Key("model").Label(i18n.T("Model")).Style(style.Width(px(t, 260)))
 			}
 		})
 		if !pr.Local && !preset.Local && preset.Auth != llm.AuthNone {
-			ui.Text(c, i18n.T("API key")).FontSize(px(t, 12)).TextColor(t.TextMuted)
-			a.providerKey(c, p.ID, e)
+			ui.Text(i18n.T("API key")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+			a.providerKey(p.ID, e)
 		}
 		if msg := f.test[p.ID]; msg != "" {
-			color := t.Success
+			color := style.Palette.Success
 			if f.testErr[p.ID] {
-				color = t.Danger
+				color = style.Palette.Danger
 			}
-			ui.Text(c, msg).FontSize(px(t, 12)).TextColor(color).Selectable()
+			ui.Text(msg).Style(style.FontSize(px(t, 12)), style.TextColor(color)).Selectable()
 		} else if f.testing[p.ID] {
-			ui.Text(c, i18n.T("Testing…")).FontSize(px(t, 12)).TextColor(t.TextMuted)
+			ui.Text(i18n.T("Testing…")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		}
 	})
 }
 
 // providerKey is a provider's API key: its input, Save and Remove the
 // key; or another ActNow app's key to use (family_keys_view.go).
-func (a *app) providerKey(c *ui.Context, id string, e *providerEdit) {
-	t := c.Theme()
+func (a *app) providerKey(id string, e *providerEdit) {
+	c := ui.Current()
+	t := curTheme(c)
 	f := &a.llmForm
 	ks, fam := llmKeySlot(a.prefs, id)
-	if fam && a.keyOffer(c, ks, true) {
+	if fam && a.keyOffer(ks, true) {
 		return
 	}
-	ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-		ui.TextInput(c.Key("key"), &e.key).Password().Placeholder(i18n.T("API key")).Label(i18n.T("API key")).Width(px(t, 220))
-		if ui.Button(c.Key("key-save"), i18n.T("Save")).Disabled(strings.TrimSpace(e.key) == "").Clicked() {
+	ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+		ui.TextInput(usePtr(a, &e.key)).Password(true).Placeholder(i18n.T("API key")).Key("key").Label(i18n.T("API key")).Style(style.Width(px(t, 220)))
+		ui.Button(i18n.T("Save")).Key("key-save").Disabled(strings.TrimSpace(e.key) == "").OnClick(func() {
+			defer a.bump()
 			a.saveKey(id, e.key)
-		}
+		})
 		if f.hasKey[id] {
-			ui.Text(c, i18n.T("A key is saved in the Keychain.")).FontSize(px(t, 12)).TextColor(t.Success)
-			if ui.Button(c.Key("key-remove"), i18n.T("Remove the key")).Clicked() {
+			ui.Text(i18n.T("A key is saved in the Keychain.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.Success))
+			ui.Button(i18n.T("Remove the key")).Key("key-remove").OnClick(func() {
+				defer a.bump()
 				a.saveKey(id, "")
-			}
+			})
 		}
 	})
 	if fam {
-		a.keyNotes(c, ks, e.key)
+		a.keyNotes(ks, e.key)
 	}
 }

@@ -59,7 +59,7 @@ func TestInstructCapability(t *testing.T) {
 
 func TestStoryPerformanceUI(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 900)
+	tt.Resize(1100, 900)
 	a.navigate("/stories")
 	p := a.lfStories
 	if p.doc.Production.Pacing != services.PacingDialogue {
@@ -67,9 +67,10 @@ func TestStoryPerformanceUI(t *testing.T) {
 	}
 	kittenDoc(&p.doc)
 	p.open["scene"] = true
+	a.bump()
 	tt.Frame()
 	a.setAdvancedOpen("story", true)
-	tt.SetSize(1100, 1600)
+	tt.Resize(1100, 1600)
 	tt.Frame()
 	for _, s := range []string{"Performance", "Directed delivery", "Pacing", "Dialogue (tight)", "Scene", "AI director", "Merge a character's lines", "Even out each voice"} {
 		if !tt.HasText(s) {
@@ -82,17 +83,20 @@ func TestStoryPerformanceUI(t *testing.T) {
 	}
 	a.sys = &sysInfo{Memory: 32 << 30}
 	p.doc.Production.Dialogue, p.doc.Production.DialogueModel = true, "actnowai/MOSS-TTSD-v1.0-MLX-8bit"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Dialogue model") || !tt.HasText("Dialogue · One take") {
 		t.Errorf("no dialogue model menu: %q", tt.Texts())
 	}
 	a.sys = &sysInfo{Memory: 16 << 30}
+	a.bump()
 	tt.Frame()
 	// 16 GB: SoulX-Podcast and VibeVoice (thread #166), not MOSS-TTSD.
 	if !tt.HasText("Dialogue model") || tt.HasText("Dialogue · One take") || !tt.HasText("Dialogue · Long-form") {
 		t.Errorf("16 GB dialogue menu: %q", tt.Texts())
 	}
 	p.doc.Production.Dialogue, p.doc.Production.DialogueModel = false, ""
+	a.bump()
 	tt.Frame()
 
 	// No language model: the director says what to set up.
@@ -111,7 +115,7 @@ func TestStoryPerformanceUI(t *testing.T) {
 		return kittenEmotions, nil
 	}}
 	useFakeLLM(a, f)
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	tt.Frame()
 	if err := tt.Click("AI director"); err != nil {
 		t.Fatal(err)
@@ -123,7 +127,7 @@ func TestStoryPerformanceUI(t *testing.T) {
 	if d.Scene == "" || d.Lines[3].Emotion != services.EmotionExcited || d.Lines[3].Intensity != 3 || d.Cast[0].Baseline != services.EmotionExcited {
 		t.Fatalf("not directed: %q %v %d %+v", a.toasts, p.directing, f.calls, d.Lines)
 	}
-	tt.SetSize(1100, 900)
+	tt.Resize(1100, 900)
 	// Directing again keeps what the user set; the rest follows it.
 	a.clearDirection(p)
 	d.Lines[3].Emotion, d.Lines[3].Intensity, d.Lines[3].EmotionByUser = services.EmotionHurt, 1, true
@@ -153,11 +157,13 @@ func TestStoryPerformanceUI(t *testing.T) {
 
 	// A line's options edit its emotion; the user's edits are marked.
 	p.sel = 1
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Emotion: —") || !tt.HasText("Turn") {
 		t.Errorf("line options: %q", tt.Texts())
 	}
 	d.Lines[1].Emotion = services.EmotionPleading
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Own words") {
 		t.Errorf("own words: %q", tt.Texts())
@@ -165,6 +171,7 @@ func TestStoryPerformanceUI(t *testing.T) {
 
 	// A story of the first director keeps its direction row.
 	d.Lines[1].Emotion, d.Lines[1].Direction = "", "撒娇央求"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Direction") || !tt.HasText("Intensity: —") {
 		t.Errorf("v1 line options: %q", tt.Texts())
@@ -174,6 +181,7 @@ func TestStoryPerformanceUI(t *testing.T) {
 	// which recommends VoxCPM2 for cloned voices (thread #167) and picks
 	// it only when followed.
 	d.Model = kokoro
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Line by line") || !tt.HasText("To hear the directions, switch to “Expressive clone · 48 kHz” (recommended: it keeps cloned voices), or to “Standard voices” or “Voice design”.") {
 		t.Errorf("kokoro: %q", tt.Texts())
@@ -192,11 +200,13 @@ func TestStoryPerformanceUI(t *testing.T) {
 
 	// Production (Advanced): gaps follow the pacing; the fixed gap brings its slider back.
 	p.open["scene"] = false
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Gaps between lines follow the pacing: Dialogue (tight) (Performance).") || tt.HasText("Gap between lines 400 ms") {
 		t.Errorf("production: %q", tt.Texts())
 	}
 	d.Production.Pacing = services.PacingFixed
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Gap between lines 400 ms") || tt.HasText("Merge a character's lines") {
 		t.Errorf("fixed: %q", tt.Texts())

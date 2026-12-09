@@ -11,6 +11,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -35,27 +36,29 @@ func mineKindOf(v *core.Voice) int {
 
 // mineKindBadge is a voice's kind: a badge when a type filter lists it,
 // else a plain value.
-func (a *app) mineKindBadge(c *ui.Context, v *core.Voice) {
+func (a *app) mineKindBadge(v *core.Voice) {
 	kind := mineKindOf(v)
 	if kind == kindAll {
-		metaCell(c, icons.Tag, i18n.T("Kind"), mineKind(v), 92)
+		metaCell(icons.Tag, i18n.T("Kind"), mineKind(v), 92)
 		return
 	}
 	on := a.voiceKind == kind
-	if metaBadge(c, badgeSpec{key: "b-kind", ic: icons.Tag, value: mineKind(v), on: on}) {
+	metaBadge(badgeSpec{key: "b-kind", ic: icons.Tag, value: mineKind(v), on: on, onClick: func() {
 		a.voiceKind = ifInt(on, kindAll, kind)
-	}
+		a.bump()
+	}})
 }
 
 // mineLangBadge is a voice's language (with its flag) as a badge.
-func (a *app) mineLangBadge(c *ui.Context, v *core.Voice) {
+func (a *app) mineLangBadge(v *core.Voice) {
 	if v.Language == "" {
 		return
 	}
 	on := a.voiceLang == v.Language
-	if metaBadge(c, badgeSpec{key: "b-lang", ic: noIcon, value: langName(v.Language), on: on}) {
+	metaBadge(badgeSpec{key: "b-lang", ic: noIcon, value: langName(v.Language), on: on, onClick: func() {
 		a.voiceLang = ifStr(on, "", v.Language)
-	}
+		a.bump()
+	}})
 }
 
 // mineLangs are the languages the library's voices speak, sorted.
@@ -76,29 +79,33 @@ func (a *app) mineLangShown() bool { return a.voiceLang != "" || len(a.mineLangs
 
 // mineLangFilter is the language filter over the table, while it
 // filters: 「语言：🇨🇳 中文 ⌄」, its menu, and Reset.
-func (a *app) mineLangFilter(c *ui.Context) {
+func (a *app) mineLangFilter() {
+	c := ui.Current()
 	if a.voiceLang == "" {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c.Key("voices-lang-row")).Gap(px(t, sp1)).AlignItems(ui.Center).Shrink(0).Children(func() {
+	t := curTheme(c)
+	ui.Row().Key("voices-lang-row").Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		label := i18n.T("%s: %s", i18n.T("Language"), langName(a.voiceLang))
-		dropText(c.Key("voices-lang"), label, true).Tooltip(label).Menu(a.mineLangMenu)
-		if quietButton(c.Key("voices-lang-reset"), icons.Restart, i18n.T("Reset")).Clicked() {
+		dropText(label, true).Tooltip(label).Menu(a.mineLangMenu)
+		quietButton(icons.Restart, i18n.T("Reset")).OnClick(func() {
+			defer a.bump()
 			a.voiceLang = ""
-		}
+		})
 	})
 }
 
 // mineLangMenu is the language filter's menu.
 func (a *app) mineLangMenu(m *ui.Menu) {
-	if m.Item(i18n.T("All languages")).Checked(a.voiceLang == "").Chosen() {
+	m.Item(i18n.T("All languages")).Checked(a.voiceLang == "").OnClick(func() {
+		defer a.bump()
 		a.voiceLang = ""
-	}
+	})
 	for _, l := range a.mineLangs() {
-		if m.Item(langName(l)).Checked(a.voiceLang == l).Chosen() {
+		m.Item(langName(l)).Checked(a.voiceLang == l).OnClick(func() {
+			defer a.bump()
 			a.voiceLang = l
-		}
+		})
 	}
 }
 

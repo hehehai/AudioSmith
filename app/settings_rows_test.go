@@ -16,19 +16,13 @@ import (
 // row's own title and note reaches into the text column.
 func TestSettingRowsControlsBesideText(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en"); groupRowLaid = nil })
-	type row struct {
-		text, ctrl ui.Rect
-		own        []ui.Rect
+	type rowEls struct {
+		text, ctrl ui.Element
+		texts      [2]ui.Element
 	}
-	rows := map[string]row{}
+	captured := map[string]rowEls{}
 	groupRowLaid = func(key string, text, ctrl ui.Element, texts [2]ui.Element) {
-		r := row{text: text.Bounds(), ctrl: ctrl.Bounds()}
-		for _, e := range texts {
-			if e.Valid() {
-				r.own = append(r.own, e.Bounds())
-			}
-		}
-		rows[key] = r
+		captured[key] = rowEls{text: text, ctrl: ctrl, texts: texts}
 	}
 	for _, run := range []struct {
 		lang  string
@@ -45,7 +39,7 @@ func TestSettingRowsControlsBesideText(t *testing.T) {
 			}
 			s.Appearance.Scale = run.scale
 		})
-		e.tt.SetSize(run.w, 4000)
+		e.tt.Resize(float32(run.w), 4000)
 		// The page under the dialog: its labels are not the rows'.
 		e.a.navigate("/studio")
 		e.tt.Frame()
@@ -58,11 +52,25 @@ func TestSettingRowsControlsBesideText(t *testing.T) {
 		}
 		pages := 0
 		for _, s := range settingsSections() {
+			clear(captured)
 			e.a.navigate("/settings/" + s.id)
-			clear(rows)
 			e.tt.Frame()
 			e.tt.Frame()
 			e.tt.Frame()
+			type row struct {
+				text, ctrl ui.Rect
+				own        []ui.Rect
+			}
+			rows := map[string]row{}
+			for key, el := range captured {
+				r := row{text: el.text.Bounds(), ctrl: el.ctrl.Bounds()}
+				for _, te := range el.texts {
+					if te.Valid() {
+						r.own = append(r.own, te.Bounds())
+					}
+				}
+				rows[key] = r
+			}
 			if len(rows) == 0 {
 				continue
 			}

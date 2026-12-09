@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -57,11 +58,11 @@ func (s *speakerSlots) kind(name string) editor.TokenKind {
 }
 
 // speakerColors are the names' colours, light and dark.
-func speakerColors(t *ui.Theme) []ui.Color {
+func speakerColors(t *ui.Theme) []style.Color {
 	if t.Dark {
-		return []ui.Color{ui.Hex("#2bb3a3"), ui.Hex("#e0a24a"), ui.Hex("#8f8bf5"), ui.Hex("#ec7fb0"), ui.Hex("#6cb4ee"), ui.Hex("#a3c75c")}
+		return []style.Color{style.Hex("#2bb3a3"), style.Hex("#e0a24a"), style.Hex("#8f8bf5"), style.Hex("#ec7fb0"), style.Hex("#6cb4ee"), style.Hex("#a3c75c")}
 	}
-	return []ui.Color{ui.Hex("#0b7a6e"), ui.Hex("#a3530a"), ui.Hex("#4b46c8"), ui.Hex("#b4256a"), ui.Hex("#1d6fb8"), ui.Hex("#5a7a12")}
+	return []style.Color{style.Hex("#0b7a6e"), style.Hex("#a3530a"), style.Hex("#4b46c8"), style.Hex("#b4256a"), style.Hex("#1d6fb8"), style.Hex("#5a7a12")}
 }
 
 // tokenizeTags tokenizes s (markup outside a passage) from offset base.
@@ -170,8 +171,9 @@ type bookDeco struct {
 }
 
 // manuscriptDeco styles the passages of the manuscript editor.
-func (a *app) manuscriptDeco(c *ui.Context, p *lfPage) {
-	t := c.Theme()
+func (a *app) manuscriptDeco(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
 	st := p.ed
 	// The document's script is the editor's text from here on, read once
 	// (syncManuscript); the deco takes it from the document.
@@ -214,7 +216,7 @@ func (a *app) manuscriptDeco(c *ui.Context, p *lfPage) {
 			warn := !b.Closed() || compiled && len(info.Uncast) > 0
 			bg, dot := k.Accent.Alpha(0.05), k.Accent.Alpha(0.35)
 			if warn {
-				bg, dot = t.Warning.Alpha(0.07), t.Warning.Alpha(0.6)
+				bg, dot = style.Palette.Warning.Alpha(0.07), style.Palette.Warning.Alpha(0.6)
 			}
 			first, last := lineOf(b.Span.Start), lineOf(max(b.Span.End-1, b.Span.Start))
 			p.deco.backgrounds = append(p.deco.backgrounds, editor.LineBackground{First: first, Last: last, Color: bg})
@@ -291,10 +293,12 @@ func (a *app) blockMenu(p *lfPage, m *ui.Menu) {
 	}
 	m.Separator()
 	info, compiled := blockInfo(p, b)
-	if m.Item(i18n.T("Preview this dialogue")).Disabled(!compiled || a.engState != engineReady).Chosen() {
+	m.Item(i18n.T("Preview this dialogue")).Disabled(!compiled || a.engState != engineReady).OnClick(func() {
+		defer a.bump()
 		a.startLf(p, blockWhat(info))
-	}
-	if m.Item(i18n.T("Turn back into paragraphs")).Disabled(a.lfLocked(p)).Chosen() {
+	})
+	m.Item(i18n.T("Turn back into paragraphs")).Disabled(a.lfLocked(p)).OnClick(func() {
+		defer a.bump()
 		a.unwrapDialogue(p, at)
-	}
+	})
 }

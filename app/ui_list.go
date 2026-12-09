@@ -1,28 +1,18 @@
 package main
 
-// The row kit every list of the app uses (thread #124; after Voices ·
-// Discover's 「全部」 and ElevenLabs' voice library): no column titles and
-// no lines between rows; a row is a rounded band (radiusControl) tinted
-// under the pointer (Hover), while pressed (Pressed), when it is the
-// open one (Selected) or while it plays (AccentSoft). Its body is a button
-// that opens the item — the leading picture, the title (semibold) over a
-// grey line, then grey meta values, each after a small icon — and its end
-// holds the actions (▶, the primary action, ⋯), whose buttons wear a
-// face under the pointer that shows on the row's own tint (inRowActs).
-// A row with a ⋯ has its items as its context menu too (thread #144).
-// Meta values a filter of the list knows are badges (ui_badge.go): a
-// click on one filters the list by it. Delete or Backspace on a
-// focused row asks to delete it where the list deletes. The meta values
-// hide when the list is narrow; the actions stay. In the current tokens.
+// The row kit every list of the app uses (thread #124): no column titles
+// and no lines between rows; a row is a rounded band (radiusControl)
+// tinted under the pointer (Hover), while pressed (Pressed), when it is
+// the open one (Selected) or while it plays (AccentSoft).
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// Row sizes, DIPs at 100 %: a row's least height, a dense row's (the
-// narrow side panels), and the leading picture's side.
+// Row sizes, DIPs at 100 %.
 const (
 	listRowH      = 52
 	listRowDenseH = 44
@@ -37,58 +27,81 @@ type rowState struct {
 
 // listRowSpec describes a row of the kit.
 type listRowSpec struct {
-	key   string   // its key among the list's rows
-	label string   // the body's accessible name
-	tip   string   // the body's tooltip ("" none)
-	state rowState // selected, playing
-	trail float32  // the actions' width, DIPs (0: as wide as they are); one value per list keeps the meta values in columns
-	dense bool     // a side panel's row: listRowDenseH high
-	lead  func()   // before the body, outside it (a ▶ that is not the row's click); nil none
-	del   func()   // Delete / Backspace on the focused row (asks first); nil none
+	key     string   // its key among the list's rows
+	label   string   // the body's accessible name
+	tip     string   // the body's tooltip ("" none)
+	state   rowState // selected, playing
+	trail   float32  // the actions' width, DIPs (0: as wide as they are)
+	dense   bool     // a side panel's row: listRowDenseH high
+	lead    func()   // before the body, outside it; nil none
+	del     func()   // Delete / Backspace on the focused row; nil none
+	onClick func()   // click on the body; nil none
 	// menu fills the row's ⋯, the last of its actions, and its context
-	// menu (a secondary click, Control-click, the menu key) with the same
-	// items; nil none. menuTip is the ⋯'s tooltip ("" More actions).
+	// menu with the same items; nil none.
 	menu    func(m *ui.Menu)
 	menuTip string
 }
 
-// listRow is a row: lead, then cells (listThumb or an avatar, listTitle,
-// metaCell…) in a button that opens the item, then actions. It reports
-// a click on the body.
-func listRow(c *ui.Context, s listRowSpec, cells, actions func()) bool {
+// listRow is a row: lead, then cells in a button that opens the item,
+// then actions.
+func listRow(s listRowSpec, cells, actions func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	h := float32(listRowH)
 	if s.dense {
 		h = listRowDenseH
 	}
-	clicked := false
-	row := ui.Row(c.Key(s.key)).MinHeight(px(t, h)).Gap(px(t, sp1)).AlignItems(ui.Center).Padding(0, px(t, sp1), 0, 0).
-		Radius(px(t, radiusControl)).Shrink(0)
+	padL := float32(0)
 	if s.lead != nil {
-		row.Padding(0, px(t, sp1), 0, px(t, sp2))
+		padL = px(t, sp2)
+	}
+	row := ui.Row().Key(s.key).Style(
+		style.MinHeight(px(t, h)),
+		style.Gap(px(t, sp1)),
+		style.Align(style.Center),
+		style.Padding(0, px(t, sp1), 0, padL),
+		style.Radius(px(t, radiusControl)),
+		style.NoShrink(true),
+	)
+	switch {
+	case s.state.selected:
+		row.Style(style.Background(k.Selected), style.Hover(style.Background(k.SelectedHover)))
+	case s.state.playing:
+		row.Style(style.Background(k.AccentSoft), style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
+	default:
+		row.Style(style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
 	}
 	var body ui.Element
 	row.Children(func() {
 		if s.lead != nil {
 			rowActs(s.lead)
 		}
-		body = ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, 6), px(t, sp2)).
-			Radius(px(t, radiusControl)).Label(s.label)
+		body = ui.ButtonBase().Key("open").Style(
+			style.Grow(1),
+			style.MinWidth(0),
+			style.Gap(px(t, sp3)),
+			style.Align(style.Center),
+			style.Padding(px(t, 6), px(t, sp2)),
+			style.Radius(px(t, radiusControl)),
+		).Label(s.label)
 		if s.tip != "" {
 			body.Tooltip(s.tip)
 		}
-		body.Children(cells)
-		clicked = body.Clicked()
-		if s.del != nil && (body.Shortcut(0, ui.KeyDelete) || body.Shortcut(0, ui.KeyBackspace)) {
-			s.del()
+		if s.onClick != nil {
+			body.OnClick(s.onClick)
 		}
+		if s.del != nil {
+			body.OnShortcut(0, ui.KeyDelete, s.del)
+			body.OnShortcut(0, ui.KeyBackspace, s.del)
+		}
+		body.Children(cells)
 		if actions == nil && s.menu == nil {
 			return
 		}
-		acts := ui.Row(c.Key("acts")).Shrink(0).Gap(px(t, 2)).AlignItems(ui.Center).Justify(ui.End)
+		acts := ui.Row().Key("acts").Style(style.NoShrink(true), style.Gap(px(t, 2)), style.Align(style.Center), style.Justify(style.End))
 		if s.trail > 0 {
-			acts.Width(px(t, s.trail))
+			acts.Style(style.Width(px(t, s.trail)))
 		}
 		acts.Children(func() {
 			rowActs(func() {
@@ -96,35 +109,19 @@ func listRow(c *ui.Context, s listRowSpec, cells, actions func()) bool {
 					actions()
 				}
 				if s.menu != nil {
-					moreMenu(c.Key("more"), s.menuTip, s.menu)
+					moreMenu(s.menuTip, s.menu).Key("more")
 				}
 			})
 		})
 	})
 	if s.menu != nil {
-		// The ⋯'s items, where the row is clicked with the secondary
-		// button; the row's body takes the focus, as a file in Finder
-		// does (Delete then asks to delete it), and the row keeps its
-		// tint under the pointer while the menu shows.
 		row.ContextMenu(func(m *ui.Menu) {
 			body.Focus()
 			s.menu(m)
 		})
 	}
-	switch {
-	case s.state.selected && row.Hovered():
-		row.Background(k.SelectedHover)
-	case s.state.selected:
-		row.Background(k.Selected)
-	case s.state.playing:
-		row.Background(k.AccentSoft)
-	case body.Pressed():
-		row.Background(k.Pressed)
-	case row.Hovered():
-		row.Background(k.Hover)
-	}
 	probeBox("row", row)
-	return clicked
+	return row
 }
 
 // cardMenu gives a card (a button) the items of its ⋯ as its context
@@ -136,9 +133,7 @@ func cardMenu(card ui.Element, build func(m *ui.Menu)) {
 	})
 }
 
-// inRowActs is true while a row's (or a card's) actions build: the
-// kit's ghost and icon buttons then take the faces that show on a row's
-// tint (ActHover, ActPressed; thread #129). Only rowActs sets it.
+// inRowActs is true while a row's (or a card's) actions build.
 var inRowActs bool
 
 // rowActs builds fn's buttons with the faces of a row's actions.
@@ -150,45 +145,46 @@ func rowActs(fn func()) {
 }
 
 // listThumb is a row's leading square: bmp when there is one, else ic.
-func listThumb(c *ui.Context, ic icons.Icon, bmp *ui.Bitmap) {
-	t := c.Theme()
+func listThumb(ic icons.Icon, bmp *ui.Bitmap) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	d := px(t, listThumbD)
-	ui.Box(c).Size(d, d).Radius(px(t, radiusControl)).Background(k.Subtle).Center().Clip().Shrink(0).Children(func() {
+	ui.Box().Style(style.Width(d), style.Height(d), style.Radius(px(t, radiusControl)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.Overflow(style.Clip), style.NoShrink(true)).Children(func() {
 		if bmp != nil {
-			ui.Image(c, bmp).Size(d, d).Fit(ui.Cover)
+			ui.Image(bmp).Fit(ui.Cover).Style(style.Width(d), style.Height(d))
 			return
 		}
-		ui.Icon(c, ic.Linear).Size(px(t, 16), px(t, 16)).TextColor(k.Text2)
+		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
 	})
 }
 
 // listTitle is a row's title (semibold) over a grey line (sub, "" none).
-func listTitle(c *ui.Context, title, sub string) {
-	listTitleMarks(c, title, sub, false, nil)
+func listTitle(title, sub string) {
+	listTitleMarks(title, sub, false, nil)
 }
 
-// listTitleMarks is listTitle with marks after the title (icons whose
-// tooltips say what they mean; nil none) and, while playing, the title
-// in the accent and 「播放中」 after it.
-func listTitleMarks(c *ui.Context, title, sub string, playing bool, marks func()) {
-	t := c.Theme()
+// listTitleMarks is listTitle with marks after the title and, while
+// playing, the title in the accent and 「播放中」 after it.
+func listTitleMarks(title, sub string, playing bool, marks func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).MinWidth(0).Children(func() {
-			tx := ui.Text(c, orDash(title)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			tx := ui.Text(orDash(title)).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			if playing {
-				tx.TextColor(k.AccentInk)
+				tx.Style(style.TextColor(k.AccentInk))
 			}
 			if marks != nil {
 				marks()
 			}
 			if playing {
-				ui.Text(c, i18n.T("Playing")).FontSize(px(t, fsMicro)).TextColor(k.AccentInk).SingleLine().Shrink(0)
+				ui.Text(i18n.T("Playing")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.SingleLine(true), style.NoShrink(true))
 			}
 		})
 		if sub != "" {
-			ui.Text(c, sub).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(sub)
+			ui.Text(sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(sub)
 		}
 	})
 }
@@ -196,19 +192,17 @@ func listTitleMarks(c *ui.Context, title, sub string, playing bool, marks func()
 // noIcon is a meta value without an icon (a language: its flag leads).
 var noIcon icons.Icon
 
-// metaCell is a row's meta value: a small grey ic (noIcon none) and s,
-// w DIPs wide, cut with …; its tooltip names it (label, as the column
-// title did: "语言：中文"; "" s alone). An empty value leaves the room
-// blank (no icon, no dash).
-func metaCell(c *ui.Context, ic icons.Icon, label, s string, w float32) ui.Element {
-	return metaCellExtra(c, ic, label, s, w, nil)
+// metaCell is a row's meta value: a small grey ic (noIcon none) and s.
+func metaCell(ic icons.Icon, label, s string, w float32) ui.Element {
+	return metaCellExtra(ic, label, s, w, nil)
 }
 
 // metaCellExtra is metaCell with extra after the text (a countPill).
-func metaCellExtra(c *ui.Context, ic icons.Icon, label, s string, w float32, extra func()) ui.Element {
-	t := c.Theme()
+func metaCellExtra(ic icons.Icon, label, s string, w float32, extra func()) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	cell := ui.Row(c).Width(px(t, w)).Shrink(0).Gap(px(t, 5)).AlignItems(ui.Center).MinWidth(0)
+	cell := ui.Row().Style(style.Width(px(t, w)), style.NoShrink(true), style.Gap(px(t, 5)), style.Align(style.Center), style.MinWidth(0))
 	if s == "" {
 		return cell
 	}
@@ -218,9 +212,9 @@ func metaCellExtra(c *ui.Context, ic icons.Icon, label, s string, w float32, ext
 	}
 	return cell.Tooltip(tip).Children(func() {
 		if ic.Linear != nil {
-			ui.Icon(c, ic.Linear).Size(px(t, 13), px(t, 13)).TextColor(k.Text3).Shrink(0)
+			ui.Icon(ic.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text3), style.NoShrink(true))
 		}
-		ui.Text(c, s).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if extra != nil {
 			extra()
 		}
@@ -228,41 +222,41 @@ func metaCellExtra(c *ui.Context, ic icons.Icon, label, s string, w float32, ext
 }
 
 // countPill is a muted "+n": how many more values a meta cell has.
-func countPill(c *ui.Context, n int) {
+func countPill(n int) {
 	if n <= 0 {
 		return
 	}
-	t := c.Theme()
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Box(c).Padding(px(t, 1), px(t, 5)).Radius(px(t, 999)).Background(k.G[2]).Shrink(0).Children(func() {
-		ui.Text(c, "+"+itoa(n)).FontSize(px(t, fsMicro)).TextColor(k.Text2).SingleLine()
+	ui.Box().Style(style.Padding(px(t, 1), px(t, 5)), style.Radius(px(t, 999)), style.Background(k.G[2]), style.NoShrink(true)).Children(func() {
+		ui.Text("+"+itoa(n)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true))
 	})
 }
 
 // listStatus is a row's status column: a spinner and a bar while it runs
 // (frac < 0: no bar), else s in col.
-func listStatus(c *ui.Context, s string, running bool, frac float64, col ui.Color, w float32) {
-	t := c.Theme()
-	ui.Column(c).Width(px(t, w)).Shrink(0).Gap(px(t, 4)).Children(func() {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).MinWidth(0).Children(func() {
+func listStatus(s string, running bool, frac float64, col style.Color, w float32) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Style(style.Width(px(t, w)), style.NoShrink(true), style.Gap(px(t, 4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 			if running {
-				ui.Spinner(c).Size(px(t, 12), px(t, 12))
+				ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12)))
 			}
-			ui.Text(c, s).FontSize(px(t, fsCaption)).TextColor(col).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(s)
+			ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(s)
 		})
 		if running && frac >= 0 {
-			ui.Progress(c, frac).Height(px(t, 3)).Label(s)
+			ui.ProgressBar(frac).Style(style.Height(px(t, 3))).Label(s)
 		}
 	})
 }
 
-// listEditRow is a row being edited in place (a rename): the leading
-// picture and the editor (a field and its buttons) in a row of the
-// list's height on the subtle fill.
-func listEditRow(c *ui.Context, key string, lead, edit func()) {
+// listEditRow is a row being edited in place (a rename).
+func listEditRow(key string, lead, edit func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c.Key(key)).MinHeight(px(t, listRowH)).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(0, px(t, sp2)).
-		Radius(px(t, radiusControl)).Background(tok(t).Subtle).Shrink(0).Children(func() {
+	ui.Row().Key(key).Style(style.MinHeight(px(t, listRowH)), style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(0, px(t, sp2)), style.Radius(px(t, radiusControl)), style.Background(tok(t).Subtle), style.NoShrink(true)).Children(func() {
 		lead()
 		edit()
 	})
@@ -270,7 +264,8 @@ func listEditRow(c *ui.Context, key string, lead, edit func()) {
 
 // listNoMatch is a list's line when its search or filters let nothing
 // through.
-func listNoMatch(c *ui.Context, s string) {
+func listNoMatch(s string) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).Padding(px(t, sp5)).AlignItems(ui.Center).Children(func() { caption(c, s) })
+	ui.Column().Style(style.Padding(px(t, sp5)), style.Align(style.Center)).Children(func() { caption(s) })
 }

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -18,60 +19,65 @@ import (
 // audiobookPage is /audiobook: the manuscript and its render in the main
 // column, the book's settings in the inspector (beside it, or a drawer
 // when the window is narrow).
-func (a *app) audiobookPage(c *ui.Context) {
+func (a *app) audiobookPage() {
 	p := a.lfBook
 	a.syncManuscript(p)
-	a.lfToasts(c)
+	a.autosaveLf(p)
+	a.lfToasts()
 	if !a.lfEditing(p) {
-		a.lfEntryPage(c, p) // longform_entry.go (0.5 F5)
+		a.lfEntryPage(p) // longform_entry.go (0.5 F5)
 		a.autosaveLf(p)
 		return
 	}
 	locked := a.lfLocked(p)
-	inline, shown := a.lfLayout(c, p)
+	inline, shown := a.lfLayout(p)
 	n := len(p.spec.Chapters)
-	pageHeaderBar(c, a.lfEditorHead(p, i18n.N(n, "%d chapter", "%d chapters", n), func(bool) {
-		a.bookHeader(c, p, locked, shown)
+	pageHeaderBar(a.lfEditorHead(p, i18n.N(n, "%d chapter", "%d chapters", n), func(bool) {
+		a.bookHeader(p, locked, shown)
 	}))
-	a.lfEditorBody(c, p, inline, shown, func() {
-		a.manuscriptToolbar(c, p, locked)
-		a.manuscriptView(c, p, locked)
-		a.manuscriptWarnings(c, p)
-		a.lfRenderPanel(c, p)
+	a.lfEditorBody(p, inline, shown, func() {
+		a.manuscriptToolbar(p, locked)
+		a.manuscriptView(p, locked)
+		a.manuscriptWarnings(p)
+		a.lfRenderPanel(p)
 	}, func() {
-		a.lfSection(c, p, "setup", i18n.T("Setup"), entryFor(p.doc.Model).DisplayName(), func() { a.lfSetup(c, p, locked) })
-		a.lfSection(c, p, "cast", i18n.T("Cast"), lfCount(len(bookCast(p))), func() { a.bookCastCard(c, p, locked) })
+		a.lfSection(p, "setup", i18n.T("Setup"), entryFor(p.doc.Model).DisplayName(), func() { a.lfSetup(p, locked) })
+		a.lfSection(p, "cast", i18n.T("Cast"), lfCount(len(bookCast(p))), func() { a.bookCastCard(p, locked) })
 		if len(p.blocks) > 0 { // audiobook_dialogue_view.go
-			a.lfSection(c, p, "dialogue", i18n.T("Dialogue passages"), lfCount(len(p.blocks)), func() { a.bookDialogueCard(c, p, locked) })
+			a.lfSection(p, "dialogue", i18n.T("Dialogue passages"), lfCount(len(p.blocks)), func() { a.bookDialogueCard(p, locked) })
 		}
-		a.lfSection(c, p, "plan", i18n.T("Chapters"), lfCount(len(p.spec.Chapters)), func() { a.chapterPlan(c, p) })
-		a.lfSection(c, p, "book", i18n.T("Cover & details"), "", func() { a.lfBookCard(c, p, locked) })
-		a.lfAdvanced(c, p, locked) // longform_advanced.go: production, stems, pronunciations
+		a.lfSection(p, "plan", i18n.T("Chapters"), lfCount(len(p.spec.Chapters)), func() { a.chapterPlan(p) })
+		a.lfSection(p, "book", i18n.T("Cover & details"), "", func() { a.lfBookCard(p, locked) })
+		a.lfAdvanced(p, locked) // longform_advanced.go: production, stems, pronunciations
 	})
-	a.lfConfirm(c, p)
+	a.lfConfirm(p)
 	a.syncManuscript(p)
 	a.autosaveLf(p)
 }
 
 // bookHeader is an open book's header: Import, the inspector toggle,
 // and ⋯ (Save, the sample, Clear, Stories).
-func (a *app) bookHeader(c *ui.Context, p *lfPage, locked, shown bool) {
-	if lfImportButton(c, p, "ab-import", i18n.T("TXT, Markdown, EPUB or DOCX, up to 64 MB, split into chapters"), locked) {
+func (a *app) bookHeader(p *lfPage, locked, shown bool) {
+	lfImportButton(p, "ab-import", i18n.T("TXT, Markdown, EPUB or DOCX, up to 64 MB, split into chapters"), locked).OnClick(func() {
+		defer a.bump()
 		a.importBook(p)
-	}
-	p.panel.toggle(c.Key("ab-panel"), icons.PanelRight, shown, i18n.T("Show the inspector"), i18n.T("Hide the inspector"))
-	moreMenu(c.Key("ab-more"), "", func(m *ui.Menu) {
+	})
+	p.panel.toggle(a, icons.PanelRight, shown, i18n.T("Show the inspector"), i18n.T("Hide the inspector"))
+	moreMenu("", func(m *ui.Menu) {
 		a.lfSaveItems(m, p) // longform_entry.go
-		if m.Item(i18n.T("Load sample")).Disabled(locked).Chosen() {
+		m.Item(i18n.T("Load sample")).Disabled(locked).OnClick(func() {
+			defer a.bump()
 			a.loadSample(p)
-		}
-		if m.Item(i18n.T("Clear")).Disabled(locked || !p.clearable()).Chosen() {
+		})
+		m.Item(i18n.T("Clear")).Disabled(locked || !p.clearable()).OnClick(func() {
+			defer a.bump()
 			p.confirm, p.confirmOpen = "clear", true
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.T("Go to Stories")).Chosen() {
+		m.Item(i18n.T("Go to Stories")).OnClick(func() {
+			defer a.bump()
 			a.navigate("/stories")
-		}
+		})
 		a.lfDeleteItem(m, p, locked) // longform_entry.go
 	})
 }
@@ -87,7 +93,8 @@ func (a *app) lfLocked(p *lfPage) bool {
 }
 
 // lfToasts shows the pending toasts with Undo.
-func (a *app) lfToasts(c *ui.Context) {
+func (a *app) lfToasts() {
+	c := ui.Current()
 	for _, u := range a.lfUndo {
 		c.ToastAction(u.msg, i18n.T("Undo"), u.undo)
 	}
@@ -96,79 +103,95 @@ func (a *app) lfToasts(c *ui.Context) {
 
 // manuscriptToolbar: Insert ▾ (pauses, voices, delivery), Reactions ▾,
 // and the sample while the manuscript is empty.
-func (a *app) manuscriptToolbar(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
-	ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-		drop := func(c *ui.Context, ic icons.Icon, label string) ui.Element {
+func (a *app) manuscriptToolbar(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+		drop := func(ic icons.Icon, label string) ui.Element {
 			if p.narrow {
-				return iconButton(c, ic, label)
+				return iconButton(ic, label)
 			}
-			return dropButton(c, ic, label).Shrink(0)
+			return dropButton(ic, label).Style(style.NoShrink(true))
 		}
-		drop(c.Key("mk-insert"), icons.AddCircle, i18n.T("Insert")).Tooltip(i18n.T("Insert a pause, a voice switch or a delivery change")).Disabled(locked).Menu(func(m *ui.Menu) {
-			if m.Item(i18n.X("markup", "Pause")).Chosen() {
+		drop(icons.AddCircle, i18n.T("Insert")).Key("mk-insert").Tooltip(i18n.T("Insert a pause, a voice switch or a delivery change")).Disabled(locked).Menu(func(m *ui.Menu) {
+			m.Item(i18n.X("markup", "Pause")).OnClick(func() {
+				defer a.bump()
 				a.insertMarkup(p, "[pause 500ms]")
-			}
-			if m.Item(i18n.T("Voice")).Chosen() {
+			})
+			m.Item(i18n.T("Voice")).OnClick(func() {
+				defer a.bump()
 				a.insertVoice(p)
-			}
-			if m.Item(i18n.T("Dialogue passage")).Chosen() {
+			})
+			m.Item(i18n.T("Dialogue passage")).OnClick(func() {
+				defer a.bump()
 				a.insertDialogue(p) // audiobook_dialogue.go
-			}
+			})
 			m.Separator()
 			for _, s := range []struct{ label, tag string }{
 				{i18n.T("Slow"), markup.Slow}, {i18n.T("Fast"), markup.Fast},
 				{i18n.T("Emphasis"), markup.Emphasis}, {i18n.T("Spell"), markup.Spell},
 			} {
-				if m.Item(s.label).Chosen() {
+				m.Item(s.label).OnClick(func() {
+					defer a.bump()
 					a.wrapMarkup(p, "["+s.tag+"]", "[/"+s.tag+"]")
-				}
+				})
 			}
 		})
-		drop(c.Key("mk-reactions"), icons.SmileCircle, i18n.T("Reactions")).Disabled(locked).Menu(func(m *ui.Menu) {
+		drop(icons.SmileCircle, i18n.T("Reactions")).Key("mk-reactions").Disabled(locked).Menu(func(m *ui.Menu) {
 			for _, tag := range markup.DefaultNonVerbal {
-				if m.Item(nonVerbalLabel(tag) + "  [" + tag + "]").Chosen() {
+				m.Item(nonVerbalLabel(tag) + "  [" + tag + "]").OnClick(func() {
+					defer a.bump()
 					a.insertMarkup(p, "["+tag+"]")
-				}
+				})
 			}
 		})
-		ui.Spacer(c)
+		ui.Spacer()
 		if strings.TrimSpace(p.doc.Script) == "" {
-			if ghostButton(c.Key("ab-sample"), i18n.T("Load sample")).Tooltip(i18n.T("A short book that shows chapters, voices, pauses and reactions")).Disabled(locked).Clicked() {
+			ghostButton(i18n.T("Load sample")).Tooltip(i18n.T("A short book that shows chapters, voices, pauses and reactions")).Disabled(locked).OnClick(func() {
+				defer a.bump()
 				a.loadSample(p)
-			}
+			})
 			return
 		}
-		a.manuscriptStats(c, p)
+		a.manuscriptStats(p)
 	})
 }
 
 // manuscriptView is the editor.
-func (a *app) manuscriptView(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) manuscriptView(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	st := p.ed
-	st.Font = ui.Font{Family: "system-ui", Size: px(t, 15)}
+	st.Font = editor.Font{Family: "system-ui", Size: px(t, 15)}
 	st.Placeholder = i18n.T("# Chapter One\n\nOnce upon a time… [pause 500ms] the end.\n\n# Chapter Two\n\n[voice:Mara] Hello!")
 	st.Label = i18n.T("Manuscript")
 	st.ReadOnly = locked
 	st.Theme = manuscriptTheme(t)
-	box := ui.Column(c.Key("ms-box")).Grow(1).MinHeight(px(t, 140)).Radius(px(t, radiusCard)).Border(1, tok(t).Line).Background(editor.DefaultTheme(t).Background).
-		Padding(px(t, sp2), px(t, sp1))
-	if box.FocusWithin() {
-		box.Border(1, tok(t).G[5])
-	}
-	if files := box.DroppedFiles(); len(files) > 0 && !locked {
-		a.importBookFrom(p, files[0])
-	}
+	st.Refresh()
+	box := ui.Column().Key("ms-box").Style(style.Grow(1), style.MinHeight(px(t, 140)), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), px(t, sp1))).OnFileDrop(func(files []string) {
+		if len(files) > 0 && !locked {
+			a.importBookFrom(p, files[0])
+		}
+	})
 	box.Children(func() {
 		if p.importing {
-			ui.Row(c).Gap(px(t, 6)).Padding(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c)
-				caption(c, i18n.T("Importing…"))
+			ui.Row().Style(style.Gap(px(t, 6)), style.Padding(px(t, 6)), style.Align(style.Center)).Children(func() {
+				ui.Spinner()
+				caption(i18n.T("Importing…"))
 			})
 		}
-		a.manuscriptDeco(c, p) // audiobook_dialogue_editor.go
-		editor.View(c.Key("ms"), st).Grow(1).MinHeight(0)
+		a.manuscriptDeco(p) // audiobook_dialogue_editor.go
+		editor.View(st).Key("ms").Style(style.Grow(1), style.MinHeight(0))
+		first := true
+		ui.Watch(st.Version, func(_, _ uint64) {
+			if first {
+				first = false
+				return
+			}
+			a.syncManuscript(p)
+			a.autosaveLf(p)
+			a.bumpLater()
+		})
 	})
 }
 
@@ -188,7 +211,7 @@ func manuscriptTheme(t *ui.Theme) *editor.Theme {
 }
 
 // manuscriptStats: chapters · words · estimated runtime.
-func (a *app) manuscriptStats(c *ui.Context, p *lfPage) {
+func (a *app) manuscriptStats(p *lfPage) {
 	st := p.stats
 	parts := []string{i18n.N(max(st.Chapters, 1), "%d chapter", "%d chapters", max(st.Chapters, 1))}
 	if st.Words > 0 {
@@ -202,7 +225,7 @@ func (a *app) manuscriptStats(c *ui.Context, p *lfPage) {
 	}
 	parts = append(parts, i18n.T("%s est. runtime", clockRuntime(st.Seconds)))
 	s := strings.Join(parts, " · ")
-	caption(c.Key("ab-stats"), s).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(s)
+	caption(s).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(s)
 }
 
 // clockRuntime is M:SS, or H:MM from an hour.
@@ -223,8 +246,9 @@ func twoDigits(n int) string {
 
 // manuscriptWarnings is "Before you create": unknown voices, empty
 // chapters, tags read aloud. Dismissed until the next edit.
-func (a *app) manuscriptWarnings(c *ui.Context, p *lfPage) {
-	t := c.Theme()
+func (a *app) manuscriptWarnings(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
 	var warn []services.Problem
 	for _, pr := range p.problems {
 		switch pr.Code {
@@ -238,32 +262,32 @@ func (a *app) manuscriptWarnings(c *ui.Context, p *lfPage) {
 		return
 	}
 	k := tok(t)
-	card(c.Key("ab-warn")).Padding(px(t, sp2), px(t, sp3)).Gap(px(t, 2)).Shrink(0).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			iconMark(c, icons.DangerTriangle, t.Warning, "")
-			ui.Text(c, i18n.T("Before you create")).FontWeight(600).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
-			if iconButton(c.Key("ab-warn-x"), icons.Close, i18n.T("Dismiss")).Clicked() {
+	card().Style(style.Padding(px(t, sp2), px(t, sp3)), style.Gap(px(t, 2)), style.NoShrink(true)).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			iconMark(icons.DangerTriangle, style.Palette.Warning, "")
+			ui.Text(i18n.T("Before you create")).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			iconButton(icons.Close, i18n.T("Dismiss")).OnClick(func() {
+				defer a.bump()
 				p.dismissed = p.fp
-			}
+			})
 		})
-		ui.Scroll(c.Key("ab-warn-list")).MaxHeight(px(t, 96)).Children(func() {
-			ui.Column(c).Gap(0).Padding(0, 0, 0, px(t, 22)).Children(func() {
+		ui.ScrollView().Key("ab-warn-list").Style(style.MaxHeight(px(t, 96))).Children(func() {
+			ui.Column().Style(style.Gap(0), style.Padding(0, 0, 0, px(t, 22))).Children(func() {
 				for i, pr := range warn {
 					msg := problemText(pr)
 					if pr.Span.End > pr.Span.Start {
 						start, end := pr.Span.Start, pr.Span.End
-						b := ui.ButtonBase(c.Key("w-"+strconv.Itoa(i))).Label(msg).Tooltip(i18n.T("Show in the manuscript")).Padding(px(t, 2), px(t, 6)).Radius(px(t, 6))
-						if b.Hovered() {
-							b.Background(k.Hover)
-						}
-						if b.Children(func() {
-							caption(c, msg).Grow(1).MinWidth(0)
-						}).Clicked() {
+						b := ui.ButtonBase().Key("w-"+strconv.Itoa(i)).Label(msg).Tooltip(i18n.T("Show in the manuscript")).Style(style.Padding(px(t, 2), px(t, 6)), style.Radius(px(t, 6)))
+						b.Style(style.Hover(style.Background(k.Hover)))
+						b.Children(func() {
+							caption(msg).Style(style.Grow(1), style.MinWidth(0))
+						}).OnClick(func() {
+							defer a.bump()
 							p.ed.Select(start, end)
-						}
+						})
 						continue
 					}
-					caption(c, msg).Padding(px(t, 2), px(t, 6))
+					caption(msg).Style(style.Padding(px(t, 2), px(t, 6)))
 				}
 			})
 		})
@@ -271,10 +295,10 @@ func (a *app) manuscriptWarnings(c *ui.Context, p *lfPage) {
 }
 
 // bookCastCard maps every [voice:NAME] of the manuscript to a voice.
-func (a *app) bookCastCard(c *ui.Context, p *lfPage, locked bool) {
+func (a *app) bookCastCard(p *lfPage, locked bool) {
 	names := bookCast(p)
 	if len(names) == 0 {
-		caption(c, i18n.T("Add [voice:NAME] tags to the manuscript to cast more voices; the narrator reads the rest."))
+		caption(i18n.T("Add [voice:NAME] tags to the manuscript to cast more voices; the narrator reads the rest."))
 		return
 	}
 	if p.doc.VoiceCast == nil {
@@ -288,8 +312,8 @@ func (a *app) bookCastCard(c *ui.Context, p *lfPage, locked bool) {
 		if slices.Contains(inPassage, n) { // a speaker of a dialogue passage
 			label, none = n+" · "+i18n.X("cast mark", "dialogue"), i18n.T("Its own voice, given at generation")
 		}
-		ui.Field(c, label, func() {
-			a.lfVoiceSelect(c, "ab-cast-"+n, &ref, e, none, locked)
+		ui.Field(label, func() {
+			a.lfVoiceSelect("ab-cast-"+n, &ref, e, none, locked)
 		})
 		if ref != p.doc.VoiceCast[n] {
 			p.doc.VoiceCast[n] = ref
@@ -299,19 +323,20 @@ func (a *app) bookCastCard(c *ui.Context, p *lfPage, locked bool) {
 
 // chapterPlan lists the chapters as they will render (title · characters)
 // with an audition each.
-func (a *app) chapterPlan(c *ui.Context, p *lfPage) {
-	t := c.Theme()
+func (a *app) chapterPlan(p *lfPage) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	if len(p.spec.Chapters) == 0 {
-		caption(c, i18n.T("Write or import a manuscript to see its chapters."))
+		caption(i18n.T("Write or import a manuscript to see its chapters."))
 		return
 	}
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-		caption(c, i18n.T("Preview a chapter")).Grow(1).MinWidth(0)
-		infoTip(c.Key("plan-tip"), i18n.T("Listen to one chapter with every setting before making the whole book; it warms the cache."))
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+		caption(i18n.T("Preview a chapter")).Style(style.Grow(1), style.MinWidth(0))
+		infoTip(i18n.T("Listen to one chapter with every setting before making the whole book; it warms the cache."))
 	})
-	ui.Scroll(c.Key("plan")).MaxHeight(px(t, 260)).Children(func() {
-		ui.Column(c).Gap(px(t, 2)).Children(func() {
+	ui.ScrollView().Key("plan").Style(style.MaxHeight(px(t, 260))).Children(func() {
+		ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 			for i, ch := range p.spec.Chapters {
 				title := ch.Title
 				if title == "" {
@@ -324,12 +349,12 @@ func (a *app) chapterPlan(c *ui.Context, p *lfPage) {
 					}
 				}
 				what := "chapter:" + strconv.Itoa(i)
-				ui.Row(c.Key("plan-" + strconv.Itoa(i))).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-						truncText(c, title)
-						ui.Text(c, i18n.N(chars, "%d character", "%d characters", chars)).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+				ui.Row().Key("plan-"+strconv.Itoa(i)).Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+						truncText(title)
+						ui.Text(i18n.N(chars, "%d character", "%d characters", chars)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 					})
-					a.auditionButton(c, p, what, i18n.T("Preview chapter: %s", title))
+					a.auditionButton(p, what, i18n.T("Preview chapter: %s", title))
 				})
 			}
 		})
@@ -338,54 +363,60 @@ func (a *app) chapterPlan(c *ui.Context, p *lfPage) {
 
 // auditionButton renders, plays or stops an audition: headphones to
 // render one, then play / pause.
-func (a *app) auditionButton(c *ui.Context, p *lfPage, what, label string) {
-	t := c.Theme()
+func (a *app) auditionButton(p *lfPage, what, label string) {
+	c := ui.Current()
+	t := curTheme(c)
 	st, r := a.auditionState(p, what)
 	switch st {
 	case "running":
-		ui.Box(c).Size(px(t, 28), px(t, 28)).Center().Shrink(0).Children(func() {
-			ui.Spinner(c).Label(i18n.T("Rendering the preview…"))
+		ui.Box().Style(style.Width(px(t, 28)), style.Height(px(t, 28)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+			ui.Spinner().Label(i18n.T("Rendering the preview…"))
 		})
 	case "done":
-		if playToggle(c.Key("aud-"+what), a.pl.Playing("audition:"+r.rec.ID), label, label).Clicked() {
+		playToggle(a.pl.Playing("audition:"+r.rec.ID), label, label).OnClick(func() {
+			defer a.bump()
 			a.playAudition(r)
-		}
+		})
 	default:
-		if iconButton(c.Key("aud-"+what), icons.HeadphonesRound, label).Disabled(a.engState != engineReady).Clicked() {
+		iconButton(icons.HeadphonesRound, label).Disabled(a.engState != engineReady).OnClick(func() {
+			defer a.bump()
 			a.startLf(p, what)
-		}
+		})
 	}
 }
 
 // lexiconCard is the book's pronunciations: word → say it as.
-func (a *app) lexiconCard(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) lexiconCard(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	dups := services.DuplicateWords(p.doc.Lexicon)
 	remove := -1
 	for i := range p.doc.Lexicon {
 		e := &p.doc.Lexicon[i]
-		ui.Row(c.Key("lex-" + strconv.Itoa(i))).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c.Key("w"), &e.Word).Placeholder(i18n.T("Word")).Label(i18n.T("Word")).Grow(1).MinWidth(0).Disabled(locked)
-			iconMark(c, icons.AltArrowRight, tok(t).Text3, "")
-			ui.TextInput(c.Key("s"), &e.Say).Placeholder(i18n.T("Say it as…")).Label(i18n.T("Say it as…")).Grow(1).MinWidth(0).Disabled(locked)
-			if iconButton(c.Key("x"), icons.Close, i18n.T("Remove")).Disabled(locked).Clicked() {
+		ui.Row().Key("lex-"+strconv.Itoa(i)).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+			ui.TextInput(usePtr(a, &e.Word)).Placeholder(i18n.T("Word")).Key("w").Label(i18n.T("Word")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
+			iconMark(icons.AltArrowRight, tok(t).Text3, "")
+			ui.TextInput(usePtr(a, &e.Say)).Placeholder(i18n.T("Say it as…")).Key("s").Label(i18n.T("Say it as…")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
+			iconButton(icons.Close, i18n.T("Remove")).Disabled(locked).OnClick(func() {
+				defer a.bump()
 				remove = i
-			}
+			})
 		})
 	}
 	if remove >= 0 {
 		p.doc.Lexicon = append(p.doc.Lexicon[:remove:remove], p.doc.Lexicon[remove+1:]...)
 	}
 	if len(dups) > 0 {
-		ui.Row(c).Gap(px(t, 6)).Children(func() {
-			iconMark(c, icons.DangerCircle, t.Danger, "")
-			caption(c, i18n.T("Keep one pronunciation per word: %s", strings.Join(dups, ", "))).TextColor(t.Danger).Grow(1).MinWidth(0)
+		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+			iconMark(icons.DangerCircle, style.Palette.Danger, "")
+			caption(i18n.T("Keep one pronunciation per word: %s", strings.Join(dups, ", "))).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 		})
 	}
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-		if ghostIconButton(c.Key("lex-add"), icons.AddCircle, i18n.T("Add word")).Label(i18n.T("Add word")).Disabled(locked).Clicked() {
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+		ghostIconButton(icons.AddCircle, i18n.T("Add word")).Label(i18n.T("Add word")).Disabled(locked).OnClick(func() {
+			defer a.bump()
 			p.doc.Lexicon = append(p.doc.Lexicon, services.LexiconEntry{})
-		}
-		infoTip(c.Key("lex-tip"), i18n.T("Words of this book and how to say them, on top of Settings → Studio → Pronunciation."))
+		})
+		infoTip(i18n.T("Words of this book and how to say them, on top of Settings → Studio → Pronunciation."))
 	})
 }

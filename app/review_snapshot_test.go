@@ -47,7 +47,7 @@ func snapshotsReview(t *testing.T, out string) {
 				}
 				s.Appearance.Scale = scale
 			})
-			tt.SetSize(sz.w, sz.h)
+			tt.Resize(float32(sz.w), float32(sz.h))
 			tt.SetDark(run.dark)
 			tt.SetScale(2)
 			suffix := "light"

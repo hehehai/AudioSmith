@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/gallery"
@@ -89,6 +91,7 @@ func TestDiscoverPreviewDetailHandoff(t *testing.T) {
 	g := &a.gallery
 	a.navigate("/voices/discover")
 	g.text = "Sarah"
+	a.bump()
 	tt.Frame()
 	sarah, _ := gallery.Default().ByID("c-af_sarah")
 	heart, _ := gallery.Default().ByID("c-af_heart")
@@ -125,6 +128,7 @@ func TestDiscoverPreviewDetailHandoff(t *testing.T) {
 	}
 	// 「试一句」: the speaker's model says it.
 	g.try.text = "A line for Sarah."
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate")
 	req := eng.last(t)
@@ -147,6 +151,7 @@ func TestDiscoverPreviewDetailHandoff(t *testing.T) {
 	// It shows in Mine as 收藏.
 	a.navigate("/voices/mine")
 	a.voiceKind = kindSaved
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Sarah") || len(a.shownVoices()) != 1 {
 		t.Errorf("mine, saved: %q", tt.Texts())
@@ -168,6 +173,7 @@ func TestMineTable(t *testing.T) {
 	addVoice(t, a, core.Voice{Name: "Heart", Kind: core.VoiceBuiltin, Model: kokoro, Speaker: "af_heart", Origin: "gallery:c-af_heart"}, 0)
 	addTake(t, a, core.Take{ID: "T1", Text: "Hi.", Model: qwenBase, VoiceID: cl.ID, AudioSeconds: 1}, 0.3)
 	a.mine.usesFor = ""
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	// No column titles (user, 10-31): the rows' values only.
@@ -206,6 +212,7 @@ func TestMineTable(t *testing.T) {
 		t.Fatalf("renaming %q", a.mine.renaming)
 	}
 	a.mine.renameText = "Old Grandma"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save name"); err != nil {
 		t.Fatal(err)
@@ -315,6 +322,7 @@ func TestCloneStepsHandoff(t *testing.T) {
 	}
 	tt.Click("Next ›")
 	s.name = "Me"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save voice"); err != nil {
 		t.Fatal(err)
@@ -363,8 +371,8 @@ func TestDesignPresetChip(t *testing.T) {
 // The Studio's voice picker leads to the library.
 func TestStudioPickerBrowse(t *testing.T) {
 	a, _, _ := newTestApp(t)
-	tt := ui.NewTester(func(ctx *ui.Context) {
-		ui.Column(ctx).Fill().Children(func() { a.studioVoiceField(ctx, a.preset()) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { a.studioVoiceField(a.preset()) })
 	}, 400, 1400) // the list shows all of Kokoro's voices
 	a.voicePickerOpen(studioVoiceKey, true)
 	tt.Frame()
@@ -396,12 +404,14 @@ func TestVoicesNarrow(t *testing.T) {
 	}
 	a.openArchetype("c-serena")
 	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
 	r, ok := tt.Find("Use in Text to speech")
 	if !ok || r.X+r.W > 820 || r.X < 0 {
 		t.Fatalf("drawer: %v %+v", ok, r)
 	}
 	tt.Key(0, ui.KeyEscape)
+	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
 	if a.gallery.detail != "" {
 		t.Error("Escape keeps the drawer")

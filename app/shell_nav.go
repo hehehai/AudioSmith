@@ -15,6 +15,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -77,136 +78,183 @@ func (a *app) saveClosedSections() {
 
 // sidebarFrame lays out the sidebar and the page: the rail, or the full
 // sidebar beside a divider that resizes it.
-func (a *app) sidebarFrame(c *ui.Context, page func()) {
-	t := c.Theme()
+func (a *app) sidebarFrame(page func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	headerInset = 0
-	if a.railMode() {
-		// The window controls (the traffic lights) reach past the rail:
-		// the pages' headers move over to keep clear of them.
-		headerInset = max(0, c.TitleBar().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(px(t, railWidth)).Shrink(0).Background(k.Sidebar).Children(func() { a.navRail(c) })
-			ui.Box(c).Width(1).Background(k.Line)
-			ui.Column(c).Grow(1).MinWidth(0).Background(k.Bg).Children(page)
-		})
-		return
-	}
-	scale := px(t, 1)
-	if a.sideW == 0 || a.sideWScale != scale {
-		w := a.prefs.Appearance.SidebarWidth
-		if w == 0 {
-			w = sidebarWidth
+	isRail := ui.NewMemo(func() bool {
+		_ = a.rev.Get()
+		_ = c.Size().Get()
+		return a.railMode()
+	})
+	ui.Dynamic(func() {
+		headerInset = 0
+		if isRail.Get() {
+			// The window controls (the traffic lights) reach past the rail:
+			// the pages' headers move over to keep clear of them.
+			headerInset = max(0, c.TitleBar().Peek().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
+			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(k.Sidebar)).Children(func() {
+					ui.Dynamic(func() {
+						_ = a.rev.Get()
+						if a.uiCtx != c {
+							return
+						}
+						a.navRail()
+					})
+				})
+				ui.Box().Style(style.Width(1), style.Background(k.Line))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(k.Bg)).Children(page)
+			})
+			return
 		}
-		a.sideW, a.sideWScale = px(t, float32(w)), scale
-	}
-	split := ui.Split(c.Key("sidebar-split"), &a.sideW, func() {
-		ui.Column(c).Fill().Background(k.Sidebar).Children(func() { a.sidebar(c) })
-	}, func() {
-		ui.Column(c).Grow(1).MinWidth(0).Background(k.Bg).Children(page)
-	}).Grow(1).MinHeight(0)
-	// Keep the width in its bounds, and save it once the drag rests.
-	lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
-	if a.sideW < lo || a.sideW > hi {
-		a.sideW = min(max(a.sideW, lo), hi)
-	}
-	if split.Changed() {
-		a.sideWAt = time.Now()
-		afterShown(c, 600*time.Millisecond)
-	}
-	if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
-		a.sideWAt = time.Time{}
-		w := float64(a.sideW / scale)
-		if w != a.prefs.Appearance.SidebarWidth {
-			a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = w })
+		scale := px(t, 1)
+		if a.sideW == 0 || a.sideWScale != scale {
+			w := a.prefs.Appearance.SidebarWidth
+			if w == 0 {
+				w = sidebarWidth
+			}
+			a.sideW, a.sideWScale = px(t, float32(w)), scale
 		}
-	}
+		sideSig := usePtr(a, &a.sideW)
+		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
+		split := ui.Split(sideSig, func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.Sidebar)).Children(func() {
+				ui.Dynamic(func() {
+					_ = a.rev.Get()
+					_ = c.Theme()
+					if a.uiCtx != c {
+						return
+					}
+					a.saveClosedSections()
+					if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
+						a.sideWAt = time.Time{}
+						sw := float64(a.sideW / scale)
+						if sw != a.prefs.Appearance.SidebarWidth {
+							a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+						}
+					}
+					a.sidebar()
+				})
+			})
+		}, func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(k.Bg)).Children(page)
+		}).Limits(ui.SplitLimits{FirstMin: lo, FirstMax: hi}).Key("sidebar-split").
+			Style(style.Grow(1), style.MinHeight(0)).
+			OnChange(func() {
+				w := min(max(sideSig.Peek(), lo), hi)
+				a.sideW = w
+				a.sideWAt = time.Now()
+				afterShown(600*time.Millisecond, func() {
+					if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
+						a.sideWAt = time.Time{}
+						sw := float64(a.sideW / scale)
+						if sw != a.prefs.Appearance.SidebarWidth {
+							a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+						}
+					}
+				})
+			})
+		_ = split
+	})
 }
 
 // navRail is the sidebar as a column of icons; their titles show as
 // tooltips, a badge as a dot. The foot's icons stand under the pages.
-func (a *app) navRail(c *ui.Context) {
+func (a *app) navRail() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	if bar := c.TitleBar(); bar.Left > 0 {
+	if bar := c.TitleBar().Peek(); bar.Left > 0 {
 		// The traffic lights sit at the top of the rail: the button goes
 		// under them, in a row of its own.
-		ui.Box(c).Height(titleBarHeight).Shrink(0).DragWindow()
-		ui.Row(c).Shrink(0).Justify(ui.Center).Children(func() {
-			if iconButtonBelow(c.Key("rail-off"), icons.SidebarMinimalistic, i18n.T("Show the sidebar")).Clicked() {
+		ui.Box().Style(style.Height(titleBarHeight), style.NoShrink(true)).DragWindow()
+		ui.Row().Style(style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+			iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show the sidebar")).OnClick(func() {
+				defer a.bump()
 				a.setRail(false)
-			}
+			})
 		})
 	} else {
-		ui.Row(c).Height(titleBarHeight).Shrink(0).DragWindow().AlignItems(ui.End).Justify(ui.Center).Padding(0, 0, px(t, sp1), 0).Children(func() {
-			if iconButtonBelow(c.Key("rail-off"), icons.SidebarMinimalistic, i18n.T("Show the sidebar")).Clicked() {
+		ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true), style.Align(style.End), style.Justify(style.Center), style.Padding(0, 0, px(t, sp1), 0)).DragWindow().Children(func() {
+			iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show the sidebar")).OnClick(func() {
+				defer a.bump()
 				a.setRail(false)
-			}
+			})
 		})
 	}
-	ui.Scroll(c).Grow(1).Children(func() {
-		ui.Column(c).AlignItems(ui.Center).Gap(px(t, 2)).Padding(px(t, sp1), 0).Children(func() {
-			a.railSearch(c) // shell_search.go
-			ui.Box(c).Height(px(t, 4)).Shrink(0)
+	ui.ScrollView().Style(style.Grow(1)).Children(func() {
+		ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, sp1), 0)).Children(func() {
+			a.railSearch() // shell_search.go
+			ui.Box().Style(style.Height(px(t, 4)), style.NoShrink(true))
 			for gi, g := range navGroups {
 				if gi > 0 {
-					ui.Box(c).Height(1).Width(px(t, 20)).Background(k.Line).Margin(px(t, 6), 0)
+					ui.Box().Style(style.Height(1), style.Width(px(t, 20)), style.Background(k.Line), style.Margin(px(t, 6), 0))
 				}
 				for _, p := range g.pages {
-					a.railItem(c, p.path, p.icon, pageTitle(p.path))
+					a.railItem(p.path, p.icon, pageTitle(p.path))
 				}
 			}
-			more := ui.Box(c.Key("rail-more-box")).Children(func() {
-				a.railButton(c, "rail/more", icons.MenuDots, i18n.T("More"), i18n.T("More tools"), isMorePage(a.nav) || a.railMore, a.moreBadge(), func() { a.railMore = !a.railMore })
+			more := ui.Box().Key("rail-more-box").Children(func() {
+				a.railButton("rail/more", icons.MenuDots, i18n.T("More"), i18n.T("More tools"), isMorePage(a.nav) || a.railMore, a.moreBadge(), func() {
+					a.railMore = !a.railMore
+					a.bump()
+				})
 			})
-			sidePopover(c, more, &a.railMore, func() { a.moreMenu(c, &a.railMore) })
+			sidePopover(more, usePtr(a, &a.railMore), func() { a.moreMenu(&a.railMore) })
 		})
 	})
-	ui.Column(c).AlignItems(ui.Center).Gap(px(t, 2)).Padding(px(t, 6), 0, px(t, 10)).Children(func() {
-		a.updateRailButton(c) // updates_view.go
+	ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, 6), 0, px(t, 10))).Children(func() {
+		a.updateRailButton() // updates_view.go
 		for _, p := range footPages {
-			a.railItem(c, p.path, p.icon, pageTitle(p.path))
+			a.railItem(p.path, p.icon, pageTitle(p.path))
 		}
-		a.railButton(c, "rail/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"), a.settingsOpen, "", func() { a.navigate("/settings") })
-		a.tasksBell(c, true) // shell_bell.go
+		a.railButton("rail/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"), a.settingsOpen, "", func() { a.navigate("/settings") })
+		a.tasksBell(true) // shell_bell.go
 	})
 }
 
 // railItem is a page's icon in the rail.
-func (a *app) railItem(c *ui.Context, path string, ic icons.Icon, title string) {
+func (a *app) railItem(path string, ic icons.Icon, title string) {
 	tip := title
 	if k := pageKeys(path); k != "" {
 		tip += " (" + k + ")"
 	}
 	selected := !a.settingsOpen && a.nav == path
-	a.railButton(c, "rail"+path, ic, title, tip, selected, a.navBadge(path), func() { a.navigate(path) })
+	a.railButton("rail"+path, ic, title, tip, selected, a.navBadge(path), func() { a.navigate(path) })
 }
 
 // railButton is a button of the rail: Bold on the pressed face while
 // selected, a dot for a badge.
-func (a *app) railButton(c *ui.Context, key string, ic icons.Icon, label, tip string, selected bool, badge string, click func()) {
-	t := c.Theme()
+func (a *app) railButton(key string, ic icons.Icon, label, tip string, selected bool, badge string, click func()) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ui.ButtonBase(c.Key(key)).Size(px(t, 36), px(t, 32)).Radius(px(t, radiusControl)).Center().Tooltip(tip).Label(label)
-	switch {
-	case selected:
-		b.Background(k.Pressed)
-	case b.Hovered():
-		b.Background(k.Hover)
+	b := ui.ButtonBase().Key(key).Style(
+		style.Width(px(t, 36)),
+		style.Height(px(t, 32)),
+		style.Radius(px(t, radiusControl)),
+		style.Align(style.Center),
+		style.Justify(style.Center),
+		style.Hover(style.Background(k.Hover)),
+	).Tooltip(tip).Label(label)
+	if selected {
+		b.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
 	}
 	b.Children(func() {
 		col := k.Text2
 		if selected {
 			col = k.Text
 		}
-		ui.Icon(c, ic.Get(selected)).Size(px(t, 18), px(t, 18)).TextColor(col)
+		ui.Icon(ic.Get(selected)).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
 		if badge != "" {
-			ui.Box(c).Absolute().Top(px(t, 4)).Right(px(t, 5)).Size(px(t, 7), px(t, 7)).Radius(px(t, 4)).Background(k.Accent)
+			ui.Box().Style(style.Position(style.Absolute), style.Top(px(t, 4)), style.Right(px(t, 5)), style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Accent))
 		}
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
+		defer a.bump()
 		click()
-	}
+	})
 }
 
 // syncNav makes the sidebar follow the router (Back, deep links, ⌘1…),
@@ -216,17 +264,25 @@ func (a *app) syncNav() {
 	if p := navKey(a.router.Path()); p != a.navShown || (a.nav == "/settings" && !a.settingsOpen) {
 		a.nav, a.navShown = p, p
 	}
+	switch {
+	case isMorePage(a.nav) && a.moreAutoFor != a.nav:
+		a.moreExpanded, a.moreAutoFor = true, a.nav
+	case !isMorePage(a.nav):
+		a.moreAutoFor = ""
+	}
 }
 
-func (a *app) sidebar(c *ui.Context) {
+func (a *app) sidebar() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	ui.Row(c).Height(titleBarHeight).Shrink(0).DragWindow().AlignItems(ui.Center).Justify(ui.End).Padding(0, px(t, sp2), 0, 0).Children(func() {
-		if iconButtonBelow(c.Key("rail-on"), icons.SidebarMinimalistic, i18n.T("Show icons only")).Clicked() {
+	ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true), style.Align(style.Center), style.Justify(style.End), style.Padding(0, px(t, sp2), 0, 0)).DragWindow().Children(func() {
+		iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show icons only")).OnClick(func() {
+			defer a.bump()
 			a.setRail(true)
-		}
+		})
 	})
-	a.sideSearch(c) // shell_search.go
+	a.sideSearch() // shell_search.go
 	// The sidebar's own theme: icons in the secondary grey, the chosen
 	// page's in the text colour (MyGo draws a sidebar item's icon in the
 	// accent, and the chosen one's in the accent's text colour).
@@ -236,69 +292,67 @@ func (a *app) sidebar(c *ui.Context) {
 	chosen := side
 	chosen.Accent = k.Text
 	item := func(p navPage, badge string) ui.Element {
-		// While Settings shows, its item is the chosen one.
 		sel := p.path == a.nav && !a.settingsOpen || p.path == "/settings" && a.settingsOpen
+		it := ui.SidebarItem(p.path, p.icon.Get(sel), pageTitle(p.path)).Style(style.Padding(px(t, 5), px(t, sp2)))
 		if sel {
-			c.SetTheme(&chosen)
+			it.Style(style.Background(k.Pressed), style.FontWeight(600))
 		} else {
-			c.SetTheme(&side)
-		}
-		it := ui.SidebarItem(c, p.path, p.icon.Get(sel), pageTitle(p.path)).Padding(px(t, 5), px(t, sp2))
-		c.SetTheme(t)
-		if sel {
-			it.Background(k.Pressed).FontWeight(600)
-		} else {
-			it.TextColor(k.G[8])
+			it.Style(style.TextColor(k.G[8]))
 		}
 		if keys := pageKeys(p.path); keys != "" {
 			it.Tooltip(tip(pageTitle(p.path), keys))
 		}
 		if badge != "" {
-			it.Children(func() { ui.Badge(c, badge) })
+			it.Children(func() { ui.Badge(badge) })
 		}
 		return it
 	}
-	// The list scrolls: a fade at its foot says there is more below.
-	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		ui.Sidebar(c, &a.nav, func() {
+	navSig := usePtr(a, &a.nav)
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Sidebar(navSig, func() {
 			for _, g := range navGroups {
-				if g.id == "" { // the places: no title, they do not fold
+				if g.id == "" {
 					for _, p := range g.pages {
 						item(p, a.navBadge(p.path))
 					}
 					continue
 				}
 				open := a.sectionOpen(g.id)
-				ui.SidebarSection(c.Key("nav-"+g.id), groupTitle(g.id), open, func() {
+				openSig := usePtr(a, open)
+				ui.SidebarSection(groupTitle(g.id), openSig, func() {
 					for _, p := range g.pages {
 						item(p, a.navBadge(p.path))
 					}
-					// "··· More" unfolds the other tools under it and
-					// becomes 「收起」, which folds them again.
-					a.moreFold(c, &side, item)
-				}).Margin(px(t, 14), 0, 0, 0)
+					ui.Dynamic(func() {
+						_ = a.rev.Get()
+						a.moreFold(&side, item)
+					})
+				}).Key("nav-" + g.id).
+					Style(style.Margin(px(t, 14), 0, 0, 0))
 			}
-		}).Grow(1).MinHeight(0).Background(ui.Transparent).Padding(0, px(t, 10), px(t, sp4)).Label(i18n.T("Sections")).OnChange(func() {
+		}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
+			a.pullPtr(&a.nav)
+			defer a.bump()
 			a.navClicked()
 		})
-		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(px(t, 20)).Gradient(k.Sidebar.Alpha(0), k.Sidebar, 180).PassThrough()
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(px(t, 20)), ui.GradientFill(ui.LinearGradient{From: k.Sidebar.Alpha(0), To: k.Sidebar, Angle: 180})).PassThrough(true)
 	})
-	a.saveClosedSections()
-	ui.Column(c).Shrink(0).Padding(px(t, sp1), 0, px(t, 6)).Gap(px(t, sp1)).Children(func() {
-		ui.Column(c).Padding(0, px(t, 10)).Children(func() {
-			a.updateEntry(c) // updates_view.go: an update to install, its download, the restart
+	ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
+		ui.Column().Style(style.Padding(0, px(t, 10))).Children(func() {
+			a.updateEntry()
 		})
-		ui.Sidebar(c.Key("nav-foot"), &a.nav, func() {
+		ui.Sidebar(navSig, func() {
 			for _, p := range footPages {
 				item(p, "")
 			}
-			// Settings, and the tasks bell beside it.
-			ui.Row(c.Key("nav-foot-settings")).Gap(px(t, 4)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Key("nav-foot-settings").Style(style.Gap(px(t, 4)), style.Align(style.Center)).Children(func() {
 				s := item(navPage{"/settings", "Settings", icons.Settings}, "")
-				s.Tooltip(tip(i18n.T("Settings"), "⌘,")).Grow(1).MinWidth(0)
-				a.tasksBell(c, false) // shell_bell.go
+				s.Tooltip(tip(i18n.T("Settings"), "⌘,")).Style(style.Grow(1), style.MinWidth(0))
+				a.tasksBell(false)
 			})
-		}).Background(ui.Transparent).Padding(0, px(t, 10)).Label(i18n.T("Developers and Settings")).OnChange(func() {
+		}).Key("nav-foot").
+			Style(style.Background(style.Transparent), style.Padding(0, px(t, 10))).Label(i18n.T("Developers and Settings")).OnChange(func() {
+			a.nav = navSig.Peek()
 			a.navClicked()
 		})
 	})
@@ -311,6 +365,7 @@ func (a *app) navClicked() {
 	case "/more":
 		a.moreExpanded = !a.moreExpanded
 		a.nav = a.navShown // the page shown stays chosen
+		a.bump()
 	default:
 		a.openPage(a.nav)
 	}
@@ -339,40 +394,45 @@ func (a *app) moreBadge() string {
 
 // moreMenu is "··· More"'s menu: the tools the sidebar does not list,
 // each with its icon, title and what it does; open closes it.
-func (a *app) moreMenu(c *ui.Context, open *bool) {
-	t := c.Theme()
+func (a *app) moreMenu(open *bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	about := map[string]string{
 		"/workflows": i18n.T("Chain steps: transcribe, translate, speak, export"),
 		"/batch":     i18n.T("Dub many videos in one go"),
 		"/calls":     i18n.T("Phone calls in a voice, through Twilio"),
 	}
-	ui.Column(c).Width(px(t, 280)).Gap(px(t, 2)).Padding(px(t, 4)).Role(ui.RoleList).Label(i18n.T("More tools")).Children(func() {
-		ui.Text(c, i18n.T("More tools")).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.Text3).Padding(px(t, 4), px(t, sp2))
+	ui.Column().Style(style.Width(px(t, 280)), style.Gap(px(t, 2)), style.Padding(px(t, 4))).Role(ui.RoleList).Label(i18n.T("More tools")).Children(func() {
+		ui.Text(i18n.T("More tools")).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, 4), px(t, sp2)))
 		for _, p := range morePages {
 			title := pageTitle(p.path)
-			row := ui.ButtonBase(c.Key("more"+p.path)).Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, 7), px(t, sp2)).Radius(px(t, radiusControl)).Label(title)
-			if row.Hovered() {
-				row.Background(k.Hover)
-			}
+			row := ui.ButtonBase().Key("more"+p.path).Style(
+				style.Gap(px(t, sp3)),
+				style.Align(style.Center),
+				style.Padding(px(t, 7), px(t, sp2)),
+				style.Radius(px(t, radiusControl)),
+				style.Hover(style.Background(k.Hover)),
+			).Label(title)
 			row.Children(func() {
-				ui.Box(c).Size(px(t, 30), px(t, 30)).Radius(px(t, radiusControl)).Border(1, k.Line).Center().Shrink(0).Children(func() {
-					ui.Icon(c, p.icon.Linear).Size(px(t, 16), px(t, 16)).TextColor(k.Text)
+				ui.Box().Style(style.Width(px(t, 30)), style.Height(px(t, 30)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+					ui.Icon(p.icon.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text))
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-					ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, title).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
+					ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+						ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 						if b := a.navBadge(p.path); b != "" {
-							ui.Badge(c, b)
+							ui.Badge(b)
 						}
 					})
-					ui.Text(c, about[p.path]).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+					ui.Text(about[p.path]).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				})
 			})
-			if row.Clicked() {
+			row.OnClick(func() {
+				defer a.bump()
 				*open = false
 				a.navigate(p.path)
-			}
+			})
 		}
 	})
 }

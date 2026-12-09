@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -225,18 +226,20 @@ func (a *app) newLf(p *lfPage) {
 
 // projectUsageLink is a project in a voice's "Where this voice has been
 // used": it opens the project (voice_editor.go).
-func (a *app) projectUsageLink(c *ui.Context, u core.VoiceProjectUsage) {
-	t := c.Theme()
+func (a *app) projectUsageLink(u core.VoiceProjectUsage) {
+	c := ui.Current()
+	t := curTheme(c)
 	label := u.Title + " · " + i18n.N(u.Segments, "%d segment", "%d segments", u.Segments)
 	if u.Kind != core.ProjectStory && u.Kind != core.ProjectAudiobook {
-		ui.Text(c, label).FontSize(px(t, 12))
+		ui.Text(label).Style(s.FontSize(px(t, 12)))
 		return
 	}
-	if ui.ButtonBase(c.Key("usage-" + u.ID)).Label(label).Children(func() {
-		ui.Text(c, label).FontSize(px(t, 12)).TextColor(t.Accent).Grow(1).MinWidth(0)
-	}).Clicked() {
+	ui.ButtonBase().Key("usage-" + u.ID).Label(label).Children(func() {
+		ui.Text(label).Style(s.FontSize(px(t, 12)), s.TextColor(s.Palette.Accent), s.Grow(1), s.MinWidth(0))
+	}).OnClick(func() {
+		defer a.bump()
 		a.askOpenProject(u.ID, u.Kind, u.Title)
-	}
+	})
 }
 
 // askOpenProject opens a project, asking first when its page has unsaved

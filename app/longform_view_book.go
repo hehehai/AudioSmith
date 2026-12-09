@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -22,8 +23,9 @@ import (
 )
 
 // lfProduction are the production settings (under Advanced).
-func (a *app) lfProduction(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) lfProduction(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	pr := &p.doc.Production
 	e := entryFor(p.doc.Model)
 	pre, _ := catalog.PresetFor(e.ID)
@@ -38,50 +40,63 @@ func (a *app) lfProduction(c *ui.Context, p *lfPage, locked bool) {
 		}
 		tiers := tierSteps(rec)
 		tier := slices.Index(tiers, cur)
-		fieldInfo(c, i18n.T("Voice refinement"), i18n.T("More steps sound cleaner and take longer."), func() {
-			if segmentedFit(c.Key("lf-steps"), &tier, i18n.T("Fast"), i18n.T("Balanced"), i18n.T("Quality")).Label(i18n.T("Voice refinement")).Disabled(locked).Changed() && tier >= 0 {
-				pr.Steps = int(tiers[tier])
-			}
+		fieldInfo(i18n.T("Voice refinement"), i18n.T("More steps sound cleaner and take longer."), func() {
+			tierSig := ui.NewSignal(tier)
+			segmentedFit(tierSig, i18n.T("Fast"), i18n.T("Balanced"), i18n.T("Quality")).Label(i18n.T("Voice refinement")).Disabled(locked).OnChange(func() {
+				if v := tierSig.Peek(); v >= 0 {
+					pr.Steps = int(tiers[v])
+					a.bump()
+				}
+			})
 		})
 	}
 	if e.Has(catalog.CapGuidance) {
 		g := shown(pr.Guidance, rec.Guidance, 2)
-		ui.Field(c, i18n.T("Guidance %.1f", g), func() {
-			if snapped(ui.Slider(c.Key("lf-cfg"), &g, 0, 4).Label(i18n.T("Guidance")).Disabled(locked), &g, 0.1).Changed() {
+		ui.Field(i18n.T("Guidance %.1f", g), func() {
+			snapped(ui.Slider(usePtr(a, &g), 0, 4).Key("lf-cfg").Label(i18n.T("Guidance")).Disabled(locked), &g, 0.1).OnChange(func() {
+				a.pullPtr(&g)
+				defer a.bump()
 				pr.Guidance = g
-			}
+			})
 		})
 	}
-	formRow(c, "lf-vary-row", i18n.T("Vary repeated lines"), i18n.T("Give identical lines takes of their own instead of reusing one recording."), func() {
-		ui.Switch(c.Key("lf-vary"), &pr.VaryRepeats).Label(i18n.T("Vary repeated lines")).Disabled(locked)
+	formRow("lf-vary-row", i18n.T("Vary repeated lines"), i18n.T("Give identical lines takes of their own instead of reusing one recording."), func() {
+		ui.Switch(usePtr(a, &pr.VaryRepeats), "").Key("lf-vary").Label(i18n.T("Vary repeated lines")).Disabled(locked)
 	})
 	if _, paced := services.GapsOf(pr.Pacing); paced && p.kind == core.ProjectStory {
-		caption(c.Key("lf-paced"), i18n.T("Gaps between lines follow the pacing: %s (Performance).", pacingLabel(pr.Pacing)))
+		caption(i18n.T("Gaps between lines follow the pacing: %s (Performance).", pacingLabel(pr.Pacing)))
 	} else {
 		lg := float64(pr.LineGapMs)
-		ui.Field(c, i18n.T("Gap between lines %d ms", pr.LineGapMs), func() {
-			if snapped(ui.Slider(c.Key("lf-line-gap"), &lg, 0, 2000).Label(i18n.T("Gap between lines")).Disabled(locked), &lg, 50).Changed() {
+		ui.Field(i18n.T("Gap between lines %d ms", pr.LineGapMs), func() {
+			snapped(ui.Slider(usePtr(a, &lg), 0, 2000).Key("lf-line-gap").Label(i18n.T("Gap between lines")).Disabled(locked), &lg, 50).OnChange(func() {
+				a.pullPtr(&lg)
+				defer a.bump()
 				pr.LineGapMs = int(lg)
-			}
+			})
 		})
 	}
 	pg := float64(pr.ParagraphGapMs)
-	ui.Field(c, i18n.T("Gap between paragraphs %d ms", pr.ParagraphGapMs), func() {
-		if snapped(ui.Slider(c.Key("lf-para-gap"), &pg, 0, 3000).Label(i18n.T("Gap between paragraphs")).Disabled(locked), &pg, 50).Changed() {
+	ui.Field(i18n.T("Gap between paragraphs %d ms", pr.ParagraphGapMs), func() {
+		snapped(ui.Slider(usePtr(a, &pg), 0, 3000).Key("lf-para-gap").Label(i18n.T("Gap between paragraphs")).Disabled(locked), &pg, 50).OnChange(func() {
+			a.pullPtr(&pg)
+			defer a.bump()
 			pr.ParagraphGapMs = int(pg)
-		}
+		})
 	})
 	trim := !pr.KeepEdges
-	formRow(c, "lf-trim-row", i18n.T("Trim engine silence"), i18n.T("Cut the silence engines pad onto each chunk before joining, so the gaps above are what you hear."), func() {
-		if ui.Switch(c.Key("lf-trim"), &trim).Label(i18n.T("Trim engine silence")).Disabled(locked).Changed() {
+	formRow("lf-trim-row", i18n.T("Trim engine silence"), i18n.T("Cut the silence engines pad onto each chunk before joining, so the gaps above are what you hear."), func() {
+		ui.Switch(usePtr(a, &trim), "").Key("lf-trim").Label(i18n.T("Trim engine silence")).Disabled(locked).OnChange(func() {
+			a.pullPtr(&trim)
+			defer a.bump()
 			pr.KeepEdges = !trim
-		}
+		})
 	})
 	seed := float64(pr.Seed)
-	formRow(c, "lf-seed-row", i18n.T("Seed"), i18n.T("0: the project's own seed (%d), so a render can be made again from the cache.", p.doc.Seed), func() {
-		if numberInput(c.Key("lf-seed"), &seed, 0, 1<<31-1, 1, numOpts{Label: i18n.T("Seed"), Width: px(t, 160), Disabled: locked}) {
-			pr.Seed = int64(seed)
-		}
+	formRow("lf-seed-row", i18n.T("Seed"), i18n.T("0: the project's own seed (%d), so a render can be made again from the cache.", p.doc.Seed), func() {
+		numberInput(ui.NewSignal(seed), 0, 1<<31-1, 1, numOpts{Label: i18n.T("Seed"), Width: px(t, 160), Disabled: locked, OnChange: func(v float64) {
+			pr.Seed = int64(v)
+			a.bump()
+		}})
 	})
 }
 
@@ -89,8 +104,9 @@ func (a *app) lfProduction(c *ui.Context, p *lfPage, locked bool) {
 var lfLoudness = []string{services.LoudnessOff, services.LoudnessACX, services.LoudnessPodcast}
 
 // lfBookCard is the book's details, cover and loudness.
-func (a *app) lfBookCard(c *ui.Context, p *lfPage, locked bool) {
-	t := c.Theme()
+func (a *app) lfBookCard(p *lfPage, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	b := &p.doc.Book
 	for _, f := range []struct {
 		key, label string
@@ -99,27 +115,31 @@ func (a *app) lfBookCard(c *ui.Context, p *lfPage, locked bool) {
 		{"author", i18n.T("Author"), &b.Author}, {"narrator", i18n.T("Narrator"), &b.Narrator},
 		{"year", i18n.T("Year"), &b.Year}, {"genre", i18n.T("Genre"), &b.Genre},
 	} {
-		ui.Field(c, f.label, func() {
-			ui.TextInput(c.Key("book-"+f.key), f.v).Label(f.label).Disabled(locked)
+		ui.Field(f.label, func() {
+			ui.TextInput(usePtr(a, f.v)).Key("book-" + f.key).Label(f.label).Disabled(locked)
 		})
 	}
-	ui.Field(c, i18n.T("Description"), func() {
-		ui.TextArea(c.Key("book-desc"), &b.Description).Label(i18n.T("Description")).Lines(2, 6).MinHeight(0).Disabled(locked)
+	ui.Field(i18n.T("Description"), func() {
+		ui.TextArea(usePtr(a, &b.Description)).Lines(2, 6).Key("book-desc").Label(i18n.T("Description")).Style(s.MinHeight(0)).Disabled(locked)
 	})
-	ui.Row(c.Key("book-cover")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("book-cover").Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 		if bmp := a.coverBitmap(b.Cover); bmp != nil {
-			ui.Image(c, bmp).Width(px(t, 36)).Height(px(t, 48)).Radius(px(t, 4))
+			ui.Image(bmp).Style(s.Width(px(t, 36)), s.Height(px(t, 48)), s.Radius(px(t, 4)))
 		}
 		name := i18n.T("No cover")
 		if b.Cover != "" {
 			name = filepath.Base(b.Cover)
 		}
-		truncText(c, name).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Grow(1)
-		if ghostButton(c.Key("cover-add"), i18n.T("Choose cover")).Tooltip(i18n.T("PNG or JPEG, at most 8 MB; embedded in M4B books")).Disabled(locked).Clicked() {
+		truncText(name).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2), s.Grow(1))
+		ghostButton(i18n.T("Choose cover")).Tooltip(i18n.T("PNG or JPEG, at most 8 MB; embedded in M4B books")).Disabled(locked).OnClick(func() {
+			defer a.bump()
 			a.chooseCover(p)
-		}
-		if b.Cover != "" && iconButton(c.Key("cover-remove"), icons.TrashBinMinimalistic, i18n.T("Remove")).Disabled(locked).Clicked() {
-			b.Cover = ""
+		})
+		if b.Cover != "" {
+			iconButton(icons.TrashBinMinimalistic, i18n.T("Remove")).Disabled(locked).OnClick(func() {
+				b.Cover = ""
+				a.bump()
+			})
 		}
 	})
 	li := max(slices.Index(lfLoudness, b.Loudness), 0)
@@ -130,10 +150,12 @@ func (a *app) lfBookCard(c *ui.Context, p *lfPage, locked bool) {
 	case services.LoudnessPodcast:
 		note = i18n.T("Podcast: −16 LUFS, peaks under −1.5 dBTP.")
 	}
-	fieldInfo(c, i18n.T("Loudness"), note, func() {
-		if segmentedFit(c.Key("book-loud"), &li, i18n.T("Off"), i18n.T("ACX"), i18n.T("Podcast")).Label(i18n.T("Loudness")).Disabled(locked).Changed() {
+	fieldInfo(i18n.T("Loudness"), note, func() {
+		segmentedFit(usePtr(a, &li), i18n.T("Off"), i18n.T("ACX"), i18n.T("Podcast")).Label(i18n.T("Loudness")).Disabled(locked).OnChange(func() {
+			a.pullPtr(&li)
+			defer a.bump()
 			b.Loudness = lfLoudness[li]
-		}
+		})
 	})
 }
 

@@ -93,8 +93,8 @@ func TestLogsFollowAtTop(t *testing.T) {
 	if !ok || y63 != y60 {
 		t.Errorf("the newest line at %v (%v), want the top %v", y63, ok, y60)
 	}
-	if st := a.logSel.views[logPage].scroll; st.Y != 0 {
-		t.Errorf("left the top: %v", st.Y)
+	if st := a.logSel.views[logPage].scroll; st != nil && st.Y() != 0 {
+		t.Errorf("left the top: %v", st.Y())
 	}
 	if logsShowsExact(tt, "3 new lines") {
 		t.Error("a pill at the top")
@@ -104,11 +104,11 @@ func TestLogsFollowAtTop(t *testing.T) {
 func TestLogsKeepPlaceScrolledDown(t *testing.T) {
 	a, tt := logsApp(t, 80)
 	x, y := lineAt(t, tt, 80)
-	tt.Scroll(x, y, 0, 300) // down to older lines
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 300) // down to older lines
 	logsSettle(tt)
 	o := &a.logSel.views[logPage]
-	if o.scroll.Y < 200 {
-		t.Fatalf("did not scroll: %v", o.scroll.Y)
+	if o.scrollState().Y() < 200 {
+		t.Fatalf("did not scroll: %v", o.scrollState().Y())
 	}
 	// A line in view, and where it is.
 	read := 0
@@ -142,8 +142,8 @@ func TestLogsKeepPlaceScrolledDown(t *testing.T) {
 	wantSelected(t, a, fmt.Sprintf("line %d", read))
 	// The pill goes back to the top, and goes.
 	logsClick(t, tt, "7 new lines")
-	if y, ok := lineY(tt, 87); !ok || o.scroll.Y != 0 {
-		t.Errorf("after the pill: newest at %v (%v), offset %v", y, ok, o.scroll.Y)
+	if y, ok := lineY(tt, 87); !ok || o.scrollState().Y() != 0 {
+		t.Errorf("after the pill: newest at %v (%v), offset %v", y, ok, o.scrollState().Y())
 	}
 	if logsShowsExact(tt, "7 new lines") {
 		t.Error("the pill stayed")
@@ -151,21 +151,21 @@ func TestLogsKeepPlaceScrolledDown(t *testing.T) {
 	// At the top again it follows.
 	appendLines(a, 88, 88)
 	logsSettle(tt)
-	if _, ok := lineY(tt, 88); !ok || o.scroll.Y != 0 {
-		t.Errorf("not following after the pill: %v", o.scroll.Y)
+	if _, ok := lineY(tt, 88); !ok || o.scrollState().Y() != 0 {
+		t.Errorf("not following after the pill: %v", o.scrollState().Y())
 	}
 	// Scrolling back up by hand clears the count too.
-	tt.Scroll(x, y, 0, 300)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 300)
 	logsSettle(tt)
 	appendLines(a, 89, 90)
 	logsSettle(tt)
 	if !logsShowsExact(tt, "2 new lines") {
 		t.Fatalf("no pill: %q", logsTexts(tt))
 	}
-	tt.Scroll(x, y, 0, -2000)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, -2000)
 	logsSettle(tt)
-	if logsShowsExact(tt, "2 new lines") || o.scroll.Y != 0 {
-		t.Errorf("at the top by hand: pill %v, offset %v", logsShowsExact(tt, "2 new lines"), o.scroll.Y)
+	if logsShowsExact(tt, "2 new lines") || o.scrollState().Y() != 0 {
+		t.Errorf("at the top by hand: pill %v, offset %v", logsShowsExact(tt, "2 new lines"), o.scrollState().Y())
 	}
 	if _, ok := lineY(tt, 90); !ok {
 		t.Error("the newest line not shown at the top")
@@ -176,7 +176,7 @@ func TestLogsNewLinesChinese(t *testing.T) {
 	a, tt := logsApp(t, 80)
 	i18n.SetLocale("zh-Hans")
 	x, y := lineAt(t, tt, 80)
-	tt.Scroll(x, y, 0, 300)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 300)
 	logsSettle(tt)
 	appendLines(a, 81, 83)
 	if !logsShows(tt, "3 条新日志") {

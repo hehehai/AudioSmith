@@ -91,7 +91,7 @@ func useSamples(t *testing.T, fsys fs.FS) {
 func TestSampleCopyOpen(t *testing.T) {
 	useSamples(t, fixtureSamples(t))
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	a.navigate("/projects")
 	tt.Frame()
 	if tt.HasText("Coming soon") { // the dub and the meeting are bundled now
@@ -350,7 +350,7 @@ func TestIntroDialogs(t *testing.T) {
 // clipboard, the status line says when a client last called.
 func TestDevelopersConnect(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	startTestAPI(t, a)
 	a.navigate("/developers")
 	tt.Frame()
@@ -424,7 +424,7 @@ func TestSettingsIntegrationsPointsToDevelopers(t *testing.T) {
 func TestIsolationRowsAndScriptSearch(t *testing.T) {
 	d := newDubTest(t, 3)
 	a, eng, tt := d.a, d.eng, d.tt
-	tt.SetSize(1200, 900)
+	tt.Resize(1200, 900)
 	fakeOnDisk(t, a, isoSeparator())
 	fakeOnDisk(t, a, isoDenoiser())
 	a.isoEngine = isoFakeEngine(nil)

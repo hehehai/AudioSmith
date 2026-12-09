@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func snapshotsTrim(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()
@@ -82,7 +83,7 @@ func snapshotsTrim(t *testing.T, out string) {
 			tt.Frame()
 			// Down to "On this Mac (AudioSmith)": the language model, named.
 			if r, ok := tt.Find(i18n.T("Use for writing help")); ok {
-				tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, -4000)
+				tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, -4000)
 			}
 		})
 		shoot("t08-transcribe", func() { a.navigate("/transcripts") })

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -51,6 +52,26 @@ type soundPickerState struct {
 	open  bool
 	view  string
 	query string
+	rev   *ui.Signal[int]
+}
+
+var soundPickerStates = map[*ui.Context]map[string]*soundPickerState{}
+
+func soundPickerStateFor(c *ui.Context, name string) *soundPickerState {
+	m := soundPickerStates[c]
+	if m == nil {
+		m = map[string]*soundPickerState{}
+		soundPickerStates[c] = m
+	}
+	st, ok := m[name]
+	if !ok {
+		st = &soundPickerState{rev: ui.NewSignal(0)}
+		m[name] = st
+	}
+	if st.rev == nil {
+		st.rev = ui.NewSignal(0)
+	}
+	return st
 }
 
 const (
@@ -60,37 +81,46 @@ const (
 )
 
 // soundPicker is the button and its panel.
-func soundPicker(c *ui.Context, sp soundPickerSpec) {
-	t := c.Theme()
+func soundPicker(sp soundPickerSpec) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	label := sp.Label(sp.Choice)
 	w := sp.Width
 	if w == 0 {
 		w = soundPickerW
 	}
-	b := ui.ButtonBase(c.Key("btn")).Width(px(t, w)).Height(px(t, 26)).Padding(0, px(t, 8)).Gap(px(t, 6)).AlignItems(ui.Center).
-		Radius(px(t, radiusControl)).Background(k.Hover).Label(sp.Name).Value(label).Tooltip(label).Shrink(0)
-	st := ui.Local(b, "picker", func() soundPickerState { return soundPickerState{} })
-	if b.Hovered() {
-		b.Background(k.Pressed)
-	}
-	if b.Clicked() {
-		st.open = !st.open
-	}
+	b := ui.ButtonBase().Key("btn").Style(style.Width(px(t, w)), style.Height(px(t, 26)), style.Padding(0, px(t, 8)), style.Gap(px(t, 6)), style.Align(style.Center), style.Radius(px(t, radiusControl)), style.Background(k.Hover), style.Hover(style.Background(k.Pressed)), style.NoShrink(true)).Label(sp.Name).Value(label).Tooltip(label)
+	st := soundPickerStateFor(c, sp.Name)
+	openSig := ui.NewSignal(st.open)
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		st.open = v
+	})
+	b.OnClick(func() {
+		st.open = !openSig.Peek()
+		openSig.Set(st.open)
+	})
 	b.Children(func() {
-		v := ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+		v := ui.Text(label).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
 		mark := k.Text2
 		if sp.Off {
-			v.TextColor(k.Text3)
+			v.Style(style.TextColor(k.Text3))
 			mark = k.Text3
 		}
-		ui.Icon(c, icons.AltArrowDown.Linear).Size(px(t, 13), px(t, 13)).TextColor(mark)
+		ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(mark))
 	})
-	ui.PopoverBase(c.Key("panel"), b, &st.open, func(panel ui.Element) {
-		popoverShell(t, panel.Width(px(t, soundPanelW)).Padding(px(t, 8))).Label(i18n.T("Sounds")).Children(func() {
-			ui.Column(c).Gap(px(t, 6)).Children(func() { soundPanel(c, sp, st) })
+	ui.PopoverBase(b, openSig, func(panel ui.Element) {
+		panel.Key("panel").Style(style.Width(px(t, soundPanelW)), style.Padding(px(t, 8)))
+		popoverShell(t, panel).Label(i18n.T("Sounds")).Children(func() {
+			ui.Column().Style(style.Gap(px(t, 6))).Children(func() {
+				ui.Dynamic(func() {
+					_ = st.rev.Get()
+					soundPanel(sp, st)
+				})
+			})
 		})
 	})
+
 }
 
 // soundViewName names a type of the menu.
@@ -107,7 +137,8 @@ func soundViewName(sp soundPickerSpec, view, lang string) string {
 }
 
 // soundPanel is the panel's content: the top line, then the list.
-func soundPanel(c *ui.Context, sp soundPickerSpec, st *soundPickerState) {
+func soundPanel(sp soundPickerSpec, st *soundPickerState) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	lang := i18n.Locale()
@@ -115,21 +146,21 @@ func soundPanel(c *ui.Context, sp soundPickerSpec, st *soundPickerState) {
 	if cat == nil && st.view != pickSystem {
 		st.view = pickSystem // a build without the family's sounds
 	}
-	ui.Row(c.Key("top")).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("top").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 		// The field keeps its accessible name; its placeholder is short, so
 		// that the top line fits soundPanelW.
-		searchField(c, "sound-q", &st.query, i18n.T("Search sounds"), 0).Placeholder(i18n.T("Search")).AutoFocus() // type to search at once
-		soundTypeMenu(c, sp, st, lang)
+		searchField("sound-q", localPtr(&st.query), i18n.T("Search sounds"), 0).Placeholder(i18n.T("Search")).AutoFocus() // type to search at once
+		soundTypeMenu(sp, st, lang)
 		if sp.SetVolume != nil {
-			soundVolumeMenu(c, sp)
+			soundVolumeMenu(sp)
 		}
 	})
-	ui.Scroll(c.Key("list")).MaxHeight(px(t, 300)).Children(func() {
-		ui.Column(c).Gap(px(t, 1)).Children(func() {
+	ui.ScrollView().Key("list").Style(style.MaxHeight(px(t, 300))).Children(func() {
+		ui.Column().Style(style.Gap(px(t, 1))).Children(func() {
 			rows := 0
 			row := func(choice, name, kind string) {
 				rows++
-				soundRow(c, sp, choice, name, kind)
+				soundRow(sp, st, choice, name, kind)
 			}
 			q := strings.TrimSpace(st.query)
 			switch {
@@ -159,7 +190,7 @@ func soundPanel(c *ui.Context, sp soundPickerSpec, st *soundPickerState) {
 				}
 			}
 			if rows == 0 {
-				ui.Text(c, i18n.T("No sounds match")).FontSize(px(t, fsCaption)).TextColor(k.Text3).Padding(px(t, 10), px(t, 8))
+				ui.Text(i18n.T("No sounds match")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.Padding(px(t, 10), px(t, 8)))
 			}
 		})
 	})
@@ -168,27 +199,25 @@ func soundPanel(c *ui.Context, sp soundPickerSpec, st *soundPickerState) {
 // soundMenuButton is the face of the panel's two menu buttons, the type
 // and the volume: the trigger's look (its fill, corners, height and
 // padding), darker under the pointer and while pressed.
-func soundMenuButton(c *ui.Context, key, label, value string) ui.Element {
-	t := c.Theme()
+func soundMenuButton(key, label, value string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ui.ButtonBase(c.Key(key)).Height(px(t, 28)).Padding(0, px(t, 8)).Gap(px(t, 4)).AlignItems(ui.Center).Justify(ui.Center).
-		Radius(px(t, radiusControl)).Background(k.Hover).Label(label).Value(value).Tooltip(label + " " + value).Shrink(0)
-	if b.Hovered() || b.Pressed() {
-		b.Background(k.Pressed)
-	}
+	b := ui.ButtonBase().Key(key).Style(style.Height(px(t, 28)), style.Padding(0, px(t, 8)), style.Gap(px(t, 4)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(t, radiusControl)), style.Background(k.Hover), style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)), style.NoShrink(true)).Label(label).Value(value).Tooltip(label + " " + value)
 	return b
 }
 
 // soundTypeMenu is the type menu: All, Suggested, each group, macOS; as
 // wide as its value.
-func soundTypeMenu(c *ui.Context, sp soundPickerSpec, st *soundPickerState, lang string) {
-	t := c.Theme()
+func soundTypeMenu(sp soundPickerSpec, st *soundPickerState, lang string) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	cur := soundViewName(sp, st.view, lang)
-	b := soundMenuButton(c, "type", i18n.T("Type"), cur).MaxWidth(px(t, 112))
+	b := soundMenuButton("type", i18n.T("Type"), cur).Style(style.MaxWidth(px(t, 112)))
 	b.Children(func() {
-		ui.Text(c, cur).FontSize(px(t, fsCaption)).SingleLine().Ellipsis("…").MinWidth(0)
-		ui.Icon(c, icons.AltArrowDown.Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text2)
+		ui.Text(cur).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
 	})
 	b.Menu(func(m *ui.Menu) {
 		var views []string
@@ -205,9 +234,10 @@ func soundTypeMenu(c *ui.Context, sp soundPickerSpec, st *soundPickerState, lang
 			if i == 2 || v == pickSystem {
 				m.Separator()
 			}
-			if m.Item(soundViewName(sp, v, lang)).Checked(v == st.view).Chosen() {
+			m.Item(soundViewName(sp, v, lang)).Checked(v == st.view).OnClick(func() {
 				st.view = v
-			}
+				st.rev.Set(st.rev.Peek() + 1)
+			})
 		}
 	})
 }
@@ -215,8 +245,9 @@ func soundTypeMenu(c *ui.Context, sp soundPickerSpec, st *soundPickerState, lang
 // soundVolumeMenu is the volume button, in the type menu's face: its icon
 // says the level, its menu lists VolumeSteps loudest first, the current
 // one checked.
-func soundVolumeMenu(c *ui.Context, sp soundPickerSpec) {
-	t := c.Theme()
+func soundVolumeMenu(sp soundPickerSpec) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	cur := sounds.NearestVolumeStep(sp.Volume)
 	ic := icons.VolumeLoud
@@ -226,9 +257,9 @@ func soundVolumeMenu(c *ui.Context, sp soundPickerSpec) {
 	case 1:
 		ic = icons.VolumeSmall
 	}
-	b := soundMenuButton(c, "volume", i18n.T("Volume"), fmt.Sprintf("%d%%", cur))
+	b := soundMenuButton("volume", i18n.T("Volume"), fmt.Sprintf("%d%%", cur))
 	b.Children(func() {
-		ui.Icon(c, ic.Linear).Size(px(t, 16), px(t, 16)).TextColor(k.Text2)
+		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
 	})
 	b.Menu(func(m *ui.Menu) {
 		for i := len(sounds.VolumeSteps) - 1; i >= 0; i-- {
@@ -237,9 +268,9 @@ func soundVolumeMenu(c *ui.Context, sp soundPickerSpec) {
 			if v == 0 {
 				label = i18n.T("Mute")
 			}
-			if m.Item(label).Checked(v == cur).Chosen() {
+			m.Item(label).Checked(v == cur).OnClick(func() {
 				sp.SetVolume(v)
-			}
+			})
 		}
 	})
 }
@@ -247,71 +278,69 @@ func soundVolumeMenu(c *ui.Context, sp soundPickerSpec) {
 // soundRow is one choice on one line: ▶ plays it (stops it while it
 // plays); its name chooses and plays it; its type follows in a lighter
 // tone; ✓ marks the chosen one.
-func soundRow(c *ui.Context, sp soundPickerSpec, choice, name, kind string) {
-	t := c.Theme()
+func soundRow(sp soundPickerSpec, st *soundPickerState, choice, name, kind string) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	chosen := choice == sp.Choice
 	playing := false
 	if sp.Playing != nil {
 		if ch, left := sp.Playing(); ch != "" {
 			playing = ch == choice
-			afterShown(c, left) // redraw when it ends
+			afterShown(left, func() {}) // redraw when it ends
 		}
 	}
-	ui.Row(c.Key("row-" + choice)).Gap(px(t, 2)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("row-"+choice).Style(style.Gap(px(t, 2)), style.Align(style.Center)).Children(func() {
 		if choice != sounds.None {
 			tip := i18n.T("Play %s", name)
 			if playing {
 				tip = i18n.T("Stop %s", name)
 			}
-			p := ghostBase(c.Key("play")).Size(px(t, 26), px(t, 26)).Center().Shrink(0).Label(tip).Tooltip(tip).Selected(playing)
+			p := ghostBase().Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(tip).Tooltip(tip).Selected(playing)
 			col := k.Text2
-			switch {
-			case playing:
-				p.Background(k.AccentSoft)
+			if playing {
+				p.Style(style.Background(k.AccentSoft))
 				col = k.AccentInk
-			case p.Hovered():
-				col = k.Text
 			}
 			p.Children(func() {
 				ic := icons.Play
 				if playing {
 					ic = icons.Pause
 				}
-				ui.Icon(c, ic.Linear).Size(px(t, 15), px(t, 15)).TextColor(col)
+				ui.Icon(ic.Linear).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(col))
 			})
-			if p.Clicked() {
+			p.OnClick(func() {
 				if playing && sp.Stop != nil {
 					sp.Stop()
 				} else {
 					sp.Preview(choice)
 				}
-			}
+				st.rev.Set(st.rev.Peek() + 1)
+			})
 		} else {
-			ui.Box(c).Size(px(t, 26), px(t, 26)).Shrink(0)
+			ui.Box().Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.NoShrink(true))
 		}
-		r := ui.ButtonBase(c.Key("pick")).Grow(1).MinWidth(0).Height(px(t, 26)).Padding(0, px(t, 8)).Gap(px(t, 6)).AlignItems(ui.Center).
-			Radius(px(t, radiusControl)).Label(name).Selected(chosen)
-		switch {
-		case chosen:
-			r.Background(k.Pressed)
-		case r.Hovered():
-			r.Background(k.Hover)
+		r := ui.ButtonBase().Key("pick").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 26)), style.Padding(0, px(t, 8)), style.Gap(px(t, 6)), style.Align(style.Center), style.Radius(px(t, radiusControl))).Label(name).Selected(chosen)
+		if chosen {
+			r.Style(style.Background(k.Pressed))
+		} else {
+			r.Style(style.Hover(style.Background(k.Hover)))
 		}
-		if r.Clicked() {
+		r.OnClick(func() {
 			sp.Choose(choice)
 			if choice != sounds.None {
 				sp.Preview(choice)
 			}
-		}
+			st.rev.Set(st.rev.Peek() + 1)
+		})
 		r.Children(func() {
-			ui.Text(c, name).TextColor(k.Text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			ui.Text(name).Style(style.TextColor(k.Text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			if kind != "" {
-				ui.Text(c, kind).FontSize(px(t, fsMicro)).TextColor(k.Text3).SingleLine().Shrink(0)
+				ui.Text(kind).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.SingleLine(true), style.NoShrink(true))
 			}
-			ui.Box(c).Grow(1)
+			ui.Box().Style(style.Grow(1))
 			if chosen {
-				ui.Icon(c, icons.Check.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.AccentInk)
+				ui.Icon(icons.Check.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.AccentInk))
 			}
 		})
 	})
@@ -330,7 +359,8 @@ const soundPickerW = 176
 
 // dictSoundRows are a line per sound of dictation under Sounds: its
 // picker (dictation_soundpicker.go) and Try.
-func (a *app) dictSoundRows(c *ui.Context) {
+func (a *app) dictSoundRows() {
+	c := ui.Current()
 	t := c.Theme()
 	rows := []struct {
 		ev          sounds.Event
@@ -342,12 +372,12 @@ func (a *app) dictSoundRows(c *ui.Context) {
 		{dictErrorEvent, i18n.T("When something goes wrong"), i18n.T("Error sound"), i18n.T("Try the error sound")},
 	}
 	prefs := a.dictSoundPrefs()
-	ui.Column(c.Key("dict-sound-rows")).Padding(0, 0, 0, px(t, sp4)).Children(func() {
+	ui.Column().Key("dict-sound-rows").Style(style.Padding(0, 0, 0, px(t, sp4))).Children(func() {
 		for _, r := range rows {
 			ev := r.ev
-			settingRow(c, "dict-sound-"+ev.ID, r.label, "", func() {
+			settingRow("dict-sound-"+ev.ID, r.label, "", func() {
 				choice := prefs.Choice(ev)
-				soundPicker(c.Key("pick-"+ev.ID), soundPickerSpec{
+				soundPicker(soundPickerSpec{
 					Name:      r.name,
 					Event:     ev,
 					Choice:    choice,
@@ -366,15 +396,19 @@ func (a *app) dictSoundRows(c *ui.Context) {
 				if a.dictPlayer != nil {
 					var left time.Duration
 					if ch, left = a.dictPlayer.Previewing(); ch != "" {
-						afterShown(c, left) // redraw when it ends
+						afterShown(left, a.bump) // redraw when it ends
 					}
 				}
 				if ch != "" && ch == choice {
-					if iconButton(c.Key("try-"+ev.ID), icons.Pause, r.try).Clicked() {
+					iconButton(icons.Pause, r.try).OnClick(func() {
+						defer a.bump()
 						a.dictPlayer.StopPreview()
-					}
-				} else if iconButton(c.Key("try-"+ev.ID), icons.Play, r.try).Clicked() {
-					a.dictPreview(ev, choice)
+					})
+				} else {
+					iconButton(icons.Play, r.try).OnClick(func() {
+						defer a.bump()
+						a.dictPreview(ev, choice)
+					})
 				}
 			})
 		}

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -48,6 +49,7 @@ func (a *app) downloads() []*modelState {
 // jobsChanged keeps the snapshot of unfinished jobs (every owner) the
 // status bar lists; it runs on the main thread.
 func (a *app) jobsChanged(j jobs.Job) {
+	defer a.bumpLater()
 	defer a.updateTray() // the dot: red while a job generates
 	if j.State.Terminal() || j.State == jobs.StateInterrupted {
 		if _, ok := a.jobList[j.ID]; ok {
@@ -101,7 +103,8 @@ func (a *app) cancelJobByID(j jobs.Job) {
 // quickSwitchDialog is ⌘E: a small dialog with the engine's state, the
 // models in memory and the speech model to use, and what to do with them
 // (the model shown nowhere else since the status bar went).
-func (a *app) quickSwitchDialog(c *ui.Context) {
+func (a *app) quickSwitchDialog() {
+	c := ui.Current()
 	if !a.switchOpen {
 		return
 	}
@@ -116,72 +119,81 @@ func (a *app) quickSwitchDialog(c *ui.Context) {
 	if eng.PID != 0 {
 		info += " · PID " + itoa(eng.PID)
 	}
-	dialogFrame(c, "quick-switch", &a.switchOpen, i18n.T("Speech engine"), info, px(t, 400), func() {
+	dialogFrame("quick-switch", usePtr(a, &a.switchOpen), i18n.T("Speech engine"), info, px(t, 400), func() {
 		if eng.Err != "" {
-			ui.Text(c, eng.Err).FontSize(px(t, 12)).TextColor(t.Danger).MaxLines(3).Ellipsis("…")
+			ui.Text(eng.Err).Style(s.FontSize(px(t, 12)), s.TextColor(s.Palette.Danger), s.MaxLines(3), s.Ellipsis("…"))
 		}
 		if mem := a.gpuMemory(); mem != "" {
-			caption(c, mem)
+			caption(mem)
 		}
-		sectionTitle(c, i18n.T("In memory"))
+		sectionTitle(i18n.T("In memory"))
 		if len(eng.Loaded) == 0 {
-			ui.Text(c, i18n.T("No model loaded")).FontSize(px(t, 12))
+			ui.Text(i18n.T("No model loaded")).Style(s.FontSize(px(t, 12)))
 		}
 		for _, repo := range eng.Loaded {
-			ui.Row(c.Key("loaded-" + repo)).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, catalog.Builtin().DisplayName(repo)).Grow(1).SingleLine().Ellipsis("…")
-				if ghostButton(c.Key("unload"), i18n.T("Unload")).Disabled(eng.Busy).Clicked() {
+			ui.Row().Key("loaded-"+repo).Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
+				ui.Text(catalog.Builtin().DisplayName(repo)).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
+				ghostButton(i18n.T("Unload")).Disabled(eng.Busy).OnClick(func() {
+					defer a.bump()
 					a.unload()
-				}
+				})
 			})
 		}
-		sectionTitle(c, i18n.T("Speech model"))
-		_, winH := c.Size()
-		ui.Scroll(c.Key("switch-models")).MaxHeight(max(winH*0.4, px(t, 120))).Children(func() {
+		sectionTitle(i18n.T("Speech model"))
+		winH := c.Size().Peek().Height
+		ui.ScrollView().Key("switch-models").Style(s.MaxHeight(max(winH*0.4, px(t, 120)))).Children(func() {
 			for _, e := range catalog.Builtin().ForTask(catalog.TaskTTS) {
 				m := a.models[modelKey(e)]
 				chosen := a.preset().Repo == e.Repo
-				row := ui.ButtonBase(c.Key("switch-"+e.ID)).Padding(px(t, 5), px(t, sp2)).Radius(px(t, radiusControl)).Label(e.DisplayName()).Tooltip(modelTip(e)).Checked(chosen)
+				row := ui.ButtonBase().Key("switch-"+e.ID).Style(
+					s.Padding(px(t, 5), px(t, sp2)),
+					s.Radius(px(t, radiusControl)),
+					s.Hover(s.Background(k.Hover)),
+				).Label(e.DisplayName()).Tooltip(modelTip(e)).Checked(chosen)
 				if chosen {
-					row.Background(k.Pressed)
-				} else if row.Hovered() {
-					row.Background(k.Hover)
+					row.Style(s.Background(k.Pressed), s.Hover(s.Background(k.Pressed)))
 				}
 				row.Children(func() {
-					ui.Row(c).Grow(1).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, e.DisplayName()).Grow(1).SingleLine().Ellipsis("…").MinWidth(0)
+					ui.Row().Style(s.Grow(1), s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
+						ui.Text(e.DisplayName()).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 						if m != nil && m.known && m.local.State == hub.Downloaded {
-							ui.Text(c, i18n.T("Downloaded")).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+							ui.Text(i18n.T("Downloaded")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
 						}
 						if chosen {
-							ui.Icon(c, icons.Check.Linear).Size(px(t, 14), px(t, 14)).TextColor(k.AccentInk)
+							ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.AccentInk))
 						}
 					})
 				})
-				if row.Clicked() {
+				row.OnClick(func() {
+					defer a.bump()
 					a.selectModel(e)
-				}
+				})
 			}
 		})
 	}, func() {
-		if ui.Button(c.Key("switch-preload"), i18n.T("Preload")).Disabled(eng.Busy || eng.State != engineReady).Clicked() {
+		ui.Button(i18n.T("Preload")).Key("switch-preload").Disabled(eng.Busy || eng.State != engineReady).OnClick(func() {
+			defer a.bump()
 			a.preload()
-		}
-		if iconButton(c.Key("switch-restart"), icons.Restart, i18n.T("Restart engine")).Clicked() {
+		})
+		iconButton(icons.Restart, i18n.T("Restart engine")).OnClick(func() {
+			defer a.bump()
 			a.restartEngine()
-		}
-		ui.Spacer(c)
-		moreMenu(c.Key("switch-more"), "", func(m *ui.Menu) {
-			if m.Item(i18n.T("Unload")).Disabled(a.loadedModel == "" || a.job != nil).Chosen() {
+		})
+		ui.Spacer()
+		moreMenu("", func(m *ui.Menu) {
+			m.Item(i18n.T("Unload")).Disabled(a.loadedModel == "" || a.job != nil).OnClick(func() {
+				defer a.bump()
 				a.unload()
-			}
-			if m.Item(i18n.T("Clear cache")).Disabled(eng.State != engineReady).Chosen() {
+			})
+			m.Item(i18n.T("Clear cache")).Disabled(eng.State != engineReady).OnClick(func() {
+				defer a.bump()
 				a.flushEngine()
-			}
-			if m.Item(i18n.T("Details")).Chosen() {
+			})
+			m.Item(i18n.T("Details")).OnClick(func() {
+				defer a.bump()
 				a.switchOpen = false
 				a.navigate("/engine")
-			}
+			})
 		})
 	})
 }
@@ -221,68 +233,73 @@ func (a *app) notify(sev core.Severity, title, body, link string) {
 // noticeCentreIn lists the notifications, newest first, under their
 // heading (Mark all read, Clear): the bell's popover (shell_bell.go),
 // at most maxH tall.
-func (a *app) noticeCentreIn(c *ui.Context, maxH float32) {
-	t := c.Theme()
-	ui.Column(c).Gap(px(t, sp2)).Padding(0, px(t, 4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-			sectionHeading(c, i18n.T("Notifications")).Grow(1)
-			if ghostButton(c.Key("notices-read"), i18n.T("Mark all read")).Disabled(len(a.notices) == 0).Clicked() {
+func (a *app) noticeCentreIn(maxH float32) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Column().Style(s.Gap(px(t, sp2)), s.Padding(0, px(t, 4))).Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+			sectionHeading(i18n.T("Notifications")).Style(s.Grow(1))
+			ghostButton(i18n.T("Mark all read")).Disabled(len(a.notices) == 0).OnClick(func() {
+				defer a.bump()
 				for i := range a.notices {
 					a.notices[i].Read = true
 				}
 				notes := a.notes
 				a.async(func() { oplog.Err("notifications.read", notes.MarkRead(context.Background(), "")) })
-			}
-			if ghostButton(c.Key("notices-clear"), i18n.T("Clear")).Disabled(len(a.notices) == 0).Clicked() {
+			})
+			ghostButton(i18n.T("Clear")).Disabled(len(a.notices) == 0).OnClick(func() {
+				defer a.bump()
 				a.notices = nil
 				notes := a.notes
 				a.async(func() { oplog.Err("notifications.clear", notes.Clear(context.Background())) })
-			}
+			})
 		})
 		if len(a.notices) == 0 {
-			ui.Text(c, i18n.T("Nothing new.")).TextColor(t.TextMuted).Padding(px(t, 8), 0)
+			ui.Text(i18n.T("Nothing new.")).Style(s.TextColor(s.Palette.TextMuted), s.Padding(px(t, 8), 0))
 			return
 		}
-		ui.Scroll(c).MaxHeight(maxH).Children(func() {
-			ui.Column(c).Gap(px(t, 6)).Children(func() {
+		ui.ScrollView().Style(s.MaxHeight(maxH)).Children(func() {
+			ui.Column().Style(s.Gap(px(t, 6))).Children(func() {
 				for _, n := range a.notices {
-					a.noticeRow(c, n)
+					a.noticeRow(n)
 				}
 			})
 		})
 	})
 }
 
-func (a *app) noticeRow(c *ui.Context, n core.Notification) {
-	t := c.Theme()
-	color := t.TextMuted
+func (a *app) noticeRow(n core.Notification) {
+	c := ui.Current()
+	t := curTheme(c)
+	color := s.Palette.TextMuted
 	switch n.Severity {
 	case core.SeverityError:
-		color = t.Danger
+		color = s.Palette.Danger
 	case core.SeverityWarning:
-		color = t.Warning
+		color = s.Palette.Warning
 	case core.SeveritySuccess:
-		color = t.Success
+		color = s.Palette.Success
 	}
 	k := tok(t)
-	row := ui.Row(c.Key("notice-" + n.ID)).Gap(px(t, sp2)).Padding(px(t, sp2)).Radius(px(t, radiusControl)).AlignItems(ui.Start)
+	row := ui.Row().Key("notice-"+n.ID).Style(s.Gap(px(t, sp2)), s.Padding(px(t, sp2)), s.Radius(px(t, radiusControl)), s.Align(s.Start))
 	if !n.Read {
-		row.Background(k.Subtle)
+		row.Style(s.Background(k.Subtle))
 	}
 	row.Children(func() {
-		ui.Box(c).Size(px(t, 6), px(t, 6)).Radius(px(t, 3)).Background(color).Margin(px(t, 6), 0, 0, 0)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-			ui.Text(c, n.Title).FontSize(px(t, fsBody)).FontWeight(600).MaxLines(2).Ellipsis("…")
+		ui.Box().Style(s.Width(px(t, 6)), s.Height(px(t, 6)), s.Radius(px(t, 3)), s.Background(color), s.Margin(px(t, 6), 0, 0, 0))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
+			ui.Text(n.Title).Style(s.FontSize(px(t, fsBody)), s.FontWeight(600), s.MaxLines(2), s.Ellipsis("…"))
 			if n.Body != "" {
-				ui.Text(c, n.Body).FontSize(px(t, fsCaption)).TextColor(k.Text2).MaxLines(4).Ellipsis("…").Selectable()
+				ui.Text(n.Body).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.MaxLines(4), s.Ellipsis("…")).Selectable()
 			}
-			ui.Text(c, timeAgo(n.Time)).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+			ui.Text(timeAgo(n.Time)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
 		})
 		if n.Link != "" {
-			if ghostButton(c.Key("open"), i18n.T("Open")).Clicked() {
+			ghostButton(i18n.T("Open")).OnClick(func() {
+				defer a.bump()
 				a.noticesOpen = false
 				a.openURL(n.Link)
-			}
+			})
 		}
 	})
 }

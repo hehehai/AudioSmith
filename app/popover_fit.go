@@ -1,15 +1,14 @@
 package main
 
-// Popovers that fit the window (thread #84). MyGo places a popover below
-// its anchor, or above it where that overflows the window less, but never
-// shortens it: a list taller than the room on either side ran off the
-// window, its last rows out of reach (the model picker with "Show all
-// models" open, in the Stories inspector). fitPopover measures the room
+// Popovers that fit the window (thread #84). fitPopover measures the room
 // beside the anchor as the window is now (so a resize is followed), picks
 // the side, and caps the panel to that room: its content then scrolls
 // inside it.
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // popoverRoom is where a popover goes beside anchor box r in a window h
 // tall: below unless the room there is cramped (under want) and there is
@@ -28,48 +27,62 @@ func popoverRoom(t *ui.Theme, r ui.Rect, h, want float32) (room float32, above b
 
 // fitPopover is ui.Popover (the theme's look, at least as wide as
 // anchor) whose panel never leaves the window: below anchor, or above it
-// when below is cramped, at most as tall as the room there. fn builds
-// the content: a column whose scroll must be able to shrink
-// (MinHeight(0)), so that its last row stays reachable; the panel lays it
-// out as a column. want is the height below the anchor that is not
-// cramped (0: 300 DIPs at the base size).
-func fitPopover(c *ui.Context, anchor ui.Element, open *bool, want float32, fn func()) ui.Element {
-	if !*open {
-		return ui.Element{}
+// when below is cramped, at most as tall as the room there.
+func fitPopover(anchor ui.Element, open *ui.Signal[bool], want float32, fn func()) {
+	c := ui.Current()
+	winSize := c.Size()
+	t := curTheme(c)
+	w := want
+	if w <= 0 {
+		w = px(t, 300)
 	}
-	t := c.Theme()
-	r := anchor.Bounds()
-	_, h := c.Size()
-	if want <= 0 {
-		want = px(t, 300)
+	_, above := popoverRoom(t, anchor.Bounds(), winSize.Peek().Height, w)
+	side := ui.SideBottom
+	if above {
+		side = ui.SideTop
 	}
-	room, above := popoverRoom(t, r, h, want)
-	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		panel.MinWidth(r.W).Padding(t.Space(1)).Radius(t.Radius+2).Background(t.Background).Border(1, t.Border).
-			Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.18)).MaxHeight(room)
-		if above {
-			panel.AttachTo(anchor, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, t.Space(1), 0)
-		} else {
-			panel.Margin(t.Space(1), 0, 0, 0)
-		}
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		r := anchor.Bounds()
+		panel.Style(
+			s.MinWidth(r.W),
+			s.Padding(t.Space(1)),
+			s.Radius(t.Radius+2),
+			s.Background(s.Palette.Background),
+			s.BorderWidth(1),
+			s.BorderColor(s.Palette.Border),
+			s.Overflow(s.Clip),
+			s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
+			s.MaxHeight(func() float32 {
+				sz := winSize.Get()
+				rm, _ := popoverRoom(c.Theme(), anchor.Bounds(), sz.Height, w)
+				return rm
+			}),
+		)
 		fn()
-	})
+	}, ui.Placement{Side: side, Align: s.Start, Offset: t.Space(1)})
 }
 
 // sidePopover is a popover in the kit's look beside anchor, after it (on
 // its right), its top at the anchor's top: menus of the sidebar and the
 // rail ("··· More").
-func sidePopover(c *ui.Context, anchor ui.Element, open *bool, fn func()) {
-	t := c.Theme()
-	ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		popoverShell(t, panel.AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorTopStart).MarginStart(px(t, 6)).Padding(px(t, 4)))
+func sidePopover(anchor ui.Element, open *ui.Signal[bool], fn func()) {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		popoverShell(t, panel).Style(s.Padding(px(t, 4)))
 		fn()
-	})
+	}, ui.Placement{Side: ui.SideRight, Align: s.Start, Offset: px(t, 6)})
 }
 
 // popoverShell gives a floating panel the kit's look: the card radius on
 // the background, a hairline and a soft shadow.
 func popoverShell(t *ui.Theme, panel ui.Element) ui.Element {
 	k := tok(t)
-	return panel.Radius(px(t, radiusCard)).Background(k.Bg).Border(1, k.Line).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.18))
+	return panel.Style(
+		s.Radius(px(t, radiusCard)),
+		s.Background(k.Bg),
+		s.BorderWidth(1),
+		s.BorderColor(k.Line),
+		s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
+	)
 }

@@ -56,6 +56,7 @@ func newDialogueDubTest(t *testing.T) *dubTest {
 		}
 	})
 	a.dubLang, a.dubStep = "zh-Hans", dubStepCast
+	a.bump()
 	d.tt.Frame()
 	return d
 }
@@ -71,18 +72,21 @@ func TestDubDialogueSwitch(t *testing.T) {
 		t.Fatalf("on: %q", tt.Texts())
 	}
 	a.dub.SourceLang = "en"
+	a.bump()
 	tt.Frame()
 	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "In conversations: their") }) {
 		t.Errorf("speaker note: %q", tt.Texts())
 	}
 	m := a.model(entryFor(dubDialogueEntries()[0].Repo))
 	m.local.State = hub.Missing
+	a.bump()
 	tt.Frame()
 	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, "is not downloaded") }) {
 		t.Errorf("download: %q", tt.Texts())
 	}
 	m.local.State = hub.Downloaded
 	a.sys = &sysInfo{Memory: 8 << 30}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Needs 16 GB of memory; this Mac has 8 GB.") || a.dubDialogue().on {
 		t.Errorf("8 GB: %q", tt.Texts())
@@ -144,6 +148,7 @@ func TestDubDialogueLines(t *testing.T) {
 		}
 	}
 	a.dubStep = dubStepGenerate
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Conversation 1") || !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Multi-speaker dialogue is on:") }) {
 		t.Errorf("chips and note: %q", tt.Texts())
@@ -242,13 +247,14 @@ func snapshotsDubDialogue(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		a.dubSet(func(p *dub.Project) { p.SourceLang = "en" })
 		dl := a.model(entryFor(dubDialogueEntries()[0].Repo))
 		shoot := func(name string, fn func()) {
 			fn()
 			a.toasts = nil
+			a.bump()
 			tt.Frame()
 			tt.Frame()
 			tt.Frame()

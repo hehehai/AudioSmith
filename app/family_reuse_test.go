@@ -62,6 +62,7 @@ func TestReuseCard(t *testing.T) {
 	a.refreshModels()
 	a.openOnboarding()
 	a.obStep = 1
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	for _, s := range []string{"3 models are already on this Mac", "no download needed", "Use them", "Choose models", " still to download"} {
@@ -89,6 +90,7 @@ func TestReuseCard(t *testing.T) {
 		t.Error("Dicta's claim went")
 	}
 	a.obStep = 3
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Start using AudioSmith"); err != nil {
 		t.Fatal(err)
@@ -111,6 +113,7 @@ func TestReuseCardUnnamed(t *testing.T) {
 	a.refreshModels()
 	a.openOnboarding()
 	a.obStep = 1
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("3 models are already on this Mac") ||
@@ -147,6 +150,7 @@ func TestReuseChooseModels(t *testing.T) {
 	a.refreshModels()
 	a.openOnboarding()
 	a.obStep = 1
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Choose models"); err != nil {
 		t.Fatal(err)
@@ -164,6 +168,7 @@ func TestReuseChooseModels(t *testing.T) {
 	}
 	a.refreshFamily()
 	a.modelsFind = asr.DisplayName()
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Installed · Shared across ActNow") || !tt.HasText("Use") {
 		t.Fatalf("models page %q", tt.Texts())
@@ -197,6 +202,7 @@ func TestRemovedModelReclaimedOnUse(t *testing.T) {
 	}
 	openModels(a)
 	a.modelsFind = asr.DisplayName()
+	a.bump()
 	tt.Frame()
 	if got := a.modelStateText(asr, a.model(asr)); got != "Installed · Shared across ActNow" || !tt.HasText("Use") {
 		t.Errorf("after the removal: %q %q", got, tt.Texts())
@@ -282,7 +288,7 @@ func TestStorageFolderShared(t *testing.T) {
 	i18n.SetLocale("en")
 	a, _, tt := newTestApp(t)
 	useFamily(t, a, dictaID)
-	tt.SetSize(1100, 1700)
+	tt.Resize(1100, 1700)
 	a.navigate("/settings/storage")
 	tt.Frame()
 	tt.Frame()
@@ -310,6 +316,7 @@ func TestNoFamilyWordingFirstRun(t *testing.T) {
 	a.refreshModels()
 	a.openOnboarding()
 	a.obStep = 1
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	noFamily := func(where string) {
@@ -328,6 +335,7 @@ func TestNoFamilyWordingFirstRun(t *testing.T) {
 	a.refreshFamily()
 	openModels(a)
 	a.modelsFind = asr.DisplayName()
+	a.bump()
 	tt.Frame()
 	noFamily("models")
 	a.askLicence(omni, nil)
@@ -337,7 +345,7 @@ func TestNoFamilyWordingFirstRun(t *testing.T) {
 	}
 	noFamily("licence")
 	a.licenceOpen = false
-	tt.SetSize(1100, 1700)
+	tt.Resize(1100, 1700)
 	a.navigate("/settings/storage")
 	tt.Frame()
 	tt.Frame()
@@ -371,6 +379,7 @@ func TestReuseCardAfterDiscovery(t *testing.T) {
 	a.refreshModels()
 	a.openOnboarding()
 	a.obStep = 1
+	a.bump()
 	tt.Frame()
 	if slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, "already on this Mac") }) {
 		t.Fatal("a card before discovery")

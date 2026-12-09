@@ -39,7 +39,7 @@ func snapshotsFamilyShared(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Models.Proxy = "socks5://127.0.0.1:1080"
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()

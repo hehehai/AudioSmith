@@ -14,7 +14,7 @@ import (
 func savedStory(t *testing.T) (*app, *lfPage, *ui.Tester) {
 	t.Helper()
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1300, 1000)
+	tt.Resize(1300, 1000)
 	p := a.lfStories
 	a.navigate("/stories")
 	tt.Frame()

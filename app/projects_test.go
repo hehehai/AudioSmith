@@ -50,6 +50,7 @@ func TestGalleryUseInStories(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 1800)
 	a.navigate("/gallery")
 	a.gallery.text = "Osmanthus" // a designed voice
+	a.bump()
 	tt.Frame()
 	tt.Click("More actions")
 	if err := tt.ChooseMenuItem("Use in Stories"); err != nil {

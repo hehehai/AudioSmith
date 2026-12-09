@@ -31,12 +31,12 @@ func (a *app) wfBadge(path string) (string, bool) {
 }
 
 // wfRoute builds /workflows.
-func (a *app) wfRoute(c *ui.Context, r *ui.Route) bool {
+func (a *app) wfRoute(r *ui.Route) bool {
 	if !r.Match("/workflows") {
 		return false
 	}
 	r.Title(i18n.T("Workflows"))
-	a.workflowsPage(c)
+	a.workflowsPage()
 	return true
 }
 

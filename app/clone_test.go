@@ -69,6 +69,7 @@ func TestCloneFlowUpload(t *testing.T) {
 
 	// Typing wins over a later machine transcript.
 	s.transcript = "My own words."
+	a.bump()
 	tt.Frame()
 	tt.Click("Transcribe the part kept")
 	answerTranscribe(t, eng, "Machine words.")
@@ -322,6 +323,7 @@ func TestCloneRecordAndUseOnce(t *testing.T) {
 	}
 	a.clone.mic.device = a.clone.devices[1].ID
 	a.clone.mic.channels = 1
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Fake USB Interface") {
 		t.Errorf("device picker: %q", tt.Texts())
@@ -391,6 +393,7 @@ func TestCloneRecordAndUseOnce(t *testing.T) {
 	// The microphone refused.
 	a.startClone("")
 	eng.callErr[proto.MethodCaptureStart] = &proto.Error{Code: proto.CodePermissionDenied, Message: "denied"}
+	a.bump()
 	tt.Frame()
 	tt.Click("Record")
 	tt.Frame()

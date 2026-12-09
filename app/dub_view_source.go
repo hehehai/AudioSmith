@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -16,41 +17,46 @@ import (
 )
 
 // dubPanelTitle is a panel's title.
-func dubPanelTitle(c *ui.Context, title string) {
-	sectionHeading(c, title)
+func dubPanelTitle(title string) {
+	sectionHeading(title)
 }
 
 // dubSourcePanel: the source, its language and speakers.
-func (a *app) dubSourcePanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubSourcePanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
 	locked := a.dubBusy()
-	dubPanelTitle(c, i18n.T("Source"))
+	dubPanelTitle(i18n.T("Source"))
 	if p.Source.Path == "" && p.Source.URL == "" {
-		zone := ui.Column(c.Key("src-drop")).Padding(px(t, sp4)).Gap(px(t, sp2)).AlignItems(ui.Center).Radius(px(t, radiusCard)).Border(1, tok(t).Line)
-		if files := zone.DroppedFiles(); len(files) > 0 {
-			a.dubDropped(files)
-		}
-		zone.Children(func() {
-			caption(c, i18n.T("Drop a video or audio file here")).TextAlign(ui.Center)
-			if ui.Button(c.Key("src-choose"), i18n.T("Choose file")).Clicked() {
-				a.chooseDubSource()
+		zone := ui.Column().Key("src-drop").Style(style.Padding(px(t, sp4)), style.Gap(px(t, sp2)), style.Align(style.Center), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(tok(t).Line))
+		zone.OnFileDrop(func(files []string) {
+			if len(files) > 0 {
+				a.dubDropped(files)
+				a.bump()
 			}
 		})
+		zone.Children(func() {
+			caption(i18n.T("Drop a video or audio file here")).Style(style.TextAlign(style.Center))
+			ui.Button(i18n.T("Choose file")).Key("src-choose").OnClick(func() {
+				defer a.bump()
+				a.chooseDubSource()
+			})
+		})
 	} else if !a.dubCardAbove {
-		fillCard(c.Key("src-info")).Gap(px(t, 4)).Padding(px(t, sp3)).Children(func() {
+		fillCard().Style(style.Gap(px(t, 4)), style.Padding(px(t, sp3))).Children(func() {
 			name := p.Source.Name
 			if name == "" {
 				name = p.Source.URL
 			}
-			ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 				ic := icons.Soundwave
 				if p.Source.HasVideo || p.Media.Audio == "" && p.Source.Meta != nil && p.Source.Meta.HasVideo() {
 					ic = dubIcon
 				}
-				iconMark(c, ic, tok(t).Text2, "")
-				ui.Text(c, name).FontWeight(600).MaxLines(2).Ellipsis("…").Grow(1).MinWidth(0).Tooltip(name)
-				a.dubRemoveSourceButton(c, locked)
+				iconMark(ic, tok(t).Text2, "")
+				ui.Text(name).Style(style.FontWeight(600), style.MaxLines(2), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Tooltip(name)
+				a.dubRemoveSourceButton(locked)
 			})
 			var meta []string
 			if p.Source.Kind == dub.SourceURL {
@@ -67,14 +73,14 @@ func (a *app) dubSourcePanel(c *ui.Context) {
 			if p.Source.Size > 0 {
 				meta = append(meta, fmt.Sprintf("%.1f MB", float64(p.Source.Size)/1e6))
 			}
-			caption(c, strings.Join(meta, " · ")).MaxLines(2).Ellipsis("…")
+			caption(strings.Join(meta, " · ")).Style(style.MaxLines(2), style.Ellipsis("…"))
 			if p.Source.Kind == dub.SourceURL && p.Source.WantCaptions {
-				caption(c, i18n.T("The video's captions are used when it has them.")).TextColor(tok(t).Text3)
+				caption(i18n.T("The video's captions are used when it has them.")).Style(style.TextColor(tok(t).Text3))
 			}
 		})
 	}
 	// The spoken language.
-	ui.Field(c, i18n.T("Spoken language"), func() {
+	ui.Field(i18n.T("Spoken language"), func() {
 		names := []string{i18n.T("Auto-detect")}
 		ids := []string{""}
 		for _, l := range dubTargetLangs {
@@ -85,7 +91,9 @@ func (a *app) dubSourcePanel(c *ui.Context) {
 			names, ids = append(names, dubLangName(p.SourceLang)), append(ids, p.SourceLang)
 		}
 		cur := names[max(slices.Index(ids, p.SourceLang), 0)]
-		if ui.Select(c.Key("src-lang"), &cur, names).Label(i18n.T("Spoken language")).Disabled(locked).Changed() {
+		ui.Select(usePtr(a, &cur), names).Key("src-lang").Label(i18n.T("Spoken language")).Disabled(locked).OnChange(func() {
+			a.pullPtr(&cur)
+			defer a.bump()
 			l := ids[slices.Index(names, cur)]
 			a.dubSet(func(p *dub.Project) {
 				p.SourceLang = l
@@ -96,88 +104,93 @@ func (a *app) dubSourcePanel(c *ui.Context) {
 			if !slices.Contains(a.dub.Languages(), a.dubLang) {
 				a.dubLang = a.dub.Primary()
 			}
-		}
+		})
 	})
 	if p.Detected != "" && p.SourceLang == "" {
-		caption(c, i18n.T("Detected: %s", dubLangName(p.Detected)))
+		caption(i18n.T("Detected: %s", dubLangName(p.Detected)))
 	}
 	if note := dubRetargetNote(p); note != "" {
-		caption(c, note)
+		caption(note)
 	}
 	if len(p.Segments) == 0 {
-		a.dubSpeakersHint(c, "src-speakers-model")
+		a.dubSpeakersHint("src-speakers-model")
 	}
-	a.dubAdvanced(c, dubStepSource, locked, func() {
+	a.dubAdvanced(dubStepSource, locked, func() {
 		info := i18n.T("How many people speak? Leave it on Auto to detect them; the speaker model tells up to 4 apart.")
 		if ready, _ := a.modelOnDisk(dubSpeakersEntry()); ready {
 			info = i18n.T("How many people speak? Leave it on Auto to detect them; 1 skips telling speakers apart.")
 		}
-		fieldInfo(c, i18n.T("Speakers"), info, func() {
+		fieldInfo(i18n.T("Speakers"), info, func() {
 			names := []string{i18n.T("Auto-detect")}
 			for i := 1; i <= dub.MaxSpeakers; i++ {
 				names = append(names, strconv.Itoa(i))
 			}
 			cur := names[min(max(p.Speakers, 0), dub.MaxSpeakers)]
-			if ui.Select(c.Key("src-speakers"), &cur, names).Label(i18n.T("Speakers")).Disabled(locked).Changed() {
+			ui.Select(usePtr(a, &cur), names).Key("src-speakers").Label(i18n.T("Speakers")).Disabled(locked).OnChange(func() {
+				a.pullPtr(&cur)
+				defer a.bump()
 				n := slices.Index(names, cur)
 				a.dubSet(func(p *dub.Project) { p.Speakers = n })
-			}
+			})
 		})
-		review := p.Settings.Review
-		if dubSwitch(c, "src-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), &review, false) {
-			a.dubSettings(func(s *dub.Settings) { s.Review = review })
-		}
-		if ghostIconButton(c.Key("src-import"), icons.Import, i18n.T("Import subtitles (SRT/VTT)")).Label(i18n.T("Import subtitles (SRT/VTT)")).Disabled(locked || p.Source.Path == "" && p.Source.URL == "").
-			Tooltip(i18n.T("Use a subtitle file as the transcript instead of recognising speech")).Clicked() {
+		dubSwitch("src-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), p.Settings.Review, false, func(v bool) {
+			a.dubSettings(func(s *dub.Settings) { s.Review = v })
+			a.bump()
+		})
+		ghostIconButton(icons.Import, i18n.T("Import subtitles (SRT/VTT)")).Label(i18n.T("Import subtitles (SRT/VTT)")).Disabled(locked || p.Source.Path == "" && p.Source.URL == "").
+			Tooltip(i18n.T("Use a subtitle file as the transcript instead of recognising speech")).OnClick(func() {
+			defer a.bump()
 			a.dubImportSubtitles()
-		}
+		})
 	})
 }
 
 // dubRemoveSourceButton is the source's 🗑 (it asks first when there is
 // a transcript to lose).
-func (a *app) dubRemoveSourceButton(c *ui.Context, locked bool) {
-	if iconButton(c.Key("src-remove"), icons.TrashBinMinimalistic, i18n.T("Remove source")).Disabled(locked).Clicked() {
+func (a *app) dubRemoveSourceButton(locked bool) {
+	iconButton(icons.TrashBinMinimalistic, i18n.T("Remove source")).Disabled(locked).OnClick(func() {
+		defer a.bump()
 		if len(a.dub.Segments) > 0 {
 			a.dubConfirm, a.dubConfirmOpen = "remove", true
 		} else {
 			a.dubRemoveSource()
 		}
-	}
+	})
 }
 
 // dubTranscribePanel: the preparation stages, speakers and their names.
-func (a *app) dubTranscribePanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubTranscribePanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
-	dubPanelTitle(c, i18n.T("Transcribe"))
+	dubPanelTitle(i18n.T("Transcribe"))
 	for _, st := range []dub.Stage{dub.StageIngest, dub.StageSeparate, dub.StageTranscribe, dub.StageReferences} {
 		s := p.Stage(st, "")
-		ui.Row(c.Key("stage-" + string(st))).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(px(t, 14), px(t, 14)).Center().Shrink(0).Children(func() {
+		ui.Row().Key("stage-"+string(st)).Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 				switch s.Status {
 				case dub.StatusDone:
-					iconMark(c, icons.CheckCircle, t.Success, "")
+					iconMark(icons.CheckCircle, style.Palette.Success, "")
 				case dub.StatusSkipped:
-					iconMark(c, icons.DangerTriangle, t.Warning, "")
+					iconMark(icons.DangerTriangle, style.Palette.Warning, "")
 				case dub.StatusFailed:
-					iconMark(c, icons.DangerCircle, t.Danger, "")
+					iconMark(icons.DangerCircle, style.Palette.Danger, "")
 				case dub.StatusRunning:
-					ui.Spinner(c).Size(px(t, 12), px(t, 12))
+					ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12)))
 				default:
-					statusDot(c, tok(t).G[5])
+					statusDot(tok(t).G[5])
 				}
 			})
-			ui.Text(c, dubStageTitle(st)).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0)
+			ui.Text(dubStageTitle(st)).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0))
 		})
 		if s.Status == dub.StatusFailed && s.Message != "" {
-			caption(c, s.Message).TextColor(t.Danger).Padding(0, 0, 0, px(t, 22))
+			caption(s.Message).Style(style.TextColor(style.Palette.Danger), style.Padding(0, 0, 0, px(t, 22)))
 		}
 	}
-	a.dubSpeakersHint(c, "tr-speakers-model")
-	a.dubRetranscribeHint(c, "tr-speakers-again")
+	a.dubSpeakersHint("tr-speakers-model")
+	a.dubRetranscribeHint("tr-speakers-again")
 	if len(p.Segments) > 0 {
-		sectionTitle(c, i18n.T("Speakers"))
+		sectionTitle(i18n.T("Speakers"))
 		for _, sp := range p.SpeakerLabels() {
 			name := p.SpeakerName(sp)
 			n := 0
@@ -186,13 +199,13 @@ func (a *app) dubTranscribePanel(c *ui.Context) {
 					n++
 				}
 			}
-			ui.Row(c.Key("spk-" + sp)).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, sp).FontSize(px(t, fsMicro)).TextColor(tok(t).Text3).Width(px(t, 22)).Shrink(0)
-				in := ui.TextInput(c.Key("name"), &name).Label(i18n.T("Name of %s", sp)).Grow(1).MinWidth(0)
-				if in.Changed() {
+			ui.Row().Key("spk-"+sp).Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+				ui.Text(sp).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text3), style.Width(px(t, 22)), style.NoShrink(true))
+				in := ui.TextInput(usePtr(a, &name)).Key("name").Label(i18n.T("Name of %s", sp)).Style(style.Grow(1), style.MinWidth(0))
+				in.OnChange(func() {
 					a.dubRenameSpeaker(sp, name)
-				}
-				tagChip(c, i18n.N(n, "%d line", "%d lines", n))
+				})
+				tagChip(i18n.N(n, "%d line", "%d lines", n))
 			})
 		}
 	}

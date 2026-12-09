@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -122,6 +123,7 @@ func (a *app) refreshModel(e catalog.Entry) {
 }
 
 func (a *app) setLocal(e catalog.Entry, l hub.Local, err error) {
+	defer a.bump()
 	m := a.model(e)
 	m.local, m.known = l, true
 	if err != nil {
@@ -333,54 +335,61 @@ func (a *app) askLicence(e catalog.Entry, then func()) {
 	a.licenceFromFamily(e, func() {
 		if a.licenceEntry.Repo == e.Repo {
 			a.licenceOpen = true
+			a.bump()
 		}
 	})
 }
 
 // licenceModal is the licence acceptance dialog.
-func (a *app) licenceModal(c *ui.Context) {
+func (a *app) licenceModal() {
+	c := ui.Current()
 	t := c.Theme()
 	e := a.licenceEntry
 	lic := e.Licence
-	if ui.Modal(c, &a.licenceOpen, func() {
-		ui.Column(c).Width(px(t, 440)).Gap(px(t, sp3)).Children(func() {
-			sectionHeading(c, i18n.T("Licence of %s", modelRef(e)))
-			fillCard(c).Gap(px(t, sp2)).Children(func() {
-				ui.Text(c, i18n.T("%s's weights are licensed under %s.", modelRef(e), lic.Name))
+	openSig := usePtr(a, &a.licenceOpen)
+	ui.Dialog(openSig, func(_ ui.Element) {
+		ui.Column().Style(s.Width(px(t, 440)), s.Gap(px(t, sp3))).Children(func() {
+			sectionHeading(i18n.T("Licence of %s", modelRef(e)))
+			fillCard().Style(s.Gap(px(t, sp2))).Children(func() {
+				ui.Text(i18n.T("%s's weights are licensed under %s.", modelRef(e), lic.Name))
 				if !lic.Commercial {
-					ui.Text(c, i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
-						FontSize(px(t, fsCaption)).TextColor(tok(t).Text2)
+					ui.Text(i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
+						Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
 				}
 				if lic.URL != "" {
-					ui.Link(c, i18n.T("Read the licence"), lic.URL)
+					ui.Link(i18n.T("Read the licence"), lic.URL)
 				}
 			})
+			agreeSig := usePtr(a, &a.licenceAgree)
 			if a.licenceFrom != "" {
-				// Accepted in another ActNow app: shown again, Continue (spec §7.9).
-				ui.Text(c, i18n.T("You accepted this licence in %s on %s.", a.licenceFrom, i18n.Date(a.licenceAt)))
+				ui.Text(i18n.T("You accepted this licence in %s on %s.", a.licenceFrom, i18n.Date(a.licenceAt)))
 			} else {
-				ui.Checkbox(c.Key("licence-agree"), &a.licenceAgree, i18n.T("I have read the licence and will use this model only as it allows."))
+				ui.Checkbox(agreeSig, i18n.T("I have read the licence and will use this model only as it allows.")).Key("licence-agree")
 			}
-			ui.Row(c).Gap(px(t, sp2)).Justify(ui.End).Children(func() {
-				if ui.Button(c.Key("licence-cancel"), i18n.T("Cancel")).Clicked() {
+			ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
+				ui.Button(i18n.T("Cancel")).Key("licence-cancel").OnClick(func() {
 					a.licenceOpen, a.licenceThen = false, nil
-				}
+					openSig.Set(false)
+					a.bump()
+				})
 				if a.licenceFrom != "" {
-					if primaryButton(c.Key("licence-continue"), i18n.T("Continue")).Clicked() {
+					primaryButton(i18n.T("Continue")).Key("licence-continue").OnClick(func() {
 						a.acceptLicenceAs(e, a.licenceThen, false)
 						a.licenceOpen, a.licenceThen = false, nil
-					}
+						openSig.Set(false)
+						a.bump()
+					})
 					return
 				}
-				if primaryButton(c.Key("licence-accept"), i18n.T("Accept")).Disabled(!a.licenceAgree).Clicked() {
+				primaryButton(i18n.T("Accept")).Key("licence-accept").Disabled(func() bool { return !agreeSig.Get() }).OnClick(func() {
 					a.acceptLicence(e, a.licenceThen)
 					a.licenceOpen, a.licenceThen = false, nil
-				}
+					openSig.Set(false)
+					a.bump()
+				})
 			})
 		})
-	}).Dismissed() {
-		a.licenceThen = nil
-	}
+	})
 }
 
 // acceptLicence records the acceptance of e's licence for e, in

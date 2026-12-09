@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -18,45 +19,48 @@ import (
 
 // callView shows the selected call: live controls while it runs, the
 // summary after.
-func (a *app) callView(c *ui.Context) {
-	t := c.Theme()
+func (a *app) callView() {
+	c := ui.Current()
+	t := curTheme(c)
 	call := a.callFull[a.callSel]
 	if call == nil {
-		emptyState(c, icons.PhoneCallingRounded, i18n.T("Choose a call, or place a new one."), "", nil)
+		emptyState(icons.PhoneCallingRounded, i18n.T("Choose a call, or place a new one."), "", nil)
 		return
 	}
-	ui.Row(c.Key("cv-head")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("cv-head").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 		dir := i18n.T("Outgoing")
 		if call.Direction == services.CallInbound {
 			dir = i18n.T("Incoming")
 		}
-		ui.Text(c, telephony.MaskNumber(call.Number)).FontSize(px(t, fsSection)).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0)
-		tagChip(c, dir)
-		a.callBadge(c, call.Phase, call.Outcome)
-		ui.Spacer(c)
+		ui.Text(telephony.MaskNumber(call.Number)).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		tagChip(dir)
+		a.callBadge(call.Phase, call.Outcome)
+		ui.Spacer()
 		if call.Live() {
-			if recordButton(c.Key("cv-hangup"), i18n.T("Hang up")).Clicked() {
+			recordButton(i18n.T("Hang up")).OnClick(func() {
+				defer a.bump()
 				a.hangupCall(call.ID)
-			}
+			})
 		}
 	})
-	a.callTimeline(c, call)
+	a.callTimeline(call)
 	if call.Live() {
-		a.callLiveControls(c, call)
+		a.callLiveControls(call)
 	}
 	if call.Error != "" {
-		ui.Text(c.Key("cv-err"), call.Error).TextColor(t.Danger).Wrap()
+		ui.Text(call.Error).Key("cv-err").Style(style.TextColor(style.Palette.Danger))
 	}
-	a.callDetails(c, call)
-	a.callTranscript(c, call)
+	a.callDetails(call)
+	a.callTranscript(call)
 	if !call.Live() {
-		a.callAfter(c, call)
+		a.callAfter(call)
 	}
 }
 
 // callTimeline is Dialing → Ringing → In call → Ended.
-func (a *app) callTimeline(c *ui.Context, call *services.Call) {
-	t := c.Theme()
+func (a *app) callTimeline(call *services.Call) {
+	c := ui.Current()
+	t := curTheme(c)
 	steps := []string{services.CallDialing, services.CallRinging, services.CallLive, services.CallEnded}
 	cur := 0
 	switch call.Phase {
@@ -68,33 +72,33 @@ func (a *app) callTimeline(c *ui.Context, call *services.Call) {
 		cur = 3
 	}
 	k := tok(t)
-	ui.Row(c.Key("cv-steps")).Gap(px(t, 6)).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Row().Key("cv-steps").Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 		for i, s := range steps {
 			if i > 0 {
-				ui.Box(c).Width(px(t, 20)).Height(1).Background(k.Line)
+				ui.Box().Style(style.Width(px(t, 20)), style.Height(1), style.Background(k.Line))
 			}
 			label := callPhaseText(s)
 			if i == 3 && call.Phase == services.CallFailed {
 				label = callPhaseText(services.CallFailed)
 			}
-			ui.Row(c).Gap(px(t, 4)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(px(t, 4)), style.Align(style.Center)).Children(func() {
 				col := k.Text3
 				switch {
 				case i < cur, i == cur && i == 3 && call.Phase != services.CallFailed:
 					col = k.Text2
-					ui.Icon(c, icons.CheckCircle.Linear).Size(px(t, 13), px(t, 13)).TextColor(t.Success)
+					ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Success))
 				case i == cur && i == 3:
-					col = t.Danger
-					ui.Icon(c, icons.CloseCircle.Linear).Size(px(t, 13), px(t, 13)).TextColor(t.Danger)
+					col = style.Palette.Danger
+					ui.Icon(icons.CloseCircle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Danger))
 				case i == cur:
 					col = k.Text
-					statusDot(c, k.Accent)
+					statusDot(k.Accent)
 				default:
-					statusDot(c, k.G[5])
+					statusDot(k.G[5])
 				}
-				tx := ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(col).SingleLine()
+				tx := ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true))
 				if i == cur {
-					tx.FontWeight(600)
+					tx.Style(style.FontWeight(600))
 				}
 			})
 		}
@@ -102,57 +106,66 @@ func (a *app) callTimeline(c *ui.Context, call *services.Call) {
 }
 
 // callLiveControls: the agent's state, the clock, take-over and Say.
-func (a *app) callLiveControls(c *ui.Context, call *services.Call) {
-	t := c.Theme()
-	fillCard(c.Key("cv-live")).Gap(px(t, sp2)).Padding(px(t, sp3), px(t, sp4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+func (a *app) callLiveControls(call *services.Call) {
+	c := ui.Current()
+	t := curTheme(c)
+	fillCard().Style(style.Gap(px(t, sp2)), style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			if call.Phase == services.CallLive && call.State != "" {
 				col := tok(t).Accent
 				if call.State == telephony.StateSpeaking {
-					col = t.Success
+					col = style.Palette.Success
 				}
-				statusDot(c, col)
-				ui.Text(c, callStateText(call.State)).FontWeight(600)
+				statusDot(col)
+				ui.Text(callStateText(call.State)).Style(style.FontWeight(600))
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 			if !call.Answered.IsZero() {
-				ui.Text(c, callClock(time.Since(call.Answered))+" / "+callClock(time.Duration(call.MaxMinutes)*time.Minute)).
-					Font(monoFont).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2)
+				ui.Text(callClock(time.Since(call.Answered))+" / "+callClock(time.Duration(call.MaxMinutes)*time.Minute)).
+					Style(style.Font(monoFont), style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
 			}
 		})
 		if call.Phase != services.CallLive {
 			return
 		}
 		on := call.Takeover
-		settingRow(c, "cv-takeover", i18n.T("Take over"), i18n.T("Pause the agent and type what to say; the caller is still transcribed."), func() {
-			if ui.Switch(c.Key("cv-takeover-switch"), &on).Label(i18n.T("Take over")).Changed() {
+		settingRow("cv-takeover", i18n.T("Take over"), i18n.T("Pause the agent and type what to say; the caller is still transcribed."), func() {
+			ui.Switch(usePtr(a, &on), "").Key("cv-takeover-switch").Label(i18n.T("Take over")).OnChange(func() {
+				a.pullPtr(&on)
+				defer a.bump()
 				a.takeoverCall(call.ID, on)
-			}
+			})
 		})
 		if call.Takeover {
-			ui.Row(c.Key("cv-say")).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
-				in := ui.TextInput(c.Key("cv-say-text"), &a.callSay).Placeholder(i18n.T("What to say next")).Label(i18n.T("What to say next")).Grow(1).AutoFocus()
-				if in.Submitted() || ui.Button(c.Key("cv-say-go"), i18n.T("Say")).Disabled(strings.TrimSpace(a.callSay) == "").Clicked() {
-					a.sayInCall(call.ID)
+			ui.Row().Key("cv-say").Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
+				cid := call.ID
+				say := func() {
+					if strings.TrimSpace(a.callSay) != "" {
+						a.sayInCall(cid)
+						a.bump()
+					}
 				}
+				ui.TextInput(usePtr(a, &a.callSay)).Placeholder(i18n.T("What to say next")).OnSubmit(say).Key("cv-say-text").Label(i18n.T("What to say next")).Style(style.Grow(1)).AutoFocus()
+				ui.Button(i18n.T("Say")).Key("cv-say-go").Disabled(strings.TrimSpace(a.callSay) == "").OnClick(say)
 			})
 		}
 	})
 }
 
 // callDetails are the call's fields.
-func (a *app) callDetails(c *ui.Context, call *services.Call) {
-	t := c.Theme()
+func (a *app) callDetails(call *services.Call) {
+	c := ui.Current()
+	t := curTheme(c)
 	row := func(k, label, value string) {
 		if value == "" {
 			return
 		}
-		ui.Row(c.Key("cvd-" + k)).Gap(px(t, sp3)).Children(func() {
-			ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).Width(px(t, 90)).Shrink(0)
-			ui.Text(c, value).FontSize(px(t, fsCaption)).Wrap().Grow(1).MinWidth(0).Selectable()
+		ui.Row().Key("cvd-" + k).Style(style.Gap(px(t, sp3))).Children(func() {
+			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.Width(px(t, 90)), style.NoShrink(true))
+			ui.Text(value).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 		})
 	}
-	ui.Column(c.Key("cv-details")).Gap(px(t, 4)).Children(func() {
+	ui.Column().Key("cv-details").Style(style.Gap(px(t, 4))).Children(func() {
 		voice := call.VoiceName
 		if call.Model != "" {
 			voice += " · " + modelName(call.Model)
@@ -172,19 +185,20 @@ func (a *app) callDetails(c *ui.Context, call *services.Call) {
 }
 
 // callTranscript shows the conversation as bubbles.
-func (a *app) callTranscript(c *ui.Context, call *services.Call) {
-	t := c.Theme()
+func (a *app) callTranscript(call *services.Call) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	sectionTitle(c, i18n.T("Transcript"))
+	sectionTitle(i18n.T("Transcript"))
 	if len(call.Transcript) == 0 {
 		msg := i18n.T("No transcript for this call.")
 		if call.Live() {
 			msg = i18n.T("The transcript appears here once the call is answered.")
 		}
-		caption(c, msg)
+		caption(msg)
 		return
 	}
-	ui.Column(c.Key("cv-transcript")).Gap(px(t, 8)).Children(func() {
+	ui.Column().Key("cv-transcript").Style(style.Gap(px(t, 8))).Children(func() {
 		for i, l := range call.Transcript {
 			if l.Text == "" {
 				continue
@@ -198,24 +212,24 @@ func (a *app) callTranscript(c *ui.Context, call *services.Call) {
 			case telephony.SpeakerUser:
 				who, bg = i18n.T("You"), k.Pressed
 			}
-			ui.Row(c.Key(i)).Children(func() {
+			ui.Row().Key(i).Children(func() {
 				if mine {
-					ui.Spacer(c)
+					ui.Spacer()
 				}
-				ui.Column(c).Gap(px(t, 2)).Padding(px(t, sp2), px(t, sp3)).Radius(px(t, radiusCard)).Background(bg).MaxWidth(px(t, 460)).Shrink(1).MinWidth(0).Children(func() {
+				ui.Column().Style(style.Gap(px(t, 2)), style.Padding(px(t, sp2), px(t, sp3)), style.Radius(px(t, radiusCard)), style.Background(bg), style.MaxWidth(px(t, 460)), style.Shrink(1), style.MinWidth(0)).Children(func() {
 					head := who + " · " + callClock(l.At)
-					ui.Text(c, head).FontSize(px(t, fsMicro)).TextColor(k.Text2)
+					ui.Text(head).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 					text := l.Text
 					if l.Interrupted {
 						text += " —"
 					}
-					tx := ui.Text(c, text).Wrap().Selectable()
+					tx := ui.Text(text).Selectable()
 					if l.Interrupted {
-						tx.TextColor(k.Text2)
+						tx.Style(style.TextColor(k.Text2))
 					}
 				})
 				if !mine {
-					ui.Spacer(c)
+					ui.Spacer()
 				}
 			})
 		}
@@ -223,50 +237,55 @@ func (a *app) callTranscript(c *ui.Context, call *services.Call) {
 }
 
 // callAfter is the summary and the actions of an ended call.
-func (a *app) callAfter(c *ui.Context, call *services.Call) {
-	t := c.Theme()
+func (a *app) callAfter(call *services.Call) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	card(c.Key("cv-after")).Gap(px(t, sp2)).Children(func() {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			sectionHeading(c, i18n.T("Summary")).Grow(1)
-			a.callBadge(c, call.Phase, call.Outcome)
+	card().Style(style.Gap(px(t, sp2))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			sectionHeading(i18n.T("Summary")).Style(style.Grow(1))
+			a.callBadge(call.Phase, call.Outcome)
 		})
 		if call.Summary != "" {
-			ui.Text(c, call.Summary).Wrap().Selectable()
+			ui.Text(call.Summary).Selectable()
 		} else {
-			caption(c, i18n.T("The summary appears here when it is ready."))
+			caption(i18n.T("The summary appears here when it is ready."))
 		}
 		if call.Note != "" && call.Note != call.Summary {
-			caption(c, i18n.T("Agent's note: %s", call.Note)).Wrap()
+			caption(i18n.T("Agent's note: %s", call.Note)).Style(style.Wrap(true))
 		}
 		if s := callLatencyText(call.Turns); s != "" {
-			ui.Text(c, s).FontSize(px(t, fsMicro)).TextColor(k.Text3).Wrap()
+			ui.Text(s).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 		}
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 			if call.Direction == services.CallOutbound {
-				if secondaryIconButton(c.Key("cv-again"), icons.PhoneCallingRounded, i18n.T("Call again")).Label(i18n.T("Call again")).Clicked() {
+				secondaryIconButton(icons.PhoneCallingRounded, i18n.T("Call again")).Label(i18n.T("Call again")).OnClick(func() {
+					defer a.bump()
 					a.callAgain(call)
-				}
+				})
 			}
-			if iconButton(c.Key("cv-copy"), icons.Copy, i18n.T("Copy summary")).Disabled(call.Summary == "").Clicked() {
-				c.Services().WriteClipboard(call.Summary)
+			iconButton(icons.Copy, i18n.T("Copy summary")).Disabled(call.Summary == "").OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(call.Summary)
 				a.toast(i18n.T("Copied"))
-			}
+			})
 			if p := a.callSvc.RecordingPath(*call); p != "" {
 				label, ic := i18n.T("Play recording"), icons.Play
 				if a.pl.Playing("call-rec:" + call.ID) {
 					label, ic = i18n.T("Stop"), icons.Pause
 				}
-				if iconButton(c.Key("cv-rec"), ic, label).Clicked() {
+				iconButton(ic, label).OnClick(func() {
+					defer a.bump()
 					if err := a.pl.Toggle("call-rec:"+call.ID, p); err != nil {
 						a.toastWarn(i18n.T("Could not play: %v", err))
 					}
-				}
+				})
 			}
-			ui.Spacer(c)
-			if iconButton(c.Key("cv-delete"), icons.TrashBinMinimalistic, i18n.T("Delete")).Clicked() {
+			ui.Spacer()
+			iconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.deleteCall(call.ID)
-			}
+			})
 		})
 	})
 }

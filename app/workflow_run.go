@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -28,25 +29,27 @@ import (
 )
 
 // wfRunPanel builds the Run panel.
-func (a *app) wfRunPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) wfRunPanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	w := a.wf
 	rep := a.wfReport()
 	run := a.wfRun
 	busy := a.wfBusy()
 	k := tok(t)
 	if a.wfErr != "" {
-		ui.Column(c.Key("wf-run-err")).Children(func() {
-			banner(c, icons.DangerCircle, t.Danger, a.wfErr, func() {
-				if iconButton(c.Key("x"), icons.Close, i18n.T("Dismiss")).Clicked() {
+		ui.Column().Key("wf-run-err").Children(func() {
+			banner(icons.DangerCircle, style.Palette.Danger, a.wfErr, func() {
+				iconButton(icons.Close, i18n.T("Dismiss")).OnClick(func() {
+					defer a.bump()
 					a.wfErr = ""
-				}
+				})
 			})
 		})
 	}
 	// What stops a run.
 	if errs := rep.Errors(); errs > 0 {
-		statusMark(c, icons.DangerCircle, t.Danger, i18n.N(errs, "%d problem to fix before running", "%d problems to fix before running", errs)).FontWeight(600)
+		statusMark(icons.DangerCircle, style.Palette.Danger, i18n.N(errs, "%d problem to fix before running", "%d problems to fix before running", errs)).Style(style.FontWeight(600))
 		for i, d := range rep.Diags {
 			if d.Severity != workflow.Error {
 				continue
@@ -56,38 +59,42 @@ func (a *app) wfRunPanel(c *ui.Context) {
 				label = n.StepName(n.Kind.Label()) + ": " + label
 			}
 			node := d.Node
-			row := ui.ButtonBase(c.Key(fmt.Sprintf("wf-run-diag-%d", i))).Label(label).Padding(px(t, 3), px(t, 6)).Radius(px(t, 6)).Gap(px(t, sp2)).AlignItems(ui.Center)
-			if row.Hovered() {
-				row.Background(k.Hover)
-			}
-			if row.Children(func() {
-				statusDot(c, t.Danger)
-				ui.Text(c, label).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0)
-			}).Clicked() && node != "" {
-				a.wfSel, a.wfSelEdge, a.wfPanel = node, "", wfPanelStep
+			row := ui.ButtonBase().Key(fmt.Sprintf("wf-run-diag-%d", i)).Label(label).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.Gap(px(t, sp2)), style.Align(style.Center))
+			row.Style(style.Hover(style.Background(k.Hover)))
+			row.Children(func() {
+				statusDot(style.Palette.Danger)
+				ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0))
+			})
+			if node != "" {
+				row.OnClick(func() {
+					a.wfSel, a.wfSelEdge, a.wfPanel = node, "", wfPanelStep
+					a.bump()
+				})
 			}
 		}
 	} else if run == nil || a.wfStale() {
-		ui.Text(c, i18n.N(rep.Items, "%d item to run", "%d items to run", rep.Items)).FontWeight(600)
+		ui.Text(i18n.N(rep.Items, "%d item to run", "%d items to run", rep.Items)).Style(style.FontWeight(600))
 	}
 	if a.wfStale() && !busy {
-		banner(c, icons.InfoCircle, k.Text2, i18n.T("Settings changed since the last run. Running again makes only what changed."), nil)
+		banner(icons.InfoCircle, k.Text2, i18n.T("Settings changed since the last run. Running again makes only what changed."), nil)
 	}
 	// Controls.
 	upToDate := run != nil && run.State == workflow.RunDone && !a.wfStale()
-	ui.Row(c.Key("wf-run-buttons")).Gap(px(t, 6)).Wrap().Children(func() {
+	ui.Row().Key("wf-run-buttons").Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
 		if busy {
-			if ui.Button(c.Key("wf-run-cancel"), i18n.T("Cancel")).Clicked() {
+			ui.Button(i18n.T("Cancel")).Key("wf-run-cancel").OnClick(func() {
+				defer a.bump()
 				a.wfCancel()
-			}
+			})
 			return
 		}
 		if upToDate {
 			// Every result is made: only a new run makes anything.
-			if ui.Button(c.Key("wf-run-again"), i18n.T("Start a new run")).
-				Tooltip(i18n.T("Make every result again, even those that are up to date")).Disabled(rep.Errors() > 0).Clicked() {
+			ui.Button(i18n.T("Start a new run")).Key("wf-run-again").
+				Tooltip(i18n.T("Make every result again, even those that are up to date")).Disabled(rep.Errors() > 0).OnClick(func() {
+				defer a.bump()
 				a.wfStart(true)
-			}
+			})
 			return
 		}
 		label := i18n.T("Run workflow")
@@ -97,52 +104,57 @@ func (a *app) wfRunPanel(c *ui.Context) {
 		case run != nil && run.State == workflow.RunFailed && !a.wfStale():
 			label = i18n.T("Retry")
 		}
-		if ui.Button(c.Key("wf-run-go"), label).Disabled(rep.Errors() > 0).Clicked() {
+		ui.Button(label).Key("wf-run-go").Disabled(rep.Errors() > 0).OnClick(func() {
+			defer a.bump()
 			a.wfStart(false)
-		}
-		if run != nil && run.Signature != "" && ghostButton(c.Key("wf-run-again"), i18n.T("Start a new run")).
-			Tooltip(i18n.T("Make every result again, even those that are up to date")).Disabled(rep.Errors() > 0).Clicked() {
-			a.wfStart(true)
+		})
+		if run != nil && run.Signature != "" {
+			ghostButton(i18n.T("Start a new run")).
+				Tooltip(i18n.T("Make every result again, even those that are up to date")).Disabled(rep.Errors() > 0).OnClick(func() {
+				defer a.bump()
+				a.wfStart(true)
+			})
 		}
 	})
 	if run == nil || len(run.Items) == 0 {
-		caption(c, i18n.T("Results show here as each item is made. A run you cancel, or that stops when AudioSmith quits, resumes where it stopped."))
+		caption(i18n.T("Results show here as each item is made. A run you cancel, or that stops when AudioSmith quits, resumes where it stopped."))
 		return
 	}
 	// Progress.
 	done, failed, total := run.Counts()
-	ui.Box(c).Height(1).Background(k.Line)
-	ui.Row(c).AlignItems(ui.Center).Gap(px(t, sp2)).Children(func() {
-		ui.Text(c, i18n.T("%d / %d items ready", done, total)).FontWeight(600).Grow(1).MinWidth(0)
-		caption(c, wfRunStateText(run, busy)).SingleLine()
+	ui.Box().Style(style.Height(1), style.Background(k.Line))
+	ui.Row().Style(style.Align(style.Center), style.Gap(px(t, sp2))).Children(func() {
+		ui.Text(i18n.T("%d / %d items ready", done, total)).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0))
+		caption(wfRunStateText(run, busy)).Style(style.SingleLine(true))
 	})
-	ui.Progress(c, float64(done)/float64(max(total, 1))).Label(i18n.T("%d / %d items ready", done, total))
+	ui.ProgressBar(float64(done) / float64(max(total, 1))).Label(i18n.T("%d / %d items ready", done, total))
 	if j, ok := a.wfRunningJob(); ok {
 		if n := w.Node(wfJobNode(j)); n != nil {
 			msg := n.StepName(n.Kind.Label())
 			if j.Progress.Message != "" {
 				msg += " · " + j.Progress.Message
 			}
-			caption(c, msg)
+			caption(msg)
 		}
 	}
 	if failed > 0 {
-		ui.Text(c, i18n.N(failed, "%d item failed: fix it, then Retry.", "%d items failed: fix them, then Retry.", failed)).FontSize(px(t, fsCaption)).TextColor(t.Danger)
+		ui.Text(i18n.N(failed, "%d item failed: fix it, then Retry.", "%d items failed: fix them, then Retry.", failed)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger))
 	}
 	if run.Code != "" && !busy {
-		ui.Text(c, wfErrorText(run.Code, run.Err)).FontSize(px(t, fsCaption)).TextColor(t.Danger)
+		ui.Text(wfErrorText(run.Code, run.Err)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger))
 	}
 	outs := services.Outputs(w, run)
 	if len(outs) > 0 {
-		ui.Row(c).Children(func() {
-			if secondaryIconButton(c.Key("wf-export-all"), icons.Export, i18n.T("Export all")).Label(i18n.T("Export all")).Tooltip(i18n.T("Copy every result into a folder")).Clicked() {
+		ui.Row().Children(func() {
+			secondaryIconButton(icons.Export, i18n.T("Export all")).Label(i18n.T("Export all")).Tooltip(i18n.T("Copy every result into a folder")).OnClick(func() {
+				defer a.bump()
 				a.wfExportAll()
-			}
+			})
 		})
 	}
-	ui.Box(c).Height(1).Background(k.Line)
+	ui.Box().Style(style.Height(1), style.Background(k.Line))
 	for i := range run.Items {
-		a.wfItemRow(c, i, &run.Items[i], outs)
+		a.wfItemRow(i, &run.Items[i], outs)
 	}
 }
 
@@ -186,48 +198,48 @@ func wfJobNode(j jobs.Job) string {
 }
 
 // wfItemRow is an item: its state and, open, its results.
-func (a *app) wfItemRow(c *ui.Context, i int, it *workflow.RunItem, outs []services.WorkflowOutput) {
-	t := c.Theme()
+func (a *app) wfItemRow(i int, it *workflow.RunItem, outs []services.WorkflowOutput) {
+	c := ui.Current()
+	t := curTheme(c)
 	w := a.wf
 	key := it.Key
 	st := it.State()
 	open := a.wfExpanded[key]
 	k := tok(t)
-	ui.Column(c.Key("wf-item-"+key)).Gap(px(t, sp1)).Padding(px(t, 2), 0).Children(func() {
-		head := ui.ButtonBase(c.Key("head")).Label(it.Name).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, 4), px(t, 6)).Radius(px(t, 6))
-		if head.Hovered() {
-			head.Background(k.Hover)
-		}
+	ui.Column().Key("wf-item-"+key).Style(style.Gap(px(t, sp1)), style.Padding(px(t, 2), 0)).Children(func() {
+		head := ui.ButtonBase().Key("head").Label(it.Name).Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(px(t, 4), px(t, 6)), style.Radius(px(t, 6)))
+		head.Style(style.Hover(style.Background(k.Hover)))
 		head.Children(func() {
-			ui.Column(c).Size(px(t, 14), px(t, 14)).Center().Shrink(0).Children(func() {
+			ui.Column().Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 				switch st {
 				case workflow.StepDone:
-					iconMark(c, icons.CheckCircle, t.Success, i18n.T("Made"))
+					iconMark(icons.CheckCircle, style.Palette.Success, i18n.T("Made"))
 				case workflow.StepFailed:
-					iconMark(c, icons.CloseCircle, t.Danger, i18n.T("Failed"))
+					iconMark(icons.CloseCircle, style.Palette.Danger, i18n.T("Failed"))
 				case workflow.StepRunning:
-					ui.Spinner(c).Size(px(t, 12), px(t, 12)).Label(i18n.T("Running"))
+					ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12))).Label(i18n.T("Running"))
 				default:
-					statusDot(c, k.G[5])
+					statusDot(k.G[5])
 				}
 			})
-			ui.Text(c, fmt.Sprintf("%02d", i+1)).Font(monoFont).FontSize(px(t, fsMicro)).TextColor(k.Text3)
-			ui.Text(c, firstOf(it.Name, i18n.T("Item %d", i+1))).FontSize(px(t, fsCaption)).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			ui.Textf("%02d", i+1).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+			ui.Text(firstOf(it.Name, i18n.T("Item %d", i+1))).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 			if st == workflow.StepRunning {
 				for _, id := range a.wfOrder() {
 					if s := it.Steps[id]; s != nil && s.Status == workflow.StepRunning {
 						if n := w.Node(id); n != nil {
-							ui.Text(c, n.StepName(n.Kind.Label())).FontSize(px(t, fsMicro)).TextColor(k.AccentInk).SingleLine()
+							ui.Text(n.StepName(n.Kind.Label())).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.SingleLine(true))
 						}
 						break
 					}
 				}
 			}
-			ui.Icon(c, map[bool]icons.Icon{true: icons.AltArrowDown, false: icons.AltArrowRight}[open].Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text3)
+			ui.Icon(map[bool]icons.Icon{true: icons.AltArrowDown, false: icons.AltArrowRight}[open].Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
 		})
-		if head.Clicked() {
+		head.OnClick(func() {
+			defer a.bump()
 			a.wfExpanded[key] = !open
-		}
+		})
 		// Failures show at once.
 		for _, id := range a.wfOrder() {
 			s := it.Steps[id]
@@ -235,7 +247,7 @@ func (a *app) wfItemRow(c *ui.Context, i int, it *workflow.RunItem, outs []servi
 			if s == nil || n == nil || s.Status != workflow.StepFailed {
 				continue
 			}
-			ui.Text(c, n.StepName(n.Kind.Label())+": "+wfErrorText(s.Code, s.Err)).FontSize(px(t, fsMicro)).TextColor(t.Danger).MaxLines(3).Margin(0, 0, 0, px(t, 28))
+			ui.Text(n.StepName(n.Kind.Label())+": "+wfErrorText(s.Code, s.Err)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(style.Palette.Danger), style.MaxLines(3), style.Margin(0, 0, 0, px(t, 28)))
 		}
 		if !open && st != workflow.StepDone {
 			return
@@ -244,7 +256,7 @@ func (a *app) wfItemRow(c *ui.Context, i int, it *workflow.RunItem, outs []servi
 			if o.Item != key {
 				continue
 			}
-			a.wfOutputRow(c, j, o)
+			a.wfOutputRow(j, o)
 		}
 		if open {
 			for _, id := range a.wfOrder() {
@@ -254,10 +266,10 @@ func (a *app) wfItemRow(c *ui.Context, i int, it *workflow.RunItem, outs []servi
 					continue
 				}
 				for _, wcode := range s.Warnings {
-					ui.Text(c, n.StepName(n.Kind.Label())+": "+wfWarningText(wcode)).FontSize(px(t, fsMicro)).TextColor(t.Warning).Margin(0, 0, 0, px(t, 28))
+					ui.Text(n.StepName(n.Kind.Label())+": "+wfWarningText(wcode)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(style.Palette.Warning), style.Margin(0, 0, 0, px(t, 28)))
 				}
 				if s.Status == workflow.StepSkipped && s.Code == workflow.SkipBranch {
-					ui.Text(c, i18n.T("%s: not on this item's branch", n.StepName(n.Kind.Label()))).FontSize(px(t, fsMicro)).TextColor(k.Text2).Margin(0, 0, 0, px(t, 28))
+					ui.Text(i18n.T("%s: not on this item's branch", n.StepName(n.Kind.Label()))).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.Margin(0, 0, 0, px(t, 28)))
 				}
 			}
 		}
@@ -268,17 +280,17 @@ func (a *app) wfItemRow(c *ui.Context, i int, it *workflow.RunItem, outs []servi
 func (a *app) wfOrder() []string { return a.wfReport().Order }
 
 // wfOutputRow is one result: what it is, Play or its text, Show in Finder.
-func (a *app) wfOutputRow(c *ui.Context, j int, o services.WorkflowOutput) {
-	t := c.Theme()
+func (a *app) wfOutputRow(j int, o services.WorkflowOutput) {
+	c := ui.Current()
+	t := curTheme(c)
 	w := a.wf
 	n := w.Node(o.Node)
 	if n == nil {
 		return
 	}
 	path := a.wfSvc.Path(w.ID, o.Value.File)
-	ui.Column(c.Key(fmt.Sprintf("wf-out-%d", j))).Gap(px(t, 2)).Padding(px(t, 4), px(t, 4), px(t, 4), px(t, 10)).Radius(px(t, radiusControl)).
-		Background(tok(t).Subtle).Margin(0, 0, 0, px(t, 22)).Children(func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
+	ui.Column().Key(fmt.Sprintf("wf-out-%d", j)).Style(style.Gap(px(t, 2)), style.Padding(px(t, 4), px(t, 4), px(t, 4), px(t, 10)), style.Radius(px(t, radiusControl)), style.Background(tok(t).Subtle), style.Margin(0, 0, 0, px(t, 22))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 			label := n.StepName(n.Kind.Label())
 			switch o.Value.Type {
 			case workflow.TypeAudio:
@@ -286,14 +298,15 @@ func (a *app) wfOutputRow(c *ui.Context, j int, o services.WorkflowOutput) {
 			default:
 				label += " · " + i18n.N(o.Value.Chars, "%d character", "%d characters", o.Value.Chars)
 			}
-			ui.Text(c, label).FontSize(px(t, fsMicro)).TextColor(tok(t).Text2).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Text(label).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text2), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			if o.Value.Type == workflow.TypeAudio {
 				id := "wf:" + o.Item + ":" + o.Node
 				tip, ic := i18n.T("Play"), icons.Play
 				if a.pl.Playing(id) {
 					tip, ic = i18n.T("Pause"), icons.Pause
 				}
-				if iconButton(c.Key("play"), ic, tip).Clicked() {
+				iconButton(ic, tip).OnClick(func() {
+					defer a.bump()
 					src := path
 					if strings.HasSuffix(strings.ToLower(path), ".m4a") {
 						// The player reads WAV: play what was encoded.
@@ -304,14 +317,18 @@ func (a *app) wfOutputRow(c *ui.Context, j int, o services.WorkflowOutput) {
 					if err := a.pl.Toggle(id, src); err != nil {
 						a.toastWarn(i18n.T("Can't play: %v", err))
 					}
-				}
+				})
 			}
-			if a.win != nil && iconButton(c.Key("reveal"), icons.FolderOpen, i18n.T("Show in Finder")).Clicked() {
-				mygo.Shell.ShowItemInFolder(path)
+			if a.win != nil {
+				p := path
+				iconButton(icons.FolderOpen, i18n.T("Show in Finder")).OnClick(func() {
+					defer a.bump()
+					mygo.Shell.ShowItemInFolder(p)
+				})
 			}
 		})
 		if o.Value.Type != workflow.TypeAudio && o.Value.Text != "" {
-			ui.Text(c, o.Value.Text).FontSize(px(t, fsCaption)).MaxLines(4).Ellipsis("…").Selectable()
+			ui.Text(o.Value.Text).Style(style.FontSize(px(t, fsCaption)), style.MaxLines(4), style.Ellipsis("…")).Selectable()
 		}
 	})
 }
@@ -425,6 +442,7 @@ func (a *app) wfCanEncode() bool {
 
 // wfStart runs the open workflow (again: every result anew).
 func (a *app) wfStart(again bool) {
+	defer a.bump()
 	if a.wf == nil || a.wfBusy() {
 		return
 	}

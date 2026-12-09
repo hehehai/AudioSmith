@@ -7,6 +7,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -26,31 +27,36 @@ type dialogueCardText struct {
 // <key>-dialogue) and, when it is on and more than one dialogue model can
 // run, the model select (<key>-dialogue-model). It returns the dialogue
 // model, whether it is on, and why it cannot run here ("" when it can).
-func (a *app) dialogueModelCard(c *ui.Context, d *services.LongformDoc, key string, txt dialogueCardText, locked bool) (catalog.Entry, bool, string) {
+func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogueCardText, locked bool) (catalog.Entry, bool, string) {
 	e, choices, blocked := dialogueChoice(a.macMemoryGB(), d)
 	on := d.Production.Dialogue && blocked == ""
-	formRow(c, key+"-dialogue-row", txt.title, txt.about(e), func() {
-		if ui.Switch(c.Key(key+"-dialogue"), &on).Label(txt.title).Disabled(locked || blocked != "").Changed() {
-			d.Production.Dialogue = on
-			if on {
+	formRow(key+"-dialogue-row", txt.title, txt.about(e), func() {
+		onSig := ui.NewSignal(on)
+		ui.Switch(onSig, "").Key(key + "-dialogue").Label(txt.title).Disabled(locked || blocked != "").OnChange(func() {
+			v := onSig.Peek()
+			d.Production.Dialogue = v
+			if v {
 				d.Production.DialogueModel = e.Repo
 			}
-		}
+			a.bump()
+		})
 	})
 	if on && len(choices) > 1 {
 		// By their friendly names, as the model picker (thread #84).
-		fieldInfo(c, txt.pick, txt.pickAbout(choices[0], choices[1]), func() {
+		fieldInfo(txt.pick, txt.pickAbout(choices[0], choices[1]), func() {
 			names := make([]string, len(choices))
 			for i, x := range choices {
 				names[i] = x.DisplayName()
 			}
 			cur := e.DisplayName()
-			if ui.Select(c.Key(key+"-dialogue-model"), &cur, names).Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).Changed() {
+			ui.Select(usePtr(a, &cur), names).Key(key + "-dialogue-model").Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).OnChange(func() {
+				a.pullPtr(&cur)
+				defer a.bump()
 				if i := slices.Index(names, cur); i >= 0 {
 					e = choices[i]
 					d.Production.DialogueModel = e.Repo
 				}
-			}
+			})
 		})
 	}
 	return e, on, blocked
@@ -59,15 +65,23 @@ func (a *app) dialogueModelCard(c *ui.Context, d *services.LongformDoc, key stri
 // dialogueDownloadRow says the dialogue model e is not downloaded, with
 // its Download button (key <key>-dialogue-dl) or a spinner; row is the
 // row's context (keyed or not).
-func (a *app) dialogueDownloadRow(c, row *ui.Context, key string, e catalog.Entry, downloading, locked bool) {
-	t := c.Theme()
+func (a *app) dialogueDownloadRow(rowKey, key string, e catalog.Entry, downloading, locked bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(row).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-		caption(c, i18n.T("%s is not downloaded (%s).", modelRef(e), catalog.HumanSize(e.Size))).TextColor(k.Text2).Shrink(1)
+	row := ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true))
+	if rowKey != "" {
+		row.Key(rowKey)
+	}
+	row.Children(func() {
+		caption(i18n.T("%s is not downloaded (%s).", modelRef(e), catalog.HumanSize(e.Size))).Style(s.TextColor(k.Text2), s.Shrink(1))
 		if downloading {
-			ui.Spinner(c)
-		} else if secondaryIconButton(c.Key(key+"-dialogue-dl"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Disabled(locked).Clicked() {
-			a.download(e)
+			ui.Spinner()
+		} else {
+			secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Key(key + "-dialogue-dl").Label(i18n.T("Download")).Disabled(locked).OnClick(func() {
+				defer a.bump()
+				a.download(e)
+			})
 		}
 	})
 }

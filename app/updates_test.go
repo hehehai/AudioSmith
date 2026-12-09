@@ -287,7 +287,7 @@ func TestUpdateInstallWithoutAsking(t *testing.T) {
 // release shows the last check, checks now, and keeps its choices.
 func TestSoftwareUpdateSettings(t *testing.T) {
 	e := newUpdatesApp(t, "0.4.0", false)
-	e.tt.SetSize(1100, 2400)
+	e.tt.Resize(1100, 2400)
 	e.a.navigate("/settings/about")
 	e.tt.Frame()
 	e.tt.Frame()
@@ -304,7 +304,7 @@ func TestSoftwareUpdateSettings(t *testing.T) {
 	e.click(t, "OK")
 
 	e = newUpdatesApp(t, "0.4.0", true)
-	e.tt.SetSize(1100, 2400)
+	e.tt.Resize(1100, 2400)
 	e.a.updateSettings(func(s *settings.Settings) { s.Updates.LastCheck = time.Date(2026, 10, 16, 9, 30, 0, 0, time.Local) })
 	e.a.navigate("/settings/about")
 	e.tt.Frame()
@@ -365,7 +365,7 @@ func TestKeepUpdaterChoices(t *testing.T) {
 func TestChangelogHistory(t *testing.T) {
 	defer i18n.SetLocale("en")
 	e := newUpdatesApp(t, "0.4.0-beta.5", true)
-	e.tt.SetSize(1100, 1600)
+	e.tt.Resize(1100, 1600)
 	e.a.navigate("/settings/about")
 	e.tt.Frame()
 	e.click(t, "Show Changelog")
@@ -469,7 +469,7 @@ func TestBetaUpdatesSettings(t *testing.T) {
 
 	// A beta copy takes betas until the user turns them off.
 	e := newUpdatesApp(t, "0.4.0-beta.1", true)
-	e.tt.SetSize(1100, 2400)
+	e.tt.Resize(1100, 2400)
 	if !slices.Equal(e.channel, []bool{true}) {
 		t.Fatalf("a beta copy: SetPrereleases %v", e.channel)
 	}
@@ -495,7 +495,7 @@ func TestBetaUpdatesSettings(t *testing.T) {
 
 	// A release copy: off until chosen, no badge, no note about staying.
 	e2 := newUpdatesApp(t, "0.4.0", true)
-	e2.tt.SetSize(1100, 2400)
+	e2.tt.Resize(1100, 2400)
 	if !slices.Equal(e2.channel, []bool{false}) {
 		t.Fatalf("a release copy: SetPrereleases %v", e2.channel)
 	}
@@ -512,7 +512,7 @@ func TestBetaUpdatesSettings(t *testing.T) {
 
 	// A copy that can't update itself shows the switch off and disabled.
 	e3 := newUpdatesApp(t, "0.4.0-beta.1", false)
-	e3.tt.SetSize(1100, 2400)
+	e3.tt.Resize(1100, 2400)
 	e3.a.navigate("/settings/about")
 	e3.tt.Frame()
 	e3.tt.Frame()

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -192,7 +193,8 @@ func (a *app) watermarkEntry() (catalog.Entry, *modelState) {
 }
 
 // watermarkSettings is the watermark section of Settings → Privacy.
-func (a *app) watermarkSettings(c *ui.Context) { // M7a: a section of Settings → Privacy (settings_privacy.go)
+func (a *app) watermarkSettings() { // M7a: a section of Settings → Privacy (settings_privacy.go)
+	c := ui.Current()
 	t := c.Theme()
 	a.wmOn = !a.prefs.Privacy.NoWatermark
 	e, m := a.watermarkEntry()
@@ -201,11 +203,13 @@ func (a *app) watermarkSettings(c *ui.Context) { // M7a: a section of Settings �
 		a.refreshModel(e)
 	}
 	desc := i18n.T("Takes, chapters, dubs and finished API output get a mark you cannot hear, so they can be recognised as likely AudioSmith's (streamed API audio and calls are not marked). It survives compression and volume changes; it can be removed or imitated, so it is a hint, not proof.")
-	settingRow(c, "privacy-watermark", i18n.T("Add an invisible watermark to generated audio"), desc, func() {
-		if ui.Switch(c.Key("privacy-watermark-switch"), &a.wmOn).Label(i18n.T("Add an invisible watermark to generated audio")).Changed() {
+	settingRow("privacy-watermark", i18n.T("Add an invisible watermark to generated audio"), desc, func() {
+		ui.Switch(usePtr(a, &a.wmOn), "").Key("privacy-watermark-switch").Label(i18n.T("Add an invisible watermark to generated audio")).OnChange(func() {
+			a.pullPtr(&a.wmOn)
+			defer a.bump()
 			on := a.wmOn
 			a.updateSettings(func(s *settings.Settings) { s.Privacy.NoWatermark = !on })
-		}
+		})
 	})
 	status := ""
 	switch {
@@ -219,53 +223,68 @@ func (a *app) watermarkSettings(c *ui.Context) { // M7a: a section of Settings �
 	default:
 		status = i18n.T("The watermark model (%s) is not downloaded: generated audio is not watermarked.", mb(e.Size))
 	}
-	settingFoot(c, "privacy-watermark-foot", func() {
-		ui.Row(c.Key("privacy-watermark-model")).Gap(px(t, groupCtrlGap)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, status).FontSize(px(t, 12)).TextColor(t.TextMuted).Grow(1).Wrap()
+	settingFoot("privacy-watermark-foot", func() {
+		ui.Row().Key("privacy-watermark-model").Style(style.Gap(px(t, groupCtrlGap)), style.Align(style.Center)).Children(func() {
+			ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Grow(1))
 			if m.local.State != hub.Downloaded && !m.downloading {
-				if ui.Button(c.Key("privacy-watermark-download"), i18n.T("Download")).Clicked() {
+				ui.Button(i18n.T("Download")).Key("privacy-watermark-download").OnClick(func() {
+					defer a.bump()
 					a.download(e)
-				}
+				})
 			}
 		})
 	})
 }
 
 // watermarkTool is Tools → Watermark.
-func (a *app) watermarkTool(c *ui.Context) {
-	t := c.Theme()
+func (a *app) watermarkTool() {
+	c := ui.Current()
+	t := curTheme(c)
 	w := &a.wmCheck
-	toolIntro(c, i18n.T("Is a file watermarked? Drop it here or choose it: the watermark model finds a mark, and whether it is in AudioSmith's format."))
-	zone := ui.Column(c.Key("wm-drop")).Padding(px(t, 12)).Gap(px(t, 6)).Radius(8).Border(1, t.Border)
-	if files := zone.DroppedFiles(); len(files) > 0 && !w.busy {
-		a.checkWatermark(files[0])
-	}
-	if zone.FileDragOver() {
-		zone.Border(2, t.Accent)
-	}
+	toolIntro(i18n.T("Is a file watermarked? Drop it here or choose it: the watermark model finds a mark, and whether it is in AudioSmith's format."))
+	over := ui.NewSignal(false)
+	zone := ui.Column().Key("wm-drop").Style(
+		style.Padding(px(t, 12)),
+		style.Gap(px(t, 6)),
+		style.Radius(8),
+		style.Dynamic(func() style.Attr {
+			if over.Get() {
+				return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
+			}
+			return style.Of(style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+		}),
+	).OnFileDragOver(func(in bool) {
+		over.Set(in)
+	}).OnFileDrop(func(files []string) {
+		over.Set(false)
+		if len(files) > 0 && !w.busy {
+			a.checkWatermark(files[0])
+		}
+	})
 	zone.Children(func() {
-		ui.Row(c).Gap(px(t, 8)).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
 			name := w.file
 			if name == "" {
 				name = i18n.T("No file chosen")
 			}
-			ui.Text(c, name).Grow(1).SingleLine()
-			if ui.Button(c.Key("wm-choose"), i18n.T("Choose")).Disabled(w.busy).Clicked() {
+			ui.Text(name).Style(style.Grow(1), style.SingleLine(true))
+			ui.Button(i18n.T("Choose")).Key("wm-choose").Disabled(w.busy).OnClick(func() {
+				defer a.bump()
 				a.openFile(mygo.OpenDialogOptions{Title: i18n.T("An audio or video file")}, a.checkWatermark)
-			}
+			})
 		})
 	})
 	if w.busy {
-		ui.Spinner(c)
+		ui.Spinner()
 	}
 	if w.err != "" {
-		ui.Text(c.Key("wm-err"), w.err).TextColor(t.Danger).Wrap()
+		ui.Text(w.err).Key("wm-err").Style(style.TextColor(style.Palette.Danger))
 	}
 	if r := w.res; r != nil {
 		for i, line := range watermarkVerdict(*r) {
-			txt := ui.Text(c.Key(fmt.Sprintf("wm-line-%d", i)), line).Wrap()
+			txt := ui.Text(line).Key(fmt.Sprintf("wm-line-%d", i))
 			if i == 0 {
-				txt.Bold()
+				txt.Style(style.FontWeight(style.Bold))
 			}
 		}
 	}

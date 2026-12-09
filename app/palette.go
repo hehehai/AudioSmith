@@ -12,6 +12,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/gallery"
@@ -274,90 +275,127 @@ func (a *app) runPaletteRow(r paletteRow) {
 }
 
 // palette is the ⌘K palette.
-func (a *app) palette(c *ui.Context) {
+func (a *app) palette() {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	w, h := c.Size()
-	ui.DialogBase(c, &a.paletteOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.2)).Justify(ui.Start).Padding(min(px(t, 90), h*0.12), px(t, sp6), 0)
-		pw := min(px(t, 620), w-px(t, 48))
-		panel.Width(pw).MaxWidth(pw).Radius(px(t, radiusDialog)).Background(k.Bg).Border(1, k.Line).Clip().
-			Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, 0.22)).Label(i18n.T("Command palette"))
-		rows := a.paletteRows()
-		a.paletteSel = max(0, min(a.paletteSel, len(rows)-1))
-		ui.Row(c).Padding(px(t, 10), px(t, 14)).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, searchIcon.Linear).Size(px(t, 18), px(t, 18)).TextColor(k.Text3)
-			// A text input rather than ui.SearchField, whose placeholder
-			// is not translated; Escape closes the palette.
-			search := ui.TextInputBase(c.Key("palette-search"), &a.paletteQuery).AutoFocus().Grow(1).FontSize(px(t, 15)).
-				Placeholder(i18n.T("Search pages, actions, voices, projects…")).Label(i18n.T("Search commands"))
-			if search.Changed() {
-				a.paletteSel = 0
-			}
-			if search.Shortcut(0, ui.KeyDown) && len(rows) > 0 {
-				a.paletteSel = (a.paletteSel + 1) % len(rows)
-				paletteJump = true
-			}
-			if search.Shortcut(0, ui.KeyUp) && len(rows) > 0 {
-				a.paletteSel = (a.paletteSel - 1 + len(rows)) % len(rows)
-				paletteJump = true
-			}
-			if search.Submitted() && len(rows) > 0 {
-				a.runPaletteRow(rows[a.paletteSel])
-			}
-			kbd(c, "Esc")
-		})
-		ui.Divider(c)
-		ui.Scroll(c.Key("palette-rows")).MaxHeight(min(px(t, 420), h*0.6)).ClipY().Children(func() {
-			ui.Column(c).Padding(px(t, 6)).Children(func() {
-				group := ""
-				for i, r := range rows {
-					if r.group != group {
-						group = r.group
-						ui.Text(c, group).FontSize(px(t, fsMicro)).FontWeight(600).TextColor(k.Text3).Padding(px(t, sp2), px(t, 10), px(t, 4))
-					}
-					if a.paletteRowView(c, r, i == a.paletteSel) {
-						a.runPaletteRow(r)
-					}
+	winSize := c.Size()
+	qSig := usePtr(a, &a.paletteQuery)
+	selSig := usePtr(a, &a.paletteSel)
+	ui.DialogBase(usePtr(a, &a.paletteOpen), func(backdrop, panel ui.Element) {
+		backdrop.Style(
+			style.Background(style.RGBA(0, 0, 0, 0.2)),
+			style.Justify(style.Start),
+			style.Padding(min(px(t, 90), winSize.Peek().Height*0.12), px(t, sp6), 0),
+		)
+		pw := min(px(t, 620), winSize.Peek().Width-px(t, 48))
+		panel.Style(
+			style.Width(pw),
+			style.MaxWidth(pw),
+			style.Radius(px(t, radiusDialog)),
+			style.Background(k.Bg),
+			style.BorderWidth(1),
+			style.BorderColor(k.Line),
+			style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
+		).Label(i18n.T("Command palette"))
+		ui.Row().Style(style.Padding(px(t, 10), px(t, 14)), style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Icon(searchIcon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text3))
+			search := ui.TextInputBase(qSig).Placeholder(i18n.T("Search pages, actions, voices, projects…"))
+			search.OnSubmit(func() {
+				rows := a.paletteRows()
+				if len(rows) > 0 {
+					idx := max(0, min(a.paletteSel, len(rows)-1))
+					a.runPaletteRow(rows[idx])
+					a.bump()
 				}
+			}).Key("palette-search").AutoFocus().Style(style.Grow(1), style.FontSize(px(t, 15))).
+				Label(i18n.T("Search commands")).
+				OnChange(func() {
+					a.paletteQuery = qSig.Peek()
+					a.paletteSel = 0
+					selSig.Set(0)
+				}).
+				OnShortcut(0, ui.KeyDown, func() {
+					if rows := a.paletteRows(); len(rows) > 0 {
+						a.paletteSel = (a.paletteSel + 1) % len(rows)
+						paletteJump = true
+						selSig.Set(a.paletteSel)
+					}
+				}).
+				OnShortcut(0, ui.KeyUp, func() {
+					if rows := a.paletteRows(); len(rows) > 0 {
+						a.paletteSel = (a.paletteSel - 1 + len(rows)) % len(rows)
+						paletteJump = true
+						selSig.Set(a.paletteSel)
+					}
+				}).
+				OnShortcut(0, ui.KeyEscape, func() {
+					a.paletteOpen = false
+					a.bump()
+				})
+			kbd("Esc")
+		})
+		ui.Divider()
+		ui.ScrollView().Key("palette-rows").Style(style.MaxHeight(min(px(t, 420), winSize.Peek().Height*0.6)), style.Overflow(style.ClipY)).Children(func() {
+			ui.Column().Style(style.Padding(px(t, 6))).Children(func() {
+				ui.Dynamic(func() {
+					_ = qSig.Get()
+					sel := selSig.Get()
+					_ = a.rev.Get()
+					rows := a.paletteRows()
+					sel = max(0, min(sel, len(rows)-1))
+					group := ""
+					for i, r := range rows {
+						row := r
+						if row.group != group {
+							group = row.group
+							ui.Text(group).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, 10), px(t, 4)))
+						}
+						a.paletteRowView(row, i == sel, func() {
+							a.runPaletteRow(row)
+							a.bump()
+						})
+					}
+				})
 			})
 		})
 	})
 }
 
-// paletteRowView is a row: its icon in a square, title over a muted
-// line, its shortcut, and 「打开 ↵」 on the chosen one; it reports a click.
-func (a *app) paletteRowView(c *ui.Context, r paletteRow, chosen bool) bool {
+func (a *app) paletteRowView(r paletteRow, chosen bool, onClick func()) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	row := ui.ButtonBase(c.Key(r.key)).Padding(px(t, 6), px(t, 10)).Radius(px(t, radiusControl)).Label(r.title)
+	row := ui.ButtonBase().Key(r.key).Style(
+		style.Padding(px(t, 6), px(t, 10)),
+		style.Radius(px(t, radiusControl)),
+		style.Hover(style.Background(k.Hover)),
+	).Label(r.title).OnClick(onClick)
 	if chosen {
-		row.Background(k.Pressed)
+		row.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
 		if paletteJump {
 			paletteJump = false
-			row.ScrollIntoView()
+			row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		}
-	} else if row.Hovered() {
-		row.Background(k.Hover)
 	}
 	row.Children(func() {
-		ui.Row(c).Grow(1).Gap(px(t, 10)).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(px(t, 28), px(t, 28)).Radius(px(t, radiusControl)).Background(k.Subtle).Border(1, k.Line).Center().Shrink(0).Children(func() {
-				ui.Icon(c, r.icon.Linear).Size(px(t, 15), px(t, 15)).TextColor(k.Text2)
+		ui.Row().Style(style.Grow(1), style.Gap(px(t, 10)), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(px(t, 28)), style.Height(px(t, 28)), style.Radius(px(t, radiusControl)), style.Background(k.Subtle), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+				ui.Icon(r.icon.Linear).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(k.Text2))
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-				ui.Text(c, r.title).SingleLine().Ellipsis("…").MinWidth(0)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
+				ui.Text(r.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				if r.sub != "" {
-					ui.Text(c, r.sub).FontSize(px(t, fsCaption)).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0)
+					ui.Text(r.sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				}
 			})
 			if r.keys != "" {
-				kbd(c, r.keys)
+				kbd(r.keys)
 			}
 			if chosen {
-				ui.Text(c, i18n.T("Open ↵")).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Shrink(0)
+				ui.Text(i18n.T("Open ↵")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.NoShrink(true))
 			}
 		})
 	})
-	return row.Clicked()
 }

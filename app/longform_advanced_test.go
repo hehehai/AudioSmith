@@ -11,12 +11,13 @@ import (
 // direction; on one without a speed (CustomVoice) a line has no speed.
 func TestStoryHidesWhatTheModelDoesNotHear(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1600)
+	tt.Resize(1100, 1600)
 	a.navigate("/stories")
 	p := a.lfStories
 	kittenDoc(&p.doc)
 	p.open["cast"], p.open["scene"] = true, true
 	p.sel = 1
+	a.bump()
 	tt.Frame()
 	for _, s := range []string{"Persona of 孩子", "Scene", "AI director", "Intensity"} {
 		if !tt.HasText(s) {
@@ -27,6 +28,7 @@ func TestStoryHidesWhatTheModelDoesNotHear(t *testing.T) {
 		t.Error("CustomVoice takes no speed: a line's speed shows")
 	}
 	p.doc.Model, p.doc.Voice = kokoro, "speaker:af_heart"
+	a.bump()
 	tt.Frame()
 	for _, s := range []string{"Persona of 孩子", "Scene", "AI director", "Intensity"} {
 		if tt.HasText(s) {
@@ -43,7 +45,7 @@ func TestStoryHidesWhatTheModelDoesNotHear(t *testing.T) {
 // its details are there too.
 func TestLongformAdvanced(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	tt.SetSize(1100, 1800)
+	tt.Resize(1100, 1800)
 	a.lfEncode = func() bool { return true }
 	a.navigate("/stories")
 	p := a.lfStories

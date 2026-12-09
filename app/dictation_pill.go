@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
@@ -36,6 +37,20 @@ const (
 type pillWindow struct {
 	win     *mygo.Window
 	visible bool
+	rev     *ui.Signal[int]
+}
+
+func (p *pillWindow) sig() *ui.Signal[int] {
+	if p.rev == nil {
+		p.rev = ui.NewSignal(0)
+	}
+	return p.rev
+}
+
+func (p *pillWindow) touch() {
+	if p.rev != nil {
+		p.rev.Set(p.rev.Peek() + 1)
+	}
 }
 
 // showPill places the pill on the display under the pointer and shows it.
@@ -58,7 +73,7 @@ func (a *app) showPill() {
 	wa := d.WorkArea
 	w.SetPosition(wa.X+(wa.Width-pillWinWidth)/2, wa.Y+wa.Height-pillHeight-pillLift-pillPad)
 	w.ShowInactive()
-	w.Invalidate()
+	a.dictPill.touch()
 }
 
 // hidePill hides it.
@@ -70,78 +85,81 @@ func (a *app) hidePill() {
 }
 
 // pillView is the pill's content.
-func (a *app) pillView(c *ui.Context) {
+func (a *app) pillView() {
+	c := ui.Current()
 	th := *ui.DarkTheme()
 	styleTheme(&th) // the design's dark tokens (ui_tokens.go)
 	c.SetTheme(&th)
-	// The root draws the theme's background unless told not to: in this
-	// transparent window only the pill may show (MyGo docs/ui/windows.md).
-	// Last, once the view is built: every SetTheme sets the root's
-	// background again, and the kit's ink and record buttons (Stop) swap
-	// the theme while they build.
-	defer c.Root().Background(ui.Transparent)
+	c.Root().Style(style.Background(style.Transparent))
 	if a.win == nil {
 		c.DisableAnimations()
 	}
-	s := a.dict
-	if s == nil {
-		return
-	}
-	if s.phase.live() {
-		afterShown(c, 100*time.Millisecond) // the level, the time
-	}
-	// The pill draws its own shadow in the window's clear margin. No
-	// tooltips here: they could not leave this small window, and were cut.
-	ui.Column(c).Fill().Padding(pillPad).Children(func() { a.pill(c, s) })
+	sig := a.dictPill.sig()
+	afterShownEffect(100*time.Millisecond, func() bool {
+		_ = sig.Get()
+		return a.dict != nil && a.dict.phase.live()
+	}, func() {
+		a.dictPill.touch()
+	})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(pillPad)).Children(func() {
+		ui.Dynamic(func() {
+			_ = sig.Get()
+			s := a.dict
+			if s == nil {
+				return
+			}
+			a.pill(s)
+		})
+	})
 }
 
 // pill is the pill itself, inside its window's margin.
-func (a *app) pill(c *ui.Context, s *dictSession) {
-	t := c.Theme()
-	ui.Row(c.Key("pill")).Fill().Radius(pillHeight/2).Background(ui.RGBA(22, 22, 26, 0.94)).Border(1, ui.RGBA(255, 255, 255, 0.12)).
-		Shadow(0, 6, 16, 0, ui.RGBA(0, 0, 0, 0.32)).
-		Padding(0, 14, 0, 18).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-		a.pillIndicator(c, s)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, s.status()).FontSize(14).Bold().TextColor(ui.RGB(245, 245, 247)).SingleLine().Ellipsis("…")
-			sub, color := a.pillDetail(s), ui.RGBA(235, 235, 245, 0.6)
+func (a *app) pill(s *dictSession) {
+	ui.Row().Key("pill").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(pillHeight/2), style.Background(style.RGBA(22, 22, 26, 0.94)), style.BorderWidth(1), style.BorderColor(style.RGBA(255, 255, 255, 0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: 0, Color: style.RGBA(0, 0, 0, 0.32)}), style.Padding(0, 14, 0, 18), style.Gap(12), style.Align(style.Center)).DragWindow().Children(func() {
+		a.pillIndicator(s)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Text(s.status()).Style(style.FontSize(14), style.FontWeight(style.Bold), style.TextColor(style.RGB(245, 245, 247)), style.SingleLine(true), style.Ellipsis("…"))
+			sub, color := a.pillDetail(s), style.RGBA(235, 235, 245, 0.6)
 			if s.phase == dictError {
-				color = t.Danger
+				color = style.Palette.Danger
 			}
 			if s.phase == dictListening {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, clock(time.Since(s.started).Seconds())).FontSize(12).Font("monospace").TextColor(color)
-					ui.Meter(c, float64(levelFraction(s.level)), 0, 1, nil).Width(120).Label(i18n.T("Input level"))
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Text(clock(time.Since(s.started).Seconds())).Style(style.FontSize(12), style.Font("monospace"), style.TextColor(color))
+					ui.Meter(float64(levelFraction(s.level)), 0, 1, nil).Style(style.Width(120)).Label(i18n.T("Input level"))
 				})
 			} else if sub != "" {
-				ui.Text(c, sub).FontSize(11).TextColor(color).MaxLines(2).Ellipsis("…")
+				ui.Text(sub).Style(style.FontSize(11), style.TextColor(color), style.MaxLines(2), style.Ellipsis("…"))
 			}
 		})
 		if s.phase == dictListening || s.phase == dictStarting {
-			if recordButton(c.Key("pill-stop"), i18n.T("Stop")).Clicked() {
+			recordButton(i18n.T("Stop")).OnClick(func() {
+				defer a.bump()
 				a.dictStop()
-			}
+			})
 		}
 		if s.need != nil && s.phase == dictError {
-			if ui.Button(c.Key("pill-models"), i18n.T("Open Models")).Clicked() {
+			ui.Button(i18n.T("Open Models")).Key("pill-models").OnClick(func() {
+				defer a.bump()
 				a.dictHide()
 				a.showMainWindow()
 				a.navigate("/models")
-			}
+			})
 		}
 		closeLabel := i18n.T("Close")
 		if s.phase.live() {
 			closeLabel = i18n.T("Cancel (Esc)")
 		}
-		if ui.ButtonBase(c.Key("pill-close")).Size(28, 28).Center().Radius(14).Label(closeLabel).Children(func() {
-			ui.Icon(c, icons.Close.Linear).Size(16, 16).TextColor(ui.RGBA(235, 235, 245, 0.7))
-		}).Clicked() {
+		ui.ButtonBase().Key("pill-close").Style(style.Width(28), style.Height(28), style.Align(style.Center), style.Justify(style.Center), style.Radius(14)).Label(closeLabel).Children(func() {
+			ui.Icon(icons.Close.Linear).Style(style.Width(16), style.Height(16), style.TextColor(style.RGBA(235, 235, 245, 0.7)))
+		}).OnClick(func() {
+			defer a.bump()
 			if s.phase.live() {
 				a.dictCancel()
 			} else {
 				a.dictHide()
 			}
-		}
+		})
 	})
 }
 
@@ -149,21 +167,22 @@ var copyIcon = icons.Copy
 
 // pillIndicator: a red dot while listening, a spinner while working, a
 // mark at the end.
-func (a *app) pillIndicator(c *ui.Context, s *dictSession) {
-	t := c.Theme()
+func (a *app) pillIndicator(s *dictSession) {
+	c := ui.Current()
+	t := curTheme(c)
 	switch s.phase {
 	case dictListening:
-		ui.Box(c).Width(12).Height(12).Radius(6).Background(tok(t).Record)
+		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(tok(t).Record))
 	case dictStarting, dictTranscribing, dictCleaning, dictInserting:
-		ui.Spinner(c)
+		ui.Spinner()
 	case dictInserted:
-		ui.Icon(c, icons.CheckCircle.Bold).Size(18, 18).TextColor(t.Success)
+		ui.Icon(icons.CheckCircle.Bold).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Success))
 	case dictCopied:
-		ui.Icon(c, copyIcon.Linear).TextColor(ui.RGB(245, 245, 247))
+		ui.Icon(copyIcon.Linear).Style(style.TextColor(style.RGB(245, 245, 247)))
 	case dictError:
-		ui.Icon(c, icons.DangerCircle.Bold).Size(18, 18).TextColor(t.Danger)
+		ui.Icon(icons.DangerCircle.Bold).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Danger))
 	default:
-		ui.Icon(c, micIcon.Linear).TextColor(ui.RGB(245, 245, 247))
+		ui.Icon(micIcon.Linear).Style(style.TextColor(style.RGB(245, 245, 247)))
 	}
 }
 

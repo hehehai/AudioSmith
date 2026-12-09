@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,8 +33,8 @@ var (
 func misfits(t *testing.T, strs []string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	view := func(c *ui.Context) {
-		ui.Text(c, "probe")
+	view := func() {
+		ui.Text("probe")
 		for _, s := range strs {
 			for _, para := range strings.Split(s, "\n") {
 				if strings.TrimSpace(para) == "" {
@@ -41,12 +42,12 @@ func misfits(t *testing.T, strs []string) map[string]string {
 				}
 				for _, size := range textFitSizes {
 					for _, w := range textFitWeights {
-						span := ui.Span{Text: para, Size: size, Weight: w}
-						w0, h0 := c.MeasureText(0, span)
-						if w0 <= 0 {
+						attr := style.Of(style.FontSize(size), style.FontWeight(style.Weight(w)))
+						l0 := ui.ShapeText(para, attr, 0)
+						if l0.Width <= 0 {
 							continue
 						}
-						if _, h1 := c.MeasureText(w0, span); h1 > h0+0.5 {
+						if l1 := ui.ShapeText(para, attr, l0.Width); l1.Height > l0.Height+0.5 {
 							if _, seen := out[s]; !seen {
 								out[s] = fmt.Sprintf("%q at %gpt/%d", para, size, w)
 							}
@@ -82,15 +83,15 @@ func TestTextFitsItsOwnWidth(t *testing.T) {
 	// own width.
 	var one, twin []ui.Element
 	hOne, hTwin := make([]float32, len(probe)), make([]float32, len(probe))
-	view := func(c *ui.Context) {
+	view := func() {
 		one, twin = one[:0], twin[:0]
-		ui.Column(c).Gap(4).AlignItems(ui.Start).Children(func() {
+		ui.Column().Style(style.Gap(4), style.Align(style.Start)).Children(func() {
 			for i, s := range probe {
-				ui.Row(c.Key(i)).AlignItems(ui.Start).Children(func() {
-					one = append(one, ui.Text(c.Key("a"), s).SingleLine().Ellipsis("…"))
-					twin = append(twin, ui.Text(c.Key("b"), s))
+				ui.Row().Key(i).Style(style.Align(style.Start)).Children(func() {
+					one = append(one, ui.Text(s).Key("a").Style(style.SingleLine(true), style.Ellipsis("…")))
+					twin = append(twin, ui.Text(s).Key("b"))
 					sel := 0
-					ui.Segmented(c.Key("s"), &sel, s, "MP3")
+					ui.Segmented(ui.NewSignal(sel), s, "MP3").Key("s")
 				})
 			}
 		})

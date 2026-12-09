@@ -240,7 +240,7 @@ func dubSpeakersEntry() catalog.Entry {
 // downloaded, for a source with more than one speaker: a Download button,
 // and, once the source is transcribed without it, Transcribe again.
 // Nothing downloads without the click.
-func (a *app) dubSpeakersHint(c *ui.Context, key string) {
+func (a *app) dubSpeakersHint(key string) {
 	p := a.dub
 	e := dubSpeakersEntry()
 	if p == nil || e.ID == "" || p.Speakers == 1 || a.dubDismissed["speakers-model"] {
@@ -251,20 +251,21 @@ func (a *app) dubSpeakersHint(c *ui.Context, key string) {
 	}
 	m := a.model(e)
 	text := i18n.T("Lines get the right speaker far more often with %s (%s): it transcribes and tells speakers apart in one pass.", modelRef(e), catalog.HumanSize(e.Size))
-	notice(c, key, noticeInfo, text, "", func() {
+	notice(key, noticeInfo, text, "", func() {
 		label := i18n.T("Download")
 		if m.downloading {
 			label = i18n.T("Downloading…")
 		}
-		if secondaryIconButton(c.Key(key+"-download"), icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).Clicked() {
+		secondaryIconButton(icons.DownloadMinimalistic, label).Label(label).Disabled(m.downloading).OnClick(func() {
+			defer a.bump()
 			a.download(e)
-		}
+		})
 	}, func() { a.dubDismissed["speakers-model"] = true })
 }
 
 // dubRetranscribeHint offers to transcribe again once the speakers model
 // is downloaded, when the transcript was made without it.
-func (a *app) dubRetranscribeHint(c *ui.Context, key string) {
+func (a *app) dubRetranscribeHint(key string) {
 	p := a.dub
 	e := dubSpeakersEntry()
 	if p == nil || e.ID == "" || len(p.Segments) == 0 || a.dubBusy() || a.dubDismissed["speakers-again"] ||
@@ -274,9 +275,10 @@ func (a *app) dubRetranscribeHint(c *ui.Context, key string) {
 	if ready, _ := a.modelOnDisk(e); !ready {
 		return
 	}
-	notice(c, key, noticeInfo, i18n.T("%s is ready: transcribe again to tell the speakers apart with it.", modelRef(e)), "", func() {
-		if ui.Button(c.Key(key+"-again"), i18n.T("Transcribe again")).Clicked() {
+	notice(key, noticeInfo, i18n.T("%s is ready: transcribe again to tell the speakers apart with it.", modelRef(e)), "", func() {
+		ui.Button(i18n.T("Transcribe again")).Key(key + "-again").OnClick(func() {
+			defer a.bump()
 			a.dubConfirm, a.dubConfirmOpen = "transcribe", true
-		}
+		})
 	}, func() { a.dubDismissed["speakers-again"] = true })
 }

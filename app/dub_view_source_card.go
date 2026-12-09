@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -27,37 +28,39 @@ import (
 
 // dubSourceCentre is the workspace before the transcript; compact, it is
 // the head of the narrow page, above the step's panel.
-func (a *app) dubSourceCentre(c *ui.Context, compact bool) {
-	t := c.Theme()
+func (a *app) dubSourceCentre(compact bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
 	if p.Source.Path == "" && p.Source.URL == "" {
-		ui.Icon(c, icons.Subtitles.Linear).Size(px(t, 36), px(t, 36)).TextColor(tok(t).Text3)
-		caption(c, i18n.T("Choose the video or audio to dub in the Source step.")).TextAlign(ui.Center)
+		ui.Icon(icons.Subtitles.Linear).Style(style.Width(px(t, 36)), style.Height(px(t, 36)), style.TextColor(tok(t).Text3))
+		caption(i18n.T("Choose the video or audio to dub in the Source step.")).Style(style.TextAlign(style.Center))
 		return
 	}
-	_, winH := c.Size()
+	winH := c.Size().Peek().Height
 	if compact {
 		// Narrow: the picture beside its details, as a list's row.
 		w := min(px(t, 200), max(a.dubWorkW-2*px(t, sp6), px(t, 240))*0.4)
-		ui.Row(c.Key("dub-src-centre")).Gap(px(t, sp3)).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Width(w).Gap(px(t, sp1)).Shrink(0).Children(func() { a.dubSourceMedia(c, w, w*9/16) })
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, sp1)).Children(func() { a.dubSourceDetails(c) })
+		ui.Row().Key("dub-src-centre").Style(style.Gap(px(t, sp3)), style.Align(style.Start)).Children(func() {
+			ui.Column().Style(style.Width(w), style.Gap(px(t, sp1)), style.NoShrink(true)).Children(func() { a.dubSourceMedia(w, w*9/16) })
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp1))).Children(func() { a.dubSourceDetails() })
 		})
 		return
 	}
 	// 16:9 as wide as the workspace (at most 640), and short enough that
 	// its details show under it.
 	w := max(min(a.dubWorkW-2*px(t, sp6), px(t, 640), max(winH*0.42, px(t, 150))*16/9), px(t, 200))
-	ui.Column(c.Key("dub-src-centre")).Width(w).Gap(px(t, sp2)).Children(func() {
-		a.dubSourceMedia(c, w, w*9/16)
-		a.dubSourceDetails(c)
+	ui.Column().Key("dub-src-centre").Style(style.Width(w), style.Gap(px(t, sp2))).Children(func() {
+		a.dubSourceMedia(w, w*9/16)
+		a.dubSourceDetails()
 	})
 }
 
 // dubSourceMedia is the video once it is on disk, else the cover (the
 // site's, or the file's poster) with the download's progress under it.
-func (a *app) dubSourceMedia(c *ui.Context, w, h float32) {
-	t := c.Theme()
+func (a *app) dubSourceMedia(w, h float32) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := a.dub
 	video := dubVideoReady(p)
@@ -65,45 +68,45 @@ func (a *app) dubSourceMedia(c *ui.Context, w, h float32) {
 		a.dubEnsureVideo()
 	}
 	if v := &a.dubVideo; video && v.wv != nil && v.project == p.ID {
-		ui.WebView(c, v.wv).Width(w).Height(h).Radius(px(t, radiusCard))
+		ui.WebView(v.wv).Style(style.Width(w), style.Height(h), style.Radius(px(t, radiusCard)))
 	} else {
 		bmp := a.coverBitmap(a.dubCoverPath(p))
 		if bmp == nil && dubAudioOnly(p) {
 			h = min(h, px(t, 96)) // sound alone: a band, not a screen
 		}
-		box := ui.Box(c.Key("dub-cover")).Width(w).Height(h).Radius(px(t, radiusCard)).Background(k.Subtle).Center().Clip()
+		box := ui.Box().Key("dub-cover").Style(style.Width(w), style.Height(h), style.Radius(px(t, radiusCard)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.Overflow(style.Clip))
 		box.Children(func() {
 			switch {
 			case bmp != nil:
-				ui.Image(c, bmp).Width(w).Height(h).Fit(ui.Contain).Label(i18n.T("Cover"))
+				ui.Image(bmp).Fit(ui.Contain).Style(style.Width(w), style.Height(h)).Label(i18n.T("Cover"))
 			case a.dubProbing():
-				ui.Column(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-					ui.Spinner(c)
-					caption(c, i18n.T("Reading the video's details…"))
+				ui.Column().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+					ui.Spinner()
+					caption(i18n.T("Reading the video's details…"))
 				})
 			default:
 				ic := dubIcon
 				if dubAudioOnly(p) {
 					ic = icons.Soundwave
 				}
-				ui.Icon(c, ic.Linear).Size(px(t, 40), px(t, 40)).TextColor(k.Text3)
+				ui.Icon(ic.Linear).Style(style.Width(px(t, 40)), style.Height(px(t, 40)), style.TextColor(k.Text3))
 			}
 		})
 	}
 	// The download: a thin bar under the cover, with the size and time left.
 	if j := a.dubRunning(); j.Kind == services.KindDubFetch && j.State == jobs.StateRunning {
 		if f := determinate(j); f > 0 {
-			ui.Progress(c.Key("dub-src-bar"), f).Width(w).Height(px(t, 4)).Label(dubFetchStatus(j.Progress))
+			ui.ProgressBar(f).Key("dub-src-bar").Style(style.Width(w), style.Height(px(t, 4))).Label(dubFetchStatus(j.Progress))
 		}
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 			if determinate(j) <= 0 {
-				ui.Spinner(c).Size(px(t, 12), px(t, 12))
+				ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12)))
 			}
-			caption(c, dubFetchStatus(j.Progress)).SingleLine().Ellipsis("…").MinWidth(0)
+			caption(dubFetchStatus(j.Progress)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 		})
 	}
 	if video && p.Media.Audio != "" {
-		a.dubPlayControls(c, nil)
+		a.dubPlayControls(nil)
 	}
 }
 
@@ -176,44 +179,47 @@ func (a *app) dubCoverPath(p *dub.Project) string {
 // dubSourceDetails: the site and channel, the title, length, picture,
 // size, date and views, the description and the captions; or why the
 // link could not be read.
-func (a *app) dubSourceDetails(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubSourceDetails() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	p := a.dub
 	m := p.Source.Meta
 	if m != nil && m.Error != "" && p.Source.Path == "" {
 		head, why := dubProbeErrorText(m.Error, m.Detail)
-		notice(c, "dub-probe-err", noticeError, head, "", func() {
-			if ghostButton(c.Key("dub-probe-again"), i18n.T("Try again")).Disabled(a.dubBusy() || a.dubProbing()).Clicked() {
+		notice("dub-probe-err", noticeError, head, "", func() {
+			ghostButton(i18n.T("Try again")).Disabled(a.dubBusy() || a.dubProbing()).OnClick(func() {
+				defer a.bump()
 				a.dubProbe(p.ID)
-			}
+			})
 		}, nil)
 		if why != "" {
-			caption(c.Key("dub-probe-why"), why).MaxLines(3).Ellipsis("…").Selectable()
+			caption(why).Style(style.MaxLines(3), style.Ellipsis("…")).Selectable()
 		}
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			caption(c, p.Source.URL).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(p.Source.URL)
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			caption(p.Source.URL).Style(style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(p.Source.URL)
 			if a.dubCardAbove { // the panel's card, with its 🗑, is left out
-				ui.Spacer(c)
-				a.dubRemoveSourceButton(c, a.dubBusy())
+				ui.Spacer()
+				a.dubRemoveSourceButton(a.dubBusy())
 			}
 		})
 		return
 	}
 	if m != nil && m.NeedsFFmpeg && p.Source.Path == "" && a.mediaTool() == nil {
-		notice(c, "dub-src-ffmpeg", noticeWarn, dubURLErrorText(&dub.URLError{Code: dub.CodeYtDlp, Detail: "Requested format is not available"}), "", func() {
-			if ui.Button(c.Key("dub-src-ffmpeg-go"), i18n.T("Open Settings → Audio tools")).Clicked() {
+		notice("dub-src-ffmpeg", noticeWarn, dubURLErrorText(&dub.URLError{Code: dub.CodeYtDlp, Detail: "Requested format is not available"}), "", func() {
+			ui.Button(i18n.T("Open Settings → Audio tools")).Key("dub-src-ffmpeg-go").OnClick(func() {
+				defer a.bump()
 				a.navigate("/settings/audio-tools")
-			}
+			})
 		}, nil)
 	}
 	if m != nil && (m.SiteName != "" || m.Channel != "") {
-		ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 			if m.SiteName != "" {
-				tagChip(c, m.SiteName)
+				tagChip(m.SiteName)
 			}
 			if m.Channel != "" {
-				ui.Text(c, m.Channel).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(m.Channel)
+				ui.Text(m.Channel).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(m.Channel)
 			}
 		})
 	}
@@ -225,44 +231,46 @@ func (a *app) dubSourceDetails(c *ui.Context) {
 		title = "" // the link shows under
 	}
 	if title != "" || a.dubCardAbove {
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Start).Children(func() {
-			tx := ui.Text(c, title).FontSize(px(t, fsSection)).FontWeight(600).MaxLines(2).Ellipsis("…").Tooltip(title).Grow(1).MinWidth(0)
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
+			tx := ui.Text(title).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.MaxLines(2), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Tooltip(title)
 			if a.dubCardAbove {
-				tx.FontSize(px(t, fsBody))
+				tx.Style(style.FontSize(px(t, fsBody)))
 			}
 			if a.dubCardAbove { // the panel's card, with its 🗑, is left out
-				a.dubRemoveSourceButton(c, a.dubBusy())
+				a.dubRemoveSourceButton(a.dubBusy())
 			}
 		})
 	}
 	if line := dubSourceFacts(p); line != "" {
-		caption(c.Key("dub-src-facts"), line).MaxLines(2).Ellipsis("…")
+		caption(line).Style(style.MaxLines(2), style.Ellipsis("…"))
 	}
 	if p.Source.Kind == dub.SourceURL && title != p.Source.URL {
-		caption(c, p.Source.URL).TextColor(k.Text3).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(p.Source.URL)
+		caption(p.Source.URL).Style(style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(p.Source.URL)
 	}
 	if m == nil {
 		if p.Source.Kind == dub.SourceURL && p.Source.Path == "" && !a.dubProbing() && !a.dubBusy() {
-			if ghostButton(c.Key("dub-probe"), i18n.T("Read the video's details")).Clicked() {
+			ghostButton(i18n.T("Read the video's details")).OnClick(func() {
+				defer a.bump()
 				a.dubProbe(p.ID)
-			}
+			})
 		}
 		return
 	}
 	if d := m.Description; d != "" {
 		long := utf8.RuneCountInString(d) > 180 || strings.Count(d, "\n") > 2
-		txt := ui.Text(c.Key("dub-src-desc"), d).FontSize(px(t, fsCaption)).TextColor(k.Text2).Selectable()
+		txt := ui.Text(d).Key("dub-src-desc").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2)).Selectable()
 		if long && !a.dubDescOpen {
-			txt.MaxLines(3).Ellipsis("…")
+			txt.Style(style.MaxLines(3), style.Ellipsis("…"))
 		}
 		if long {
 			label := i18n.T("Expand")
 			if a.dubDescOpen {
 				label = i18n.T("Collapse")
 			}
-			if linkButton(c.Key("dub-src-desc-more"), label).AlignSelf(ui.Start).Clicked() {
+			linkButton(label).Style(style.AlignSelf(style.Start)).OnClick(func() {
+				defer a.bump()
 				a.dubDescOpen = !a.dubDescOpen
-			}
+			})
 		}
 	}
 	if len(m.Captions) > 0 {
@@ -274,7 +282,7 @@ func (a *app) dubSourceDetails(c *ui.Context) {
 		if n := len(m.Captions) - 6; n > 0 {
 			s += " " + i18n.N(n, "+%d more", "+%d more", n)
 		}
-		caption(c.Key("dub-src-caps"), i18n.T("Captions: %s", s)).MaxLines(2).Ellipsis("…")
+		caption(i18n.T("Captions: %s", s)).Style(style.MaxLines(2), style.Ellipsis("…"))
 	}
 }
 

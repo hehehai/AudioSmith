@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -21,88 +22,103 @@ import (
 )
 
 // dubCastPanel: the casting board.
-func (a *app) dubCastPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubCastPanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
 	locked := a.dubLocked()
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-		dubPanelTitle(c, i18n.N(len(p.SpeakerLabels()), "Cast · %d speaker", "Cast · %d speakers", len(p.SpeakerLabels())))
-		infoTip(c.Key("cast-tip"), i18n.T("Drag a voice onto a speaker, or pick one from the list. Auto clones each speaker's own voice."))
+	ui.Row().Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
+		dubPanelTitle(i18n.N(len(p.SpeakerLabels()), "Cast · %d speaker", "Cast · %d speakers", len(p.SpeakerLabels())))
+		infoTip(i18n.T("Drag a voice onto a speaker, or pick one from the list. Auto clones each speaker's own voice."))
 	})
-	a.dubDialogueRow(c, locked)
+	a.dubDialogueRow(locked)
 	dl := a.dubDialogue()
 	choices := a.dubVoiceChoices()
 	// The chips.
-	ui.Row(c.Key("cast-chips")).Gap(px(t, 4)).Wrap().Children(func() {
+	ui.Row().Key("cast-chips").Style(mygostyle.Gap(px(t, 4)), mygostyle.Wrap(true)).Children(func() {
 		for _, v := range choices {
-			ui.Text(c.Key("chip-"+v.ref), v.label).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2).SingleLine().Padding(px(t, 3), px(t, sp2)).
-				Radius(px(t, radiusControl)).Background(tok(t).Hover).Cursor(ui.CursorGrab).Drag(dubVoiceChip{ref: v.ref})
+			ui.Text(v.label).Key("chip-"+v.ref).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(tok(t).Text2), mygostyle.SingleLine(true), mygostyle.Padding(px(t, 3), px(t, sp2)), mygostyle.Radius(px(t, radiusControl)), mygostyle.Background(tok(t).Hover), mygostyle.Cursor(mygostyle.CursorGrab)).Drag(dubVoiceChip{ref: v.ref})
 		}
 	})
 	if len(p.SpeakerLabels()) == 0 {
-		caption(c, i18n.T("Speakers appear once the source is transcribed."))
+		caption(i18n.T("Speakers appear once the source is transcribed."))
 	}
 	opts := a.dubVoiceOptions(choices)
 	for _, sp := range p.SpeakerLabels() {
-		card := fillCard(c.Key("cast-" + sp)).Gap(px(t, 6)).Padding(px(t, sp3))
-		if _, over := ui.DragOver[dubVoiceChip](card); over {
-			card.Border(2, t.Accent)
-		}
-		if chip, ok := ui.Drop[dubVoiceChip](card); ok && !locked {
-			a.dubCast(sp, chip.ref)
-		}
+		speaker := sp
+		overSig := ui.NewSignal(false)
+		card := fillCard().Style(
+			mygostyle.Gap(px(t, 6)), mygostyle.Padding(px(t, sp3)),
+			mygostyle.BorderWidth(func() float32 {
+				if overSig.Get() {
+					return 2
+				}
+				return 0
+			}),
+			mygostyle.BorderColor(mygostyle.Palette.Accent),
+		).OnDragOver(func(_ dubVoiceChip, over bool) {
+			overSig.Set(over)
+		}).OnDrop(func(chip dubVoiceChip, _ ui.Point) {
+			if !locked {
+				a.dubCast(speaker, chip.ref)
+				a.bump()
+			}
+		})
 		card.Children(func() {
-			ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, p.SpeakerName(sp)).FontWeight(600).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Row().Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
+				ui.Text(p.SpeakerName(sp)).Style(mygostyle.FontWeight(600), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
 				if r, ok := p.References[sp]; ok {
 					info := i18n.T("Own voice: %s–%s", tlClock(r.Start), tlClock(r.End))
 					if r.Enhanced {
 						info += " · " + i18n.T("cleaned")
 					}
-					ui.Text(c, info).FontSize(px(t, fsMicro)).TextColor(tok(t).Text2).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(info)
+					ui.Text(info).Style(mygostyle.FontSize(px(t, fsMicro)), mygostyle.TextColor(tok(t).Text2), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MinWidth(0), mygostyle.Shrink(1)).Tooltip(info)
 					path := a.dubSvc.Path(p.ID, r.File)
 					id := "dubref:" + p.ID + ":" + sp
-					if playToggle(c.Key("ref-play"), a.pl.Playing(id), i18n.T("Hear the voice sample"), i18n.T("Hear the voice sample")).Clicked() {
+					playToggle(a.pl.Playing(id), i18n.T("Hear the voice sample"), i18n.T("Hear the voice sample")).OnClick(func() {
+						defer a.bump()
 						a.dubStopPlayer()
 						if err := a.pl.Toggle(id, path); err != nil {
 							a.toast(i18n.T("Cannot play: %v", err))
 						}
-					}
+					})
 				}
 			})
 			if r, ok := p.References[sp]; ok && refcheck.GradeOf(r.Hints, refcheck.UseClone) == refcheck.Poor { // the reference checker (#83)
-				ui.Row(c.Key("ref-check")).Gap(px(t, 6)).Children(func() {
-					iconMark(c, icons.DangerTriangle, t.Warning, "")
-					caption(c, dubRefWarning(r.Hints)).TextColor(t.Warning).Grow(1).MinWidth(0)
+				ui.Row().Key("ref-check").Style(mygostyle.Gap(px(t, 6))).Children(func() {
+					iconMark(icons.DangerTriangle, mygostyle.Palette.Warning, "")
+					caption(dubRefWarning(r.Hints)).Style(mygostyle.TextColor(mygostyle.Palette.Warning), mygostyle.Grow(1), mygostyle.MinWidth(0))
 				})
 			}
-			a.dubDialogueRefNote(c, dl, sp)
+			a.dubDialogueRefNote(dl, sp)
 			if _, ok := p.References[sp]; !ok && p.Stage(dub.StageReferences, "").Status == dub.StatusDone {
-				ui.Row(c).Gap(px(t, 6)).Children(func() {
-					iconMark(c, icons.DangerTriangle, t.Warning, "")
-					caption(c, i18n.T("Says too little to clone: uses the default voice unless cast.")).TextColor(t.Warning).Grow(1).MinWidth(0)
+				ui.Row().Style(mygostyle.Gap(px(t, 6))).Children(func() {
+					iconMark(icons.DangerTriangle, mygostyle.Palette.Warning, "")
+					caption(i18n.T("Says too little to clone: uses the default voice unless cast.")).Style(mygostyle.TextColor(mygostyle.Palette.Warning), mygostyle.Grow(1), mygostyle.MinWidth(0))
 				})
 			}
 			cur := p.Cast[sp]
-			o := voicePickerOpts{label: i18n.T("Voice of %s", p.SpeakerName(sp)), text: a.dubVoiceLabel(cur), locked: locked}
-			if v, ok := a.voicePicker(c, "dub-cast-"+sp, cur, opts, o); ok {
-				a.dubCast(sp, v)
-			}
+			o := voicePickerOpts{label: i18n.T("Voice of %s", p.SpeakerName(sp)), text: a.dubVoiceLabel(cur), locked: locked, onPick: func(v string) {
+				a.dubCast(speaker, v)
+			}}
+			a.voicePicker("dub-cast-"+sp, cur, opts, o)
 		})
 	}
 	match := 0
 	if p.Settings.VoiceMatch == dub.MatchLine {
 		match = 1
 	}
-	a.dubAdvanced(c, dubStepCast, locked, func() {
-		fieldInfo(c, i18n.T("Voice match"), i18n.T("Consistent clones each speaker from one sample; Per line clones each line from its own audio (follows the delivery, less stable)."), func() {
-			if segmentedFit(c.Key("cast-match"), &match, i18n.T("Consistent"), i18n.T("Per line")).Label(i18n.T("Voice match")).Disabled(locked).Changed() {
+	a.dubAdvanced(dubStepCast, locked, func() {
+		fieldInfo(i18n.T("Voice match"), i18n.T("Consistent clones each speaker from one sample; Per line clones each line from its own audio (follows the delivery, less stable)."), func() {
+			segmentedFit(usePtr(a, &match), i18n.T("Consistent"), i18n.T("Per line")).Label(i18n.T("Voice match")).Disabled(locked).OnChange(func() {
+				a.pullPtr(&match)
+				defer a.bump()
 				m := dub.MatchConsistent
 				if match == 1 {
 					m = dub.MatchLine
 				}
 				a.dubSettings(func(s *dub.Settings) { s.VoiceMatch = m })
-			}
+			})
 		})
 	})
 }
@@ -111,46 +127,49 @@ func (a *app) dubCastPanel(c *ui.Context) {
 type dubVoiceChip struct{ ref string }
 
 // dubGeneratePanel: the model, timing, background and voice controls.
-func (a *app) dubGeneratePanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubGeneratePanel() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
 	locked := a.dubBusy()
-	dubPanelTitle(c, i18n.T("Generate"))
+	dubPanelTitle(i18n.T("Generate"))
 	cur := entryFor(p.Settings.Model)
 	if p.Settings.Model == "" {
 		cur = entryFor(a.dubDefaultModel())
 	}
 	dl := a.dubDialogue()
-	ui.Field(c, i18n.T("Voice model"), func() {
-		a.modelPicker(c, "gen-model", catalog.WorkflowDub, cur, func(e catalog.Entry) {
+	ui.Field(i18n.T("Voice model"), func() {
+		a.modelPicker("gen-model", catalog.WorkflowDub, cur, func(e catalog.Entry) {
 			repo := e.Repo
 			a.dubSettings(func(s *dub.Settings) { s.Model = repo })
 		}, pickerOpts{Locked: locked, Dialogue: a.dubDialoguePick(dl), Langs: p.Targets})
 	})
-	a.dubDialogueGenerateNote(c, dl)
-	a.dubLanguageNote(c, cur, p.Targets, locked)
+	a.dubDialogueGenerateNote(dl)
+	a.dubLanguageNote(cur, p.Targets, locked)
 	caps := dubCaps(p.Settings.Model)
 	if caps.NeedsReference {
-		caption(c.Key("gen-needs-ref"), i18n.T("%s only clones voices: each line speaks in its speaker's own voice or a saved cloned voice.", modelRef(entryFor(p.Settings.Model)))).TextColor(tok(t).Text3)
+		caption(i18n.T("%s only clones voices: each line speaks in its speaker's own voice or a saved cloned voice.", modelRef(entryFor(p.Settings.Model)))).Style(mygostyle.TextColor(tok(t).Text3))
 	}
 	if caps.Duration {
-		caption(c, i18n.T("This model can speak each line in exactly its time (Lip sync), but then it may change words: Smart fit is safer.")).TextColor(tok(t).Text3)
+		caption(i18n.T("This model can speak each line in exactly its time (Lip sync), but then it may change words: Smart fit is safer.")).Style(mygostyle.TextColor(tok(t).Text3))
 	}
 	// Timing.
 	timings := dub.Timings
 	tnames := []string{i18n.T("Concise"), i18n.T("Smart fit"), i18n.T("Stretch video"), i18n.T("Lip sync")}
 	tcur := tnames[max(slices.Index(timings, p.Settings.Timing), 0)]
-	fieldInfo(c, i18n.T("Timing"), dubTimingHelp(p.Settings.Timing), func() {
-		if ui.Select(c.Key("gen-timing"), &tcur, tnames).Label(i18n.T("Timing")).Disabled(locked).Changed() {
+	fieldInfo(i18n.T("Timing"), dubTimingHelp(p.Settings.Timing), func() {
+		ui.Select(usePtr(a, &tcur), tnames).Key("gen-timing").Label(i18n.T("Timing")).Disabled(locked).OnChange(func() {
+			a.pullPtr(&tcur)
+			defer a.bump()
 			tm := timings[slices.Index(tnames, tcur)]
 			a.dubSettings(func(s *dub.Settings) { s.Timing = tm })
-		}
+		})
 	})
-	keep := p.Settings.KeepBackground
-	if dubSwitch(c, "gen-bg", i18n.T("Keep background (music and effects)"), "", &keep, locked) {
-		a.dubSettings(func(s *dub.Settings) { s.KeepBackground = keep })
-	}
-	sectionTitle(c, i18n.T("Tracks"))
+	dubSwitch("gen-bg", i18n.T("Keep background (music and effects)"), "", p.Settings.KeepBackground, locked, func(v bool) {
+		a.dubSettings(func(s *dub.Settings) { s.KeepBackground = v })
+		a.bump()
+	})
+	sectionTitle(i18n.T("Tracks"))
 	// Tracks.
 	for _, l := range p.Targets {
 		tr := p.Track(l)
@@ -166,18 +185,18 @@ func (a *app) dubGeneratePanel(c *ui.Context) {
 		} else if n := len(tr.Lines); n > 0 {
 			state = i18n.N(n, "%d line rendered", "%d lines rendered", n)
 		}
-		ui.Row(c.Key("track-" + l)).Gap(px(t, 6)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, dubLangName(l)).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
-			ui.Text(c, state).FontSize(px(t, fsMicro)).TextColor(tok(t).Text2).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(state)
+		ui.Row().Key("track-"+l).Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
+			ui.Text(dubLangName(l)).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
+			ui.Text(state).Style(mygostyle.FontSize(px(t, fsMicro)), mygostyle.TextColor(tok(t).Text2), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MinWidth(0), mygostyle.Shrink(1)).Tooltip(state)
 		})
 	}
 	// Verify is in the editor's toolbar.
-	a.dubAdvanced(c, dubStepGenerate, locked, func() { a.dubVoiceControls(c, caps, locked) })
+	a.dubAdvanced(dubStepGenerate, locked, func() { a.dubVoiceControls(caps, locked) })
 }
 
 // dubVoiceControls are the Generate step's voice controls: steps,
 // guidance, speed and style, as the model takes them.
-func (a *app) dubVoiceControls(c *ui.Context, caps services.DubModelCaps, locked bool) {
+func (a *app) dubVoiceControls(caps services.DubModelCaps, locked bool) {
 	p := a.dub
 	// Unset: the model's recommended values for dubbing (presets).
 	pre, _ := catalog.PresetFor(entryFor(p.Settings.Model).ID)
@@ -194,42 +213,49 @@ func (a *app) dubVoiceControls(c *ui.Context, caps services.DubModelCaps, locked
 			steps = def
 		}
 		lo := max(math.Floor(def/4), 2)
-		ui.Field(c, i18n.T("Steps: %d", int(steps)), func() {
-			if ui.StepSlider(c.Key("gen-steps"), &steps, lo, 2*def, 1).Label(i18n.T("Steps")).Disabled(locked).Changed() {
-				v := int(steps)
+		stepsSig := ui.NewSignal(steps)
+		ui.Field(i18n.T("Steps: %d", int(steps)), func() {
+			ui.StepSlider(stepsSig, lo, 2*def, 1).Key("gen-steps").Label(i18n.T("Steps")).Disabled(locked).OnChange(func() {
+				v := int(stepsSig.Peek())
 				a.dubSettings(func(s *dub.Settings) { s.Steps = v })
-			}
+				a.bump()
+			})
 		})
 	}
 	if caps.Guidance {
 		g := shown(p.Settings.Guidance, rec.Guidance, 2)
-		ui.Field(c, i18n.T("Guidance: %.1f", g), func() {
-			if ui.StepSlider(c.Key("gen-cfg"), &g, 0, 4, 0.1).Label(i18n.T("Guidance")).Disabled(locked).Changed() {
-				v := dubRound(g)
+		gSig := ui.NewSignal(g)
+		ui.Field(i18n.T("Guidance: %.1f", g), func() {
+			ui.StepSlider(gSig, 0, 4, 0.1).Key("gen-cfg").Label(i18n.T("Guidance")).Disabled(locked).OnChange(func() {
+				v := dubRound(gSig.Peek())
 				a.dubSettings(func(s *dub.Settings) { s.Guidance = v })
-			}
+				a.bump()
+			})
 		})
 	}
 	speed := p.Settings.Speed
 	if speed == 0 {
 		speed = 1
 	}
-	ui.Field(c, i18n.T("Speed: %.2f×", speed), func() {
-		if ui.StepSlider(c.Key("gen-speed"), &speed, 0.5, 2, 0.05).Label(i18n.T("Speed")).Disabled(locked || !caps.Speed).Changed() {
-			v := dubRound(speed)
+	speedSig := ui.NewSignal(speed)
+	ui.Field(i18n.T("Speed: %.2f×", speed), func() {
+		ui.StepSlider(speedSig, 0.5, 2, 0.05).Key("gen-speed").Label(i18n.T("Speed")).Disabled(locked || !caps.Speed).OnChange(func() {
+			v := dubRound(speedSig.Peek())
 			if v == 1 {
 				v = 0
 			}
 			a.dubSettings(func(s *dub.Settings) { s.Speed = v })
-		}
+			a.bump()
+		})
 	})
 	if caps.Instruct {
 		style := p.Settings.Instruct
-		ui.Field(c, i18n.T("Voice style"), func() {
-			if ui.TextInput(c.Key("gen-style"), &style).Placeholder(i18n.T("e.g. calm documentary narrator")).Label(i18n.T("Voice style")).Disabled(locked).Changed() {
+		ui.Field(i18n.T("Voice style"), func() {
+			ui.TextInput(usePtr(a, &style)).Placeholder(i18n.T("e.g. calm documentary narrator")).Key("gen-style").Label(i18n.T("Voice style")).Disabled(locked).OnChange(func() {
+				a.pullPtr(&style)
 				v := strings.TrimSpace(style)
 				a.dubSettings(func(s *dub.Settings) { s.Instruct = v })
-			}
+			})
 		})
 	}
 }
@@ -250,7 +276,7 @@ func dubTimingHelp(tm dub.Timing) string {
 // --- confirmations ------------------------------------------------------------------------------
 
 // dubConfirmDialog asks before removing work.
-func (a *app) dubConfirmDialog(c *ui.Context) {
+func (a *app) dubConfirmDialog() {
 	if !a.dubConfirmOpen {
 		return
 	}
@@ -269,22 +295,26 @@ func (a *app) dubConfirmDialog(c *ui.Context) {
 		a.dubConfirmOpen = false
 		return
 	}
-	switch ui.AlertDialog(c.Key("dub-confirm"), &a.dubConfirmOpen, title, msg, yes, i18n.T("Cancel")) {
-	case 0:
-		a.dubConfirmOpen = false
-		switch {
-		case what == "remove":
-			a.dubRemoveSource()
-		case what == "transcribe":
-			a.dubRun(services.RunRequest{Through: dub.StageReferences, Force: []dub.Stage{dub.StageTranscribe}})
-		case what == "story":
-			a.dubToStory()
-		case strings.HasPrefix(what, "delete:"):
-			a.deleteDub(strings.TrimPrefix(what, "delete:"))
-		}
-	case 1:
-		a.dubConfirmOpen = false
-	}
+	ui.AlertDialog(usePtr(a, &a.dubConfirmOpen), title, msg,
+		ui.AlertButton{Label: yes, Destructive: true, OnClick: func() {
+			a.dubConfirmOpen = false
+			switch {
+			case what == "remove":
+				a.dubRemoveSource()
+			case what == "transcribe":
+				a.dubRun(services.RunRequest{Through: dub.StageReferences, Force: []dub.Stage{dub.StageTranscribe}})
+			case what == "story":
+				a.dubToStory()
+			case strings.HasPrefix(what, "delete:"):
+				a.deleteDub(strings.TrimPrefix(what, "delete:"))
+			}
+			a.bump()
+		}},
+		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
+			a.dubConfirmOpen = false
+			a.bump()
+		}},
+	)
 }
 
 // --- Dub → Story ---------------------------------------------------------------------------------
@@ -338,12 +368,15 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // dubSwitch is a switch with its label beside it (and a ⓘ with info,
 // "" for none); it reports a change.
-func dubSwitch(c *ui.Context, key, label, info string, on *bool, disabled bool) bool {
-	changed := false
-	formRow(c, key+"-row", label, info, func() {
-		changed = ui.Switch(c.Key(key), on).Label(label).Disabled(disabled).Changed()
+func dubSwitch(key, label, info string, on bool, disabled bool, onChange func(bool)) {
+	sig := ui.NewSignal(on)
+	formRow(key+"-row", label, info, func() {
+		ui.Switch(sig, "").Key(key).Label(label).Disabled(disabled).OnChange(func() {
+			if onChange != nil {
+				onChange(sig.Peek())
+			}
+		})
 	})
-	return changed
 }
 
 // dubAnyTranslated reports whether any line has a translation (or failed one).

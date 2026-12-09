@@ -194,6 +194,7 @@ func TestReferenceRepair(t *testing.T) {
 	a.selectModel(base)
 	a.studioVoice = old.ID
 	a.text = "那天傍晚雨刚停。"
+	a.bump()
 	tt.Frame()
 	from := len(eng.sent)
 	a.generate()
@@ -233,6 +234,7 @@ func TestReferenceRepairChecked(t *testing.T) {
 	a.selectModel(entry(t, "qwen3-tts-1.7b-base-8bit"))
 	a.studioVoice = good.ID
 	a.text = "那天傍晚雨刚停。"
+	a.bump()
 	tt.Frame()
 	from := len(eng.sent)
 	a.generate()
@@ -260,6 +262,7 @@ func TestReferenceRepairHeard(t *testing.T) {
 	a.selectModel(base)
 	a.studioVoice = pc.ID
 	a.text = "你好。"
+	a.bump()
 	tt.Frame()
 	a.generate()
 	answerTranscribe(t, eng, text)
@@ -285,6 +288,7 @@ func TestReferenceRepairNoASR(t *testing.T) {
 	a.selectModel(entry(t, "qwen3-tts-1.7b-base-8bit"))
 	a.studioVoice = other.ID
 	a.text = "你好。"
+	a.bump()
 	tt.Frame()
 	a.generate()
 	r := eng.lastOf(t, proto.MethodSTTTranscribe)

@@ -125,7 +125,7 @@ func TestFloatingPanelReduceMotion(t *testing.T) {
 // the Studio's (over the script) and a story's inspector.
 func TestFloatingPanelNarrow(t *testing.T) {
 	a, tt, v1, _ := mineWithVoices(t)
-	tt.SetSize(820, 520)
+	tt.Resize(820, 520)
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = 1.25 })
 	tt.Frame()
 	fits := func(label string) {
@@ -193,7 +193,7 @@ func TestFloatingToolPanelClose(t *testing.T) {
 	if tt.HasText("Close") {
 		t.Error("a ✕ on the inspector in its lane")
 	}
-	tt.SetSize(820, 520)
+	tt.Resize(820, 520)
 	tt.Frame()
 	if err := tt.Click("Show the inspector"); err != nil {
 		t.Fatal(err)

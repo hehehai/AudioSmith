@@ -97,7 +97,7 @@ func (s *b1Shooter) setup(a *app, tt *ui.Tester) {
 		}
 		st.Appearance.Scale = r.scale
 	})
-	tt.SetSize(r.w, r.h)
+	tt.Resize(float32(r.w), float32(r.h))
 	tt.SetDark(r.dark)
 	tt.SetScale(2)
 }

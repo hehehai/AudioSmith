@@ -11,6 +11,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -99,7 +100,8 @@ func dubProgressCount(msg string) string {
 }
 
 // dubHeadStatus is the status in the header; narrow, its mark alone.
-func (a *app) dubHeadStatus(c *ui.Context, narrow bool) {
+func (a *app) dubHeadStatus(narrow bool) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	if a.dub == nil {
@@ -109,46 +111,46 @@ func (a *app) dubHeadStatus(c *ui.Context, narrow bool) {
 	if v.short == "" || narrow && v.tone == "busy" {
 		return // narrow, the running step's icon has the ring (dubSteps), ⋯ Cancel
 	}
-	box := ui.Row(c.Key("dub-status")).Height(headerControlH(t)).Gap(px(t, 6)).AlignItems(ui.Center).
-		Shrink(1).MinWidth(0).Role(ui.RoleStatus).Label(v.full)
+	box := ui.Row().Key("dub-status").Style(style.Height(headerControlH(t)), style.Gap(px(t, 6)), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Role(ui.RoleStatus).Label(v.full)
 	if !narrow {
-		box.Padding(0, px(t, 4))
+		box.Style(style.Padding(0, px(t, 4)))
 	}
-	tooltipBelow(c, box, v.full)
+	tooltipBelow(box, v.full)
 	box.Children(func() {
 		side := px(t, 16)
 		switch {
 		case v.tone == "busy" && v.frac > 0:
-			progressRing(c.Key("dub-ring"), v.frac, side)
+			progressRing(v.frac, side)
 		case v.tone == "busy":
-			ui.Spinner(c).Size(px(t, 14), px(t, 14))
+			ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
 		case v.tone == "ok":
-			ui.Icon(c, icons.CheckCircle.Linear).Size(side, side).TextColor(t.Success).Shrink(0)
+			ui.Icon(icons.CheckCircle.Linear).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Success), style.NoShrink(true))
 		case v.tone == "fail":
-			ui.Icon(c, icons.DangerCircle.Linear).Size(side, side).TextColor(t.Danger).Shrink(0)
+			ui.Icon(icons.DangerCircle.Linear).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 		case narrow:
-			ui.Box(c).Size(px(t, 7), px(t, 7)).Radius(px(t, 4)).Background(k.Text3).Shrink(0)
+			ui.Box().Style(style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Text3), style.NoShrink(true))
 		}
 		if !narrow {
-			ui.Text(c.Key("dub-status-text"), v.short).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").
-				MinWidth(0).MaxWidth(px(t, 150))
+			ui.Text(v.short).Key("dub-status-text").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.MaxWidth(px(t, 150)))
 		}
 	})
 	// Cancel; narrow, in ⋯ (dubHeaderActions).
 	if v.cancel && !narrow {
-		b := iconButton(c.Key("dub-cancel"), icons.CloseCircle, i18n.T("Cancel")).Tooltip("")
-		if tooltipBelow(c, b, i18n.T("Stop the run")).Clicked() {
+		b := iconButton(icons.CloseCircle, i18n.T("Cancel")).Tooltip("")
+		tooltipBelow(b, i18n.T("Stop the run")).OnClick(func() {
+			defer a.bump()
 			a.dubCancel()
-		}
+		})
 	}
 }
 
 // progressRing is a small ring that fills clockwise from the top as f
 // goes from 0 to 1, side DIPs across.
-func progressRing(c *ui.Context, f float64, side float32) ui.Element {
-	t := c.Theme()
+func progressRing(f float64, side float32) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	b := ui.Box(c).Size(side, side).Shrink(0).Role(ui.RoleProgress).Label(percent(f))
+	b := ui.Box().Style(style.Width(side), style.Height(side), style.NoShrink(true)).Role(ui.RoleProgress).Label(percent(f))
 	b.Draw(func(p *ui.Painter, r ui.Rect) {
 		w := max(side/8, 1.5)
 		cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, min(r.W, r.H)/2-w/2

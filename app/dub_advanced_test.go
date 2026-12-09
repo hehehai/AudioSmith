@@ -13,10 +13,11 @@ import (
 func TestDubAdvanced(t *testing.T) {
 	d := newDubTest(t, 4)
 	a, tt := d.a, d.tt
-	tt.SetSize(1100, 1400)
+	tt.Resize(1100, 1400)
 	a.dubSourceFile(d.src)
 	a.dubSide.set, a.dubSide.open = true, true
 	a.dubStep = dubStepSource
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Spoken language") || tt.HasText("Review after each step") || !tt.HasText("Advanced") {
 		t.Fatalf("source: %q", tt.Texts())
@@ -35,12 +36,14 @@ func TestDubAdvanced(t *testing.T) {
 
 	a.dubStart()
 	a.dubStep = dubStepTranslate
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Dub into") || !tt.HasText("Style notes") || tt.HasText("Translate everything again") || tt.HasText("Paste translation") {
 		t.Errorf("translate: %q", tt.Texts())
 	}
 	a.dubSettings(func(s *dub.Settings) { s.Model, s.Steps, s.Guidance = entry(t, "omnivoice-bf16").Repo, 16, 2.5 })
 	a.dubStep = dubStepGenerate
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("2 changes") || !tt.HasText("Steps: 16") {
 		t.Errorf("generate: %q", tt.Texts())

@@ -173,12 +173,14 @@ func (a *app) lfFitModel(p *lfPage, v *core.Voice) {
 // longformVoiceItems adds Use in Stories and Narrate an audiobook to a
 // voice menu; use hands the voice (saved first, for an archetype) on.
 func (a *app) longformVoiceItems(m *ui.Menu, use func(then func(*core.Voice))) {
-	if m.Item(i18n.T("Use in Stories")).Chosen() {
+	m.Item(i18n.T("Use in Stories")).OnClick(func() {
+		defer a.bump()
 		use(a.useVoiceInStories)
-	}
-	if m.Item(i18n.T("Narrate an audiobook")).Chosen() {
+	})
+	m.Item(i18n.T("Narrate an audiobook")).OnClick(func() {
+		defer a.bump()
 		use(a.useVoiceInAudiobook)
-	}
+	})
 }
 
 // lfWorkflow is a page's workflow in the presets.

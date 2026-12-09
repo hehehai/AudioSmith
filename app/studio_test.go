@@ -23,6 +23,7 @@ func TestGenerateTake(t *testing.T) {
 	a.text = "Testing one two three."
 	a.voice = "zf_xiaobei"
 	a.speed = 1.25
+	a.bump()
 	tt.Frame()
 
 	if err := tt.Click("Generate"); err != nil {
@@ -102,10 +103,12 @@ func TestShortcutGenerates(t *testing.T) {
 func TestCannotGenerateWithoutEngineOrText(t *testing.T) {
 	a, eng, tt := newTestApp(t)
 	a.text = "   "
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate")
 	a.text = "Hello"
 	a.engState = engineStarting
+	a.bump()
 	tt.Frame()
 	tt.Click("Generate")
 	if len(eng.sent) != 0 {
@@ -137,6 +140,7 @@ func TestModelSwitchShowsItsControls(t *testing.T) {
 	}
 	a.temperature = 0.5
 	a.refAudio, a.refText = "/tmp/ref.wav", "Reference words"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Clip: ref.wav") || !tt.HasText("Reference transcript") {
 		t.Errorf("the clip: %q", tt.Texts())
@@ -160,6 +164,7 @@ func TestDraftAndLibrarySurviveRestart(t *testing.T) {
 	a.modelLabel = "Qwen3-TTS 0.6B Base (voice clone)"
 	a.modelChanged()
 	a.refText = "ref words"
+	a.bump()
 	tt.Frame()
 	tt.Frame() // unchanged: nothing more to save
 	if err := lib.svc.Drafts.Flush(context.Background()); err != nil {

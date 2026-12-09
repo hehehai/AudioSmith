@@ -30,7 +30,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine"
@@ -97,7 +96,6 @@ type trCleaning struct {
 type trLangPicker struct {
 	open  bool
 	query string
-	list  ui.ListState
 }
 
 // openTranscripts makes the transcript service over the library (its

@@ -71,6 +71,7 @@ func TestStoragePage(t *testing.T) {
 	a.navigate("/settings/storage")
 	tt.Frame()
 	a.resetAsk = "settings" // its Reset button (the look's row has one too)
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Reset the settings"); err != nil {
 		t.Fatal(err)
@@ -209,6 +210,7 @@ func TestEraseEverything(t *testing.T) {
 		t.Fatal("erased without typing DELETE")
 	}
 	a.resetText = "DELETE"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Erase and restart"); err != nil {
 		t.Fatal(err)
@@ -260,7 +262,7 @@ func TestAboutPage(t *testing.T) {
 		}
 	}
 	a.navigate("/settings/advanced") // the self-check is in Advanced's diagnostics
-	tt.SetSize(1100, 2600)           // the whole section, its foot included
+	tt.Resize(1100, 2600)            // the whole section, its foot included
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("Run the check"); err != nil {

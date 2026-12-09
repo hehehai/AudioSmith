@@ -98,9 +98,9 @@ func TestHeaderControlsOneHeight(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en") })
 	d, pages := headerFixture(t)
 	a, tt := d.a, d.tt
-	// Every control the kit fitted in a header, with its box.
-	var fitted []ui.Rect
-	headerProbe = func(e ui.Element) { fitted = append(fitted, e.Bounds()) }
+	// Every control the kit fitted in a header, with its element.
+	var fitted []ui.Element
+	headerProbe = func(e ui.Element) { fitted = append(fitted, e) }
 	t.Cleanup(func() { headerProbe = nil })
 	for _, cfg := range []struct {
 		name  string
@@ -108,7 +108,7 @@ func TestHeaderControlsOneHeight(t *testing.T) {
 		scale float64
 	}{{"1300", 1300, 760, 1}, {"min125", 820, 520, 1.25}} {
 		a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = cfg.scale })
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		a.navigate("/assets")
 		tt.Frame()
 		tt.Frame()
@@ -121,6 +121,7 @@ func TestHeaderControlsOneHeight(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			fitted = fitted[:0]
+			a.bump()
 			tt.Frame()
 			hr, _ := tt.Find("Page header")
 			mid := hr.Y + hr.H/2
@@ -140,7 +141,11 @@ func TestHeaderControlsOneHeight(t *testing.T) {
 				}
 			}
 			// And whatever else the header holds (the Voices tabs, New voice).
-			for _, r := range fitted {
+			for _, el := range fitted {
+				r := el.Bounds()
+				if r.W == 0 && r.H == 0 {
+					continue
+				}
 				if d := r.H - want; d > 1 || d < -1 || r.Y+r.H/2-mid > 1 || mid-r.Y-r.H/2 > 1 {
 					t.Errorf("%s %s: a control at %+v, want %.1f tall on %.1f", cfg.name, p.name, r, want, mid)
 				}

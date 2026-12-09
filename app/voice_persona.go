@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/gallery/persona"
@@ -93,20 +94,22 @@ func importErrorText(name string, err error) string {
 }
 
 // personaDialogs show what an import could not carry over.
-func (a *app) personaDialogs(c *ui.Context) {
+func (a *app) personaDialogs() {
+	c := ui.Current()
 	t := c.Theme()
 	p := &a.persona
-	ui.Modal(c, &p.reportOpen, func() {
-		ui.Column(c).Width(px(t, 460)).Gap(px(t, 10)).Children(func() {
-			ui.Text(c, i18n.T("Imported “%s” with notes", p.reportName)).FontSize(px(t, 15)).Bold()
-			ui.Text(c, i18n.T("Some parts of the file could not be read and were left out:")).TextColor(t.TextMuted)
+	ui.Dialog(usePtr(a, &p.reportOpen), func(_ ui.Element) {
+		ui.Column().Style(s.Width(px(t, 460)), s.Gap(px(t, 10))).Children(func() {
+			ui.Text(i18n.T("Imported “%s” with notes", p.reportName)).Style(s.FontSize(px(t, 15)), s.FontWeight(s.Bold))
+			ui.Text(i18n.T("Some parts of the file could not be read and were left out:")).Style(s.TextColor(s.Palette.TextMuted))
 			for _, w := range p.warnings {
-				ui.Text(c, "• "+w).FontSize(px(t, 12)).Selectable()
+				ui.Text("• " + w).Style(s.FontSize(px(t, 12))).Selectable()
 			}
-			ui.Row(c).Justify(ui.End).Children(func() {
-				if primaryButton(c.Key("persona-ok"), i18n.T("OK")).Clicked() {
+			ui.Row().Style(s.Justify(s.End)).Children(func() {
+				primaryButton(i18n.T("OK")).OnClick(func() {
+					defer a.bump()
 					p.reportOpen = false
-				}
+				})
 			})
 		})
 	})

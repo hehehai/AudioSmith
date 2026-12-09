@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -39,16 +40,17 @@ var dubDialects = map[string][]string{
 
 // dubPage is /dub: the steps and status in the header, the workspace, and
 // the step's panel on the right (a drawer when the window is narrow).
-func (a *app) dubPage(c *ui.Context) {
+func (a *app) dubPage() {
+	c := ui.Current()
 	t := c.Theme()
-	a.dubShortcuts(c)
+	a.dubShortcuts()
 	if a.dubPlaying() {
-		afterShown(c, 100*time.Millisecond) // the playhead moves
+		afterShown(100*time.Millisecond, a.bump) // the playhead moves
 		a.dubVideoSync(false)
 	}
 	width := px(t, inspectorWidth+20)
-	inline, shown := a.dubSide.layout(a, c, width, px(t, 480))
-	w := a.pageWidth(c)
+	inline, shown := a.dubSide.layout(a, width, px(t, 480))
+	w := a.pageWidth()
 	if inline && shown {
 		w -= laneWidth(t, width)
 	}
@@ -63,100 +65,104 @@ func (a *app) dubPage(c *ui.Context) {
 	// The header names the dub under its list (视频配音 / title; ‹ and the
 	// list's name lead back to it), its steps, its status and actions; and
 	// the step's action until the editor's transport row has it.
-	pageHeaderBar(c, pageHead{title: a.dubTitleOf(a.dub.ID), parent: pageTitle("/dub"), up: "/dub",
-		inline: func() { a.dubSteps(c) }, tools: func(narrow bool) { a.dubHeaderActions(c, shown, embed, narrow) },
-		primary: a.dubHeadPrimary(c)})
-	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+	pageHeaderBar(pageHead{title: a.dubTitleOf(a.dub.ID), parent: pageTitle("/dub"), up: "/dub",
+		inline: func() { a.dubSteps() }, tools: func(narrow bool) { a.dubHeaderActions(shown, embed, narrow) },
+		primary: a.dubHeadPrimary()})
+	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		// The workspace fills the page; when the window is too short for
 		// its notices, player, timeline and some lines, it scrolls.
-		_, winH := c.Size()
+		winH := c.Size().Peek().Height
 		avail := winH - pageTop - 4
 		// With lines, exactly the scroll's height once it was laid out, so
 		// the list of lines (which scrolls itself, dub_editor.go) reaches
 		// its foot; one more frame after the window's height changes.
-		if b := a.dubWork.Bounds(c); b.H > 0 && len(a.dub.Segments) > 0 && !embed {
+		if b := a.dubWork.Bounds(); b.H > 0 && len(a.dub.Segments) > 0 && !embed {
 			avail = b.H
 		}
 		if winH != a.dubWorkWin {
 			a.dubWorkWin = winH
-			afterShown(c, 10*time.Millisecond)
+			afterShown(10*time.Millisecond, a.bump)
 		}
-		ui.Scroll(c.Key("dub-work")).Bind(&a.dubWork).Grow(1).MinWidth(0).Children(func() {
-			ui.Column(c).MinHeight(avail).Padding(bodyTop(t), gutterRBeside(t, width, inline && shown), px(t, sp2), gutterL(t)).Gap(px(t, sp2)).Children(func() {
-				a.dubBanners(c)
+		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
+			ui.Column().Style(s.MinHeight(avail), s.Padding(bodyTop(t), gutterRBeside(t, width, inline && shown), px(t, sp2), gutterL(t)), s.Gap(px(t, sp2))).Children(func() {
+				a.dubBanners()
 				if embed {
-					ui.Column(c.Key("dub-embed")).Gap(px(t, sp3)).Children(func() {
+					ui.Column().Key("dub-embed").Style(s.Gap(px(t, sp3))).Children(func() {
 						// What the source is (#106), above the step's panel, which
 						// then leaves out its own card of it.
 						a.dubCardAbove = a.dubStep <= dubStepTranscribe && (a.dub.Source.Path != "" || a.dub.Source.URL != "")
 						if a.dubCardAbove {
-							a.dubSourceCentre(c, true)
+							a.dubSourceCentre(true)
 						}
-						a.dubStepPanel(c)
+						a.dubStepPanel()
 						a.dubCardAbove = false
 					})
 					return
 				}
-				a.dubWorkspace(c)
+				a.dubWorkspace()
 			})
-		}).ClipX()
-		a.dubSide.view(a, c, "dub-side", i18n.T("Step settings"), inline, shown, width, func() {
-			ui.Column(c).Padding(px(t, panelPad)).Gap(px(t, sp3)).Bind(&a.dubSideFocus).Children(func() { a.dubStepPanel(c) })
+		})
+		a.dubSide.view(a, "dub-side", i18n.T("Step settings"), inline, shown, width, func() {
+			ui.Column().Style(s.Padding(px(t, panelPad)), s.Gap(px(t, sp3))).Ref(&a.dubSideFocus).Children(func() { a.dubStepPanel() })
 		})
 	})
 	if a.dubGloss.open {
-		ui.Modal(c.Key("dub-gloss-modal"), &a.dubGloss.open, func() { a.dubGlossaryPanel(c) })
+		ui.Dialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal"); a.dubGlossaryPanel() })
 	}
 	if a.dubPaste.open {
-		ui.Modal(c.Key("dub-paste-modal"), &a.dubPaste.open, func() { a.dubPastePanel(c) })
+		ui.Dialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal"); a.dubPastePanel() })
 	}
-	a.dubConfirmDialog(c)
+	a.dubConfirmDialog()
 }
 
 // dubStepPanel is the panel of the step shown.
-func (a *app) dubStepPanel(c *ui.Context) {
+func (a *app) dubStepPanel() {
 	switch a.dubStep {
 	case dubStepSource:
-		a.dubSourcePanel(c)
+		a.dubSourcePanel()
 	case dubStepTranscribe:
-		a.dubTranscribePanel(c)
+		a.dubTranscribePanel()
 	case dubStepTranslate:
-		a.dubTranslatePanel(c)
+		a.dubTranslatePanel()
 	case dubStepCast:
-		a.dubCastPanel(c)
+		a.dubCastPanel()
 	case dubStepGenerate:
-		a.dubGeneratePanel(c)
+		a.dubGeneratePanel()
 	case dubStepExport:
-		a.dubExportPanel(c)
+		a.dubExportPanel()
 	}
 }
 
 // dubHeaderActions: the status (dub_status.go), the step panel's toggle,
 // and ⋯ (Create Story, Delete, Batch).
-func (a *app) dubHeaderActions(c *ui.Context, shown, embed, narrow bool) {
-	a.dubHeadStatus(c, narrow)
+func (a *app) dubHeaderActions(shown, embed, narrow bool) {
+	a.dubHeadStatus(narrow)
 	if a.dub != nil && !embed {
-		a.dubSide.toggle(c.Key("dub-panel"), icons.PanelRight, shown, i18n.T("Show the step settings"), i18n.T("Hide the step settings"))
+		a.dubSide.toggle(a, icons.PanelRight, shown, i18n.T("Show the step settings"), i18n.T("Hide the step settings"))
 	}
-	moreMenu(c.Key("dub-more-actions"), "", func(m *ui.Menu) {
+	moreMenu("", func(m *ui.Menu) {
 		if narrow && a.dub != nil && a.dubStatusNow().cancel {
-			if m.Item(i18n.T("Stop the run")).Chosen() {
+			m.Item(i18n.T("Stop the run")).OnClick(func() {
+				defer a.bump()
 				a.dubCancel()
-			}
+			})
 			m.Separator()
 		}
 		if a.dub != nil {
-			if m.Item(i18n.T("Create Story")).Disabled(len(a.dub.Segments) == 0).Chosen() {
+			m.Item(i18n.T("Create Story")).Disabled(len(a.dub.Segments) == 0).OnClick(func() {
+				defer a.bump()
 				a.dubAskStory()
-			}
-			if m.Item(i18n.T("Delete")).Chosen() {
+			})
+			m.Item(i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.dubConfirm, a.dubConfirmOpen = "delete:"+a.dub.ID, true
-			}
+			})
 			m.Separator()
 		}
-		if m.Item(i18n.T("Batch dubbing")).Chosen() {
+		m.Item(i18n.T("Batch dubbing")).OnClick(func() {
+			defer a.bump()
 			a.navigate("/batch")
-		}
+		})
 	})
 }
 
@@ -164,34 +170,37 @@ func (a *app) dubHeaderActions(c *ui.Context, shown, embed, narrow bool) {
 
 // dubBanners: an interrupted run, the last error, review checkpoints and
 // stage warnings, each a one-line notice.
-func (a *app) dubBanners(c *ui.Context) {
+func (a *app) dubBanners() {
 	p := a.dub
 	if a.dubInterrupted() {
-		notice(c, "b-recover", noticeWarn, i18n.T("The last run stopped before it finished (the app quit, or a step failed)."), "", func() {
-			if ui.Button(c.Key("b-resume"), i18n.T("Continue the run")).Clicked() {
+		notice("b-recover", noticeWarn, i18n.T("The last run stopped before it finished (the app quit, or a step failed)."), "", func() {
+			ui.Button(i18n.T("Continue the run")).Key("b-resume").OnClick(func() {
+				defer a.bump()
 				a.dubResume()
-			}
+			})
 		}, func() { a.dubSet(func(p *dub.Project) { p.Run = nil }) })
 	}
 	if a.dubErr != "" {
-		a.dubErrorNotice(c) // dub_list.go
+		a.dubErrorNotice() // dub_list.go
 	}
 	busy := a.dubBusy()
 	if p.Settings.Review && !busy {
 		switch {
 		case len(p.Segments) > 0 && len(p.Tracks) == 0 && !dubAnyTranslated(p) && !a.dubDismissed["transcript"]:
-			notice(c, "b-transcript", noticeInfo, i18n.T("Transcript ready — fix recognition errors now: every translation starts from it."), "", func() {
-				if ui.Button(c.Key("b-go-translate"), i18n.T("Translate →")).Clicked() {
+			notice("b-transcript", noticeInfo, i18n.T("Transcript ready — fix recognition errors now: every translation starts from it."), "", func() {
+				ui.Button(i18n.T("Translate →")).Key("b-go-translate").OnClick(func() {
+					defer a.bump()
 					a.dubStep = dubStepTranslate
 					a.dubTranslate(false)
-				}
+				})
 			}, func() { a.dubDismissed["transcript"] = true })
 		case p.AllTranslated() && !p.TracksReady() && !a.dubDismissed["translated"]:
-			notice(c, "b-translated", noticeInfo, i18n.T("Translations ready — skim them before generating."), "", func() {
-				if ui.Button(c.Key("b-go-generate"), i18n.T("Generate dub →")).Clicked() {
+			notice("b-translated", noticeInfo, i18n.T("Translations ready — skim them before generating."), "", func() {
+				ui.Button(i18n.T("Generate dub →")).Key("b-go-generate").OnClick(func() {
+					defer a.bump()
 					a.dubStep = dubStepGenerate
 					a.dubGenerate()
-				}
+				})
 			}, func() { a.dubDismissed["translated"] = true })
 		}
 	}
@@ -203,7 +212,7 @@ func (a *app) dubBanners(c *ui.Context) {
 			text = i18n.N(n, "%d line changed since it was generated.", "%d lines changed since they were generated.", n)
 			kind = noticeInfo
 		}
-		notice(c, "b-done", kind, text, "", nil, func() { a.dubDismissed["done"] = true })
+		notice("b-done", kind, text, "", nil, func() { a.dubDismissed["done"] = true })
 	}
 	// Stage warnings: the first, with all of them in its ⓘ; × dismisses
 	// them all.
@@ -226,7 +235,7 @@ func (a *app) dubBanners(c *ui.Context) {
 			}
 			more = strings.Join(all, "\n")
 		}
-		notice(c, "b-warn", noticeWarn, text, more, nil, func() {
+		notice("b-warn", noticeWarn, text, more, nil, func() {
 			for _, w := range codes {
 				a.dubDismissed["w:"+w] = true
 			}
@@ -237,14 +246,15 @@ func (a *app) dubBanners(c *ui.Context) {
 // --- the workspace ---------------------------------------------------------------------------
 
 // dubWorkspace: the player and video, the timeline, the editor.
-func (a *app) dubWorkspace(c *ui.Context) {
-	t := c.Theme()
+func (a *app) dubWorkspace() {
+	c := ui.Current()
+	t := curTheme(c)
 	p := a.dub
 	if len(p.Segments) == 0 {
 		// What the source is, then its video (#106); the header says what
 		// runs and has the step's action.
-		ui.Column(c.Key("dub-wait")).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(px(t, sp3)).Padding(px(t, sp2), 0).Children(func() {
-			a.dubSourceCentre(c, false)
+		ui.Column().Key("dub-wait").Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(px(t, sp3)), s.Padding(px(t, sp2), 0)).Children(func() {
+			a.dubSourceCentre(false)
 		})
 		return
 	}
@@ -254,23 +264,38 @@ func (a *app) dubWorkspace(c *ui.Context) {
 	// undo and redo to the focused element (dubCommand). A text input in
 	// it, as a line's text, undoes its own typing. The toolbar's and the
 	// lines' buttons leave the focus where it is (KeepFocus).
-	ed := ui.Column(c.Key("dub-ed")).Grow(1).Gap(px(t, sp2)).Focusable().FocusRing(false).Bind(&a.dubEdFocus).Label(i18n.T("Dub editor"))
-	// Once when it appears (no box laid out yet), as AutoFocus, but
-	// without scrolling the workspace to it: MyGo reveals what takes the
-	// focus, and in a short window that hid the notices above the
-	// editor as the dub opened.
-	if !c.FocusWithin(a.dubSideFocus) && a.dubEdFocus.Bounds(c) == (ui.Rect{}) {
-		ed.Focus(ui.FocusOptions{PreventScroll: true})
+	ed := ui.Column().Key("dub-ed").Style(s.Grow(1), s.Gap(px(t, sp2))).Focusable().FocusRing(false).Ref(&a.dubEdFocus).Label(i18n.T("Dub editor"))
+	if !a.dubSideFocus.FocusWithin() && a.dubEdit == "" {
+		ed.AutoFocus()
 	}
-	ed.HandleInput(func(ev ui.InputEvent) bool {
-		return ev.Kind == ui.InputCommand && a.dubCommand(ev.Text) || a.dubTransportKeys(ev)
-	}).Children(func() {
-		m := a.dubTLModel()
-		a.dubPlayerBar(c, &m)
-		if p.Source.Duration > 0 {
-			a.dubTimeline(c, m)
-		}
-		a.dubToolbar(c)
-		a.dubLines(c)
-	})
+	ed.TextClient(dubCommander{a}).
+		OnKey(a.dubTransportKeys).
+		OnShortcut(ui.Cmd, ui.KeyZ, func() { a.dubCommand("undo"); a.bump() }).
+		OnShortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() { a.dubCommand("redo"); a.bump() }).
+		Children(func() {
+			m := a.dubTLModel()
+			a.dubPlayerBar(&m)
+			if p.Source.Duration > 0 {
+				a.dubTimeline(m)
+			}
+			a.dubToolbar()
+			a.dubLines()
+		})
+}
+
+type dubCommander struct{ a *app }
+
+func (dubCommander) InsertText(string, bool, int, int)   {}
+func (dubCommander) Compose(string, int, bool, int, int) {}
+func (dubCommander) EndComposition()                     {}
+func (dubCommander) TextInputState() ui.TextInputState   { return ui.TextInputState{} }
+func (d dubCommander) Command(name string, run bool) bool {
+	if !run {
+		return name == "undo" || name == "redo"
+	}
+	ok := d.a.dubCommand(name)
+	if ok {
+		d.a.bump()
+	}
+	return ok
 }

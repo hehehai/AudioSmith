@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -51,6 +52,7 @@ func TestVoicesLibrary(t *testing.T) {
 
 	// Search covers styles; the kind filter.
 	a.voiceQuery = "calm"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Narrator") || tt.HasText("Grandma") {
 		t.Errorf("search: %q", tt.Texts())
@@ -63,11 +65,13 @@ func TestVoicesLibrary(t *testing.T) {
 	}
 	tt.Click("All")
 	a.voiceQuery = "zzz"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("No matches") {
 		t.Errorf("no matches: %q", tt.Texts())
 	}
 	a.voiceQuery = ""
+	a.bump()
 	tt.Frame()
 
 	// The editor: rename and save. (A click on the row's line: its
@@ -80,6 +84,7 @@ func TestVoicesLibrary(t *testing.T) {
 		t.Fatalf("editor: %q", tt.Texts())
 	}
 	a.edit.name = "Old Narrator"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -403,8 +408,8 @@ func TestStudioSeam(t *testing.T) {
 
 	// It renders in a view, and Manage voices… opens the library.
 	a.studioVoice = c.ID
-	tt := ui.NewTester(func(ctx *ui.Context) {
-		ui.Column(ctx).Fill().Children(func() { a.studioVoiceField(ctx, kok) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { a.studioVoiceField(kok) })
 	}, 400, 1400) // the list shows all of Kokoro's voices
 	if !tt.HasText("Kokoro 82M can't clone voices. Choose a model that clones, such as Qwen3-TTS Base or OmniVoice.") && !strings.Contains(strings.Join(tt.Texts(), "|"), "can't clone voices") {
 		t.Errorf("picker: %q", tt.Texts())

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -40,7 +41,7 @@ func snapshotsModelNames(t *testing.T, out string) {
 			s.General.Language = cfg.lang
 			s.Appearance.Scale = cfg.scale
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()
@@ -96,7 +97,7 @@ func snapshotsModelNames(t *testing.T, out string) {
 			tt.Frame()
 			tt.Frame()
 			if cfg.scale > 1 { // the model is below the fold
-				tt.Scroll(float32(cfg.w)*0.6, float32(cfg.h)*0.6, 0, 230)
+				tt.Scroll(ui.Point{X: float32(cfg.w) * 0.6, Y: float32(cfg.h) * 0.6}, 0, 230)
 			}
 		})
 		shoot("n13-settings-writing", func() { a.navigate("/settings/writing") })

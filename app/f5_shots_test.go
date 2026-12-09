@@ -45,7 +45,7 @@ func snapshotsF5(t *testing.T, out string) {
 			s.Appearance.Scale = cfg.scale
 			s.Appearance.Theme = cfg.theme
 		})
-		tt.SetSize(cfg.w, cfg.h)
+		tt.Resize(float32(cfg.w), float32(cfg.h))
 		tt.SetScale(2)
 		shoot := func(name string, fn func()) {
 			fn()

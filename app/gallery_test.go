@@ -35,11 +35,13 @@ func TestGalleryPage(t *testing.T) {
 
 	// Search, a use case, a facet.
 	g.text = "grandma"
+	a.bump()
 	tt.Frame()
 	if g.page.Total == 0 || g.page.Total >= all {
 		t.Errorf("search: %d", g.page.Total)
 	}
 	g.text = ""
+	a.bump()
 	tt.Frame()
 	chars := gallery.Default().Search(gallery.Query{Category: "characters"}).Total
 	if err := tt.Click("Characters & kids " + itoa(chars)); err != nil { // a use case chip
@@ -113,6 +115,7 @@ func TestGalleryPage(t *testing.T) {
 	// Preview plays the bundled clip: no job, no licence.
 	sent := len(eng.sent)
 	g.text = "Osmanthus"
+	a.bump()
 	tt.Frame()
 	arch, _ := gallery.Default().ByID("c-grandma-osmanthus")
 	if p := archetypePreview(arch); !p.ok() || len(p.data) == 0 {
@@ -182,6 +185,7 @@ func TestGalleryBuiltinVoice(t *testing.T) {
 	}
 	a.navigate("/gallery")
 	a.gallery.text = "af_heart"
+	a.bump()
 	tt.Frame()
 	sent := len(eng.sent)
 	if err := tt.Click("Use"); err != nil { // the row's 「使用」

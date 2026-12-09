@@ -10,8 +10,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/workflow"
 )
 
-// wfCanvasInput takes the canvas's pointer and keys.
-func (a *app) wfCanvasInput(ev ui.InputEvent) bool {
+func (a *app) wfCanvasPointer(ev ui.PointerEvent) bool {
 	w := a.wf
 	if w == nil {
 		return false
@@ -21,7 +20,7 @@ func (a *app) wfCanvasInput(ev ui.InputEvent) bool {
 	cx, cy := v.X+float64(ev.X)/v.Zoom, v.Y+float64(ev.Y)/v.Zoom
 	locked := a.wfLocked()
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
 			return false
 		}
@@ -47,7 +46,7 @@ func (a *app) wfCanvasInput(ev ui.InputEvent) bool {
 		a.wfSel, a.wfSelEdge = "", ""
 		cs.gesture, cs.lastX, cs.lastY = wfGesturePan, ev.X, ev.Y
 		return true
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		switch cs.gesture {
 		case wfGestureMove:
 			if n := w.Node(cs.node); n != nil {
@@ -67,18 +66,17 @@ func (a *app) wfCanvasInput(ev ui.InputEvent) bool {
 			return false
 		}
 		return true
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		g := cs.gesture
 		cs.gesture = wfGestureNone
 		switch g {
 		case wfGestureMove:
 			if cs.moved {
-				a.wfEdit(func(*workflow.Workflow) {}) // save the new place
+				a.wfEdit(func(*workflow.Workflow) {})
 			}
 		case wfGestureLink:
 			node, port, in, ok := wfHitPort(w, cx, cy, wfPortHit/math.Min(v.Zoom, 1))
 			if !ok {
-				// Dropped on a card: its input (or its only output).
 				if id := wfHitNode(w, cx, cy); id != "" && id != cs.from {
 					ins, outs := wfPorts(w.Node(id))
 					switch {
@@ -101,21 +99,25 @@ func (a *app) wfCanvasInput(ev ui.InputEvent) bool {
 			return false
 		}
 		return true
-	case ui.InputScroll:
-		if ev.Mods&ui.Cmd != 0 {
-			a.wfZoomAt(math.Exp(-float64(ev.DY)*0.01), ev.X, ev.Y)
-		} else {
-			v.X += float64(ev.DX) / v.Zoom
-			v.Y += float64(ev.DY) / v.Zoom
-		}
-		return true
-	case ui.InputKeyDown:
-		return a.wfCanvasKey(ev.Mods, ev.Key)
 	}
 	return false
 }
 
-// wfCanvasKey takes a key pressed on the canvas.
+func (a *app) wfCanvasScroll(ev ui.ScrollEvent) bool {
+	w := a.wf
+	if w == nil {
+		return false
+	}
+	v := &w.View
+	if ev.Mods&ui.Cmd != 0 {
+		a.wfZoomAt(math.Exp(-float64(ev.DY)*0.01), ev.X, ev.Y)
+	} else {
+		v.X += float64(ev.DX) / v.Zoom
+		v.Y += float64(ev.DY) / v.Zoom
+	}
+	return true
+}
+
 func (a *app) wfCanvasKey(mods ui.Modifiers, key ui.Key) bool {
 	step := float64(wfMoveBy)
 	if mods&ui.Shift != 0 {

@@ -14,7 +14,8 @@ import (
 // countingTester is a Tester over a's view that counts the builds.
 func countingTester(a *app) (*ui.Tester, *int) {
 	n := new(int)
-	tt := ui.NewTester(func(c *ui.Context) { *n++; a.view(c) }, 1100, 720)
+	a.onPageBuild = func() { *n++ }
+	tt := ui.NewTester(a.view, 1100, 720)
 	return tt, n
 }
 
@@ -28,19 +29,24 @@ func TestNoTimedBuildsWhileHidden(t *testing.T) {
 	// The clocks count on the Tester's time: Advance alone moves them, so
 	// the builds are exact (on the wall clock, a slow run (-race) crossing
 	// a whole second added a build).
-	a.clock = tt.Now
-	a.trJob = &trJob{owner: "x", title: "meeting.m4a", stage: "Transcribing", fraction: 0.2, started: tt.Now()}
+	now := time.Now()
+	advance := func(d time.Duration) {
+		now = now.Add(d)
+		tt.Advance(d)
+	}
+	a.clock = func() time.Time { return now }
+	a.trJob = &trJob{owner: "x", title: "meeting.m4a", stage: "Transcribing", fraction: 0.2, started: now}
 	a.navigate("/transcripts")
 	tt.Frame()
-	tt.Advance(time.Second)
+	advance(time.Second)
 	*builds = 0
-	tt.Advance(10 * time.Second)
+	advance(10 * time.Second)
 	if *builds != 10 {
 		t.Fatalf("a transcription's clock: %d builds in 10 s, want one a second", *builds)
 	}
 	tt.SetWindowHidden(true)
 	*builds = 0
-	tt.Advance(10 * time.Second)
+	advance(10 * time.Second)
 	if *builds > 1 {
 		t.Fatalf("hidden: %d builds in 10 s", *builds)
 	}
@@ -54,18 +60,18 @@ func TestNoTimedBuildsWhileHidden(t *testing.T) {
 	// The Studio's job: its seconds count; the rest of the app does not
 	// build for it.
 	a.trJob = nil
-	a.job = &job{owner: studioOwner + "x", kind: "synthesize", started: tt.Now(), fraction: 0.3, status: "Generating"}
+	a.job = &job{owner: studioOwner + "x", kind: "synthesize", started: now, fraction: 0.3, status: "Generating"}
 	a.navigate("/dub")
 	tt.Frame()
 	*builds = 0
-	tt.Advance(10 * time.Second)
+	advance(10 * time.Second)
 	if *builds != 0 {
 		t.Errorf("engine busy on /dub: %d builds in 10 s, want none", *builds)
 	}
 	a.navigate("/studio")
 	tt.Frame()
 	*builds = 0
-	tt.Advance(10 * time.Second)
+	advance(10 * time.Second)
 	if *builds != 10 {
 		t.Errorf("engine busy on /studio: %d builds in 10 s, want one a second", *builds)
 	}

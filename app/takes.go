@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/audio"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -355,9 +354,8 @@ type takesState struct {
 	peaks        map[string][]float32 // waveform by take id; empty when there is none
 	peaksPending map[string]bool      // waveforms being computed
 	pl           audio.Player
-	lastClipID   string // the Studio's "Latest take"
-	awaitTake    string // id of the take the Studio's job makes; "" when none
-	historyList  ui.ListState
+	lastClipID   string          // the Studio's "Latest take"
+	awaitTake    string          // id of the take the Studio's job makes; "" when none
 	checkOpen    map[string]bool // takes whose Check audio findings show
 	checking     map[string]bool // takes being checked
 	history      historyView
@@ -439,6 +437,7 @@ func sortTakes(takes []core.Take) {
 
 // putTake adds or replaces a take in the snapshot.
 func (a *app) putTake(t core.Take) {
+	defer a.bump()
 	if i := slices.IndexFunc(a.takes, func(x core.Take) bool { return x.ID == t.ID }); i >= 0 {
 		a.takes[i] = t
 		a.paletteStale()

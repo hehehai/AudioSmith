@@ -355,6 +355,7 @@ func TestWritingHelpSettings(t *testing.T) {
 	}
 	// Add OpenAI: not used until chosen.
 	a.llmForm.add = "OpenAI"
+	a.bump()
 	tt.Frame()
 	tt.Click("Add")
 	tt.Frame()

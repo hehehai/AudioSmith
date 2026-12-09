@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -21,7 +22,8 @@ import (
 
 // modelsList is the head of Settings → Models & network (the Models
 // page it was): the catalogue by kind, searchable, each entry's card.
-func (a *app) modelsList(c *ui.Context) {
+func (a *app) modelsList() {
+	c := ui.Current()
 	t := c.Theme()
 	entries := catalog.Builtin().Entries
 	counts := make([]int, len(modelKinds))
@@ -33,53 +35,60 @@ func (a *app) modelsList(c *ui.Context) {
 	for i, k := range modelKinds {
 		labels[i] = k() + "  " + itoa(counts[i])
 	}
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		if a.pageWidth(c) < px(t, 520) {
-			// Too narrow for the tabs: the same choice as a select.
-			cur := labels[a.modelsKind]
-			if ui.Select(c.Key("models-kind-select"), &cur, labels).Label(i18n.T("Kind of model")).Width(px(t, 150)).Shrink(0).Changed() {
-				a.modelsKind = max(slices.Index(labels, cur), 0)
-			}
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		if a.pageWidth() < px(t, 520) {
+			cur := ui.NewSignal(labels[a.modelsKind])
+			ui.Select(cur, labels).Key("models-kind-select").Label(i18n.T("Kind of model")).Style(style.Width(px(t, 150)), style.NoShrink(true)).OnChange(func() {
+				a.modelsKind = max(slices.Index(labels, cur.Peek()), 0)
+				a.bump()
+			})
 		} else {
-			ui.Segmented(c.Key("models-kind"), &a.modelsKind, labels...).Label(i18n.T("Kind of model")).Shrink(0)
+			ui.Segmented(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
 		}
-		ui.Spacer(c)
-		if iconButton(c.Key("models-refresh"), icons.Refresh, i18n.T("Look again at what is on disk")).Clicked() {
+		ui.Spacer()
+		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(func() {
+			defer a.bump()
 			a.refreshModels()
-		}
-		moreMenu(c.Key("models-more"), "", func(m *ui.Menu) {
-			if m.Item(i18n.T("Open model folder")).Chosen() {
+		})
+		moreMenu("", func(m *ui.Menu) {
+			m.Item(i18n.T("Open model folder")).OnClick(func() {
+				defer a.bump()
 				mygo.Shell.OpenPath(a.hubClient().Options().CacheDir)
-			}
-			if m.Item(i18n.T("Download source and proxy")).Chosen() {
+			})
+			m.Item(i18n.T("Download source and proxy")).OnClick(func() {
+				defer a.bump()
 				a.settingsReveal = "network" // under the list
-			}
+			})
 		})
 	})
-	ui.Row(c).Children(func() {
-		searchField(c, "models-search", &a.modelsFind, i18n.T("Search models by name, language or use"), px(t, 420)).Label(i18n.T("Search models"))
+	findSig := usePtr(a, &a.modelsFind)
+	ui.Row().Children(func() {
+		searchField("models-search", findSig, i18n.T("Search models by name, language or use"), px(t, 420)).Label(i18n.T("Search models"))
 	})
-	ui.Column(c.Key("models-list-" + itoa(a.modelsKind))).Gap(px(t, sp2)).Children(func() {
-		find := strings.TrimSpace(a.modelsFind)
-		if find == "" {
-			a.moveModelsBanner(c) // family_shared_view.go: the family's model folder
-		}
-		if find == "" && a.removedShows(a.modelsKind) {
-			a.removedRow(c) // removed models still on disk
-		}
-		if (a.modelsKind == 0 || a.modelsKind == 1) && (find == "" || charactersEntry().Matches(find)) {
-			a.charactersSettings(c) // voicevox_view.go: VOICEVOX / AivisSpeech
-		}
-		n := 0
-		for _, e := range entries {
-			if (a.modelsKind == 0 || modelKindOf(e) == a.modelsKind) && e.Matches(find) {
-				a.modelCard(c, e)
-				n++
+	ui.Column().Key("models-list-" + itoa(a.modelsKind)).Style(style.Gap(px(t, sp2))).Children(func() {
+		ui.Dynamic(func() {
+			find := strings.TrimSpace(findSig.Get())
+			a.modelsFind = findSig.Peek()
+			if find == "" {
+				a.moveModelsBanner() // family_shared_view.go: the family's model folder
 			}
-		}
-		if n == 0 && find != "" {
-			caption(c, i18n.T("No model matches")).TextColor(tok(t).Text3).Padding(px(t, sp3), 0)
-		}
+			if find == "" && a.removedShows(a.modelsKind) {
+				a.removedRow() // removed models still on disk
+			}
+			if (a.modelsKind == 0 || a.modelsKind == 1) && (find == "" || charactersEntry().Matches(find)) {
+				a.charactersSettings() // voicevox_view.go: VOICEVOX / AivisSpeech
+			}
+			n := 0
+			for _, e := range entries {
+				if (a.modelsKind == 0 || modelKindOf(e) == a.modelsKind) && e.Matches(find) {
+					a.modelCard(e)
+					n++
+				}
+			}
+			if n == 0 && find != "" {
+				caption(i18n.T("No model matches")).Style(style.TextColor(tok(t).Text3), style.Padding(px(t, sp3), 0))
+			}
+		})
 	})
 }
 
@@ -107,7 +116,8 @@ func modelKindOf(e catalog.Entry) int {
 	return 4
 }
 
-func (a *app) modelCard(c *ui.Context, e catalog.Entry) {
+func (a *app) modelCard(e catalog.Entry) {
+	c := ui.Current()
 	t := c.Theme()
 	m := a.model(e)
 	eng := a.engineSummary()
@@ -116,40 +126,40 @@ func (a *app) modelCard(c *ui.Context, e catalog.Entry) {
 		loaded = loaded || r == e.Repo
 	}
 	state := func() {
-		ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 			st := m.local.State
 			switch {
 			case m.downloading:
 			case st == hub.Downloaded:
-				ui.Icon(c, icons.CheckCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(t.Success)
+				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
 			case st == hub.Partial:
-				ui.Icon(c, icons.DangerTriangle.Linear).Size(px(t, 14), px(t, 14)).TextColor(t.Warning)
+				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
 			}
-			caption(c, a.modelStateText(e, m)).SingleLine()
+			caption(a.modelStateText(e, m)).Style(style.SingleLine(true))
 		})
 	}
-	narrow := a.pageWidth(c) < px(t, 640)
-	card(c.Key("model-"+e.ID)).Padding(px(t, sp3), px(t, sp4)).Children(func() {
-		ui.Row(c).Gap(px(t, sp4)).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, sp1)).Children(func() {
-				a.modelInfo(c, e, m, loaded)
+	narrow := a.pageWidth() < px(t, 640)
+	card().Style(style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, sp4)), style.Align(style.Start)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp1))).Children(func() {
+				a.modelInfo(e, m, loaded)
 			})
 			if narrow {
 				return
 			}
-			ui.Column(c).Shrink(0).Gap(px(t, sp2)).AlignItems(ui.End).Children(func() {
+			ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp2)), style.Align(style.End)).Children(func() {
 				state()
-				ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-					a.modelActions(c, e, m, loaded)
+				ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+					a.modelActions(e, m, loaded)
 				})
 			})
 		})
 		if narrow {
 			// The state and the actions go under the description.
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 				state()
-				ui.Spacer(c)
-				a.modelActions(c, e, m, loaded)
+				ui.Spacer()
+				a.modelActions(e, m, loaded)
 			})
 		}
 		if m.downloading {
@@ -157,18 +167,18 @@ func (a *app) modelCard(c *ui.Context, e catalog.Entry) {
 			if m.progress.TotalBytes > 0 {
 				frac = float64(m.progress.Bytes) / float64(m.progress.TotalBytes)
 			}
-			ui.Progress(c, frac).Label(i18n.T("Downloading %s", modelRef(e)))
+			ui.ProgressBar(frac).Label(i18n.T("Downloading %s", modelRef(e)))
 			info := i18n.T("%s of %s", mb(m.progress.Bytes), mb(m.progress.TotalBytes))
 			if m.progress.Mirror != "" {
 				info += " · " + strings.TrimPrefix(m.progress.Mirror, "https://")
 			}
-			truncText(c, info).FontSize(px(t, fsMicro)).TextColor(tok(t).Text2)
+			truncText(info).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text2))
 		}
 		if m.err != "" && !m.downloading {
-			ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Start).Children(func() {
-				ui.Icon(c, icons.DangerCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(t.Danger).Shrink(0)
-				ui.Text(c, m.err).FontSize(px(t, fsCaption)).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
-				a.reportLink(c, failure{key: e.ID, title: i18n.T("The download failed"), code: codeModel, kind: kindModelDownload,
+			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Start)).Children(func() {
+				ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+				ui.Text(m.err).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0)).Selectable()
+				a.reportLink(failure{key: e.ID, title: i18n.T("The download failed"), code: codeModel, kind: kindModelDownload,
 					where: "Models › Model card", message: m.err})
 			})
 		}
@@ -179,27 +189,28 @@ func (a *app) modelCard(c *ui.Context, e catalog.Entry) {
 // for, what it speaks and needs, whether its licence allows commercial
 // use, and under Details its technical identity (thread #45): the
 // technical name, family, quantisation, size, repo, revision, licence.
-func (a *app) modelInfo(c *ui.Context, e catalog.Entry, m *modelState, loaded bool) {
-	t := c.Theme()
+func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.Text(c, e.DisplayName()).FontWeight(600).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(e.TechnicalSummary())
-		modelTags(c, e, 0)
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+		ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+		modelTags(e, 0)
 		if e.Hidden {
-			tagChip(c, i18n.T("Preview"))
+			tagChip(i18n.T("Preview"))
 		}
 		if e.NeedsReference {
-			tagChip(c, i18n.T("Needs a reference clip"))
+			tagChip(i18n.T("Needs a reference clip"))
 		}
 		if loaded {
-			ui.Row(c).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-				statusDot(c, t.Success)
-				ui.Text(c, i18n.T("In memory")).FontSize(px(t, fsMicro)).TextColor(k.Text2)
+			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+				statusDot(style.Palette.Success)
+				ui.Text(i18n.T("In memory")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 			})
 		}
 	})
 	about := e.Description()
-	ui.Text(c, about).FontSize(px(t, fsCaption)).TextColor(k.Text2).MaxLines(2).Ellipsis("…").Tooltip(about)
+	ui.Text(about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(about)
 	var facts []string
 	if n := len(e.Languages); n > 0 {
 		facts = append(facts, i18n.N(n, "%d language", "%d languages", n))
@@ -213,26 +224,29 @@ func (a *app) modelInfo(c *ui.Context, e catalog.Entry, m *modelState, loaded bo
 	if e.MinMemoryGB > 0 {
 		facts = append(facts, i18n.T("needs %g GB of memory", e.MinMemoryGB))
 	}
-	truncText(c, strings.Join(facts, " · ")).FontSize(px(t, fsMicro)).TextColor(k.Text3)
+	truncText(strings.Join(facts, " · ")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 	if line := a.familyLine(e, m); line != "" {
-		truncText(c, line).FontSize(px(t, fsMicro)).TextColor(k.Text2) // family_reuse.go
+		truncText(line).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)) // family_reuse.go
 	}
 
 	// The licence.
-	ui.Row(c).Gap(px(t, 6)).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 		lic := e.Licence
 		use := i18n.T("commercial use allowed")
-		color := t.Success
+		color := style.Palette.Success
 		if !lic.Commercial {
-			use, color = i18n.T("non-commercial use only"), t.Warning
+			use, color = i18n.T("non-commercial use only"), style.Palette.Warning
 		}
-		statusDot(c, color)
-		ui.Text(c, use).FontSize(px(t, fsCaption))
+		statusDot(color)
+		ui.Text(use).Style(style.FontSize(px(t, fsCaption)))
 		if lic.RequiresAcceptance {
 			if licence.Covers(a.accepted, e) {
-				ui.Text(c, "· "+i18n.T("accepted")).FontSize(px(t, fsCaption)).TextColor(k.Text2)
-			} else if ghostButton(c.Key("licence"), i18n.T("Review licence")).FontSize(px(t, fsCaption)).Clicked() {
-				a.askLicence(e, nil)
+				ui.Text("· "+i18n.T("accepted")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			} else {
+				ghostButton(i18n.T("Review licence")).Style(style.FontSize(px(t, fsCaption))).OnClick(func() {
+					a.askLicence(e, nil)
+					a.bump()
+				})
 			}
 		}
 		if a.modelsDetail == nil {
@@ -240,31 +254,36 @@ func (a *app) modelInfo(c *ui.Context, e catalog.Entry, m *modelState, loaded bo
 		}
 		open := a.modelsDetail[e.ID]
 		label := i18n.T("Details")
-		b := ui.ButtonBase(c.Key("details")).Gap(px(t, 2)).AlignItems(ui.Center).Padding(px(t, 1), px(t, 4)).Radius(px(t, 4)).Label(label).Checked(open)
-		if b.Hovered() {
-			b.Background(k.Hover)
-		}
+		b := ui.ButtonBase().Key("details").Style(
+			style.Gap(px(t, 2)),
+			style.Align(style.Center),
+			style.Padding(px(t, 1), px(t, 4)),
+			style.Radius(px(t, 4)),
+			style.Hover(style.Background(k.Hover)),
+		).Label(label).Checked(open)
 		b.Children(func() {
-			ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 			ic := icons.AltArrowRight
 			if open {
 				ic = icons.AltArrowDown
 			}
-			ui.Icon(c, ic.Linear).Size(px(t, 12), px(t, 12)).TextColor(k.Text2)
+			ui.Icon(ic.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
+			defer a.bump()
 			a.modelsDetail[e.ID] = !open
-		}
+		})
 	})
 	if a.modelsDetail[e.ID] {
-		a.modelDetails(c, e)
+		a.modelDetails(e)
 	}
 }
 
 // modelDetails is the technical identity of a model, under its card's
 // Details: what the app, the API and Hugging Face call it.
-func (a *app) modelDetails(c *ui.Context, e catalog.Entry) {
-	t := c.Theme()
+func (a *app) modelDetails(e catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
 	lic := e.Licence.Name
 	if !e.Licence.Commercial {
 		lic += " · " + i18n.T("non-commercial use only")
@@ -285,10 +304,10 @@ func (a *app) modelDetails(c *ui.Context, e catalog.Entry) {
 	if e.Summary != "" && e.About != "" {
 		rows = append(rows, [2]string{i18n.X("model detail", "About"), i18n.T(e.About)})
 	}
-	fillCard(c.Key("details-" + e.ID)).Padding(px(t, sp3)).Gap(px(t, sp2)).Children(func() {
-		infoGrid(c, rows)
+	fillCard().Style(style.Padding(px(t, sp3)), style.Gap(px(t, sp2))).Children(func() {
+		infoGrid(rows)
 		if e.Licence.URL != "" {
-			ui.Link(c, i18n.T("Model card"), e.Licence.URL).FontSize(px(t, fsCaption))
+			ui.Link(i18n.T("Model card"), e.Licence.URL).Style(style.FontSize(px(t, fsCaption)))
 		}
 	})
 }
@@ -296,46 +315,53 @@ func (a *app) modelDetails(c *ui.Context, e catalog.Entry) {
 // modelActions are the buttons of an entry for its state: Download (or
 // Resume), Cancel while it downloads, and the ⋯ menu (Verify, Show in
 // Finder, Delete) once there are files.
-func (a *app) modelActions(c *ui.Context, e catalog.Entry, m *modelState, loaded bool) {
+func (a *app) modelActions(e catalog.Entry, m *modelState, loaded bool) {
 	st := m.local.State
 	switch {
 	case m.downloading:
-		if iconButton(c.Key("cancel"), icons.CloseCircle, i18n.T("Cancel")).Tooltip(i18n.T("Cancel the download")).Clicked() {
+		iconButton(icons.CloseCircle, i18n.T("Cancel")).Tooltip(i18n.T("Cancel the download")).OnClick(func() {
+			defer a.bump()
 			a.cancelDownload(e)
-		}
+		})
 	case st == hub.Partial:
-		if secondaryIconButton(c.Key("download"), icons.DownloadMinimalistic, i18n.T("Resume")).Label(i18n.T("Resume")).Clicked() {
+		secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Resume")).Label(i18n.T("Resume")).OnClick(func() {
+			defer a.bump()
 			a.download(e)
-		}
+		})
 	case st != hub.Downloaded:
-		if secondaryIconButton(c.Key("download"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Disabled(!m.known).Clicked() {
+		secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Disabled(!m.known).OnClick(func() {
+			defer a.bump()
 			a.download(e)
-		}
+		})
 	case a.installedBy(e, m) != "":
 		// Another app installed it: AudioSmith claims it to use it.
-		if ui.Button(c.Key("use"), i18n.T("Use")).Tooltip(i18n.T("Use it in AudioSmith too: nothing to download")).Clicked() {
+		ui.Button(i18n.T("Use")).Key("use").Tooltip(i18n.T("Use it in AudioSmith too: nothing to download")).OnClick(func() {
+			defer a.bump()
 			a.useModel(e)
-		}
+		})
 	}
 	if (st == hub.Downloaded || st == hub.Partial) && !m.downloading {
 		snapshot := m.local.Snapshot
-		moreMenu(c.Key("model-more"), i18n.T("More actions for %s", modelRef(e)), func(mm *ui.Menu) {
+		moreMenu(i18n.T("More actions for %s", modelRef(e)), func(mm *ui.Menu) {
 			if st == hub.Downloaded {
-				if mm.Item(i18n.T("Verify")).Disabled(m.verifying).Chosen() {
+				mm.Item(i18n.T("Verify")).Disabled(m.verifying).OnClick(func() {
+					defer a.bump()
 					a.verifyModel(e)
-				}
-				if mm.Item(i18n.T("Show in Finder")).Chosen() {
+				})
+				mm.Item(i18n.T("Show in Finder")).OnClick(func() {
+					defer a.bump()
 					mygo.Shell.ShowItemInFolder(snapshot)
-				}
+				})
 				mm.Separator()
 			}
 			label := i18n.T("Delete")
 			if loaded {
 				label = i18n.T("Delete (unload it first)")
 			}
-			if mm.Item(label).Disabled(loaded).Chosen() {
+			mm.Item(label).Disabled(loaded).OnClick(func() {
+				defer a.bump()
 				a.askDelete(e)
-			}
+			})
 		})
 	}
 }
@@ -384,15 +410,17 @@ func mb(n int64) string {
 // modelsAlerts asks before deleting a model. A model another installed
 // ActNow app uses gets the family's dialog (models_family.go); the files
 // of one only a dev build uses stay too, but the dialog is the plain one.
-func (a *app) modelsAlerts(c *ui.Context) {
+func (a *app) modelsAlerts() {
 	e := a.deleting
 	if len(a.deleteShared) > 0 {
-		a.removeSharedDialog(c, e) // models_family.go
+		a.removeSharedDialog(e) // models_family.go
 		return
 	}
-	switch ui.AlertDialog(c, &a.deleteAsk, i18n.T("Delete %s?", modelRef(e)),
-		i18n.T("Its files leave the model folder. You can download it again."), i18n.T("Cancel"), i18n.T("Delete")) {
-	case 1:
-		a.deleteModel(e, models.ThisApp)
-	}
+	ui.AlertDialog(usePtr(a, &a.deleteAsk), i18n.T("Delete %s?", modelRef(e)), i18n.T("Its files leave the model folder. You can download it again."),
+		ui.AlertButton{Label: i18n.T("Cancel")},
+		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+			a.deleteModel(e, models.ThisApp)
+			a.bump()
+		}},
+	)
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -18,25 +19,25 @@ import (
 )
 
 // isolatePage is /isolate.
-func (a *app) isolatePage(c *ui.Context) {
+func (a *app) isolatePage() {
 	head := pageHead{title: pageTitle("/isolate"), count: listCount(len(a.isoList), a.isoLoaded)}
 	if len(a.isoList) > 0 {
 		head.search = &headSearch{key: "iso-search", value: &a.isoQuery, placeholder: i18n.T("Search isolations")}
 	}
-	pageHeaderBar(c, head)
-	a.isoListView(c, func() {
-		a.isoNeedNotice(c)
-		a.isoComposer(c)
+	pageHeaderBar(head)
+	a.isoListView(func() {
+		a.isoNeedNotice()
+		a.isoComposer()
 		if a.isoErr != "" {
-			notice(c, "iso-err", noticeError, a.isoErr, "", nil, func() { a.isoErr = "" })
+			notice("iso-err", noticeError, a.isoErr, "", nil, func() { a.isoErr = "" })
 		}
 	})
-	a.isoConfirmDialog(c)
+	a.isoConfirmDialog()
 }
 
 // isoNeedNotice: 「需要下载 X（size）」 with Download, while a model the
 // isolator uses is missing.
-func (a *app) isoNeedNotice(c *ui.Context) {
+func (a *app) isoNeedNotice() {
 	missing, blocked := a.isoMissing()
 	if len(missing) == 0 {
 		return
@@ -57,45 +58,48 @@ func (a *app) isoNeedNotice(c *ui.Context) {
 	if !blocked {
 		kind = noticeInfo
 	}
-	notice(c, "iso-need", kind, text, "", func() {
+	notice("iso-need", kind, text, "", func() {
 		label := i18n.T("Download (%s)", humanBytes(size))
 		if downloading {
 			label = i18n.T("Downloading…")
 		}
-		if secondaryIconButton(c.Key("iso-download"), icons.DownloadMinimalistic, label).Label(label).Disabled(downloading).Clicked() {
+		secondaryIconButton(icons.DownloadMinimalistic, label).Label(label).Disabled(downloading).OnClick(func() {
+			defer a.bump()
 			for _, e := range missing {
 				a.download(e)
 			}
-		}
+		})
 	}, nil)
 }
 
 // isoComposer: the file (drop, choose) and the submit.
-func (a *app) isoComposer(c *ui.Context) {
+func (a *app) isoComposer() {
 	_, blocked := a.isoMissing()
-	toolComposer(c, "iso-composer", a.isoDropped, func() {
+	toolComposer("iso-composer", a.isoDropped, func() {
 		if a.isoPend != "" {
-			fileChip(c, "iso-pend", icons.FileText, a.isoPend, func() { a.isoPend = "" })
+			fileChip("iso-pend", icons.FileText, a.isoPend, func() { a.isoPend = "" })
 			return
 		}
-		composerPrompt(c, isolateIcon, i18n.T("Drop audio or video here"), i18n.T("Get the voices alone, the music and effects, and the voices denoised."), a.toolCompact(c))
-		if ghostIconButton(c.Key("iso-choose"), icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).Clicked() {
+		composerPrompt(isolateIcon, i18n.T("Drop audio or video here"), i18n.T("Get the voices alone, the music and effects, and the voices denoised."), a.toolCompact())
+		ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(func() {
+			defer a.bump()
 			a.isoChoose()
-		}
+		})
 	}, func() {
-		caption(c, i18n.T("On this Mac, with the models dubbing uses.")).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		ui.Spacer(c)
-		if submitButton(c.Key("iso-go"), tip(i18n.T("Isolate voices"), "↩"), a.isoPend != "" && !blocked).Clicked() {
+		caption(i18n.T("On this Mac, with the models dubbing uses.")).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		ui.Spacer()
+		submitButton(tip(i18n.T("Isolate voices"), "↩"), a.isoPend != "" && !blocked).OnClick(func() {
+			defer a.bump()
 			a.isoSubmit()
-		}
+		})
 	})
 }
 
 // isoListView is the page (head on top: the composer, notices) and the
 // isolations searched; ghost rows when none. One ui.List: only the rows
 // in view are built (perf review 11-02 H2).
-func (a *app) isoListView(c *ui.Context, head func()) {
-	narrow := a.toolNarrow(c)
+func (a *app) isoListView(head func()) {
+	narrow := a.toolNarrow()
 	q := strings.ToLower(strings.TrimSpace(a.isoQuery))
 	var rows []services.Isolation
 	for _, x := range a.isoList {
@@ -103,17 +107,17 @@ func (a *app) isoListView(c *ui.Context, head func()) {
 			rows = append(rows, x)
 		}
 	}
-	a.toolListPage(c, toolList{key: "iso-page", state: &a.lists.iso, head: head, n: len(rows),
+	a.toolListPage(toolList{key: "iso-page", head: head, n: len(rows),
 		lead: func() {
 			switch {
 			case len(a.isoList) == 0:
-				ghostRows(c.Key("iso-ghost"), 4, isolateIcon, i18n.T("No isolations yet"), i18n.T("Drop a song, a video or a noisy recording above: its stems show here."))
+				ghostRows(4, isolateIcon, i18n.T("No isolations yet"), i18n.T("Drop a song, a video or a noisy recording above: its stems show here."))
 			case len(rows) == 0:
-				listNoMatch(c, i18n.T("Nothing matches."))
+				listNoMatch(i18n.T("Nothing matches."))
 			}
 		},
 		keyOf: func(i int) any { return rows[i].ID },
-		row:   func(i int) { a.isoRow(c, rows[i], narrow) }})
+		row:   func(i int) { a.isoRow(rows[i], narrow) }})
 }
 
 // isoStatus is how far x is: its text, whether it runs, the bar's
@@ -147,7 +151,8 @@ func isoStageText(stage string) string {
 }
 
 // isoRow is an isolation: its title and file, length, when, status, ⋯.
-func (a *app) isoRow(c *ui.Context, x services.Isolation, narrow bool) {
+func (a *app) isoRow(x services.Isolation, narrow bool) {
+	c := ui.Current()
 	k := tok(c.Theme())
 	id := x.ID
 	status, running, frac, failed := a.isoStatus(x)
@@ -157,61 +162,68 @@ func (a *app) isoRow(c *ui.Context, x services.Isolation, narrow bool) {
 	}
 	del := func() { a.isoConfirm, a.isoConfirmOpen = id, true }
 	menu := func(m *ui.Menu) {
-		if m.Item(i18n.T("Open")).Chosen() {
+		m.Item(i18n.T("Open")).OnClick(func() {
+			defer a.bump()
 			a.navigate("/isolate/" + id)
-		}
+		})
 		done := x.State == services.IsolateDone
-		if m.Item(i18n.T("Send to Speech to text")).Disabled(!done).Chosen() {
+		m.Item(i18n.T("Send to Speech to text")).Disabled(!done).OnClick(func() {
+			defer a.bump()
 			a.isoToTranscribe(x)
-		}
-		if m.Item(i18n.T("Send to Dub")).Chosen() {
+		})
+		m.Item(i18n.T("Send to Dub")).OnClick(func() {
+			defer a.bump()
 			a.isoToDub(x)
-		}
+		})
 		m.Separator()
-		if m.Item(i18n.T("Delete")).Chosen() {
+		m.Item(i18n.T("Delete")).OnClick(func() {
+			defer a.bump()
 			del()
-		}
+		})
 	}
-	open := listRow(c, listRowSpec{key: "iso-row-" + id, label: x.Title, del: del, menu: menu, menuTip: i18n.T("Isolation actions")}, func() {
-		listThumb(c, ic, nil)
-		listTitle(c, x.Title, filepath.Base(x.Input))
+	listRow(listRowSpec{key: "iso-row-" + id, label: x.Title, del: del, menu: menu, menuTip: i18n.T("Isolation actions"), onClick: func() {
+		a.navigate("/isolate/" + id)
+	}}, func() {
+		listThumb(ic, nil)
+		listTitle(x.Title, filepath.Base(x.Input))
 		if !narrow {
 			d := ""
 			if x.Duration > 0 {
 				d = clock(x.Duration)
 			}
-			metaCell(c, icons.ClockCircle, i18n.T("Length"), d, 76)
-			metaCell(c, icons.CalendarMinimalistic, i18n.T("Created"), ago(x.CreatedAt), 120)
+			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
+			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(x.CreatedAt), 120)
 		}
 		col := k.Text2
 		if failed {
 			col = k.Danger
 		}
-		listStatus(c, status, running, frac, col, 130)
+		listStatus(status, running, frac, col, 130)
 	}, nil)
-	if open {
-		a.navigate("/isolate/" + id)
-	}
 }
 
 // isoConfirmDialog asks before an isolation is deleted.
-func (a *app) isoConfirmDialog(c *ui.Context) {
+func (a *app) isoConfirmDialog() {
 	if !a.isoConfirmOpen {
 		return
 	}
-	switch ui.AlertDialog(c.Key("iso-confirm"), &a.isoConfirmOpen, i18n.T("Delete this isolation?"),
-		i18n.T("Its stems are deleted. The file you dropped is kept."), i18n.T("Delete"), i18n.T("Cancel")) {
-	case 0:
-		a.isoConfirmOpen = false
-		a.isoDelete(a.isoConfirm, true)
-	case 1:
-		a.isoConfirmOpen = false
-	}
+	ui.AlertDialog(usePtr(a, &a.isoConfirmOpen), i18n.T("Delete this isolation?"), i18n.T("Its stems are deleted. The file you dropped is kept."),
+		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+			a.isoConfirmOpen = false
+			a.isoDelete(a.isoConfirm, true)
+			a.bump()
+		}},
+		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
+			a.isoConfirmOpen = false
+			a.bump()
+		}},
+	)
 }
 
 // isolationPage is /isolate/{id}: its stems with play and save, or how
 // far it is, and the hand-offs.
-func (a *app) isolationPage(c *ui.Context, id string) {
+func (a *app) isolationPage(id string) {
+	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
 	x, ok := a.isoByID(id)
@@ -219,53 +231,55 @@ func (a *app) isolationPage(c *ui.Context, id string) {
 	if !ok {
 		title = a.isoTitleOf(id)
 	}
-	pageHeaderBar(c, pageHead{title: title, parent: pageTitle("/isolate"), up: "/isolate", tools: func(bool) {
+	pageHeaderBar(pageHead{title: title, parent: pageTitle("/isolate"), up: "/isolate", tools: func(bool) {
 		if !ok {
 			return
 		}
-		moreMenu(c.Key("iso-more"), i18n.T("Isolation actions"), func(m *ui.Menu) {
-			if m.Item(i18n.T("Delete")).Chosen() {
+		moreMenu(i18n.T("Isolation actions"), func(m *ui.Menu) {
+			m.Item(i18n.T("Delete")).OnClick(func() {
+				defer a.bump()
 				a.isoConfirm, a.isoConfirmOpen = id, true
-			}
+			})
 		})
 	}})
-	a.isoConfirmDialog(c)
+	a.isoConfirmDialog()
 	if !ok {
 		if a.isoLoaded {
-			emptyState(c, isolateIcon, i18n.T("This isolation is gone."), "", nil)
+			emptyState(isolateIcon, i18n.T("This isolation is gone."), "", nil)
 		}
 		return
 	}
-	ui.Scroll(c.Key("iso-detail")).Grow(1).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Children(func() {
-			ui.Column(c).Gap(px(t, sp3)).Children(func() {
-				ui.Column(c).Gap(px(t, 2)).Children(func() {
+	ui.ScrollView().Key("iso-detail").Style(style.Grow(1), style.Overflow(style.ClipX)).Children(func() {
+		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t))).Children(func() {
+			ui.Column().Style(style.Gap(px(t, sp3))).Children(func() {
+				ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 					meta := []string{filepath.Base(x.Input)}
 					if x.Duration > 0 {
 						meta = append(meta, tlClock(x.Duration))
 					}
 					meta = append(meta, i18n.DateTime(x.CreatedAt))
-					truncText(c, strings.Join(meta, " · ")).FontSize(px(t, fsCaption)).TextColor(k.Text2)
+					truncText(strings.Join(meta, " · ")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 				})
-				a.isoDetailBody(c, x)
+				a.isoDetailBody(x)
 			})
 		})
-	}).ClipX()
+	})
 }
 
 // isoDetailBody: the run, its failure, or the stems and the hand-offs.
-func (a *app) isoDetailBody(c *ui.Context, x services.Isolation) {
-	t := c.Theme()
+func (a *app) isoDetailBody(x services.Isolation) {
+	c := ui.Current()
+	t := curTheme(c)
 	status, running, frac, failed := a.isoStatus(x)
 	switch {
 	case running:
-		fillCard(c.Key("iso-run")).Gap(px(t, sp2)).Children(func() {
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c)
-				ui.Text(c, status).FontWeight(600).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+		fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				ui.Spinner()
+				ui.Text(status).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			})
 			if frac >= 0 {
-				ui.Progress(c, frac).Label(status)
+				ui.ProgressBar(frac).Label(status)
 			}
 		})
 		return
@@ -277,53 +291,59 @@ func (a *app) isoDetailBody(c *ui.Context, x services.Isolation) {
 		if !failed {
 			text = i18n.T("Stopped before it finished.")
 		}
-		notice(c, "iso-failed", noticeError, text, "", func() {
-			if ui.Button(c.Key("iso-retry"), i18n.T("Retry")).Clicked() {
+		notice("iso-failed", noticeError, text, "", func() {
+			ui.Button(i18n.T("Retry")).Key("iso-retry").OnClick(func() {
+				defer a.bump()
 				a.isoRetry(x)
 				a.navigate("/isolate")
-			}
+			})
 		}, nil)
 		return
 	}
 	for _, s := range isoStems(x) {
-		a.isoStemRow(c, x, s)
+		a.isoStemRow(x, s)
 	}
 	for _, w := range x.Warnings {
 		if w == services.WarnNoDenoise {
-			caption(c, i18n.T("The voices were not denoised: %s is not downloaded.", modelRef(isoDenoiser())))
+			caption(i18n.T("The voices were not denoised: %s is not downloaded.", modelRef(isoDenoiser())))
 		}
 	}
-	ui.Row(c.Key("iso-handoffs")).Gap(px(t, sp2)).Wrap().Margin(px(t, sp2), 0, 0).Children(func() {
-		if ghostIconButton(c.Key("iso-to-stt"), transcribeIcon, i18n.T("Send to Speech to text")).Label(i18n.T("Send to Speech to text")).Clicked() {
+	ui.Row().Key("iso-handoffs").Style(style.Gap(px(t, sp2)), style.Wrap(true), style.Margin(px(t, sp2), 0, 0)).Children(func() {
+		ghostIconButton(transcribeIcon, i18n.T("Send to Speech to text")).Label(i18n.T("Send to Speech to text")).OnClick(func() {
+			defer a.bump()
 			a.isoToTranscribe(x)
-		}
-		if ghostIconButton(c.Key("iso-to-dub"), dubIcon, i18n.T("Send to Dub")).Label(i18n.T("Send to Dub")).Clicked() {
+		})
+		ghostIconButton(dubIcon, i18n.T("Send to Dub")).Label(i18n.T("Send to Dub")).OnClick(func() {
+			defer a.bump()
 			a.isoToDub(x)
-		}
+		})
 	})
 }
 
 // isoStemRow is a stem: play, its name and what it is, Save.
-func (a *app) isoStemRow(c *ui.Context, x services.Isolation, s isoStem) {
-	t := c.Theme()
+func (a *app) isoStemRow(x services.Isolation, s isoStem) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	pid := "iso:" + x.ID + ":" + s.key
-	card(c.Key("stem-"+s.key)).Row().Gap(px(t, sp3)).AlignItems(ui.Center).Padding(px(t, sp2), px(t, sp3)).Children(func() {
+	card().Style(style.Direction(style.Horizontal), style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, sp2), px(t, sp3))).Children(func() {
 		if a.pl.Playing(pid) {
-			afterShown(c, 200*time.Millisecond)
+			afterShown(200*time.Millisecond, a.bump)
 		}
-		if playButton(c.Key("play"), a.pl.Playing(pid), false, 36).Label(i18n.T("Play %s", s.name)).Clicked() {
+		playButton(a.pl.Playing(pid), false, 36).Label(i18n.T("Play %s", s.name)).OnClick(func() {
+			defer a.bump()
 			if err := a.pl.Toggle(pid, a.isoSvc.Path(x.ID, s.file)); err != nil {
 				a.toastWarn(i18n.T("Can't play: %v", err))
 			}
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).Children(func() {
-			ui.Text(c, s.name).FontWeight(600).SingleLine().Ellipsis("…")
-			ui.Text(c, s.about).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…")
+		})
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+			ui.Text(s.name).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(s.about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"))
 		})
 		save := i18n.T("Download")
-		if ghostIconButton(c.Key("save"), icons.DownloadMinimalistic, save).Label(i18n.T("Download %s", s.name)).Tooltip(i18n.T("Save a copy (WAV)")).Clicked() {
+		ghostIconButton(icons.DownloadMinimalistic, save).Label(i18n.T("Download %s", s.name)).Tooltip(i18n.T("Save a copy (WAV)")).OnClick(func() {
+			defer a.bump()
 			a.isoSaveStem(x, s)
-		}
+		})
 	})
 }

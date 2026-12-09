@@ -113,6 +113,7 @@ func TestExportDialogState(t *testing.T) {
 
 	// M4A: a bitrate and tags, no bit depth.
 	f.format = formatIndex("m4a")
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Bitrate") || !tt.HasText("128 kb/s") || !tt.HasText("Artist") || tt.HasText("Bit depth") || !tt.HasText(".m4a") {
 		t.Errorf("m4a: %q", tt.Texts())
@@ -141,6 +142,7 @@ func TestExportDialogState(t *testing.T) {
 		t.Fatalf("with ffmpeg %v", f.availOK)
 	}
 	f.format = formatIndex("opus")
+	a.bump()
 	tt.Frame()
 	if tt.HasText("Sample rate") || !tt.HasText("96 kb/s") {
 		t.Errorf("opus: %q", tt.Texts())
@@ -150,6 +152,7 @@ func TestExportDialogState(t *testing.T) {
 	}
 	// FLAC: 16 or 24 bits.
 	f.format = formatIndex("flac")
+	a.bump()
 	tt.Frame()
 	if _, ok := tt.Find("24-bit"); !ok || slices.Contains(tt.Texts(), "32-bit float") {
 		t.Errorf("flac: %q", tt.Texts())
@@ -160,6 +163,7 @@ func TestExportDialogState(t *testing.T) {
 	a.openExport(vp)
 	f = a.exp
 	f.format = formatIndex("mp3")
+	a.bump()
 	tt.Frame()
 	if f.kind.id != "voice" || tt.HasText("Also save") || tt.HasText("Artist") || !tt.HasText("Voice preview") || f.options().Metadata != nil {
 		t.Errorf("voice preview: %q", tt.Texts())
@@ -329,6 +333,7 @@ func TestHistoryExportButton(t *testing.T) {
 	a.exp.trim = true
 	a.exp.loud = loudnessLabel("broadcast")
 	*a.exp.extras["script"], *a.exp.extras["subtitles"] = true, true
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Export"); err != nil {
 		t.Fatal(err)
@@ -350,6 +355,7 @@ func TestHistoryExportButton(t *testing.T) {
 	// The Studio's latest take and Projects open the same dialog.
 	a.showPage("studio")
 	a.lastClipID = "T1"
+	a.bump()
 	tt.Frame()
 	if err := tt.Click("Export audio"); err != nil {
 		t.Fatal(err)
@@ -358,6 +364,7 @@ func TestHistoryExportButton(t *testing.T) {
 		t.Fatal("studio: no dialog")
 	}
 	a.exp.open = false
+	a.bump()
 	tt.Frame()
 }
 

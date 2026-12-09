@@ -55,6 +55,7 @@ func TestSidebarGroups(t *testing.T) {
 	}
 	// The sheet lists the new numbers.
 	a.sheetOpen = true
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Home, Text to speech, Voices, Projects") || !tt.HasText("Dub, Speech to text, Stories, Audiobook") {
 		t.Errorf("sheet: %q", tt.Texts())
@@ -91,6 +92,7 @@ func TestSidebarRail(t *testing.T) {
 	}
 	// Close a section: its pages go, and the settings remember it.
 	*a.sectionOpen("Tools") = false
+	a.bump()
 	tt.Frame()
 	tt.Frame()
 	if tt.HasText("Voice isolator") {
@@ -102,6 +104,7 @@ func TestSidebarRail(t *testing.T) {
 	// The resized width is saved.
 	a.sideW = 260 * a.sideWScale
 	a.sideWAt = time.Now().Add(-time.Second) // a drag that rested
+	a.bump()
 	tt.Frame()
 	if w := a.settings.Get().Appearance.SidebarWidth; w != 260 {
 		t.Errorf("width %v", w)

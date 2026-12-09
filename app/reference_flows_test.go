@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -40,6 +41,7 @@ func TestStoryDialogueReferences(t *testing.T) {
 	// The Performance section says so.
 	a.navigate("/stories")
 	p.open["scene"], p.open["dialogue-refs"] = true, true
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Character references") || !tt.HasText("Making a reference… 0 of 3 takes") {
 		t.Errorf("references: %q", tt.Texts())
@@ -129,6 +131,7 @@ func TestVoiceMenuMakeReference(t *testing.T) {
 	a.navigate("/voices")
 	a.openVoiceEditor(v.ID)
 	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
 	if err := tt.Click("More actions for Kid"); err != nil { // the panel's ⋯
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/gallery"
@@ -122,6 +123,7 @@ func (a *app) pickCandidate(i int) {
 	if strings.TrimSpace(d.saveName) == "" {
 		d.saveName = designNameGuess(d)
 	}
+	a.bump()
 }
 
 // designNameGuess is a name for the draft: its preset's, or the start of
@@ -155,7 +157,8 @@ func (a *app) designSample() *core.Take {
 }
 
 // designPage is /voices/new/design.
-func (a *app) designPage(c *ui.Context) {
+func (a *app) designPage() {
+	c := ui.Current()
 	t := c.Theme()
 	d := &a.design
 	d.reparse()
@@ -164,134 +167,151 @@ func (a *app) designPage(c *ui.Context) {
 	if v := a.findVoice(d.linked); v != nil && a.designStep() != designDoneStep {
 		title = i18n.T("Design · %s", v.Name)
 	}
-	pageHeaderBar(c, pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", tools: func(bool) {
-		if ghostIconButton(c.Key("design-new"), icons.AddCircle, i18n.T("New design")).Label(i18n.T("New design")).Clicked() {
+	pageHeaderBar(pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", tools: func(bool) {
+		ghostIconButton(icons.AddCircle, i18n.T("New design")).Label(i18n.T("New design")).OnClick(func() {
+			defer a.bump()
 			script := d.script
 			d.reset()
 			d.script = script
-		}
-		if iconButton(c.Key("design-gallery"), icons.Widget, i18n.T("Discover voices")).Tooltip(i18n.T("Start from a voice in Discover voices")).Clicked() {
+		})
+		iconButton(icons.Widget, i18n.T("Discover voices")).Tooltip(i18n.T("Start from a voice in Discover voices")).OnClick(func() {
+			defer a.bump()
 			a.navigate("/voices/discover")
-		}
+		})
 	}})
 	step := a.designStep()
-	ui.Scroll(c.Key("design-main")).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)).Gap(px(t, sp4)).Children(func() {
-			stepper(c, "design-steps", []string{i18n.T("Describe"), i18n.T("Pick"), i18n.T("Save"), i18n.T("Done")}, step, nil)
+	ui.ScrollView().Key("design-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
+			stepper("design-steps", []string{i18n.T("Describe"), i18n.T("Pick"), i18n.T("Save"), i18n.T("Done")}, step, nil)
 			if !a.designModelDefault() {
-				a.designTarget(c) // says no model can design, with Models
+				a.designTarget() // says no model can design, with Models
 			}
-			a.designDescribe(c)
-			a.designPresets(c)
-			a.designScript(c, step)
+			a.designDescribe()
+			a.designPresets()
+			a.designScript(step)
 			if len(d.cands) > 0 {
-				a.designCandidatesView(c)
+				a.designCandidatesView()
 			}
 			switch step {
 			case designSaveStep:
-				a.designSaveForm(c)
+				a.designSaveForm()
 			case designDoneStep:
-				a.designDoneView(c)
+				a.designDoneView()
 			}
-			a.designFolded(c)
+			a.designFolded()
 		})
 	})
 }
 
 // designFolded are the details (attributes, seed), the model and the
 // saved designs, folded under 细节与模型.
-func (a *app) designFolded(c *ui.Context) {
+func (a *app) designFolded() {
+	c := ui.Current()
 	d := &a.design
 	summary := d.attrs.Summary(i18n.Locale())
 	if e, ok := voiceCatalog().ByLabel(d.model); ok {
 		summary += " · " + e.DisplayName()
 	}
-	collapsible(c.Key("design-more"), i18n.T("Details and model"), &d.detailsOpen, func() {
+	collapsible(i18n.T("Details and model"), usePtr(a, &d.detailsOpen), func() {
 		if !d.detailsOpen {
-			truncText(c, summary).FontSize(px(c.Theme(), fsCaption)).TextColor(tok(c.Theme()).Text2).MaxWidth(px(c.Theme(), 320))
+			truncText(summary).Style(s.FontSize(px(c.Theme(), fsCaption)), s.TextColor(tok(c.Theme()).Text2), s.MaxWidth(px(c.Theme(), 320)))
 		}
 	}, func() {
-		ui.Column(c).Gap(px(c.Theme(), sp3)).Children(func() {
-			a.designTarget(c)
-			a.designDetails(c)
-			a.designSavedVoices(c)
+		ui.Column().Style(s.Gap(px(curTheme(c), sp3))).Children(func() {
+			a.designTarget()
+			a.designDetails()
+			a.designSavedVoices()
 		})
 	})
 }
 
 // designScript is the line the candidates say, its language, and
 // 「生成候选」 (the primary until there are candidates).
-func (a *app) designScript(c *ui.Context, step int) {
-	t := c.Theme()
+func (a *app) designScript(step int) {
+	c := ui.Current()
+	t := curTheme(c)
 	d := &a.design
-	ui.Field(c, i18n.T("Line to hear"), func() {
-		ui.TextArea(c.Key("design-script"), &d.script).Lines(1, 4).Placeholder(i18n.T("What should this voice say?")).Label(i18n.T("Script"))
+	ui.Field(i18n.T("Line to hear"), func() {
+		ui.TextArea(usePtr(a, &d.script)).Lines(1, 4).Placeholder(i18n.T("What should this voice say?")).Key("design-script").Label(i18n.T("Script"))
 	})
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icons.Global.Linear).Size(px(t, 16), px(t, 16)).TextColor(tok(t).Text2)
-		ui.Autocomplete(c.Key("design-language"), &d.language, voiceLanguages()).Placeholder(i18n.T("Auto")).Label(i18n.T("Language")).
-			Tooltip(i18n.T("Language")).Width(px(t, 140)).Shrink(1).MinWidth(px(t, 80))
-		ui.Spacer(c)
+	ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+		ui.Icon(icons.Global.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(tok(t).Text2))
+		ui.Autocomplete(usePtr(a, &d.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("design-language").Label(i18n.T("Language")).
+			Tooltip(i18n.T("Language")).Style(s.Width(px(t, 140)), s.Shrink(1), s.MinWidth(px(t, 80)))
+		ui.Spacer()
 		_, ok := voiceCatalog().ByLabel(d.model)
-		gen := ui.Button
 		label := i18n.T("Generate candidates")
+		var genBtn ui.Element
 		if step == designDescribeStep {
-			gen = primaryButton
+			genBtn = primaryButton(label)
 		} else {
 			label = i18n.T("Generate again")
+			genBtn = ui.Button(label)
 		}
-		if gen(c.Key("design-generate"), label).Disabled(!ok || a.candsRunning() || strings.TrimSpace(d.script) == "").
-			Tooltip(i18n.T("Three takes of this description, each with its own seed")).Clicked() {
+		genBtn.Key("design-generate").Disabled(!ok || a.candsRunning() || strings.TrimSpace(d.script) == "").
+			Tooltip(i18n.T("Three takes of this description, each with its own seed")).OnClick(func() {
+			defer a.bump()
 			a.designGenerateCandidates()
-		}
+		})
 	})
 }
 
 // designCandidatesView lists the candidates: ▶, its seed and length, and
 // 「选这个」 (a check once picked).
-func (a *app) designCandidatesView(c *ui.Context) {
-	t := c.Theme()
+func (a *app) designCandidatesView() {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
 	d := &a.design
-	ui.Column(c.Key("design-cands")).Gap(px(t, sp1)).Children(func() {
-		ui.Text(c, i18n.T("Candidates")).FontWeight(600).Role(ui.RoleHeading)
-		caption(c, i18n.T("Listen, then pick the one you like."))
+	ui.Column().Key("design-cands").Style(s.Gap(px(t, sp1))).Children(func() {
+		ui.Text(i18n.T("Candidates")).Style(s.FontWeight(600)).Role(ui.RoleHeading)
+		caption(i18n.T("Listen, then pick the one you like."))
 		for i := range d.cands {
 			j := a.candJob(i)
 			on := d.picked == i
-			row := ui.Row(c.Key("cand-"+itoa(i))).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, sp2)).Radius(px(t, radiusCard)).Border(1, k.Line)
+			rowAttrs := []s.Attr{s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp2)), s.Radius(px(t, radiusCard)), s.BorderWidth(1), s.BorderColor(k.Line)}
 			if on {
-				row.Background(k.Selected).Border(1, k.Accent)
+				rowAttrs = append(rowAttrs, s.Background(k.Selected), s.BorderColor(k.Accent))
 			}
+			row := ui.Row().Key("cand-" + itoa(i)).Style(rowAttrs...)
 			row.Children(func() {
 				name := i18n.T("Candidate %d", i+1)
 				switch {
 				case j == nil:
 					return
 				case j.running():
-					ui.Spinner(c)
-					ui.Text(c, name).FontWeight(600)
-					caption(c, j.status).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+					ui.Spinner()
+					ui.Text(name).Style(s.FontWeight(600))
+					caption(j.status).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 				case j.err != "":
-					ui.Icon(c, icons.DangerCircle.Linear).Size(px(t, 16), px(t, 16)).TextColor(t.Danger).Shrink(0)
-					ui.Text(c, name).FontWeight(600)
-					ui.Text(c, j.err).FontSize(px(t, fsCaption)).TextColor(t.Danger).Grow(1).MinWidth(0).MaxLines(2).Ellipsis("…").Tooltip(j.err)
-					if j.needDownload != nil && secondaryIconButton(c.Key("download"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Clicked() {
-						a.download(*j.needDownload)
+					ui.Icon(icons.DangerCircle.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Danger), s.NoShrink(true))
+					ui.Text(name).Style(s.FontWeight(600))
+					ui.Text(j.err).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0), s.MaxLines(2), s.Ellipsis("…")).Tooltip(j.err)
+					if j.needDownload != nil {
+						dl := *j.needDownload
+						secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).OnClick(func() {
+							defer a.bump()
+							a.download(dl)
+						})
 					}
 				default:
 					take := j.take
-					if playButton(c.Key("play"), a.pl.Playing(take.ID), true, 32).Clicked() {
+					playButton(a.pl.Playing(take.ID), true, 32).OnClick(func() {
+						defer a.bump()
 						a.play(take)
-					}
-					ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 1)).Children(func() {
-						ui.Text(c, name).FontWeight(600)
-						caption(c, i18n.T("%.1f s · seed %d", take.AudioSeconds, d.cands[i].seed))
+					})
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+						ui.Text(name).Style(s.FontWeight(600))
+						caption(i18n.T("%.1f s · seed %d", take.AudioSeconds, d.cands[i].seed))
 					})
 					if on {
-						statusMark(c, icons.CheckCircle, k.AccentInk, i18n.T("Picked"))
-					} else if ui.Button(c.Key("pick"), i18n.T("Pick this one")).Clicked() {
-						a.pickCandidate(i)
+						statusMark(icons.CheckCircle, k.AccentInk, i18n.T("Picked"))
+					} else {
+						idx := i
+						ui.Button(i18n.T("Pick this one")).Key("pick").OnClick(func() {
+							a.pickCandidate(idx)
+							a.bump()
+						})
 					}
 				}
 			})
@@ -300,24 +320,26 @@ func (a *app) designCandidatesView(c *ui.Context) {
 }
 
 // designSaveForm is 保存: the name and 「保存音色」 (the primary).
-func (a *app) designSaveForm(c *ui.Context) {
-	t := c.Theme()
+func (a *app) designSaveForm() {
+	c := ui.Current()
+	t := curTheme(c)
 	d := &a.design
-	ui.Row(c.Key("design-save-row")).Gap(px(t, sp2)).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.TextInput(c.Key("design-name"), &d.saveName).Placeholder(i18n.T("Name")).Label(i18n.T("Profile name")).Grow(1).Basis(px(t, 200)).MinWidth(0).MaxWidth(px(t, 360))
+	ui.Row().Key("design-save-row").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ui.TextInput(usePtr(a, &d.saveName)).Placeholder(i18n.T("Name")).Key("design-name").Label(i18n.T("Profile name")).Style(s.Grow(1), s.Basis(px(t, 200)), s.MinWidth(0), s.MaxWidth(px(t, 360)))
 		label := i18n.T("Save voice")
 		if v := a.findVoice(d.linked); v != nil && v.Name == strings.TrimSpace(d.saveName) {
 			label = i18n.T("Update voice")
 		}
-		if primaryButton(c.Key("design-save"), label).Disabled(strings.TrimSpace(d.saveName) == "").Clicked() {
+		primaryButton(label).Disabled(strings.TrimSpace(d.saveName) == "").OnClick(func() {
+			defer a.bump()
 			a.designSave()
-		}
+		})
 	})
 }
 
 // designDoneView is 完成: the voice saved, and the hand-offs.
-func (a *app) designDoneView(c *ui.Context) {
+func (a *app) designDoneView() {
 	if v := a.findVoice(a.design.savedID); v != nil {
-		a.savedVoiceCard(c, "design-done", "design", v, nil)
+		a.savedVoiceCard("design-done", "design", v, nil)
 	}
 }

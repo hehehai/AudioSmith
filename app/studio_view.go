@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -17,12 +18,15 @@ import (
 // then the latest take and the generate bar at the foot; on the right the
 // panel, 设置 | 历史 (studio_panel.go). Its header: the title, ‹ ›, and
 // the panel's toggle.
-func (a *app) studioPage(c *ui.Context) {
+func (a *app) studioPage() {
+	c := ui.Current()
 	t := c.Theme()
-	inline, shown := a.studioInspectorShown(c)
-	if c.Shortcut(ui.Alt, ui.KeySlash) { // wherever the focus is, the script editor's too
+	inline, shown := a.studioInspectorShown()
+	ui.Shortcut(ui.Alt, ui.KeySlash, func // wherever the focus is, the script editor's too
+	() {
 		a.composer.insertOpen = !a.composer.insertOpen
-	}
+		a.bump()
+	})
 	if msg := a.composer.undoToast; msg != "" {
 		a.composer.undoToast = ""
 		c.ToastAction(msg, i18n.T("Undo"), a.undoScript)
@@ -30,21 +34,22 @@ func (a *app) studioPage(c *ui.Context) {
 	if strings.TrimSpace(a.text) == "" {
 		a.ttsUI.use = "" // an example's use lasts as long as its text
 	}
-	pageHeaderBar(c, pageHead{title: pageTitle("/studio"), tools: func(bool) {
+	pageHeaderBar(pageHead{title: pageTitle("/studio"), tools: func(bool) {
 		tip := i18n.T("Show settings and history")
 		if shown {
 			tip = i18n.T("Hide settings and history")
 		}
-		if panelToggle(c.Key("inspector-toggle"), icons.PanelRight, shown, tip).Clicked() {
+		panelToggle(icons.PanelRight, shown, tip).OnClick(func() {
 			a.composer.panel, a.composer.panelSet = !shown, true
-		}
+			a.bump()
+		})
 	}})
-	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		a.scriptColumn(c, shown)
+	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+		a.scriptColumn(shown)
 		// In its lane beside the script, or, too narrow for both, over it.
-		a.floating(c, floatPanel{key: "studio-panel", label: i18n.T("Text to speech panel"), w: px(t, studioPanelWidth),
-			lane: inline, fill: true, close: func() { a.composer.panel, a.composer.panelSet = false, true }},
-			shown, func() { a.studioPanel(c, !inline) })
+		a.floating(floatPanel{key: "studio-panel", label: i18n.T("Text to speech panel"), w: px(t, studioPanelWidth),
+			lane: inline, fill: true, close: func() { a.composer.panel, a.composer.panelSet = false, true; a.bump() }},
+			shown, func() { a.studioPanel(!inline) })
 	})
 	// After the inputs above applied this frame's edits.
 	a.autosaveStudio()
@@ -52,44 +57,45 @@ func (a *app) studioPage(c *ui.Context) {
 
 // scriptColumn is the left column: toolbar, script (and chips), then the
 // latest take, what keeps Generate back or the job's progress, and the bar.
-func (a *app) scriptColumn(c *ui.Context, panelShown bool) {
-	t := c.Theme()
-	inline, _ := a.studioInspectorShown(c)
+func (a *app) scriptColumn(panelShown bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	inline, _ := a.studioInspectorShown()
 	right := gutterRBeside(t, px(t, studioPanelWidth), inline && panelShown)
-	ui.Column(c.Key("script-column")).Grow(1).MinWidth(0).Children(func() {
-		ui.Column(c).Padding(bodyTop(t), right, 0, gutterL(t)).Shrink(0).Children(func() {
-			a.composerToolbar(c)
+	ui.Column().Key("script-column").Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+		ui.Column().Style(style.Padding(bodyTop(t), right, 0, gutterL(t)), style.NoShrink(true)).Children(func() {
+			a.composerToolbar()
 		})
-		sc := ui.Scroll(c.Key("composer-scroll")).Grow(1).MinHeight(0)
-		// The script fills what the scroll shows (last frame's height);
-		// the column scrolls when the chips leave it too little.
-		fill := sc.Bounds().H
-		if fill != a.ttsUI.scriptFill || fill == 0 {
-			// The first frame on the page has no height yet: one more
-			// frame, or a window in the background keeps the short one.
-			a.ttsUI.scriptFill = fill
-			c.AnimationFrame()
-		}
+		sc := ui.ScrollView().Key("composer-scroll").Style(style.Grow(1), style.MinHeight(0))
+		// The script fills what the scroll shows; the column scrolls when
+		// the chips leave it too little.
+		fillSig := ui.NewSignal(a.ttsUI.scriptFill)
 		sc.Children(func() {
-			ui.Column(c).MinHeight(fill).Padding(0, right, px(t, sp3), gutterL(t)).Gap(px(t, sp4)).Children(func() {
-				a.scriptView(c)
+			ui.Column().Style(style.MinHeight(func() float32 { return fillSig.Get() }), style.Padding(0, right, px(t, sp3), gutterL(t)), style.Gap(px(t, sp4))).Children(func() {
+				a.scriptView()
 				if strings.TrimSpace(a.text) == "" {
-					a.exampleChips(c)
+					a.exampleChips()
 				}
 			})
-		}).ClipX()
+		}).Style(style.Overflow(style.ClipX))
+		c.Post(func() {
+			if h := sc.Bounds().H; h > 0 && h != fillSig.Peek() {
+				a.ttsUI.scriptFill = h
+				fillSig.Set(h)
+			}
+		})
 		st := a.scriptStats()
-		ui.Column(c.Key("script-foot")).Padding(0, right, px(t, sp4), gutterL(t)).Gap(px(t, sp3)).Shrink(0).Children(func() {
+		ui.Column().Key("script-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
 			if cl := a.lastClip(); cl != nil {
-				a.takePanel(c, cl, true, true)
+				a.takePanel(cl, true, true)
 			}
 			if a.job != nil {
-				a.jobStatus(c)
+				a.jobStatus()
 			} else if a.jobError != "" {
-				a.jobProblem(c)
+				a.jobProblem()
 			}
-			a.readinessLine(c, st)
-			a.generateBar(c, st, panelShown)
+			a.readinessLine(st)
+			a.generateBar(st, panelShown)
 		})
 	})
 }
@@ -97,9 +103,10 @@ func (a *app) scriptColumn(c *ui.Context, panelShown bool) {
 // studioInspectorShown says whether the panel shows, and whether beside
 // the script (inline) or over it: beside when the page leaves the script
 // room, which the toggle can change.
-func (a *app) studioInspectorShown(c *ui.Context) (inline, shown bool) {
+func (a *app) studioInspectorShown() (inline, shown bool) {
+	c := ui.Current()
 	t := c.Theme()
-	w, _ := c.Size()
+	w := c.Size().Peek().Width
 	side := a.sideW
 	if a.railMode() {
 		side = px(t, railWidth)
@@ -114,14 +121,15 @@ func (a *app) studioInspectorShown(c *ui.Context) (inline, shown bool) {
 
 // studioNarrow is true when the script column is narrow: its toolbar
 // shows icons without their labels.
-func (a *app) studioNarrow(c *ui.Context) bool {
-	t := c.Theme()
-	w, _ := c.Size()
+func (a *app) studioNarrow() bool {
+	c := ui.Current()
+	t := curTheme(c)
+	w := c.Size().Peek().Width
 	side := a.sideW
 	if a.railMode() {
 		side = px(t, railWidth)
 	}
-	inline, shown := a.studioInspectorShown(c)
+	inline, shown := a.studioInspectorShown()
 	if shown && inline {
 		w -= laneWidth(t, px(t, studioPanelWidth))
 	}
@@ -130,26 +138,37 @@ func (a *app) studioNarrow(c *ui.Context) bool {
 
 // composerToolbar: insert menu, import, pronunciation (the panel's
 // toggle is in the page's header).
-func (a *app) composerToolbar(c *ui.Context) {
-	t := c.Theme()
-	narrow := a.studioNarrow(c)
-	ui.Row(c.Key("script-toolbar")).Gap(px(t, sp1)).AlignItems(ui.Center).Children(func() {
-		a.insertMenu(c)
+func (a *app) composerToolbar() {
+	c := ui.Current()
+	t := curTheme(c)
+	narrow := a.studioNarrow()
+	ui.Row().Key("script-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+		a.insertMenu()
 		imp := i18n.T("Import script")
-		if labelOrIcon(c.Key("import"), icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).Clicked() {
+		labelOrIcon(icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).OnClick(func() {
+			defer a.bump()
 			a.importScript()
-		}
+		})
 		pron := i18n.T("Pronunciation")
-		if labelOrIcon(c.Key("pronunciation"), icons.TextSquare, pron, narrow).Tooltip(i18n.T("How words are said: your pronunciation dictionary")).Clicked() {
+		labelOrIcon(icons.TextSquare, pron, narrow).Tooltip(i18n.T("How words are said: your pronunciation dictionary")).OnClick(func() {
+			defer a.bump()
 			a.navigate("/settings/pronunciation")
-		}
+		})
 	})
 }
 
 // afterSecond builds the view again when the time elapsed since start
 // next reaches a whole second, for a clock counting in seconds.
-func (a *app) afterSecond(c *ui.Context, start time.Time) {
-	afterShown(c, time.Second-a.since(start)%time.Second)
+func (a *app) afterSecond(start time.Time) {
+	c := ui.Current()
+	afterShown(time.Second-a.since(start)%time.Second, func() {
+		now := c.Now()
+		if now == a.lastTimerAt {
+			return
+		}
+		a.lastTimerAt = now
+		a.bump()
+	})
 }
 
 // now is the time for the jobs' clocks (a.clock, else time.Now).
@@ -212,31 +231,34 @@ func (a *app) statsText(st scriptStats) (string, float64) {
 
 // readinessLine says what keeps Generate back (with Download when the
 // model is missing), or warns of a long render.
-func (a *app) readinessLine(c *ui.Context, st scriptStats) {
-	t := c.Theme()
+func (a *app) readinessLine(st scriptStats) {
+	c := ui.Current()
+	t := curTheme(c)
 	if msg, warn := a.readiness(st); msg != "" {
 		if st.chars == 0 && !warn {
 			return // the empty script's placeholder and chips say it
 		}
 		color := tok(t).Text2
 		if warn {
-			color = t.Warning
+			color = style.Palette.Warning
 		}
-		ui.Row(c.Key("readiness")).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, msg).FontSize(px(t, fsCaption)).TextColor(color).Grow(1).MinWidth(0)
+		ui.Row().Key("readiness").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Text(msg).Style(style.FontSize(px(t, fsCaption)), style.TextColor(color), style.Grow(1), style.MinWidth(0))
 			e := a.preset()
 			if m := a.model(e); e.ID != "custom" && m.known && m.local.State != hub.Downloaded && !m.downloading && a.needDownload == nil {
-				if secondaryIconButton(c.Key("ready-download"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).Clicked() {
+				secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).OnClick(func() {
+					defer a.bump()
 					a.download(e)
-				}
+				})
 			}
 		})
 		return
 	}
 	_, seconds := a.statsText(st)
 	if rtf := typicalRTF(a.preset().Family); seconds/rtf > 90 {
-		ui.Text(c.Key("slow"), i18n.T("A long render: about %s of audio may take %s or more. It plays from the first chunk while the rest renders.",
-			formatDuration(seconds), formatDuration(seconds/rtf))).FontSize(px(t, fsCaption)).TextColor(tok(t).Text2)
+		ui.Text(i18n.T("A long render: about %s of audio may take %s or more. It plays from the first chunk while the rest renders.",
+			formatDuration(seconds), formatDuration(seconds/rtf))).Key("slow").
+			Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
 	}
 }
 
@@ -277,55 +299,59 @@ func studioNeedsReferenceText(e catalog.Entry) string {
 // generateBar is the script's foot: the stats on the left (and, while
 // the panel is hidden, the model and voice that will speak), Generate on
 // the right.
-func (a *app) generateBar(c *ui.Context, st scriptStats, panelShown bool) {
-	t := c.Theme()
+func (a *app) generateBar(st scriptStats, panelShown bool) {
+	c := ui.Current()
+	t := curTheme(c)
 	k := tok(t)
-	ui.Row(c.Key("generate-bar")).Gap(px(t, sp2)).AlignItems(ui.Center).Padding(px(t, sp3), 0, 0).
-		BorderWidth(1, 0, 0, 0).BorderColor(k.Line).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(px(t, 2)).AlignItems(ui.Start).Children(func() {
-			ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-				text, _ := a.statsText(st)
-				ui.Text(c, text).FontSize(px(t, fsCaption)).TextColor(k.Text2).SingleLine().Ellipsis("…").MinWidth(0)
-				if len(st.diags) > 0 {
-					a.markupNotes(c, st)
+	ui.Row().Key("generate-bar").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.BorderColor(k.Line), style.BorderWidth(1, 0, 0, 0), style.Padding(px(t, sp3), 0, 0)).
+		Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2)), style.Align(style.Start)).Children(func() {
+				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+					text, _ := a.statsText(st)
+					ui.Text(text).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+					if len(st.diags) > 0 {
+						a.markupNotes(st)
+					}
+				})
+				if !panelShown {
+					a.studioSummary()
 				}
 			})
-			if !panelShown {
-				a.studioSummary(c)
+			if a.job != nil {
+				ui.Button(i18n.T("Cancel")).Key("cancel").OnClick(func() {
+					defer a.bump()
+					a.cancel()
+				})
 			}
+			label := i18n.T("Generate")
+			if a.job != nil && a.job.kind == "synthesize" {
+				label = i18n.T("Generating…")
+			}
+			tip := i18n.T("Generate speech (⌘↩)")
+			if a.studioMissingReference() {
+				tip = studioNeedsReferenceText(a.preset())
+			}
+			primaryButton(label).
+				Disabled(!a.canGenerate()).
+				Tooltip(tip).
+				OnClick(func() {
+					defer a.bump()
+					a.generate()
+				})
 		})
-		if a.job != nil {
-			if ui.Button(c.Key("cancel"), i18n.T("Cancel")).Clicked() {
-				a.cancel()
-			}
-		}
-		label := i18n.T("Generate")
-		if a.job != nil && a.job.kind == "synthesize" {
-			label = i18n.T("Generating…")
-		}
-		tip := i18n.T("Generate speech (⌘↩)")
-		if a.studioMissingReference() {
-			tip = studioNeedsReferenceText(a.preset())
-		}
-		if primaryButton(c.Key("generate"), label).
-			Disabled(!a.canGenerate()).
-			Tooltip(tip).
-			Clicked() {
-			a.generate()
-		}
-	})
 }
 
 // jobProblem shows why the last job failed or did not start, with a
 // Download button when the model is missing.
-func (a *app) jobProblem(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icons.DangerCircle.Linear).Size(px(t, 14), px(t, 14)).TextColor(t.Danger).Shrink(0)
-		ui.Text(c, a.jobError).TextColor(t.Danger).FontSize(px(t, fsCaption)).Selectable().Grow(1).MinWidth(0)
+func (a *app) jobProblem() {
+	c := ui.Current()
+	t := curTheme(c)
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+		ui.Text(a.jobError).Style(style.TextColor(style.Palette.Danger), style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 		e := a.needDownload
 		if e == nil {
-			a.reportLink(c, failure{key: "studio", title: i18n.T("The take failed"), code: codeSpeech, kind: kindSpeech,
+			a.reportLink(failure{key: "studio", title: i18n.T("The take failed"), code: codeSpeech, kind: kindSpeech,
 				where: "Text to speech › Generate", message: a.jobError})
 			return
 		}
@@ -336,25 +362,28 @@ func (a *app) jobProblem(c *ui.Context) {
 			if m.progress.TotalBytes > 0 {
 				text = i18n.T("Downloading %s · %d%%", modelRef(*e), int(100*m.progress.Bytes/m.progress.TotalBytes))
 			}
-			caption(c, text)
-			if ui.Button(c.Key("dl-cancel"), i18n.T("Cancel")).Clicked() {
+			caption(text)
+			ui.Button(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
+				defer a.bump()
 				a.cancelDownload(*e)
-			}
+			})
 		default:
-			if secondaryIconButton(c.Key("dl-model"), icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).Clicked() {
+			secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).OnClick(func() {
+				defer a.bump()
 				a.download(*e)
-			}
+			})
 		}
 	})
 }
 
-func (a *app) jobStatus(c *ui.Context) {
-	t := c.Theme()
+func (a *app) jobStatus() {
+	c := ui.Current()
+	t := curTheme(c)
 	j := a.job
-	a.afterSecond(c, j.started) // the elapsed time
-	ui.Column(c).Gap(px(t, 6)).Children(func() {
-		ui.Progress(c, j.fraction).Label(j.status)
-		ui.Row(c).Gap(px(t, sp2)).AlignItems(ui.Center).Children(func() {
+	a.afterSecond(j.started) // the elapsed time
+	ui.Column().Style(style.Gap(px(t, 6))).Children(func() {
+		ui.ProgressBar(j.fraction).Label(j.status)
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			status := j.status
 			if j.kind == "synthesize" && a.renderTake == j.takeID && a.renderChunks > 1 && a.renderChunk > 0 && !j.cancelling {
 				status += " · " + i18n.T("chunk %d of %d", a.renderChunk, a.renderChunks)
@@ -362,25 +391,26 @@ func (a *app) jobStatus(c *ui.Context) {
 					status += " · " + i18n.N(a.renderCached, "%d from the cache", "%d from the cache", a.renderCached)
 				}
 			}
-			ui.Text(c, status).FontSize(px(t, fsCaption)).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Text(status).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			info := i18n.T("%.0f s", a.since(j.started).Seconds())
 			if j.audioSeconds > 0 {
 				info = i18n.T("%.1f s of audio · ", j.audioSeconds) + info
 			}
-			caption(c, info).SingleLine()
+			caption(info).Style(style.SingleLine(true))
 			if a.previewAvailable() {
 				label, ic := i18n.T("Play preview"), icons.Play
 				if a.pl.Playing(a.previewID) {
 					label, ic = i18n.T("Pause preview"), icons.Pause
 				}
-				if iconButton(c.Key("preview"), ic, label).Tooltip(i18n.T("Listen to what is rendered so far")).Clicked() {
+				iconButton(ic, label).Tooltip(i18n.T("Listen to what is rendered so far")).OnClick(func() {
+					defer a.bump()
 					switch {
 					case a.pl.Playing(a.previewID):
 						a.pl.Stop()
 					default:
 						a.playPreview()
 					}
-				}
+				})
 			}
 		})
 	})
@@ -388,20 +418,22 @@ func (a *app) jobStatus(c *ui.Context) {
 
 // markupNotes is what the markup checks found, as a short warning whose
 // tooltip lists the notes; a click shows them as a toast.
-func (a *app) markupNotes(c *ui.Context, st scriptStats) {
-	t := c.Theme()
+func (a *app) markupNotes(st scriptStats) {
+	c := ui.Current()
+	t := curTheme(c)
 	var msgs []string
 	for _, d := range st.diags {
 		msgs = append(msgs, diagText(d))
 	}
 	n := len(msgs)
 	label := i18n.N(n, "%d note about the markup", "%d notes about the markup", n)
-	b := ghostBase(c.Key("markup-notes")).Padding(px(t, 2), px(t, 6)).Gap(px(t, sp1)).Label(label).Tooltip(strings.Join(msgs, "\n")).MinWidth(0).Shrink(1)
+	b := ghostBase().Style(style.Padding(px(t, 2), px(t, 6)), style.Gap(px(t, sp1)), style.MinWidth(0), style.Shrink(1)).Label(label).Tooltip(strings.Join(msgs, "\n"))
 	b.Children(func() {
-		ui.Icon(c, icons.DangerTriangle.Linear).Size(px(t, 13), px(t, 13)).TextColor(t.Warning)
-		ui.Text(c, label).FontSize(px(t, fsCaption)).TextColor(t.Warning).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Warning))
+		ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
+		defer a.bump()
 		a.toast(label + ": " + strings.Join(msgs, " · "))
-	}
+	})
 }

@@ -142,6 +142,7 @@ func TestSharedOtherValue(t *testing.T) {
 	}
 	// Once: closing the settings forgets it.
 	a.settingsOpen = false
+	a.bump()
 	tt.Frame()
 	a.shared.Wait()
 	if a.prefs.Family.OtherValue[famset.KeyProxy] {
