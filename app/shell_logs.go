@@ -221,16 +221,8 @@ func (a *app) logRows(lines []core.LogEntry, v logView) {
 			if b := s.listEl.Bounds(); b.W > 0 || b.H > 0 {
 				s.origin = b
 			}
-			if len(s.rowEls) >= 2 {
-				b0 := s.rowEls[0].el.Bounds()
-				b1 := s.rowEls[1].el.Bounds()
-				if d := b1.Y - b0.Y; d > 0 {
-					o.rowH = d
-				}
-			} else if len(s.rowEls) == 1 {
-				if h := s.rowEls[0].el.Bounds().H; h > 0 {
-					o.rowH = h
-				}
+			if h := measureRowH(s.rowEls); h > 0 {
+				o.rowH = h
 			}
 		})
 	})

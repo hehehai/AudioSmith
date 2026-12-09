@@ -52,10 +52,30 @@ func (o *logListView) scrollState() *ui.ScrollState {
 
 const logAtTop = 1
 
+// measureRowH finds the rendered row step from the first visible row element.
+func measureRowH(rows []logRowEl) float32 {
+	for i := range rows {
+		b := rows[i].el.Bounds()
+		if b.H <= 0 {
+			continue
+		}
+		if i+1 < len(rows) {
+			if next := rows[i+1].el.Bounds(); next.H > 0 && next.Y > b.Y {
+				return next.Y - b.Y
+			}
+		}
+		return b.H
+	}
+	return 0
+}
+
 func (a *app) logsFollow(o *logListView, lines []core.LogEntry) {
 	st := o.scrollState()
 	if len(lines) == 0 {
 		return
+	}
+	if h := measureRowH(a.logSel.rowEls); h > 0 {
+		o.rowH = h
 	}
 	newest := lines[0].Seq
 	if st.Y() <= logAtTop {
