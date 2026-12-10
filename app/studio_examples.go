@@ -35,40 +35,47 @@ func studioExamples() []studioExample {
 			"zh": "从前，海边有一座小小的灯塔。每天傍晚，守塔的老人都会点亮灯火，给夜里归航的渔船指路。直到有一天，一只迷路的海鸥落在了他的窗台上……",
 			"en": "Once upon a time, a small lighthouse stood at the edge of the sea. Every evening the old keeper lit its lamp to guide the fishing boats home. Then one night, a lost gull landed on his windowsill…",
 			"ja": "むかしむかし、海辺に小さな灯台がありました。毎晩、灯台守のおじいさんは明かりをともし、夜の海から帰る漁船を導いていました。ある夜、迷子のカモメが窓辺に舞い降りてきたのです……",
+			"es": "Había una vez un pequeño faro junto al mar. Cada tarde, el viejo farero encendía su luz para guiar a los barcos de pesca de regreso a casa. Hasta que una noche, una gaviota perdida se posó en su ventana…",
 		}},
 		{"product", i18n.T("Product narration"), studioIcon, "announcing", map[string]string{
 			"zh": "全新一代降噪耳机，轻到几乎感觉不到它的存在。一次充电，畅听三十小时。戴上它，世界安静下来，只留下你想听的声音。",
 			"en": "Meet our lightest noise-cancelling headphones yet. Thirty hours of listening on a single charge. Put them on, and the world goes quiet — except for the sound you love.",
 			"ja": "これまでで最も軽いノイズキャンセリングヘッドホン。一度の充電で三十時間。身につければ、世界は静まり、聴きたい音だけが残ります。",
+			"es": "Descubre nuestros auriculares con cancelación de ruido más ligeros. Treinta horas de batería con una sola carga. Póntelos y el mundo queda en silencio, salvo el sonido que amas.",
 		}},
 		{"podcast", i18n.T("Podcast intro"), icons.Microphone3, "conversational", map[string]string{
 			"zh": "大家好，欢迎收听新一期的《周末慢生活》。我是主持人小林。今天我们要聊的话题，是如何在忙碌的一周里，给自己留出一点安静的时间。",
 			"en": "Hi everyone, and welcome back to Slow Weekends. I'm your host, Sam. Today we're talking about how to carve out a little quiet time in a busy week.",
 			"ja": "みなさん、こんにちは。「週末スローライフ」の時間です。パーソナリティのリンです。今日は、忙しい一週間の中で自分だけの静かな時間をつくる方法についてお話しします。",
+			"es": "Hola a todos y bienvenidos a Fines de Semana sin Prisa. Soy Clara. Hoy hablaremos sobre cómo encontrar un poco de calma en medio de una semana ajetreada.",
 		}},
 		{"news", i18n.T("News bulletin"), icons.FileText, "announcing", map[string]string{
 			"zh": "各位听众，晚上好。今天上午，本市新开通的地铁三号线正式运营，全长二十八公里，设站二十一座，预计每天将服务约四十万人次。",
 			"en": "Good evening. This morning the city's new Line 3 subway opened to passengers. The twenty-eight-kilometre line has twenty-one stations and is expected to carry about four hundred thousand riders a day.",
 			"ja": "こんばんは。今朝、市内の地下鉄三号線が開業しました。全長二十八キロ、駅の数は二十一で、一日およそ四十万人の利用が見込まれています。",
+			"es": "Buenas noches. Esta mañana se inauguró la nueva línea 3 del metro de la ciudad. El recorrido de veintiocho kilómetros cuenta con veintiuna estaciones y atenderá a unos cuatrocientos mil pasajeros diarios.",
 		}},
 		{"meditation", i18n.T("Guided meditation"), icons.SmileCircle, "narration", map[string]string{
 			"zh": "找一个舒服的姿势坐下，轻轻闭上眼睛。慢慢吸气……再慢慢呼气。感受肩膀一点点放松下来。此刻，你什么都不需要做。",
 			"en": "Find a comfortable position and gently close your eyes. Breathe in slowly… and breathe out. Feel your shoulders soften, little by little. Right now, there is nothing you need to do.",
 			"ja": "楽な姿勢で座り、そっと目を閉じてください。ゆっくり息を吸って……ゆっくり吐きます。肩の力が少しずつ抜けていくのを感じましょう。今は、何もしなくていいのです。",
+			"es": "Busca una postura cómoda y cierra suavemente los ojos. Inhala despacio… y exhala. Siente cómo tus hombros se relajan poco a poco. En este momento, no tienes que hacer nada más.",
 		}},
 		{"audiobook", i18n.T("Audiobook excerpt"), audiobookIcon, "narration", map[string]string{
 			"zh": "第一章　夜航渡轮\n\n雾从江面上漫过来的时候，渡轮已经离岸很远了。林舟靠在栏杆边，望着对岸零星的灯火，忽然想起了十年前离开家乡的那个夜晚。",
 			"en": "Chapter One: The Night Ferry\n\nBy the time the fog rolled in over the river, the ferry was far from shore. Leaning on the rail, Lin watched the scattered lights of the far bank and remembered the night he left home, ten years ago.",
 			"ja": "第一章　夜の渡し船\n\n川面に霧が広がるころ、渡し船はもう岸から遠く離れていた。手すりにもたれたリンは、対岸にまばらに灯る明かりを見つめ、十年前に故郷を出たあの夜を思い出していた。",
+			"es": "Capítulo uno: El ferri nocturno\n\nCuando la niebla cubrió el río, el ferri ya estaba lejos de la orilla. Apoyado en la barandilla, Mateo observaba las luces dispersas de la otra ribera y recordó la noche en que dejó su hogar, diez años atrás.",
 		}},
 	}
 }
 
 // exampleLang is the language an example is filled in: the chosen voice's
-// when an example has it, else the interface's (Chinese or English).
+// when an example has it, else the interface's (Chinese, Japanese,
+// Spanish or English).
 func (a *app) exampleLang() string {
 	if l := a.studioVoiceLang(a.preset()); l != "" {
-		if l == "zh" || l == "en" || l == "ja" {
+		if l == "zh" || l == "en" || l == "ja" || l == "es" {
 			return l
 		}
 		return "en"

@@ -199,3 +199,25 @@ func TestJapanese(t *testing.T) {
 		t.Errorf("Search(フランス) = %v", r)
 	}
 }
+
+// TestSpanish: Spanish UI names come from names_es.tsv and are searched.
+func TestSpanish(t *testing.T) {
+	for code, want := range map[string]string{"es": "Español", "zh": "Chino", "en": "Inglés", "ja": "Japonés", "fr": "Francés", "yue": "Cantonés"} {
+		l, _ := Lookup(code)
+		if got := l.NameIn("es-MX"); got != want {
+			t.Errorf("%s in es = %q, want %q", code, got, want)
+		}
+	}
+	n := 0
+	for _, l := range All() {
+		if l.NameIn("es") != l.Name {
+			n++
+		}
+	}
+	if n < 150 {
+		t.Errorf("only %d languages have a Spanish name distinct from English", n)
+	}
+	if r := Search("Aleman"); len(r) == 0 || r[0].Code != "de" {
+		t.Errorf("Search(Aleman) = %v", r)
+	}
+}

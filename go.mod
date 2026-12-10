@@ -35,7 +35,7 @@ require (
 )
 
 replace (
-	github.com/egoist/mygo => /home/guanwei/helper/.pi-worktrees/mygo/v1-port
+	github.com/egoist/mygo => /home/guanwei/helper/.pi-worktrees/mygo/v1-full
 	github.com/hehehai/actnowkit => /home/guanwei/helper/.pi-worktrees/actnowkit/mygo-v1
 	github.com/hehehai/actnowkit/feedbackui => /home/guanwei/helper/.pi-worktrees/actnowkit/mygo-v1/feedbackui
 )

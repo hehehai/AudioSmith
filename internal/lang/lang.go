@@ -37,7 +37,7 @@ type Language struct {
 	Whisper     bool   // in Whisper's list
 	WhisperCode string // Whisper's code when it differs from Code ("jw" for "jv")
 
-	zh, ja string
+	zh, ja, es string
 }
 
 // Flag is the flag emoji of the likely region, or "" when the region is
@@ -50,7 +50,7 @@ func (l Language) Flag() string {
 }
 
 // NameIn is the language's name for a UI in locale: the Simplified Chinese
-// name for "zh…" locales and the Japanese one for "ja…" locales when
+// name for "zh…" locales, Japanese for "ja…" and Spanish for "es…" when
 // known, else the English name.
 func (l Language) NameIn(locale string) string {
 	loc := strings.ToLower(locale)
@@ -59,6 +59,8 @@ func (l Language) NameIn(locale string) string {
 		return l.zh
 	case strings.HasPrefix(loc, "ja") && l.ja != "":
 		return l.ja
+	case strings.HasPrefix(loc, "es") && l.es != "":
+		return l.es
 	}
 	return l.Name
 }
@@ -73,6 +75,11 @@ var aliasesTSV string
 //
 //go:embed names_ja.tsv
 var namesJaTSV string
+
+// namesEsTSV holds the Spanish names CLDR has: code, name.
+//
+//go:embed names_es.tsv
+var namesEsTSV string
 
 type table struct {
 	all     []Language // sorted by English name
@@ -107,6 +114,12 @@ var load = sync.OnceValue(func() *table {
 			t.all[i].ja = name
 		}
 	}
+	for _, line := range strings.Split(namesEsTSV, "\n") {
+		code, name, ok := strings.Cut(line, "\t")
+		if i, known := t.byCode[code]; ok && known && line[0] != '#' {
+			t.all[i].es = name
+		}
+	}
 	for _, line := range strings.Split(aliasesTSV, "\n") {
 		if line == "" || line[0] == '#' {
 			continue
@@ -130,7 +143,7 @@ var load = sync.OnceValue(func() *table {
 	for i, l := range t.all {
 		keys := []string{l.Code, l.ISO639_3}
 		keys = append(keys, extra[l.Code]...)
-		t.folded[i] = append(keys, Fold(l.Name), Fold(l.Native), Fold(l.zh), Fold(l.ja))
+		t.folded[i] = append(keys, Fold(l.Name), Fold(l.Native), Fold(l.zh), Fold(l.ja), Fold(l.es))
 	}
 	return t
 })
@@ -213,7 +226,7 @@ func Search(query string) []Language {
 			if key == "" {
 				continue
 			}
-			isCode := k < len(keys)-4
+			isCode := k < len(keys)-5
 			r := -1
 			switch {
 			case key == q && isCode:

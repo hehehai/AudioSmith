@@ -14,7 +14,7 @@ func TestSpanishLabels(t *testing.T) {
 			}
 		}
 	}
-	if op, ok := Lookup(Gender, "female"); !ok || op.Label.In("es-MX") != "Femenino" {
+	if op, ok := Lookup(Gender, "female"); !ok || op.Label.In("es-MX") != "Mujer" {
 		t.Errorf("Lookup gender/female: %v", op.Label.In("es-MX"))
 	}
 	if got := (Text{En: "x", Zh: "y"}).In("es"); got != "x" {

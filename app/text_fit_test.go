@@ -134,7 +134,7 @@ func TestTranslationsFit(t *testing.T) {
 	var report strings.Builder
 	fmt.Fprintf(&report, "# %s/%s\n", runtime.GOOS, runtime.GOARCH)
 	total := 0
-	zh, en := load("zh-Hans.json"), load("en.json")
+	zh, en, es := load("zh-Hans.json"), load("en.json"), load("es.json")
 	catalogues := map[string][]string{}
 	for k, v := range zh {
 		catalogues["zh-Hans"] = append(catalogues["zh-Hans"], v)
@@ -143,7 +143,10 @@ func TestTranslationsFit(t *testing.T) {
 	for k, v := range en {
 		catalogues["en"] = append(catalogues["en"], k, v)
 	}
-	for _, name := range []string{"zh-Hans", "en"} {
+	for _, v := range es {
+		catalogues["es"] = append(catalogues["es"], v)
+	}
+	for _, name := range []string{"zh-Hans", "en", "es"} {
 		strs := catalogues[name]
 		slices.Sort(strs)
 		strs = slices.Compact(strs)

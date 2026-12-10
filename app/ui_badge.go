@@ -19,12 +19,13 @@ import (
 
 // badgeSpec is a meta badge.
 type badgeSpec struct {
-	key     string
-	ic      icons.Icon // before the text (noIcon: none, a language's flag leads)
-	value   string     // the text, the value filtered by
-	on      bool       // the list is filtered by this value now
-	small   bool       // a card's badge: micro type, tighter
-	onClick func()
+	key      string
+	ic       icons.Icon // before the text (noIcon: none, a language's flag leads)
+	value    string     // the text, the value filtered by
+	on       bool       // the list is filtered by this value now
+	small    bool       // a card's badge: micro type, tighter
+	noShrink bool       // keep full width (e.g. language badge next to a wider use badge)
+	onClick  func()
 }
 
 // badgeTip is a badge's tooltip and label: 「按『中文』筛选」, or
@@ -66,13 +67,17 @@ func metaBadge(s badgeSpec) ui.Element {
 		bg = k.ActPressed
 		col = k.Text
 	}
+	shrink := style.Shrink(1)
+	if s.noShrink {
+		shrink = style.NoShrink(true)
+	}
 	b := ui.ButtonBase().Key(s.key).Style(
 		style.Padding(padY, padX),
 		style.Gap(px(t, 4)),
 		style.Align(style.Center),
 		style.Radius(px(t, 6)),
 		style.MinWidth(0),
-		style.Shrink(1),
+		shrink,
 		style.Background(bg),
 		style.Hover(style.Background(k.ActHover)),
 		style.Pressed(style.Background(k.ActPressed)),
@@ -87,7 +92,11 @@ func metaBadge(s badgeSpec) ui.Element {
 		if s.ic.Linear != nil {
 			ui.Icon(s.ic.Linear).Style(style.Width(is), style.Height(is), style.TextColor(k.Text3), style.NoShrink(true))
 		}
-		ui.Text(s.value).Style(style.FontSize(fs), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		if s.noShrink {
+			ui.Text(s.value).Style(style.FontSize(fs), style.TextColor(col), style.SingleLine(true), style.NoShrink(true))
+		} else {
+			ui.Text(s.value).Style(style.FontSize(fs), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		}
 	})
 	return b
 }

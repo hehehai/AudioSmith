@@ -9,8 +9,8 @@ var categoryEs = map[Category]string{
 }
 
 var optionEs = map[Category]map[string]string{
-	Gender: {"male": "Masculino", "female": "Femenino"},
-	Age:    {"child": "Infantil", "teen": "Adolescente", "young_adult": "Joven", "middle_aged": "Mediana edad", "elderly": "Mayor"},
+	Gender: {"male": "Hombre", "female": "Mujer"},
+	Age:    {"child": "Infantil", "teen": "Adolescente", "young_adult": "Joven", "middle_aged": "Adulto", "elderly": "Mayor"},
 	Pitch:  {"very_low": "Muy grave", "low": "Grave", "moderate": "Medio", "high": "Agudo", "very_high": "Muy agudo"},
 	Pace:   {"very_slow": "Muy lento", "slow": "Lento", "moderate": "Normal", "fast": "Rápido", "very_fast": "Muy rápido"},
 	Style: {

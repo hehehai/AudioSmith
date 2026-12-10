@@ -333,10 +333,10 @@ func (a *app) galleryTable(items []gallery.Archetype, narrow bool) {
 					}
 				})
 				// Badges: a click filters the table by the value (thread #129).
-				badgeCell("lang", 100, func() { a.archLangBadge(arch, false) })
+				badgeCell("lang", 104, func() { a.archLangBadge(arch, false) })
 				if !narrow {
-					badgeCell("gender", 120, func() { a.archGenderBadge(arch) })
-					badgeCell("use", 136, func() { a.archUseBadge(arch, false, true) })
+					badgeCell("gender", 136, func() { a.archGenderBadge(arch) })
+					badgeCell("use", 148, func() { a.archUseBadge(arch, false, true) })
 				}
 			}, func() {
 				previewToggleIf("play", playing, p.ok()).OnClick(func() {

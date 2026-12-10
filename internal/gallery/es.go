@@ -5,10 +5,10 @@ package gallery
 // those keep their two-language layout.
 
 var categoryEs = map[string][2]string{
-	"narration":      {"Narración y audiolibros", "Historias, novelas, documentales y lectura larga."},
-	"conversational": {"Conversación y pódcast", "Presentación, charlas, diálogos y habla cotidiana."},
-	"characters":     {"Personajes e infantil", "Personajes, niños, personas mayores y villanos."},
-	"announcing":     {"Anuncios y locución", "Noticias, anuncios, tráilers, guías y explicaciones."},
+	"narration":      {"Narración", "Historias, audiolibros, documentales y lectura larga."},
+	"conversational": {"Conversación", "Pódcast, charlas, diálogos y habla cotidiana."},
+	"characters":     {"Personajes", "Personajes, infantil, personas mayores y villanos."},
+	"announcing":     {"Locución", "Anuncios, noticias, tráilers, guías y explicaciones."},
 }
 
 var languageEs = map[string]string{

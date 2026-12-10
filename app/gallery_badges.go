@@ -46,7 +46,7 @@ func (a *app) archLangBadge(arch gallery.Archetype, small bool) {
 	}
 	code := arch.Languages[0]
 	on := g.filters[gallery.FacetLanguage] == code
-	metaBadge(badgeSpec{key: "b-lang", ic: noIcon, value: archLanguage(arch), on: on, small: small, onClick: func() {
+	metaBadge(badgeSpec{key: "b-lang", ic: noIcon, value: archLanguage(arch), on: on, small: small, noShrink: true, onClick: func() {
 		g.setFacet(gallery.FacetLanguage, ifStr(on, "", code))
 		a.bump()
 	}})
