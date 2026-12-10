@@ -7,8 +7,8 @@ tool github.com/egoist/mygo/cmd/mygo
 require (
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v1.0.0-beta.9
-	github.com/hehehai/actnowkit v0.23.5
-	github.com/hehehai/actnowkit/feedbackui v0.22.1
+	github.com/hehehai/actnowkit v0.24.0
+	github.com/hehehai/actnowkit/feedbackui v0.24.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/image v0.47.0
 	golang.org/x/text v0.43.0
@@ -34,8 +34,4 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 )
 
-replace (
-	github.com/egoist/mygo => /home/guanwei/helper/.pi-worktrees/mygo/v1-full
-	github.com/hehehai/actnowkit => /home/guanwei/helper/.pi-worktrees/actnowkit/mygo-v1
-	github.com/hehehai/actnowkit/feedbackui => /home/guanwei/helper/.pi-worktrees/actnowkit/mygo-v1/feedbackui
-)
+replace github.com/egoist/mygo => github.com/hehehai/mygo v1.0.0-beta.9-actnow.1
