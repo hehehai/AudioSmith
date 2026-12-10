@@ -19,7 +19,7 @@ import (
 // and say nothing of the family or the size; Japanese (thread #173) too.
 func TestModelNames(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en") })
-	for _, loc := range []string{"en", "zh-Hans", "ja"} {
+	for _, loc := range []string{"en", "zh-Hans", "ja", "es"} {
 		i18n.SetLocale(loc)
 		seen := map[string]string{}
 		for _, e := range catalog.Builtin().Entries {
@@ -42,6 +42,13 @@ func TestModelNames(t *testing.T) {
 					t.Errorf("%s: %q is not translated, or long", e.ID, name)
 				}
 				if d := e.Description(); !strings.ContainsFunc(d, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) {
+					t.Errorf("%s: description %q is not translated", e.ID, d)
+				}
+			} else if loc == "es" {
+				if name == e.Name || len([]rune(name)) > 36 {
+					t.Errorf("%s: %q is not translated, or long", e.ID, name)
+				}
+				if d := e.Description(); d == e.Summary || d == e.About {
 					t.Errorf("%s: description %q is not translated", e.ID, d)
 				}
 			} else if len([]rune(name)) > 32 {
@@ -130,7 +137,7 @@ func technicalIn(texts []string) []string {
 // tooltip and the card's Details.
 func TestModelNamesInUI(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en") })
-	for _, loc := range []string{"en", "zh-Hans", "ja"} {
+	for _, loc := range []string{"en", "zh-Hans", "ja", "es"} {
 		a, _, tt := newTestApp(t)
 		i18n.SetLocale(loc)
 		check := func(where string) {

@@ -77,9 +77,11 @@ func haystack(a Archetype) string {
 	add(a.Name.En)
 	add(a.Name.Zh)
 	add(a.Name.Ja)
+	add(a.Name.Es)
 	add(a.Description.En)
 	add(a.Description.Zh)
 	add(a.Description.Ja)
+	add(a.Description.Es)
 	add(a.Persona)
 	add(a.Speaker)
 	add(a.Role)
@@ -91,6 +93,7 @@ func haystack(a Archetype) string {
 			add(categories[i].Name.En)
 			add(categories[i].Name.Zh)
 			add(categories[i].Name.Ja)
+			add(categories[i].Name.Es)
 		}
 	}
 	for _, c := range []vd.Category{vd.Gender, vd.Age} {
@@ -102,16 +105,19 @@ func haystack(a Archetype) string {
 			add(op.Label.En)
 			add(op.Label.Zh)
 			add(op.Label.Ja)
+			add(op.Label.Es)
 		}
 	}
 	add(a.Attrs.Summary("en"))
 	add(a.Attrs.Summary("zh"))
 	add(a.Attrs.Summary("ja"))
+	add(a.Attrs.Summary("es"))
 	for _, l := range a.Languages {
 		add(l)
 		add(languageName(l).En)
 		add(languageName(l).Zh)
 		add(languageName(l).Ja)
+		add(languageName(l).Es)
 	}
 	return b.String()
 }

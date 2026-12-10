@@ -5,12 +5,14 @@
   "title": {
     "en": "A product narration",
     "zh-Hans": "一段产品旁白",
-    "ja": "製品のナレーション"
+    "ja": "製品のナレーション",
+    "es": "Una narración de producto"
   },
   "subtitle": {
     "en": "Thirty seconds of voice-over for a made-up lamp",
     "zh-Hans": "为一款虚构台灯配的三十秒旁白",
-    "ja": "架空のランプのための30秒のボイスオーバー"
+    "ja": "架空のランプのための30秒のボイスオーバー",
+    "es": "Treinta segundos de locución para una lámpara ficticia"
   },
   "cover": {
     "color": "#F59E0B",

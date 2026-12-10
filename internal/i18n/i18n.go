@@ -12,10 +12,11 @@
 // by design. A key-parity test (thread C) scans the sources for T/N/X
 // calls and fails when a supported locale lacks one.
 //
-// Thread C owns this package: M0 ships en and zh-Hans; thread #173 adds ja.
+// Thread C owns this package: M0 ships en and zh-Hans; thread #173 adds ja;
+// thread #185 adds es.
 // TestKeyParity (parity_test.go) scans every non-test .go file for T/N/X
 // calls with literal messages, plus the catalogue's about texts, and fails
-// when a locale (zh-Hans, ja) lacks one, keeps one nothing uses, or changes its format
+// when a locale (zh-Hans, ja, es) lacks one, keeps one nothing uses, or changes its format
 // verbs (a translation may reorder them with %[2]s). Every function is
 // safe from any goroutine; switching the locale takes effect at the next
 // build pass (the shell rebuilds the native menu itself).
@@ -45,10 +46,10 @@ var current atomic.Pointer[catalog]
 func init() { SetLocale("en") }
 
 // Supported lists the UI languages, as BCP-47 tags, English first.
-func Supported() []string { return []string{"en", "zh-Hans", "ja"} }
+func Supported() []string { return []string{"en", "zh-Hans", "ja", "es"} }
 
 // Name is the name of a supported language in that language, as a
-// language picker shows it ("English", "简体中文", "日本語"); the tag itself for
+// language picker shows it ("English", "简体中文", "日本語", "Español"); the tag itself for
 // others.
 func Name(tag string) string {
 	switch tag {
@@ -58,6 +59,8 @@ func Name(tag string) string {
 		return "简体中文"
 	case "ja":
 		return "日本語"
+	case "es":
+		return "Español"
 	}
 	return tag
 }
@@ -79,7 +82,7 @@ func SetLocale(tag string) string {
 	return tag
 }
 
-// Match maps a system or user locale ("zh-CN", "zh_Hans_CN", "ja-JP", "en-GB") to
+// Match maps a system or user locale ("zh-CN", "zh_Hans_CN", "ja-JP", "es-MX", "en-GB") to
 // the closest supported tag, English when none is close.
 func Match(tag string) string {
 	t := strings.ToLower(strings.ReplaceAll(tag, "_", "-"))
@@ -88,6 +91,8 @@ func Match(tag string) string {
 		return "zh-Hans"
 	case t == "ja" || strings.HasPrefix(t, "ja-"):
 		return "ja"
+	case t == "es" || strings.HasPrefix(t, "es-"):
+		return "es"
 	}
 	// Exact matches of other supported tags (en).
 	for _, s := range Supported() {
@@ -114,13 +119,16 @@ func X(context, msg string, args ...any) string {
 
 // N picks the singular (one) or plural (other) English source for n by the
 // active locale's plural rule, translates it and formats it with args.
-// Locales without a singular (zh-Hans, ja) always use other. A singular may
-// leave the count out ("Generate dub" / "Generate %d dubs"): one without
-// a verb is not formatted, so the count does not show as %!(EXTRA int=1).
+// Locales without a singular (zh-Hans, ja) always use other; en and es use
+// one when n == 1. A singular may leave the count out ("Generate dub" /
+// "Generate %d dubs"): one without a verb is not formatted, so the count
+// does not show as %!(EXTRA int=1).
 func N(n int, one, other string, args ...any) string {
 	msg := other
-	if n == 1 && Locale() == "en" {
-		msg = one
+	if n == 1 {
+		if l := Locale(); l == "en" || l == "es" {
+			msg = one
+		}
 	}
 	s := lookup(msg)
 	if msg == one && !strings.Contains(s, "%") {

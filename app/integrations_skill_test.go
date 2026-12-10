@@ -94,7 +94,7 @@ func TestAgentSkill(t *testing.T) {
 		t.Error("initialize has no instructions")
 	}
 
-	for _, lang := range []string{"en", "zh-Hans", "ja"} {
+	for _, lang := range []string{"en", "zh-Hans", "ja", "es"} {
 		i18n.SetLocale(lang)
 		// The tools as the skill explains them = the server's.
 		var names []string
@@ -162,6 +162,9 @@ func TestAgentSkill(t *testing.T) {
 					}
 					if lang == "ja" && w == "port 4000" {
 						w = "ポート4000"
+					}
+					if lang == "es" && w == "port 4000" {
+						w = "puerto 4000"
 					}
 					if !strings.Contains(body, w) {
 						t.Errorf("%s %s %s: no %q in\n%s", lang, slug, mode, w, s)

@@ -56,3 +56,39 @@ Counts never take a plural form: `i18n.N` uses the "other" text.
 Model names (`model name\u0004…`) are translated as short descriptive
 names; brand and product names stay as they are (AudioSmith, VOICEVOX,
 AivisSpeech, Qwen3, Kokoro, ffmpeg, Twilio, Hugging Face…).
+
+## Spanish (es) style and glossary
+
+Thread #185. Neutral international Spanish (Spain & Latin America),
+following Apple's macOS Spanish conventions: *tú* form, infinitives or
+concise nouns for actions/menus (`Exportar`, `Cancelar`, `Ajustes`),
+sentence case, and standard Spanish punctuation (`¿…?`, `¡…!`).
+`i18n.N` uses the singular (`one`) text when `n == 1` and plural (`other`)
+otherwise.
+
+| English | Español | note |
+|---|---|---|
+| Text to speech | Texto a voz | |
+| Speech to text, Transcribe, transcript | Transcripción, Transcribir | |
+| Voice cloning, Clone, Quick clone | Clonación de voz, Clonar, Clonación rápida | |
+| Voice design, Design | Diseño de voz, Diseñar | |
+| Dub, dubbing | Doblaje, Doblar | |
+| Voice isolator, Isolate | Separación vocal, Separar voz | |
+| Audiobook | Audiolibro | |
+| Stories | Historias | |
+| Studio | Estudio | |
+| Voices, My voices, Discover voices | Voces, Mis voces, Explorar voces | |
+| take | toma | plural: tomas |
+| Cast (noun), Auto-cast | Reparto, Reparto automático | |
+| narrator, narration | narrador, narración | |
+| speaker, character | hablante, personaje | |
+| direction, AI director | dirección, director IA | |
+| Watermark | Marca de agua | |
+| Assets, Projects, Library | Recursos, Proyectos, Biblioteca | |
+| Settings, Models & network | Ajustes, Modelos y red | concise for Settings sidebar |
+| Dictation | Dictado | as macOS |
+| Writing help | Asistente de escritura | |
+| Integrations, Developers | Integraciones, Desarrolladores | |
+| Keychain, Finder | Llavero, Finder | |
+| Local API | API local | |
+| Undo, Redo, Cut, Copy, Paste | Deshacer, Rehacer, Cortar, Copiar, Pegar | |

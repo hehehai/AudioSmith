@@ -5,12 +5,14 @@
   "title": {
     "en": "A story for two voices",
     "zh-Hans": "两人对话的故事",
-    "ja": "2人の声によるストーリー"
+    "ja": "2人の声によるストーリー",
+    "es": "Una historia para dos voces"
   },
   "subtitle": {
     "en": "A rainy night at a watch repair shop, two voices and a narrator",
     "zh-Hans": "雨夜修表铺：两个角色和一位旁白",
-    "ja": "雨の夜の時計修理店：2人のキャラクターとナレーター"
+    "ja": "雨の夜の時計修理店：2人のキャラクターとナレーター",
+    "es": "Noche de lluvia en una relojería: dos voces y un narrador"
   },
   "cover": {
     "color": "#8B5CF6",

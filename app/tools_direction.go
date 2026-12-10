@@ -197,6 +197,8 @@ func rateLangDefault() string {
 		code = "zh"
 	case l == "ja":
 		code = "ja"
+	case l == "es":
+		code = "es"
 	}
 	return langName(code)
 }

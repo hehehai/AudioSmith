@@ -21,7 +21,7 @@ func TestIrodoriWiring(t *testing.T) {
 	}
 
 	t.Cleanup(func() { i18n.SetLocale("en") })
-	for _, loc := range []string{"en", "zh-Hans", "ja"} {
+	for _, loc := range []string{"en", "zh-Hans", "ja", "es"} {
 		i18n.SetLocale(loc)
 		want := i18n.T("Japanese only")
 		if loc == "ja" {

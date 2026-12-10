@@ -14,17 +14,18 @@ import (
 	"strings"
 )
 
-// Text is a user-visible string in English, Simplified Chinese and
-// (thread #173, mostly for labels) Japanese. The UI picks one by locale;
+// Text is a user-visible string in English, Simplified Chinese, Japanese
+// (thread #173) and Spanish (thread #185). The UI picks one by locale;
 // no i18n catalog is involved.
 type Text struct {
 	En string `json:"en"`
 	Zh string `json:"zh"`
 	Ja string `json:"ja,omitempty"`
+	Es string `json:"es,omitempty"`
 }
 
-// In returns the Chinese text for "zh…" locales and the Japanese one for
-// "ja…" locales when present, else English.
+// In returns the localized text for "zh…", "ja…" or "es…" locales when
+// present, else English.
 func (t Text) In(locale string) string {
 	l := strings.ToLower(locale)
 	switch {
@@ -32,6 +33,8 @@ func (t Text) In(locale string) string {
 		return t.Zh
 	case strings.HasPrefix(l, "ja") && t.Ja != "":
 		return t.Ja
+	case strings.HasPrefix(l, "es") && t.Es != "":
+		return t.Es
 	}
 	return t.En
 }
@@ -514,7 +517,7 @@ func (a Attributes) Summary(locale string) string {
 		}
 	}
 	if len(parts) == 0 {
-		return Text{En: "Auto — the model decides", Zh: "自动——由模型决定", Ja: "自動：モデルにおまかせ"}.In(locale)
+		return Text{En: "Auto — the model decides", Zh: "自动——由模型决定", Ja: "自動：モデルにおまかせ", Es: "Automático — el modelo decide"}.In(locale)
 	}
 	return strings.Join(parts, " · ")
 }
