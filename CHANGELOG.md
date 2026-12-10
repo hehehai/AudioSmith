@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-beta.6 — 2026-12-10
+
+### Added
+- **Full Spanish (`Español`) interface**: AudioSmith now speaks Español alongside English, 简体中文, and 日本語. It follows macOS's language or can be selected in **Settings → General**, covering navigation, language names, voice badges, Studio examples, menus, dialogs, and system prompts.
+
+### Changed
+- Upgraded the UI rendering architecture for smoother scrolling, crisper text layout, and faster responsiveness across views.
+- Adopted a more compact in-app **Send Feedback** dialog.
+
 ## 0.5.0-beta.5 — 2026-11-23
 
 ### Added
