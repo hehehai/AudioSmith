@@ -31,11 +31,14 @@ const (
 
 // countToasts counts the toasts that contain s: those shown (the view
 // hands them to the window's toasts) and those still to show.
+// It counts the toasts posted (the operations log's "toast" lines): the
+// window shows one at a time (MyGo's DefaultToastLimit, fork 2721a3e4a),
+// a new one taking the place of the one showing.
 func countToasts(a *app, tt *ui.Tester, s string) int {
 	tt.Frame()
 	n := 0
-	for _, m := range append(slices.Clone(a.toasts), tt.Texts()...) {
-		if strings.Contains(m, s) && !strings.HasPrefix(m, "toast ") { // not the logs panel's line (#108)
+	for _, l := range opLines(a) { // voices_delete_test.go
+		if _, msg, _ := strings.Cut(l, " "); strings.HasPrefix(msg, "toast ") && strings.Contains(msg, s) {
 			n++
 		}
 	}
