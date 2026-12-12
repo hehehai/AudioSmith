@@ -337,7 +337,7 @@ func (a *app) palette() {
 			kbd("Esc")
 		})
 		ui.Divider()
-		ui.ScrollView().Key("palette-rows").Style(style.MaxHeight(min(px(t, 420), winSize.Peek().Height*0.6)), style.Overflow(style.ClipY)).Children(func() {
+		ui.ScrollView().Key("palette-rows").Style(style.MaxHeight(min(px(t, 420), winSize.Peek().Height*0.6))).Children(func() {
 			ui.Column().Style(style.Padding(px(t, 6))).Children(func() {
 				ui.Dynamic(func() {
 					_ = qSig.Get()

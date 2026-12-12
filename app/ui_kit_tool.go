@@ -16,7 +16,7 @@ import (
 func (a *app) toolPage(key string, body func()) {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.ScrollView().Key(key).Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.ClipX)).Children(func() {
+	ui.ScrollView().Key(key).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp8), gutterL(t)), style.Gap(px(t, sp4))).Children(body)
 	})
 }

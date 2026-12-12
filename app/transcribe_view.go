@@ -88,7 +88,7 @@ func (a *app) transcriptPage(id string) {
 		a.selectTranscript(id)
 	}
 	pageHeaderBar(pageHead{title: a.transcriptTitleOf(id), parent: pageTitle("/transcripts"), up: "/transcripts"})
-	ui.ScrollView().Key("tr-main").Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.ClipX)).Children(func() {
+	ui.ScrollView().Key("tr-main").Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t))).Children(func() {
 			ui.Column().Style(style.Gap(px(t, sp3))).Children(func() { a.transcriptDetail() })
 		})

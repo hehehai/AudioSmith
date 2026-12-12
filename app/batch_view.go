@@ -55,7 +55,7 @@ func (a *app) batchPage() {
 		})
 	}
 	if stacked {
-		ui.ScrollView().Key("batch-stack").Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.ClipX)).Children(func() {
+		ui.ScrollView().Key("batch-stack").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			setup()
 			ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp5), gutterL(t)), style.Gap(px(t, sp2)), style.MinHeight(px(t, 240))).Children(func() {
 				a.batchQueue(true)

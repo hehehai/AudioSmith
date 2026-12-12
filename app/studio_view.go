@@ -77,7 +77,7 @@ func (a *app) scriptColumn(panelShown bool) {
 					a.exampleChips()
 				}
 			})
-		}).Style(style.Overflow(style.ClipX))
+		})
 		c.Post(func() {
 			if h := sc.Bounds().H; h > 0 && h != fillSig.Peek() {
 				a.ttsUI.scriptFill = h

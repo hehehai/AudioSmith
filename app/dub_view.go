@@ -83,7 +83,7 @@ func (a *app) dubPage() {
 			a.dubWorkWin = winH
 			afterShown(10*time.Millisecond, a.bump)
 		}
-		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
+		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Column().Style(s.MinHeight(avail), s.Padding(bodyTop(t), gutterRBeside(t, width, inline && shown), px(t, sp2), gutterL(t)), s.Gap(px(t, sp2))).Children(func() {
 				a.dubBanners()
 				if embed {
