@@ -90,7 +90,7 @@ func (a *app) openVoices(lib *library) {
 		switch {
 		case u.Chunk != nil:
 		case strings.HasPrefix(u.Job.Owner, takeOwner):
-			a.post(func() { a.voiceJobUpdated(u.Job) })
+			a.postJob(u.Job, func() { a.voiceJobUpdated(u.Job) })
 		case strings.HasPrefix(u.Job.Owner, voiceWorkOwner) && u.Job.State.Terminal():
 			a.post(func() { a.voiceWorkDone(u.Job) })
 		}

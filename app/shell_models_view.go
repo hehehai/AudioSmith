@@ -135,7 +135,8 @@ func (a *app) modelCard(e catalog.Entry) {
 			case st == hub.Partial:
 				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
 			}
-			caption(a.modelStateText(e, m)).Style(style.SingleLine(true))
+			// Live (live.go): a download's percent follows its progress.
+			ui.Text(func() string { a.liveTick(); return a.modelStateText(e, m) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
 		})
 	}
 	narrow := a.pageWidth() < px(t, 640)
@@ -163,16 +164,23 @@ func (a *app) modelCard(e catalog.Entry) {
 			})
 		}
 		if m.downloading {
-			frac := -1.0
-			if m.progress.TotalBytes > 0 {
-				frac = float64(m.progress.Bytes) / float64(m.progress.TotalBytes)
+			// The bar and the bytes are live (live.go).
+			ui.ProgressBar(func() float64 {
+				a.liveTick()
+				if m.progress.TotalBytes > 0 {
+					return float64(m.progress.Bytes) / float64(m.progress.TotalBytes)
+				}
+				return -1
+			}).Label(i18n.T("Downloading %s", modelRef(e)))
+			info := func() string {
+				a.liveTick()
+				info := i18n.T("%s of %s", mb(m.progress.Bytes), mb(m.progress.TotalBytes))
+				if m.progress.Mirror != "" {
+					info += " · " + strings.TrimPrefix(m.progress.Mirror, "https://")
+				}
+				return info
 			}
-			ui.ProgressBar(frac).Label(i18n.T("Downloading %s", modelRef(e)))
-			info := i18n.T("%s of %s", mb(m.progress.Bytes), mb(m.progress.TotalBytes))
-			if m.progress.Mirror != "" {
-				info += " · " + strings.TrimPrefix(m.progress.Mirror, "https://")
-			}
-			truncText(info).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text2))
+			ui.Text(info).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text2)).Tooltip(info)
 		}
 		if m.err != "" && !m.downloading {
 			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Start)).Children(func() {

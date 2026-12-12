@@ -218,12 +218,22 @@ func (a *app) trJobRow(narrow bool) {
 	a.afterSecond(j.started) // the elapsed time; the stage and bar come with the job's updates
 	listRow(listRowSpec{key: "tr-job", label: i18n.T("Transcribing %s", j.title)}, func() {
 		listThumb(transcribeIcon, nil)
-		listTitle(j.title, j.stage+" · "+formatDuration(a.since(j.started).Seconds()))
+		// The stage, the time and the bar are live (live.go).
+		cur := func() *trJob {
+			if a.trJob != nil {
+				return a.trJob
+			}
+			return j
+		}
+		a.liveRegion(func() {
+			j := cur()
+			listTitle(j.title, j.stage+" · "+formatDuration(a.since(j.started).Seconds()))
+		})
 		if !narrow {
 			metaCell(noIcon, i18n.T("Language"), langName(a.prefs.Transcribe.Language), 112)
 			metaCell(icons.ClockCircle, i18n.T("Length"), "", 76)
 		}
-		listStatus(i18n.T("Transcribing"), true, max(j.fraction, 0), k.Text2, 120)
+		a.liveRegion(func() { listStatus(i18n.T("Transcribing"), true, max(cur().fraction, 0), k.Text2, 120) })
 	}, func() {
 		iconButton(icons.CloseCircle, i18n.T("Cancel")).Disabled(j.cancelling).OnClick(func() {
 			defer a.bump()

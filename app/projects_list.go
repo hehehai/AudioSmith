@@ -511,3 +511,24 @@ func (a *app) duplicateProj(it projItem) {
 		})
 	})
 }
+
+// projLive is it as it is now, for its live status and bar (live.go): a
+// running dub's or isolation's job's progress.
+func (a *app) projLive(it projItem) projItem {
+	if !it.running {
+		return it
+	}
+	switch it.kind {
+	case projDub:
+		if j := a.dubRowJob(it.id); j.ID != "" {
+			it.frac = max(determinate(j), 0)
+		}
+	case projIsolate:
+		for _, x := range a.isoList {
+			if x.ID == it.id {
+				it.status, it.running, it.frac, it.failed = a.isoStatus(x)
+			}
+		}
+	}
+	return it
+}

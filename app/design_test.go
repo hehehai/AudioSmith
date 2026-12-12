@@ -84,6 +84,7 @@ func TestDesignPage(t *testing.T) {
 	}
 	// A dialect clears the accent, with a note.
 	a.designCleared(d.pick(vd.Dialect, "sichuan"))
+	a.bump() // as the picker's OnChange does
 	tt.Frame()
 	if d.attrs.Accent != "" || !tt.HasText("Cleared English accent: British: it can't go with your pick.") {
 		t.Errorf("dialect: %+v %q", d.attrs, tt.Texts())

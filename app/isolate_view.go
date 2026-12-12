@@ -155,7 +155,6 @@ func (a *app) isoRow(x services.Isolation, narrow bool) {
 	c := ui.Current()
 	k := tok(c.Theme())
 	id := x.ID
-	status, running, frac, failed := a.isoStatus(x)
 	ic := icons.Soundwave
 	if x.Video {
 		ic = dubIcon
@@ -194,11 +193,15 @@ func (a *app) isoRow(x services.Isolation, narrow bool) {
 			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
 			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(x.CreatedAt), 120)
 		}
-		col := k.Text2
-		if failed {
-			col = k.Danger
-		}
-		listStatus(status, running, frac, col, 130)
+		// Live (live.go): the running job's stage and bar follow its progress.
+		a.liveRegion(func() {
+			status, running, frac, failed := a.isoStatus(x)
+			col := k.Text2
+			if failed {
+				col = k.Danger
+			}
+			listStatus(status, running, frac, col, 130)
+		})
 	}, nil)
 }
 
@@ -270,17 +273,21 @@ func (a *app) isolationPage(id string) {
 func (a *app) isoDetailBody(x services.Isolation) {
 	c := ui.Current()
 	t := curTheme(c)
-	status, running, frac, failed := a.isoStatus(x)
+	_, running, _, failed := a.isoStatus(x)
 	switch {
 	case running:
+		// Live (live.go): the stage and the bar follow the job's progress.
 		fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
-			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				ui.Spinner()
-				ui.Text(status).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			a.liveRegion(func() {
+				status, _, frac, _ := a.isoStatus(x)
+				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+					ui.Spinner()
+					ui.Text(status).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				})
+				if frac >= 0 {
+					ui.ProgressBar(frac).Label(status)
+				}
 			})
-			if frac >= 0 {
-				ui.ProgressBar(frac).Label(status)
-			}
 		})
 		return
 	case x.State != services.IsolateDone:

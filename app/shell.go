@@ -325,6 +325,7 @@ func (a *app) view() {
 	})
 	a.shortcuts()
 	a.buildActivity()
+	a.actShape = a.activityShape() // live.go
 	a.syncNav()
 	ui.Effect(func() {
 		_ = a.rev.Get()
@@ -336,6 +337,7 @@ func (a *app) view() {
 			a.applyTheme()
 		}
 		a.buildActivity()
+		a.actShape = a.activityShape() // live.go
 		a.syncNav()
 		headerNav.canBack, headerNav.canForward = a.router.CanGoBack(), a.router.CanGoForward()
 	})

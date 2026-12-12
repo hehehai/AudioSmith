@@ -225,6 +225,9 @@ func (a *app) connectEngine(h *engineHost) {
 			if strings.HasPrefix(u.Job.Owner, studioOwner) || strings.HasPrefix(u.Job.Owner, takeOwner) {
 				a.jobUpdated(u.Job)
 			}
+			if a.jobLive(u.Job) { // live.go: progress only
+				a.markLive()
+			}
 		})
 	})
 }

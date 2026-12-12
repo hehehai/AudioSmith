@@ -185,11 +185,15 @@ func (a *app) projRow(it projItem, withType, narrow bool) {
 			metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.updated), 112)
 			metaCell(icons.ClockCircle, i18n.T("Length"), it.length, 104)
 		}
-		col := k.Text2
-		if it.failed {
-			col = k.Danger
-		}
-		listStatus(it.status, it.running, it.frac, col, 130)
+		// Live (live.go): a running job's bar follows its progress.
+		a.liveRegion(func() {
+			it := a.projLive(it)
+			col := k.Text2
+			if it.failed {
+				col = k.Danger
+			}
+			listStatus(it.status, it.running, it.frac, col, 130)
+		})
 	}, nil)
 }
 
@@ -282,11 +286,15 @@ func (a *app) projCardRow(items []projItem, cols int) {
 					meta += " · " + it.length
 				}
 				ui.Text(meta).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				col := k.Text2
-				if it.failed {
-					col = k.Danger
-				}
-				listStatus(it.status, it.running, it.frac, col, 160)
+				// Live (live.go): a running job's bar follows its progress.
+				a.liveRegion(func() {
+					it := a.projLive(it)
+					col := k.Text2
+					if it.failed {
+						col = k.Danger
+					}
+					listStatus(it.status, it.running, it.frac, col, 160)
+				})
 			})
 			cardMenu(b, func(m *ui.Menu) { a.projMenuItems(m, it) })
 			b.OnClick(func() {

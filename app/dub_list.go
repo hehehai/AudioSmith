@@ -368,7 +368,6 @@ func (a *app) dubListRow(r store.DubRecord, narrow bool) {
 	k := tok(t)
 	id := r.ID
 	title := firstOf(r.Title, i18n.T("Untitled dub"))
-	j := a.dubRowJob(id)
 	del := func() { a.dubConfirm, a.dubConfirmOpen = "delete:"+id, true }
 	menu := func(m *ui.Menu) {
 		m.Item(i18n.T("Open")).OnClick(func() {
@@ -408,17 +407,21 @@ func (a *app) dubListRow(r store.DubRecord, narrow bool) {
 			}
 			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
 		}
-		status, col, frac := dubPhaseText(dub.Phase(r.Phase)), k.Text2, -1.0
-		if j.ID != "" {
-			status = dubStageName(dubStageOfKind(j.Kind))
-			if j.State != jobs.StateRunning {
-				status = i18n.T("Waiting: %s", status)
+		// Live (live.go): the running job's bar follows its progress.
+		a.liveRegion(func() {
+			j := a.dubRowJob(id)
+			status, col, frac := dubPhaseText(dub.Phase(r.Phase)), k.Text2, -1.0
+			if j.ID != "" {
+				status = dubStageName(dubStageOfKind(j.Kind))
+				if j.State != jobs.StateRunning {
+					status = i18n.T("Waiting: %s", status)
+				}
+				frac = max(determinate(j), 0)
+			} else if dub.Phase(r.Phase) == dub.PhaseFailed {
+				col = k.Danger
 			}
-			frac = max(determinate(j), 0)
-		} else if dub.Phase(r.Phase) == dub.PhaseFailed {
-			col = k.Danger
-		}
-		listStatus(status, j.ID != "", frac, col, 150)
+			listStatus(status, j.ID != "", frac, col, 150)
+		})
 	}, nil)
 }
 

@@ -157,17 +157,49 @@ func (a *app) composerToolbar() {
 	})
 }
 
-// afterSecond builds the view again when the time elapsed since start
-// next reaches a whole second, for a clock counting in seconds.
+// afterSecond makes the live parts again (live.go) each time the time
+// elapsed since start reaches a whole second, for a clock counting in
+// seconds, while the view that asked shows and the window does.
 func (a *app) afterSecond(start time.Time) {
 	c := ui.Current()
-	afterShown(time.Second-a.since(start)%time.Second, func() {
-		now := c.Now()
-		if now == a.lastTimerAt {
+	hidden := c.WindowHidden()
+	ui.Effect(func() {
+		a.liveTick() // armed again after each live bump
+		if hidden.Get() {
 			return
 		}
-		a.lastTimerAt = now
-		a.bump()
+		cancel := c.After(time.Second-a.since(start)%time.Second, func() {
+			now := c.Now()
+			if now == a.lastTimerAt {
+				return
+			}
+			a.lastTimerAt = now
+			a.bumpLive()
+		})
+		ui.OnCleanup(cancel)
+	})
+}
+
+// everySecond makes the live parts again every second while the view that
+// asked shows and the window does (the activity cards' times, a render's
+// clock).
+func (a *app) everySecond() {
+	c := ui.Current()
+	hidden := c.WindowHidden()
+	ui.Effect(func() {
+		a.liveTick()
+		if hidden.Get() {
+			return
+		}
+		cancel := c.After(time.Second, func() {
+			now := c.Now()
+			if now == a.lastTimerAt {
+				return
+			}
+			a.lastTimerAt = now
+			a.bumpLive()
+		})
+		ui.OnCleanup(cancel)
 	})
 }
 
@@ -358,11 +390,14 @@ func (a *app) jobProblem() {
 		m := a.model(*e)
 		switch {
 		case m.downloading:
-			text := i18n.T("Downloading %s", modelRef(*e))
-			if m.progress.TotalBytes > 0 {
-				text = i18n.T("Downloading %s · %d%%", modelRef(*e), int(100*m.progress.Bytes/m.progress.TotalBytes))
-			}
-			caption(text)
+			// Live (live.go): the percent follows the download.
+			ui.Text(func() string {
+				a.liveTick()
+				if m.progress.TotalBytes > 0 {
+					return i18n.T("Downloading %s · %d%%", modelRef(*e), int(100*m.progress.Bytes/m.progress.TotalBytes))
+				}
+				return i18n.T("Downloading %s", modelRef(*e))
+			}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
 			ui.Button(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
 				defer a.bump()
 				a.cancelDownload(*e)
@@ -381,22 +416,37 @@ func (a *app) jobStatus() {
 	t := curTheme(c)
 	j := a.job
 	a.afterSecond(j.started) // the elapsed time
+	// The bar, the status and the times are live (live.go): the job's
+	// progress and its clock make them again, not the Studio.
+	cur := func() *job {
+		a.liveTick()
+		if a.job != nil {
+			return a.job
+		}
+		return j
+	}
 	ui.Column().Style(style.Gap(px(t, 6))).Children(func() {
-		ui.ProgressBar(j.fraction).Label(j.status)
+		ui.ProgressBar(func() float64 { return cur().fraction }).Label(func() string { return cur().status })
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-			status := j.status
-			if j.kind == "synthesize" && a.renderTake == j.takeID && a.renderChunks > 1 && a.renderChunk > 0 && !j.cancelling {
-				status += " · " + i18n.T("chunk %d of %d", a.renderChunk, a.renderChunks)
-				if a.renderCached > 0 {
-					status += " · " + i18n.N(a.renderCached, "%d from the cache", "%d from the cache", a.renderCached)
+			ui.Text(func() string {
+				j := cur()
+				status := j.status
+				if j.kind == "synthesize" && a.renderTake == j.takeID && a.renderChunks > 1 && a.renderChunk > 0 && !j.cancelling {
+					status += " · " + i18n.T("chunk %d of %d", a.renderChunk, a.renderChunks)
+					if a.renderCached > 0 {
+						status += " · " + i18n.N(a.renderCached, "%d from the cache", "%d from the cache", a.renderCached)
+					}
 				}
-			}
-			ui.Text(status).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-			info := i18n.T("%.0f s", a.since(j.started).Seconds())
-			if j.audioSeconds > 0 {
-				info = i18n.T("%.1f s of audio · ", j.audioSeconds) + info
-			}
-			caption(info).Style(style.SingleLine(true))
+				return status
+			}).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(func() string {
+				j := cur()
+				info := i18n.T("%.0f s", a.since(j.started).Seconds())
+				if j.audioSeconds > 0 {
+					info = i18n.T("%.1f s of audio · ", j.audioSeconds) + info
+				}
+				return info
+			}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
 			if a.previewAvailable() {
 				label, ic := i18n.T("Play preview"), icons.Play
 				if a.pl.Playing(a.previewID) {

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -25,7 +24,7 @@ func (a *app) batchPage() {
 	k := tok(t)
 	b := &a.batch
 	if len(b.jobs) > 0 {
-		afterShown(time.Second, a.bump)
+		a.everySecond() // the queue's progress is live (live.go)
 	}
 	side := px(t, inspectorWidth+40)
 	stacked := a.pageWidth()-side < px(t, 440)
@@ -371,29 +370,32 @@ func (a *app) batchCard(r store.DubRecord) {
 		caption(strings.Join(meta, " · ")).Style(style.SingleLine(true), style.Ellipsis("…"))
 		switch status {
 		case "active":
-			j := batchRunning(b.jobs[id])
-			stage := i18n.T("Queued")
-			if j.ID != "" && j.State == jobs.StateRunning {
-				stage = dubStageName(dubStageOfKind(j.Kind))
-				var pp dubJobParams
-				dubJSON(j.Params, &pp)
-				if pp.Lang != "" {
-					stage = dubLangName(pp.Lang) + " · " + stage
-				}
-				if j.Progress.Message != "" && strings.Contains(j.Progress.Message, "/") {
-					stage += " " + j.Progress.Message
-				}
-			}
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				if j.ID != "" && j.State == jobs.StateRunning {
-					ui.Spinner()
-				} else {
-					statusDot(k.G[5])
-				}
-				ui.Text(stage).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-				if j.Progress.Fraction > 0 {
-					ui.ProgressBar(j.Progress.Fraction).Style(style.Width(px(t, 120)), style.Shrink(1))
-				}
+				// The stage and the bar are live (live.go); Cancel stays.
+				a.liveRegion(func() {
+					j := batchRunning(b.jobs[id])
+					stage := i18n.T("Queued")
+					if j.ID != "" && j.State == jobs.StateRunning {
+						stage = dubStageName(dubStageOfKind(j.Kind))
+						var pp dubJobParams
+						dubJSON(j.Params, &pp)
+						if pp.Lang != "" {
+							stage = dubLangName(pp.Lang) + " · " + stage
+						}
+						if j.Progress.Message != "" && strings.Contains(j.Progress.Message, "/") {
+							stage += " " + j.Progress.Message
+						}
+					}
+					if j.ID != "" && j.State == jobs.StateRunning {
+						ui.Spinner()
+					} else {
+						statusDot(k.G[5])
+					}
+					ui.Text(stage).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+					if j.Progress.Fraction > 0 {
+						ui.ProgressBar(j.Progress.Fraction).Style(style.Width(px(t, 120)), style.Shrink(1))
+					}
+				})
 				ghostButton(i18n.T("Cancel")).OnClick(func() {
 					defer a.bump()
 					a.batchCancel(id)

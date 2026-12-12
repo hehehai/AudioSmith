@@ -24,6 +24,7 @@ import (
 // Add fields to your area's struct, not here.
 type app struct {
 	uiSync
+	liveState                 // live.go: what changes while work runs
 	lists        pageLists    // the tool pages' lists (ui_kit_tool.go)
 	palMemo      paletteMemo  // ⌘K's projects and takes found (palette.go)
 	modelsKind   int          // the Models page's tab (modelKinds)
@@ -99,13 +100,21 @@ func newApp(eng *engineHost, lib *library) *app {
 	return a
 }
 
-// post runs fn on the main thread and redraws; directly in tests.
+// post runs fn on the main thread and redraws; directly in tests. When fn
+// changed only live parts (markLive, live.go), only they are made again.
 func (a *app) post(fn func()) {
+	pick := func() func() {
+		if a.takeLive() {
+			return a.bumpLive
+		}
+		return a.bump
+	}
 	if a.win == nil {
 		run := func() {
+			a.liveOnly = false
 			fn()
-			if a.uiCtx != nil {
-				a.uiCtx.Post(a.bump)
+			if b := pick(); a.uiCtx != nil {
+				a.uiCtx.Post(b)
 			}
 		}
 		if a.postQueue != nil {
@@ -116,8 +125,9 @@ func (a *app) post(fn func()) {
 		return
 	}
 	a.win.Update(func() {
+		a.liveOnly = false
 		fn()
-		a.bump()
+		pick()()
 	})
 }
 

@@ -120,7 +120,7 @@ func (a *app) openWorkflows(lib *library) {
 	core.On(lib.bus, func(ev services.WorkflowChanged) { a.post(func() { a.wfChanged(ev) }) })
 	core.On(lib.bus, func(u jobs.Updated) {
 		if u.Chunk == nil && strings.HasPrefix(u.Job.Owner, services.WorkflowOwner) {
-			a.post(func() { a.wfJobUpdated(u.Job) })
+			a.postJob(u.Job, func() { a.wfJobUpdated(u.Job) })
 		}
 	})
 	a.wfLoad()

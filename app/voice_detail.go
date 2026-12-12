@@ -157,8 +157,10 @@ func (a *app) tryResult(key string, j *voiceJob, extra func(take *core.Take)) {
 	switch {
 	case j == nil:
 	case j.running():
-		ui.ProgressBar(j.fraction).Label(j.status)
-		caption(j.status)
+		// Live (live.go): the job's progress makes these again.
+		status := func() string { a.liveTick(); return j.status }
+		ui.ProgressBar(func() float64 { a.liveTick(); return j.fraction }).Label(status)
+		ui.Text(status).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
 	case j.err != "":
 		ui.Text(j.err).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger)).Selectable()
 		if j.needDownload != nil {

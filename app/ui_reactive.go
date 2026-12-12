@@ -43,6 +43,9 @@ func (a *app) initUI() {
 	if a.toastRev == nil {
 		a.toastRev = ui.NewSignal(0)
 	}
+	if a.live == nil {
+		a.live = ui.NewSignal(0) // live.go
+	}
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}

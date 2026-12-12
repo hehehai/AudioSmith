@@ -103,7 +103,6 @@ func dubProgressCount(msg string) string {
 func (a *app) dubHeadStatus(narrow bool) {
 	c := ui.Current()
 	t := c.Theme()
-	k := tok(t)
 	if a.dub == nil {
 		return
 	}
@@ -117,6 +116,29 @@ func (a *app) dubHeadStatus(narrow bool) {
 	}
 	tooltipBelow(box, v.full)
 	box.Children(func() {
+		// Live (live.go): the ring follows the run's progress.
+		a.liveRegion(func() { a.dubHeadMark(narrow) })
+	})
+	// Cancel; narrow, in ⋯ (dubHeaderActions).
+	if v.cancel && !narrow {
+		b := iconButton(icons.CloseCircle, i18n.T("Cancel")).Tooltip("")
+		tooltipBelow(b, i18n.T("Stop the run")).OnClick(func() {
+			defer a.bump()
+			a.dubCancel()
+		})
+	}
+}
+
+// dubHeadMark is the header status's mark and short text, as the run is now.
+func (a *app) dubHeadMark(narrow bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	if a.dub == nil {
+		return
+	}
+	v := a.dubStatusNow()
+	{
 		side := px(t, 16)
 		switch {
 		case v.tone == "busy" && v.frac > 0:
@@ -133,14 +155,6 @@ func (a *app) dubHeadStatus(narrow bool) {
 		if !narrow {
 			ui.Text(v.short).Key("dub-status-text").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.MaxWidth(px(t, 150)))
 		}
-	})
-	// Cancel; narrow, in ⋯ (dubHeaderActions).
-	if v.cancel && !narrow {
-		b := iconButton(icons.CloseCircle, i18n.T("Cancel")).Tooltip("")
-		tooltipBelow(b, i18n.T("Stop the run")).OnClick(func() {
-			defer a.bump()
-			a.dubCancel()
-		})
 	}
 }
 
