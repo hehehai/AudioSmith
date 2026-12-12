@@ -18,7 +18,7 @@ Components (50)
   The app (Go): the Go standard library and the modules linked into AudioSmith
    [1] Go standard library and runtime go1.27.3 — BSD-3-Clause
    [2] github.com/ebitengine/purego v0.11.1 — Apache-2.0
-   [3] github.com/egoist/mygo v1.0.0-beta.9-actnow.1 — MIT
+   [3] github.com/egoist/mygo v1.0.0-beta.9-actnow.1.0.20261211084336-cb7f177048a1 — MIT
    [4] github.com/go-text/typesetting v0.3.5 — Unlicense OR BSD-3-Clause
    [5] github.com/google/jsonschema-go v0.4.3 — MIT
    [6] github.com/hehehai/actnowkit v0.24.0 — Apache-2.0
@@ -346,7 +346,7 @@ LICENSE — Apache-2.0
    limitations under the License.
 
 ================================================================================
-[3] github.com/egoist/mygo v1.0.0-beta.9-actnow.1
+[3] github.com/egoist/mygo v1.0.0-beta.9-actnow.1.0.20261211084336-cb7f177048a1
     Source:  https://github.com/hehehai/mygo
     Licence: MIT
     Note:    AudioSmith builds against ActNow's fork of MyGo, github.com/hehehai/mygo (the replace in go.mod): upstream MyGo with the changes its ACTNOW.md lists, under the same licence.
