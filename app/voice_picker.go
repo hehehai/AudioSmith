@@ -275,6 +275,14 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 	t := curTheme(c)
 	k := tok(t)
 	winSize := c.Size()
+	// Below the button, or above it where below is cramped, chosen here
+	// as fitPopover does (popover_fit.go): MyGo 1.0 otherwise puts the
+	// panel on the side its whole list fits, which is above, at the
+	// window's top, for a long list.
+	side := ui.SideBottom
+	if _, above := popoverRoom(t, b.Bounds(), winSize.Peek().Height, px(t, 160)); above {
+		side = ui.SideTop
+	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
 		h := winSize.Peek().Height
 		panel.Style(
@@ -328,7 +336,7 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 				})
 			})
 		})
-	})
+	}, ui.Placement{Side: side, Align: s.Start})
 }
 
 // voiceRow is a picker's row: the voice (a button that picks it), its ▶

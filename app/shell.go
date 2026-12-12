@@ -366,6 +366,9 @@ func (a *app) view() {
 	})
 	ui.Dynamic(func() {
 		_ = a.rev.Get()
+		// The dialogs size themselves to the window (Size().Peek): built
+		// again as it changes, as the pages are (shell_pages.go).
+		_ = c.Size().Get()
 		if a.uiCtx != c {
 			return
 		}
@@ -394,6 +397,9 @@ func (a *app) toastsView() {
 	winSize := c.Size()
 	ui.ToastViewportBase(func(vp ui.Element) {
 		vp.PassThrough(true).Style(
+			// MyGo 1.0: the column fills its layer, or End would be its
+			// top: the toasts showed at the top of the window.
+			style.Width(style.Fill), style.Height(style.Fill),
 			style.Align(style.Center),
 			style.Dynamic(func() style.Attr {
 				_ = a.rev.Get()

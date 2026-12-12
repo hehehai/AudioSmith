@@ -299,7 +299,8 @@ func soundRow(sp soundPickerSpec, st *soundPickerState, choice, name, kind strin
 			p := ghostBase().Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(tip).Tooltip(tip).Selected(playing)
 			col := k.Text2
 			if playing {
-				p.Style(style.Background(k.AccentSoft))
+				// Not Selected's accent (MyGo 1.0 paints it while checked).
+				p.Style(style.Background(k.AccentSoft), style.Checked(style.Background(k.AccentSoft), style.TextColor(k.AccentInk)))
 				col = k.AccentInk
 			}
 			p.Children(func() {
@@ -322,7 +323,9 @@ func soundRow(sp soundPickerSpec, st *soundPickerState, choice, name, kind strin
 		}
 		r := ui.ButtonBase().Key("pick").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 26)), style.Padding(0, px(t, 8)), style.Gap(px(t, 6)), style.Align(style.Center), style.Radius(px(t, radiusControl))).Label(name).Selected(chosen)
 		if chosen {
-			r.Style(style.Background(k.Pressed))
+			// The pressed grey, not Selected's accent (MyGo 1.0 paints it
+			// while checked; 0.10's Selected only said it).
+			r.Style(style.Background(k.Pressed), style.Checked(style.Background(k.Pressed), style.TextColor(k.Text)))
 		} else {
 			r.Style(style.Hover(style.Background(k.Hover)))
 		}
