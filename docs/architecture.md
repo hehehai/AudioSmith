@@ -318,6 +318,8 @@ The engine builds on upstream Blaizzy/mlx-audio-swift (pinned commit, see README
 | What | Command | Notes |
 |---|---|---|
 | All Go tests | `CGO_ENABLED=0 go test ./...` | Views in `ui.Tester` with fake engines; the real scheduler and supervisor against a scripted engine; the hub against a fake HF; protocol fixtures; i18n key parity. The SQLite library (MyGo's published `Sqlitecore` native module) is downloaded on first run and cached in `~/.cache/mygo/natives` (CI keeps that directory; see `.github/workflows/ci.yml`). |
+| The change's tests | `scripts/test-changed.sh` (`--list`, `--direct`, `--shard i/n`, `--pkgs P`, `-- go test flags`) | the packages a change touches and the ones whose tests import them (`go list -test`), `-p 2`, under nice: the tier while working. The whole suite once, before a merge or a release |
+| `./app` by topic | `scripts/test-shards.sh app` (`app dub studio`, `app --list`) | `./app` in shards named in `scripts/test-shards.conf` by test file (snapshots, e2e, dub, studio, voices, settings, shell, api; the files no shard names run in "rest") |
 | MyGo vet | `go tool mygo vet .` | `go vet ./...` and the UI-lifetime checks |
 | Race | `go test -race ./...` | needs cgo |
 | Snapshots | `AUDIOSMITH_SNAPSHOTS=/tmp/shots go test -run TestSnapshots ./app` or `scripts/snapshots.sh render /tmp/shots` | every page, light/dark, en/zh-Hans. Reproducible: two runs of one commit write the same bytes (`snapshot_env_test.go` runs each test in a `testing/synctest` bubble from a fixed time, on fixed data directories, free space and ports). A new snapshot test calls `runSnapshots` and makes its folders with `testDir` |
