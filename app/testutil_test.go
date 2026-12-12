@@ -8,9 +8,11 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -72,7 +74,27 @@ func newTestAppIn(t *testing.T, dir string) (*app, *fakeEngine, *ui.Tester) {
 	t.Cleanup(a.pl.Stop)
 	tt := ui.NewTester(a.view, 1100, 720)
 	pinTester(tt)
+	shotApps = append(shotApps, a)
+	t.Cleanup(func() { shotApps = slices.DeleteFunc(shotApps, func(x *app) bool { return x == a }) })
 	return a, eng, tt
+}
+
+// shotApps are the test apps alive, for shotImage.
+var shotApps []*app
+
+// shotImage is what tt shows once the views read again what the shot set
+// in plain fields (a question open, a step): MyGo 1.0 builds a view again
+// when what it read changes (a bump), not every frame as 0.10 did; the
+// app's own handlers bump, a shot setting a field does not.
+func shotImage(tt *ui.Tester) *image.RGBA {
+	for _, a := range shotApps {
+		a.bump()
+		a.dictPill.touch() // the dictation pill's window
+	}
+	for range 3 {
+		tt.Frame()
+	}
+	return tt.Image()
 }
 
 // useLocalModels points the library's model folder at a temporary one in

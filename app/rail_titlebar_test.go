@@ -20,7 +20,7 @@ func TestRailClearsTheTrafficLights(t *testing.T) {
 	tt.Frame()
 	if out := os.Getenv("AUDIOSMITH_RAIL_SHOT"); out != "" {
 		f, _ := os.Create(out)
-		png.Encode(f, tt.Image())
+		png.Encode(f, shotImage(tt))
 		f.Close()
 	}
 	title, ok := tt.Find("Claude Code")

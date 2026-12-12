@@ -19,7 +19,8 @@ import (
 
 // TestSnapshots renders each page to PNG with MyGo's renderer, for looking
 // at the layout without a Mac screen, light and dark, in English
-// (<page>-light.png) and Chinese (<page>-light-zh-Hans.png). Set
+// (<page>-light.png), Chinese (<page>-light-zh-Hans.png) and Spanish
+// (<page>-light-es.png). Set
 // AUDIOSMITH_SNAPSHOTS to a directory:
 //
 //	AUDIOSMITH_SNAPSHOTS=/tmp/shots go test -run TestSnapshots .
@@ -31,7 +32,7 @@ func snapshotsMain(t *testing.T, out string) {
 	for _, run := range []struct {
 		lang string
 		dark bool
-	}{{"en", false}, {"en", true}, {"zh-Hans", false}, {"zh-Hans", true}} {
+	}{{"en", false}, {"en", true}, {"zh-Hans", false}, {"zh-Hans", true}, {"es", false}, {"es", true}} {
 		dark := run.dark
 		i18n.SetLocale("en")
 		a, eng, tt := newTestApp(t)
@@ -69,7 +70,7 @@ func snapshotsMain(t *testing.T, out string) {
 				t.Fatal(err)
 			}
 			defer f.Close()
-			if err := png.Encode(f, tt.Image()); err != nil {
+			if err := png.Encode(f, shotImage(tt)); err != nil {
 				t.Fatal(err)
 			}
 		}
