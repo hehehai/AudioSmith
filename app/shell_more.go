@@ -23,8 +23,8 @@ func isMorePage(path string) bool {
 }
 
 // moreFold builds More's tools while unfolded, then the fold's own item;
-// item builds a page's sidebar item, side is the sidebar's theme.
-func (a *app) moreFold(side *ui.Theme, item func(navPage, string) ui.Element) {
+// item builds a page's sidebar item.
+func (a *app) moreFold(item func(navPage, string) ui.Element) {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
@@ -43,7 +43,7 @@ func (a *app) moreFold(side *ui.Theme, item func(navPage, string) ui.Element) {
 	if a.moreExpanded {
 		label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
 	}
-	it := ui.SidebarItem("/more", ic.Linear, label).Style(s.Padding(px(t, 5), px(t, sp2)), s.TextColor(k.G[8])).Tooltip(tipText)
+	it := navItem("/more", ic.Linear, label, false).Style(s.TextColor(k.G[8])).Tooltip(tipText) // shell_nav.go
 	if badge != "" {
 		it.Children(func() { ui.Badge(badge) })
 	}

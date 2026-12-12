@@ -195,27 +195,34 @@ func (a *app) applyLocale() {
 // forced light or dark theme, the UI scale, which grows the text and the
 // spacing (sizes of our own scale with px), and the design tokens
 // (ui_tokens.go) over MyGo's colours.
+//
+// Following the system, it gives MyGo both themes (SetThemes), which then
+// follows the system's appearance as it changes: MyGo 1.0's SetTheme sets
+// one theme for good (0.10 set it again every frame), so a window that
+// followed the system kept the appearance it started in.
 func (a *app) applyTheme() {
 	c := ui.Current()
 	ap := a.prefs.Appearance
-	sys := c.Theme()
-	th := *sys
-	if (ap.Theme == "light" && sys.Dark) || (ap.Theme == "dark" && !sys.Dark) {
-		if ap.Theme == "dark" {
-			th = *ui.DarkTheme()
-		} else {
-			th = *ui.LightTheme()
-		}
+	themed := func(base *ui.Theme) *ui.Theme {
+		th := *base
 		if s := c.Preferences().TextScale; s > 0 {
 			th.FontSize *= s
 		}
+		if s := float32(ap.Scale); s > 0 && s != 1 {
+			th.FontSize *= s
+			th.Spacing = th.Space(1) * s
+		}
+		styleTheme(&th)
+		return &th
 	}
-	if s := float32(ap.Scale); s > 0 && s != 1 {
-		th.FontSize *= s
-		th.Spacing = th.Space(1) * s
+	switch ap.Theme {
+	case "light":
+		c.SetTheme(themed(ui.LightTheme()))
+	case "dark":
+		c.SetTheme(themed(ui.DarkTheme()))
+	default:
+		c.SetThemes(themed(ui.LightTheme()), themed(ui.DarkTheme()))
 	}
-	styleTheme(&th)
-	c.SetTheme(&th)
 }
 
 // The options of the selects, and what they mean.
