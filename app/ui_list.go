@@ -94,6 +94,15 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 		if s.del != nil {
 			body.OnShortcut(0, ui.KeyDelete, s.del)
 			body.OnShortcut(0, ui.KeyBackspace, s.del)
+			// A press gives the row the keyboard, so that Delete acts on
+			// the row pressed, as before: MyGo 1.0 on macOS gives a
+			// pressed button the focus only with Full Keyboard Access.
+			b := body
+			body.OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress && ev.Button == 0 {
+					b.Focus()
+				}
+			})
 		}
 		body.Children(cells)
 		if actions == nil && s.menu == nil {

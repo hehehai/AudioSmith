@@ -83,7 +83,10 @@ func (a *app) dubPage() {
 			a.dubWorkWin = winH
 			afterShown(10*time.Millisecond, a.bump)
 		}
-		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		// As 0.5.0-beta.6 has it (thread #205): Overflow(ClipX) stops it
+		// scrolling in MyGo 1.0, while scrolling, it moved by a few pixels
+		// as the list (which scrolls itself) showed its line (TestPageGutter).
+		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
 			ui.Column().Style(s.MinHeight(avail), s.Padding(bodyTop(t), gutterRBeside(t, width, inline && shown), px(t, sp2), gutterL(t)), s.Gap(px(t, sp2))).Children(func() {
 				a.dubBanners()
 				if embed {
