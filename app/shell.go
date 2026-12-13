@@ -324,6 +324,7 @@ func (a *app) view() {
 		a.actionToasts = nil
 	})
 	a.shortcuts()
+	a.playbackShortcuts()
 	a.buildActivity()
 	a.syncNav()
 	ui.Effect(func() {
@@ -344,7 +345,12 @@ func (a *app) view() {
 	headerNav.back, headerNav.forward = a.goBack, a.goForward
 	headerNav.open, headerNav.pageW = a.navigate, a.pageWidth
 
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).ObserveInput(func(ev ui.InputEvent) {
+		switch ev.Kind {
+		case ui.InputPointerDown, ui.InputPointerUp, ui.InputKeyDown, ui.InputKeyUp:
+			c.Post(func() { a.syncTextInputFocus(c) })
+		}
+	}).Children(func() {
 		a.sidebarFrame(func() {
 			a.pages()
 			ui.Show(func() bool {

@@ -111,6 +111,72 @@ const (
 	leftStream = 200 * time.Millisecond
 )
 
+// Duration returns the total duration of the loaded audio (or stream
+// duration while streaming), or 0 when nothing is loaded.
+func (pl *Player) Duration() time.Duration {
+	if pl.p == nil {
+		return 0
+	}
+	if pl.stream != nil {
+		return time.Duration(pl.stream.Seconds() * float64(time.Second))
+	}
+	return pl.p.Duration()
+}
+
+// Position returns the current playback position, or 0 when nothing is loaded.
+func (pl *Player) Position() time.Duration {
+	if pl.p == nil {
+		return 0
+	}
+	return pl.p.Position()
+}
+
+// ToggleCurrent toggles play/pause on the currently loaded audio. If it is
+// paused at the end of the clip, it rewinds to the start before playing.
+// Returns false if no audio is loaded.
+func (pl *Player) ToggleCurrent() bool {
+	if pl.p == nil {
+		return false
+	}
+	if pl.p.Playing() {
+		pl.p.Pause()
+		return true
+	}
+	if d := pl.Duration(); d > 0 && pl.p.Position() >= d-20*time.Millisecond {
+		pl.p.Seek(0)
+	}
+	pl.p.Play()
+	return true
+}
+
+// SeekTo moves the currently loaded audio to pos, clamped to [0, duration].
+// Returns false if nothing is loaded or duration is unknown.
+func (pl *Player) SeekTo(pos time.Duration) bool {
+	if pl.p == nil {
+		return false
+	}
+	d := pl.Duration()
+	if d <= 0 {
+		return false
+	}
+	if pos < 0 {
+		pos = 0
+	} else if pos > d {
+		pos = d
+	}
+	pl.p.Seek(pos)
+	return true
+}
+
+// SeekBy moves the currently loaded audio by delta relative to its current
+// position, clamped to [0, duration]. Returns false if nothing is loaded.
+func (pl *Player) SeekBy(delta time.Duration) bool {
+	if pl.p == nil {
+		return false
+	}
+	return pl.SeekTo(pl.p.Position() + delta)
+}
+
 // Progress is where id is, from 0 to 1 (0 when it is not loaded).
 func (pl *Player) Progress(id string) float32 {
 	if pl.p == nil || pl.id != id {
