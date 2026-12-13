@@ -335,3 +335,47 @@ func exportTitle(text string) string {
 
 // signedDB writes a level with a real minus: "−12.7".
 func signedDB(v float64) string { return strings.Replace(fmt.Sprintf("%.1f", v), "-", "−", 1) }
+
+// sentenceEnd is the byte index of the mark that ends s's first sentence
+// ("." "!" "?" before a space or the end; "。" "！" "？" "；" anywhere), or
+// -1.
+func sentenceEnd(s string) int {
+	for i, r := range s {
+		switch r {
+		case '。', '！', '？', '；':
+			return i
+		case '.', '!', '?', ';':
+			if rest := s[i+1:]; rest == "" || rest[0] == ' ' {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// exportName is the name a take's file is exported under: its script's
+// first words (without markup) up to its first sentence's end, at most 40
+// characters; "AudioSmith.wav" for an empty one.
+func exportName(t *core.Take) string {
+	words := strings.Fields(markupRE.ReplaceAllString(t.Text, " "))
+	if len(words) > 6 {
+		words = words[:6]
+	}
+	base := strings.Join(words, " ")
+	if i := sentenceEnd(base); i > 0 {
+		base = base[:i] // a script without spaces (Chinese) is one "word"
+	}
+	base = strings.TrimSpace(strings.TrimRight(strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '-'
+		}
+		return r
+	}, base), ",，、:：-– "))
+	if len([]rune(base)) > 40 {
+		base = strings.TrimSpace(string([]rune(base)[:40]))
+	}
+	if base == "" {
+		base = "AudioSmith"
+	}
+	return base + ".wav"
+}

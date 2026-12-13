@@ -12,7 +12,6 @@ import (
 	"log"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,6 +27,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/licence"
+	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/store"
@@ -82,6 +82,8 @@ type libraryOptions struct {
 	Sched jobs.Scheduler
 	// Async runs the services' background work; nil = goroutines.
 	Async func(func())
+	// MusicRunner replaces the music runner in tests; nil = default runners.
+	MusicRunner func(services.MusicModelInfo) music.Runner
 }
 
 // openLibrary opens the store in dataDir (migrating it, and importing the
@@ -155,6 +157,7 @@ func openLibrary(dataDir, cacheDir string, opts ...libraryOptions) (*library, er
 		Credit:      l.takeCredit, // voicevox_app.go
 		MusicModels: l.musicModels,
 		ACEMusicURL: func() string { return l.settings.Get().Music.URL() },
+		MusicRunner: o.MusicRunner,
 		UnloadGPU:   l.unloadIdleGPU,
 	})
 	async := o.Async
@@ -424,8 +427,13 @@ func (a *app) loadTakes() {
 			}
 			sortTakes(takes)
 			a.takes = takes
-			if a.lastClipID == "" && len(takes) > 0 {
-				a.lastClipID = takes[0].ID
+			if a.lastClipID == "" {
+				for _, tk := range takes {
+					if tk.Origin != core.TakeMusic && tk.Music == nil {
+						a.lastClipID = tk.ID
+						break
+					}
+				}
 			}
 		})
 	})
@@ -450,7 +458,7 @@ func (a *app) putTake(t core.Take) {
 	}
 	a.takes = append(a.takes, t)
 	sortTakes(a.takes)
-	if a.lastClipID == "" {
+	if a.lastClipID == "" && t.Origin != core.TakeMusic && t.Music == nil {
 		a.lastClipID = t.ID
 	}
 }
@@ -464,6 +472,9 @@ func (a *app) takeDeleted(id string) {
 	delete(a.peaks, id)
 	if a.lastClipID == id {
 		a.lastClipID = ""
+	}
+	if a.musicLastID == id {
+		a.musicLastID = ""
 	}
 	peaks := a.lib.peaks
 	a.background(func() { peaks.Remove(id) })
@@ -550,48 +561,4 @@ func (a *app) requestPeaks(t *core.Take) {
 			}
 		})
 	})
-}
-
-// sentenceEnd is the byte index of the mark that ends s's first sentence
-// ("." "!" "?" before a space or the end; "。" "！" "？" "；" anywhere), or
-// -1.
-func sentenceEnd(s string) int {
-	for i, r := range s {
-		switch r {
-		case '。', '！', '？', '；':
-			return i
-		case '.', '!', '?', ';':
-			if rest := s[i+1:]; rest == "" || rest[0] == ' ' {
-				return i
-			}
-		}
-	}
-	return -1
-}
-
-// exportName is the name a take's file is exported under: its script's
-// first words (without markup) up to its first sentence's end, at most 40
-// characters; "AudioSmith.wav" for an empty one.
-func exportName(t *core.Take) string {
-	words := strings.Fields(markupRE.ReplaceAllString(t.Text, " "))
-	if len(words) > 6 {
-		words = words[:6]
-	}
-	base := strings.Join(words, " ")
-	if i := sentenceEnd(base); i > 0 {
-		base = base[:i] // a script without spaces (Chinese) is one "word"
-	}
-	base = strings.TrimSpace(strings.TrimRight(strings.Map(func(r rune) rune {
-		if strings.ContainsRune(`/\:*?"<>|`, r) {
-			return '-'
-		}
-		return r
-	}, base), ",，、:：-– "))
-	if len([]rune(base)) > 40 {
-		base = strings.TrimSpace(string([]rune(base)[:40]))
-	}
-	if base == "" {
-		base = "AudioSmith"
-	}
-	return base + ".wav"
 }

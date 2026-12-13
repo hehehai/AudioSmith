@@ -1,0 +1,397 @@
+package main
+
+// Music's right drawer (Settings | History, matching Studio's panel):
+// Settings has the music model picker (recommended badge, download/status hint,
+// licence gate), duration slider (15–240 s), language selector, and one
+// Advanced (高级) collapse (BPM, Key, Time signature, Steps, Seed, Normalize).
+// History lists generated TakeMusic takes with play/pause, export, copy prompt,
+// reuse settings, attribution credit badge, and delete.
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/hehehai/AudioSmith/internal/catalog"
+	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/hub"
+	"github.com/hehehai/AudioSmith/internal/i18n"
+	"github.com/hehehai/AudioSmith/internal/icons"
+	"github.com/hehehai/AudioSmith/internal/lang"
+	"github.com/hehehai/AudioSmith/internal/licence"
+)
+
+const musicHistoryMax = 50
+
+// musicPanel renders the right drawer with Settings | History tabs.
+func (a *app) musicPanel(drawer bool) {
+	c := ui.Current()
+	t := c.Theme()
+	ui.Row().Style(style.Padding(px(t, panelPad), px(t, panelPad), 0), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Segmented(usePtr(a, &a.musicPanelTab), i18n.T("Settings"), i18n.T("History")).
+			Key("music-tabs").Label(i18n.T("Music panel")).Style(style.NoShrink(true)).OnChange(a.bump)
+		ui.Box().Style(style.Grow(1))
+		if drawer {
+			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
+				defer a.bump()
+				a.musicPanelOpen, a.musicPanelSet = false, true
+			})
+		}
+	})
+	tabName := "settings"
+	if a.musicPanelTab == musicTabHistory {
+		tabName = "history"
+	}
+	ui.ScrollView().Key("music-panel-"+tabName).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
+			if a.musicPanelTab == musicTabHistory {
+				a.musicHistoryPanel()
+				return
+			}
+			a.musicSettingsPanel()
+		})
+	})
+}
+
+// musicSettingsPanel renders model picker, duration, language, and Advanced.
+func (a *app) musicSettingsPanel() {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	cur := a.musicEntry()
+	entries := catalog.Builtin().AllForTask(catalog.TaskMusic)
+
+	// 1. Model picker.
+	ui.Column().Key("music-model-section").Style(style.Gap(px(t, sp2))).Children(func() {
+		ui.Text(i18n.T("Model")).Style(style.FontWeight(600))
+		for _, e := range entries {
+			a.musicModelOption(e, cur.ID == e.ID)
+		}
+		a.musicModelStatusHint(cur)
+	})
+
+	// 2. Duration slider (15s – 240s, default 30s).
+	ui.Column().Key("music-duration-field").Style(style.Gap(px(t, 4))).Children(func() {
+		ui.Row().Children(func() {
+			ui.Text(i18n.T("Duration")).Style(style.FontWeight(600), style.Grow(1))
+			ui.Text(formatMusicDuration(a.musicDuration)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+		})
+		snapped(ui.Slider(usePtr(a, &a.musicDuration), musicMinDuration, musicMaxDuration).
+			Key("music-duration").Label(i18n.T("Duration")).Disabled(a.musicRunning), &a.musicDuration, 5)
+		ui.Row().Children(func() {
+			ui.Text(i18n.T("15 s")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Grow(1))
+			ui.Text(i18n.T("4 min")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+		})
+	})
+
+	// 3. Language selector.
+	formRow("music-lang-row", i18n.T("Language"), i18n.T("Vocal language; Auto follows the prompt and lyrics."), func() {
+		a.musicLanguagePicker(cur)
+	})
+
+	// 4. Single Advanced (高级) collapse.
+	a.musicAdvancedSection()
+}
+
+func (a *app) musicModelOption(e catalog.Entry, selected bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	borderCol := k.Line
+	bg := style.Transparent
+	if selected {
+		borderCol = k.Accent
+		bg = k.AccentSoft
+	}
+	b := ui.ButtonBase().Key("music-model-"+e.ID).Style(
+		style.Padding(px(t, sp2), px(t, sp3)),
+		style.Radius(px(t, radiusControl)),
+		style.BorderWidth(1),
+		style.BorderColor(borderCol),
+		style.Background(bg),
+		style.Hover(style.Background(k.Hover)),
+	).Label(e.DisplayName()).Disabled(a.musicRunning)
+	b.Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+				ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+				if slices.Contains(e.RecommendedFor, catalog.TaskMusic) {
+					ui.Text(i18n.T("Recommended")).Style(
+						style.FontSize(px(t, fsMicro)),
+						style.FontWeight(600),
+						style.TextColor(k.AccentInk),
+						style.Background(k.AccentSoft),
+						style.Padding(px(t, 1), px(t, 5)),
+						style.Radius(px(t, 4)),
+						style.NoShrink(true),
+					)
+				}
+			})
+			if desc := e.Description(); desc != "" {
+				ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
+			}
+		})
+	})
+	b.OnClick(func() {
+		defer a.bump()
+		a.selectMusicModel(e.ID)
+	})
+}
+
+func (a *app) musicModelStatusHint(e catalog.Entry) {
+	if e.ID == "" {
+		return
+	}
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	if e.IsExternal() {
+		a.probeACEMusic(false)
+		st := a.aceMusicStatus
+		text, col := i18n.T("Local service not running"), k.Text3
+		if st.Reachable {
+			text, col = i18n.T("Connected to local service"), style.Palette.Success
+		}
+		ui.Row().Key("music-ext-status").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			ui.Text(text).Style(style.FontSize(px(t, fsMicro)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
+			linkButton(i18n.T("Configure")).OnClick(func() {
+				defer a.bump()
+				a.modelsKind = modelKindMusic
+				a.navigate("/settings/models")
+			})
+		})
+		if licence.Required(e) != nil && !licence.Covers(a.accepted, e) {
+			ui.Row().Key("music-lic-hint").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				caption(i18n.T("Licence acceptance required before generating")).Style(style.TextColor(style.Palette.Warning), style.Grow(1))
+				linkButton(i18n.T("Review licence")).OnClick(func() {
+					defer a.bump()
+					a.askLicence(e, nil)
+				})
+			})
+		}
+		return
+	}
+	m := a.model(e)
+	if !m.known {
+		a.refreshModel(e)
+		return
+	}
+	switch {
+	case m.downloading:
+		text := i18n.T("Downloading %s", modelRef(e))
+		if m.progress.TotalBytes > 0 {
+			text = i18n.T("Downloading %s · %d%%", modelRef(e), int(100*m.progress.Bytes/m.progress.TotalBytes))
+		}
+		caption(text)
+	case m.local.State == hub.Downloaded:
+		caption(i18n.T("Downloaded · %s", mb(m.local.Bytes))).Style(style.TextColor(k.Text3))
+	default:
+		ui.Row().Key("music-dl-hint").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			caption(i18n.T("Not downloaded · %s", catalog.HumanSize(e.Size))).Style(style.TextColor(k.Text2), style.Grow(1))
+			linkButton(i18n.T("Download")).OnClick(func() {
+				defer a.bump()
+				a.download(e)
+			})
+		})
+	}
+}
+
+func (a *app) musicLanguagePicker(e catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
+	autoLabel := i18n.T("Auto")
+	labels := []string{autoLabel}
+	codes := []string{""}
+	seen := map[string]bool{"": true}
+	for _, l := range e.Languages {
+		code := catalog.BaseLanguage(l.Code)
+		if code == "" || seen[code] {
+			continue
+		}
+		seen[code] = true
+		name := code
+		if info, ok := lang.Lookup(code); ok && info.Name != "" {
+			name = info.Name
+		}
+		labels = append(labels, name)
+		codes = append(codes, code)
+	}
+	curLabel := autoLabel
+	if idx := slices.Index(codes, a.musicLang); idx >= 0 {
+		curLabel = labels[idx]
+	}
+	sel := ui.NewSignal(curLabel)
+	ui.Select(sel, labels).Key("music-lang").Label(i18n.T("Language")).Style(style.Width(px(t, 140))).Disabled(a.musicRunning).OnChange(func() {
+		if idx := slices.Index(labels, sel.Peek()); idx >= 0 {
+			a.musicLang = codes[idx]
+		}
+		a.bump()
+	})
+}
+
+func (a *app) musicAdvancedSection() {
+	c := ui.Current()
+	t := curTheme(c)
+	var changes []string
+	if strings.TrimSpace(a.musicBPM) != "" {
+		changes = append(changes, i18n.T("BPM"))
+	}
+	if strings.TrimSpace(a.musicKey) != "" {
+		changes = append(changes, i18n.T("Key"))
+	}
+	if a.musicTimeSig != "" {
+		changes = append(changes, i18n.T("Time signature"))
+	}
+	if a.musicSteps != musicDefaultSteps {
+		changes = append(changes, i18n.T("Steps"))
+	}
+	if strings.TrimSpace(a.musicSeed) != "" {
+		changes = append(changes, i18n.T("Seed"))
+	}
+	if !a.musicNormalize {
+		changes = append(changes, i18n.T("Loudness normalise"))
+	}
+	reset := func() {
+		a.musicBPM = ""
+		a.musicKey = ""
+		a.musicTimeSig = ""
+		a.musicSteps = musicDefaultSteps
+		a.musicSeed = ""
+		a.musicNormalize = true
+	}
+	a.advancedSection("music", changes, a.musicRunning, reset, func() {
+		formRow("music-bpm-row", i18n.T("BPM"), i18n.T("Optional tempo (beats per minute); leave empty for auto."), func() {
+			ui.TextInput(usePtr(a, &a.musicBPM)).Placeholder(i18n.T("Auto")).Key("music-bpm").Label(i18n.T("BPM")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning)
+		})
+		formRow("music-key-row", i18n.T("Key"), i18n.T("Optional musical key, e.g. C major or A minor."), func() {
+			ui.TextInput(usePtr(a, &a.musicKey)).Placeholder(i18n.T("Auto")).Key("music-key").Label(i18n.T("Key")).Style(style.Width(px(t, 120))).Disabled(a.musicRunning)
+		})
+		formRow("music-ts-row", i18n.T("Time signature"), i18n.T("Optional metre; Auto lets the model choose."), func() {
+			auto := i18n.T("Auto")
+			opts := []string{auto, "4/4", "3/4", "6/8"}
+			vals := []string{"", "4", "3", "6"}
+			cur := auto
+			if idx := slices.Index(vals, a.musicTimeSig); idx >= 0 {
+				cur = opts[idx]
+			}
+			sel := ui.NewSignal(cur)
+			ui.Select(sel, opts).Key("music-ts").Label(i18n.T("Time signature")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning).OnChange(func() {
+				if idx := slices.Index(opts, sel.Peek()); idx >= 0 {
+					a.musicTimeSig = vals[idx]
+				}
+				a.bump()
+			})
+		})
+		formRow("music-steps-row", i18n.T("Steps"), i18n.T("Diffusion steps (8 recommended for Turbo)."), func() {
+			stepsF := float64(a.musicSteps)
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+				snapped(ui.Slider(usePtr(a, &stepsF), 4, 32).Key("music-steps").Label(i18n.T("Steps")).Style(style.Width(px(t, 96))).Disabled(a.musicRunning).OnChange(func() {
+					a.musicSteps = int(stepsF + 0.5)
+					a.bump()
+				}), &stepsF, 1)
+				caption(itoa(a.musicSteps)).Style(style.Width(px(t, 24)))
+			})
+		})
+		formRow("music-seed-row", i18n.T("Seed"), i18n.T("Leave empty for a random seed each generation."), func() {
+			ui.TextInput(usePtr(a, &a.musicSeed)).Placeholder(i18n.T("Random")).Key("music-seed").Label(i18n.T("Seed")).Style(style.Width(px(t, 110))).Disabled(a.musicRunning)
+		})
+		formRow("music-norm-row", i18n.T("Loudness normalise"), i18n.T("Normalise stereo output to −16 LUFS."), func() {
+			ui.Switch(usePtr(a, &a.musicNormalize), "").Key("music-norm").Label(i18n.T("Loudness normalise")).Disabled(a.musicRunning).OnChange(a.bump)
+		})
+	})
+}
+
+// musicHistoryPanel lists generated TakeMusic takes with play, export, copy prompt, and delete.
+func (a *app) musicHistoryPanel() {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	takes := a.musicTakes()
+	if len(takes) == 0 {
+		ghostRows(4, musicIcon, i18n.T("No music yet"), i18n.T("Tracks you generate here appear in this list, newest first."))
+		return
+	}
+	ui.Column().Key("music-history").Children(func() {
+		for _, tk := range takes[:min(len(takes), musicHistoryMax)] {
+			a.musicHistoryRow(tk)
+		}
+	})
+	ui.Row().Children(func() {
+		b := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("All takes in Assets"))
+		b.Children(func() {
+			ui.Text(i18n.T("All takes in Assets")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+		})
+		b.OnClick(func() {
+			defer a.bump()
+			a.navigate("/assets")
+		})
+	})
+}
+
+func (a *app) musicHistoryRow(tk *core.Take) {
+	c := ui.Current()
+	playing := a.pl.Playing(tk.ID)
+	prompt := tk.Text
+	if tk.Music != nil && tk.Music.Prompt != "" {
+		prompt = tk.Music.Prompt
+	}
+	title := scriptStart(prompt)
+	metaParts := []string{i18n.T("%.1f s", tk.AudioSeconds)}
+	if tk.Music != nil && tk.Music.Instrumental {
+		metaParts = append(metaParts, i18n.T("Instrumental"))
+	} else {
+		metaParts = append(metaParts, i18n.T("Vocal song"))
+	}
+	metaParts = append(metaParts, ago(tk.CreatedAt))
+	if tk.Credit != "" {
+		metaParts = append(metaParts, tk.Credit)
+	}
+	spec := listRowSpec{
+		key:   "mhist-" + tk.ID,
+		label: title,
+		tip:   prompt,
+		dense: true,
+		state: rowState{playing: playing, selected: a.musicLastID == tk.ID},
+		menu: func(m *ui.Menu) {
+			m.Item(i18n.T("Export")).OnClick(func() {
+				defer a.bump()
+				a.openExport(tk)
+			})
+			m.Item(i18n.T("Copy prompt")).OnClick(func() {
+				defer a.bump()
+				c.WriteClipboard(prompt)
+				a.toast(i18n.T("Prompt copied"))
+			})
+			m.Item(i18n.T("Reuse settings")).OnClick(func() {
+				defer a.bump()
+				a.reuseMusic(tk)
+			})
+			m.Separator()
+			path := a.takeStore.AudioPath(*tk)
+			m.Item(i18n.T("Show in Finder")).OnClick(func() {
+				defer a.bump()
+				mygo.Shell.ShowItemInFolder(path)
+			})
+			m.Item(i18n.T("Delete")).OnClick(func() {
+				a.deleteClip(tk)
+				a.bump()
+			})
+		},
+		lead: func() {
+			playButton(playing, false, 28).OnClick(func() {
+				defer a.bump()
+				a.play(tk)
+			})
+		},
+	}
+	spec.onClick = func() {
+		a.musicLastID = tk.ID
+		a.play(tk)
+		a.bump()
+	}
+	listRow(spec, func() {
+		listTitleMarks(title, strings.Join(metaParts, " · "), playing, nil)
+	}, nil)
+}

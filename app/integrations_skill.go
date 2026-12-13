@@ -160,6 +160,8 @@ func skillModules() map[string]skillModule {
 			i18n.T("Editing a transcript and its clean-up only in the app."), "transcribe", "export_transcript"),
 		m("/isolate", i18n.T("the voices of an audio or video file alone, its music and effects, and the voices denoised."), "",
 			"isolate_voice", "get_isolation", "delete_item"),
+		m("/music", i18n.T("vocal songs and instrumentals from a style prompt and optional lyrics."), "",
+			"generate_music", "export_audio"),
 		m("/dictation", i18n.T("speak into any app with a global hotkey."), i18n.T("Only in the app (%s → %s): not for agents.", set, i18n.T("Dictation"))),
 		m("/workflows", i18n.T("saved pipelines (scripts or recordings → speak, transcribe, translate, convert, normalize → export), run over many items."),
 			i18n.T("Building or changing a workflow only in the app."), "list_workflows", "run_workflow"),
