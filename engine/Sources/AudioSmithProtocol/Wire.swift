@@ -17,7 +17,7 @@ public let protocolVersion = 2
 public let maxLine = 4 << 20
 
 public enum Role: String, Codable, Sendable {
-    case gpu, listen, media
+    case gpu, listen, media, music
 }
 
 public enum Method {
@@ -67,7 +67,7 @@ public enum Method {
         switch method {
         case modelsLoad, ttsSynthesize, ttsEncodeVoice, sttTranscribe, sttAlign, vadDetect, enhanceRun,
              mediaDecode, mediaEncode, captureStart, separateRun, diarizeRun, mediaMux, mediaThumbnail, mediaTranscode,
-             llmGenerate, watermarkEmbed, watermarkDetect, ttsDialogue:
+             llmGenerate, watermarkEmbed, watermarkDetect, ttsDialogue, musicGenerate:
             return true
         default:
             return false
@@ -79,6 +79,7 @@ public enum Method {
         switch method {
         case mediaProbe, mediaDecode, mediaEncode, mediaMux, mediaThumbnail, mediaTranscode, watermarkEmbed, watermarkDetect: return .media
         case captureDevices, captureStart, captureStop: return .listen
+        case musicGenerate: return .music
         default: return .gpu
         }
     }
@@ -583,6 +584,8 @@ public func paramsType(_ method: String) -> (Decodable & Encodable).Type? {
     case Method.watermarkDetect: WatermarkDetectParams.self
     case Method.ttsDialogue: DialogueParams.self
     case Method.ttsTurn: TurnParams.self
+    case Method.musicGenerate: MusicGenerateParams.self
+    case Method.musicChunk: MusicChunk.self
     case Method.engineMemory: MemoryParams.self
     case Method.engineConfig: EngineConfigParams.self
     default: nil
@@ -620,6 +623,7 @@ public func resultType(_ method: String) -> (Decodable & Encodable).Type? {
     case Method.captureStart: CaptureResult.self
     case Method.captureStop: CaptureStopResult.self
     case Method.ttsDialogue: DialogueResult.self
+    case Method.musicGenerate: MusicGenerateResult.self
     case Method.engineConfig: EngineConfigResult.self
     default: nil
     }

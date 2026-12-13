@@ -519,12 +519,33 @@ Errors: a model that is not a dialogue model fails with `unsupported`, `data.cap
 
 **VibeVoice in the engine** ([`VibeVoice.swift`](../engine/Sources/AudioSmithEngine/VibeVoice.swift), `AudioSmithDialogue`'s `VibeVoiceScript`; thread #166): VibeVoice 1.5B (family `vibevoice`, `microsoft/VibeVoice-1.5B` as published) on upstream mlx-audio-swift's port (engine patch 0012). One-track, like MOSS-TTSD, but without `codes`: the turns become one `Speaker N: text` line each (N by first appearance; Chinese punctuation made English, as the model card advises), each speaker's clip (in that order) is encoded by the model's acoustic tokenizer, and the model speaks the script in one go (7.5 frames a second, at most twice the text's estimated length plus 10 s, never over 3,000 frames). Turns with `codes` fail with `unsupported` (`data.capability:"continuation"`); the app leaves a line that fails its checks to the project's model. `steps` sets the diffusion steps (default 20). The repo has no tokenizer: the engine loads from a folder of links to the snapshot and the Qwen2.5 tokenizer files of the auxiliary repo `Qwen/Qwen2.5-1.5B`.
 
+### 5.7 Music generation (M1-A)
+
+Role `music` (`proto.RoleMusic`) handles music generation jobs (`music.generate`), kept separate from `gpu` so idle MLX models can be unloaded first on 16 GB machines.
+
+```json
+→ {"id":"01JF…","method":"music.generate","params":{"model":"ace-step-1.5-turbo-gguf","modelPath":"/…","prompt":"Warm acoustic indie folk","lyrics":"[Verse 1]\n…","instrumental":false,"language":"en","duration":90.0,"bpm":96,"key":"C major","timeSignature":"4/4","seed":42,"steps":8,"guidance":1.0,"scoreABC":"","stream":true,"outPath":"/…/raw.wav"}}
+← job.progress {stage:"loading"} … {stage:"planning", fraction:0.25} … {stage:"rendering", fraction:0.6} … {stage:"decoding", fraction:0.9}
+← {"method":"music.chunk","params":{"job":"01JF…","seq":0,"sampleRate":48000,"channels":2,"pcmPath":"/tmp/music-chunk-0.pcm"}}
+← {"id":"01JF…","result":{"outPath":"/…/raw.wav","sampleRate":48000,"channels":2,"duration":90.24,"seed":42,"bpm":96,"key":"C major","scoreABC":"X:1\n…","genSeconds":34.8}}
+```
+
+| Param | Meaning |
+|---|---|
+| `model`, `modelPath` | Catalogue entry id/repo and local snapshot directory. |
+| `prompt` | Style, instruments, mood, vocal timbre, tempo description. |
+| `lyrics`, `instrumental` | Optional lyrics with section tags (`[Verse]`, `[Chorus]`). Set `instrumental: true` for instrumental tracks. |
+| `language`, `duration`, `bpm`, `key`, `timeSignature` | Optional musical metadata; unset values let the model decide. |
+| `seed`, `steps`, `guidance`, `scoreABC`, `stream` | Optional sampling, diffusion, ABC score, and streaming controls. |
+| `outPath` | Absolute destination path for the 48 kHz stereo WAV. |
+
 ## 6. Notifications (engine → app)
 
 | Method | Params | Notes |
 |---|---|---|
 | `job.progress` | `job`, `stage`, `fraction?`, `audioSeconds?`, `message?` | `stage` is an open set: `loading`, `generating`, `writing`, … Omit `fraction` when it is unknown; the UI then shows an indeterminate bar. `message` is English, for logs and the status line. At most about 10 per second per job. |
 | `tts.chunk` | `job`, `seq`, `sampleRate`, `channels`, `encoding`, `data`, `final?` | `encoding` is `"pcm16le"` (the only one in M0). `data` is base64 (Go `[]byte`, Swift `Data`). Send chunks of up to about 1 s of audio. The last chunk has `final:true` and may be empty. |
+| `music.chunk` | `job`, `seq`, `sampleRate`, `channels`, `pcmPath?`, `data?`, `final?` | A streamed audio window from `music.generate` (§5.7). |
 | `log` | `level`, `message`, `job?` | Structured log line for the Logs panel. `level` is `debug`, `info`, `warning` or `error`. It may name any job. |
 | `capture.level` | `job`, `seconds`, `rms`, `peak`, `clipped?`, `aecAuto?`, `aecReason?` | The input meter of a `capture.start` job, about 20 per second (§5.2). |
 | `llm.token` | `job`, `text` | The next piece of an `llm.generate` reply with `stream` (§5.4). |
