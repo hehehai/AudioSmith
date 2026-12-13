@@ -51,6 +51,18 @@ elif [[ -z "${MUSIC_ENGINE_SRC:-}" ]]; then
   fi
 fi
 
+# Xcode 26 ships libc++ 20+ where std::from_chars(float) is gated on macOS 26.0,
+# so targeting macOS 15.0 must use acestep.cpp's built-in fallback float parser.
+python3 - "$SRC/src/pipeline-synth-ops.cpp" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text()
+old = "#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 200000"
+new = "#if defined(__APPLE__) || (defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 200000)"
+if old in txt and new not in txt:
+    p.write_text(txt.replace(old, new, 1))
+PY
+
 mkdir -p "$BUILD_DIR"
 echo "configuring acestep.cpp ($CONFIG, static Metal + BLAS)..."
 cmake -S "$SRC" -B "$BUILD_DIR" \
