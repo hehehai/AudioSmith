@@ -227,8 +227,20 @@ func (a *app) characterAskModal() {
 	}
 	t := c.Theme()
 	k := tok(t)
-	open := true
-	ui.Dialog(usePtr(a, &open), func(_ ui.Element) {
+	openSig := ui.NewSignal(true)
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
+		}
+		if !v && a.vvAsk == ask {
+			a.vvAsk = nil
+			a.bumpLater()
+		}
+	})
+	ui.Dialog(openSig, func(panel ui.Element) {
+		panel.Style(modalMotion())
 		ui.Column().Style(style.Width(px(t, 460)), style.Gap(px(t, sp3))).Children(func() {
 			sectionHeading(i18n.T("Terms of %s", ask.name))
 			fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
@@ -252,13 +264,15 @@ func (a *app) characterAskModal() {
 			ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
 				ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
-					defer a.bump()
-					open = false
+					a.vvAsk = nil
+					openSig.Set(false)
+					a.bump()
 				})
 				primaryButton(i18n.T("Continue")).Disabled(!ask.agree).OnClick(func() {
 					if ask.agree {
 						a.confirmCharacter(ask.voice)
 						a.vvAsk = nil
+						openSig.Set(false)
 						if ask.then != nil {
 							ask.then()
 						}
@@ -268,9 +282,6 @@ func (a *app) characterAskModal() {
 			})
 		})
 	})
-	if !open {
-		a.vvAsk = nil
-	}
 }
 
 // charactersSettings is Settings → Models' card of the engines: whether
@@ -304,7 +315,7 @@ func (a *app) charactersSettings() {
 				}
 				ui.Text(state).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(px(t, 120)))
 				addr := *url
-				in := ui.TextInput(usePtr(a, &addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
+				in := ui.TextInput(localPtr(&addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
 				in.OnChange(func() {
 					v, kind := strings.TrimSpace(addr), en.Kind
 					a.updateSettings(func(s *settings.Settings) {

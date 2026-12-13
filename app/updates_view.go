@@ -95,14 +95,22 @@ func (a *app) updatePanel() {
 			title = i18n.T("AudioSmith %s is installed", st.Release.Version)
 		}
 	}
-	open := true
-	dialogFrame("upd-panel", usePtr(a, &open), title, sub, px(t, 560), func() { a.updatePanelBody() }, func() { a.updatePanelFooter() })
-	if !open {
-		u.panelOpen = false
-		if u.mgr != nil && (st.Phase == akup.UpToDate || st.Phase == akup.Failed) {
-			u.mgr.Dismiss()
+	openSig := ui.NewSignal(true)
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
 		}
-	}
+		if !v && u.panelOpen {
+			u.panelOpen = false
+			if u.mgr != nil && (st.Phase == akup.UpToDate || st.Phase == akup.Failed) {
+				u.mgr.Dismiss()
+			}
+			a.bumpLater()
+		}
+	})
+	dialogFrame("upd-panel", openSig, title, sub, px(t, 560), func() { a.updatePanelBody() }, func() { a.updatePanelFooter() })
 }
 
 func (a *app) updatePanelBody() {
@@ -271,7 +279,7 @@ func (a *app) softwareUpdateSettings() {
 		})
 		auto := on && a.prefs.Updates.AutoCheckOn()
 		settingRow("about-update-auto", i18n.T("Automatic checks"), i18n.T("Once a day, from actnow.dev; a new version shows at the foot of the sidebar. Nothing about you is sent."), func() {
-			ui.Switch(usePtr(a, &auto), "").Key("about-update-auto").Label(i18n.T("Check for updates automatically")).Disabled(!on).OnChange(func() {
+			ui.Switch(localPtr(&auto), "").Key("about-update-auto").Label(i18n.T("Check for updates automatically")).Disabled(!on).OnChange(func() {
 				a.pullPtr(&auto)
 				defer a.bump()
 				a.setAutoCheck(auto)
@@ -295,7 +303,7 @@ func (a *app) softwareUpdateSettings() {
 		// The info shows under the name, not in ⓘ: it says what turning it
 		// off does to a beta copy.
 		settingRowNote("about-update-beta", i18n.T("Receive beta updates"), info, func() {
-			ui.Switch(usePtr(a, &beta), "").Key("about-update-beta").Label(i18n.T("Beta updates")).Disabled(!on).OnChange(func() {
+			ui.Switch(localPtr(&beta), "").Key("about-update-beta").Label(i18n.T("Beta updates")).Disabled(!on).OnChange(func() {
 				a.pullPtr(&beta)
 				defer a.bump()
 				a.setBetaUpdates(beta)

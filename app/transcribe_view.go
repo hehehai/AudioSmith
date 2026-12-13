@@ -88,7 +88,7 @@ func (a *app) transcriptPage(id string) {
 		a.selectTranscript(id)
 	}
 	pageHeaderBar(pageHead{title: a.transcriptTitleOf(id), parent: pageTitle("/transcripts"), up: "/transcripts"})
-	ui.ScrollView().Key("tr-main").Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.ClipX)).Children(func() {
+	scrollView(a, "tr-main").Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.ClipX)).Children(func() {
 		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t))).Children(func() {
 			ui.Column().Style(style.Gap(px(t, sp3))).Children(func() { a.transcriptDetail() })
 		})
@@ -110,7 +110,7 @@ func (a *app) transcriptTitleOf(id string) string {
 
 // trModeControl is the quality: Fast (no word timings) or Accurate.
 func (a *app) trModeControl(busy bool) {
-	mode := ui.Segmented(usePtr(a, &a.trMode), i18n.T("Fast"), i18n.T("Accurate")).Key("tr-mode").Label(i18n.T("Transcription quality")).Disabled(busy).Style(style.NoShrink(true)).
+	mode := segmentedStyle(usePtr(a, &a.trMode), i18n.T("Fast"), i18n.T("Accurate")).Key("tr-mode").Label(i18n.T("Transcription quality")).Disabled(busy).Style(style.NoShrink(true)).
 		Tooltip(i18n.T("Fast gives the text without word timings. Accurate also times every word, for subtitles and editing."))
 	mode.OnChange(func() {
 		a.pullPtr(&a.trMode)
@@ -187,7 +187,8 @@ func (a *app) trLanguageButton(e catalog.Entry) {
 		defer a.bump()
 		p.open = !p.open
 	})
-	ui.Popover(btn, usePtr(a, &p.open), func(_ ui.Element) {
+	ui.Popover(btn, usePtr(a, &p.open), func(panel ui.Element) {
+		panel.Style(popoverMotion())
 		langs := lang.All()
 		if q := strings.TrimSpace(p.query); q != "" {
 			langs = lang.Search(q)
