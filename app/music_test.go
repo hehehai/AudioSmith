@@ -168,13 +168,27 @@ func TestMusicVocalVsInstrumentalTogglesLyrics(t *testing.T) {
 		t.Fatalf("Instrumental mode should hide Lyrics: %q", tt.Texts())
 	}
 
-	// Switch back to Vocal song: Lyrics editor returns.
+	// Switch back to Vocal song: Lyrics editor returns with quick-insert section pills.
 	if err := tt.Click("Vocal song"); err != nil {
 		t.Fatalf("click Vocal song: %v", err)
 	}
 	tt.Frame()
 	if !tt.HasText("Lyrics") {
 		t.Fatalf("Vocal mode should show Lyrics again: %q", tt.Texts())
+	}
+	if err := tt.Click("[Verse]"); err != nil {
+		t.Fatalf("click [Verse] pill: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click("[Chorus]"); err != nil {
+		t.Fatalf("click [Chorus] pill: %v", err)
+	}
+	tt.Frame()
+	if !strings.Contains(a.musicLyrics, "[Verse]") || !strings.Contains(a.musicLyrics, "[Chorus]") {
+		t.Fatalf("section pills did not insert tags: lyrics=%q", a.musicLyrics)
+	}
+	if musicIcon.Name == isolateIcon.Name {
+		t.Fatalf("musicIcon (%q) must differ from isolateIcon (%q)", musicIcon.Name, isolateIcon.Name)
 	}
 }
 
@@ -237,9 +251,12 @@ func TestMusicGenerateUpdatesHistoryAndAssets(t *testing.T) {
 	if takes[0].Origin != core.TakeMusic || takes[0].Music == nil {
 		t.Fatalf("saved take not TakeMusic: %+v", takes[0])
 	}
-	// Latest take panel renders playback & export controls.
+	// Latest take panel renders playback & export controls, without Studio's Revoice button.
 	if !tt.HasText("Play") {
 		t.Fatalf("latest music take missing Play button: %q", tt.Texts())
+	}
+	if tt.HasText("Another voice") {
+		t.Fatalf("latest music take must not show Studio Another voice button: %q", tt.Texts())
 	}
 
 	// Switch right drawer to History tab: generated take appears there.
@@ -282,12 +299,17 @@ func TestMusicAttributionAndLicenceGate(t *testing.T) {
 		t.Fatalf("MIT default model must not show ACE Music attribution: %q", tt.Texts())
 	}
 
-	// Selecting ace-music-v1-flash-local shows clickable ACE Music attribution
-	// AND triggers the licence acceptance gate.
+	// Selecting ace-music-v1-flash-local via the Model picker popover shows clickable
+	// ACE Music attribution AND triggers the licence acceptance gate.
+	def, _ := catalog.Builtin().ByID(catalog.DefaultMusic)
 	ace := aceMusicEntry()
 	if ace.ID == "" {
 		t.Fatal("ace-music-v1-flash-local missing from catalog")
 	}
+	if err := tt.Click(def.DisplayName()); err != nil {
+		t.Fatalf("open Music model picker: %v", err)
+	}
+	tt.Frame()
 	if err := tt.Click(ace.DisplayName()); err != nil {
 		t.Fatalf("click ACE Music model option: %v", err)
 	}
@@ -305,7 +327,10 @@ func TestMusicAttributionAndLicenceGate(t *testing.T) {
 	}
 
 	// Switching back to ACE-Step 1.5 hides the attribution bar again.
-	def, _ := catalog.Builtin().ByID(catalog.DefaultMusic)
+	if err := tt.Click(ace.DisplayName()); err != nil {
+		t.Fatalf("reopen Music model picker: %v", err)
+	}
+	tt.Frame()
 	if err := tt.Click(def.DisplayName()); err != nil {
 		t.Fatalf("click default model option: %v", err)
 	}

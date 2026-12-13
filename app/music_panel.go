@@ -63,16 +63,28 @@ func (a *app) musicSettingsPanel() {
 	cur := a.musicEntry()
 	entries := catalog.Builtin().AllForTask(catalog.TaskMusic)
 
-	// 1. Model picker.
-	ui.Column().Key("music-model-section").Style(style.Gap(px(t, sp2))).Children(func() {
-		ui.Text(i18n.T("Model")).Style(style.FontWeight(600))
-		for _, e := range entries {
-			a.musicModelOption(e, cur.ID == e.ID)
+	// 1. Model selector row (matching studio_inspector.go).
+	about := cur.Description()
+	if cur.ID != "" {
+		if tech := cur.TechnicalSummary(); tech != "" {
+			if about != "" {
+				about += "\n\n"
+			}
+			about += tech
 		}
+	}
+	ui.Column().Key("music-model-section").Style(style.Gap(px(t, 6))).Children(func() {
+		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+			ui.Text(i18n.T("Model")).Style(style.FontWeight(600), style.Grow(1))
+			if about != "" {
+				infoTip(about)
+			}
+		})
+		a.musicModelPicker(cur, entries)
 		a.musicModelStatusHint(cur)
 	})
 
-	// 2. Duration slider (15s – 240s, default 30s).
+	// 2. Duration slider (15s – 240s, default 30s), matching Studio's speedField.
 	ui.Column().Key("music-duration-field").Style(style.Gap(px(t, 4))).Children(func() {
 		ui.Row().Children(func() {
 			ui.Text(i18n.T("Duration")).Style(style.FontWeight(600), style.Grow(1))
@@ -86,57 +98,127 @@ func (a *app) musicSettingsPanel() {
 		})
 	})
 
-	// 3. Language selector.
-	formRow("music-lang-row", i18n.T("Language"), i18n.T("Vocal language; Auto follows the prompt and lyrics."), func() {
-		a.musicLanguagePicker(cur)
+	// 3. Language selector row (matching Studio's settingsRows).
+	ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
+		formRow("music-lang-row", i18n.T("Language"), i18n.T("Vocal language; Auto follows the prompt and lyrics."), func() {
+			a.musicLanguagePicker(cur)
+		})
 	})
+
+	ui.Divider()
 
 	// 4. Single Advanced (高级) collapse.
 	a.musicAdvancedSection()
 }
 
-func (a *app) musicModelOption(e catalog.Entry, selected bool) {
+// musicModelPicker renders the neutral Studio-style model selector row and its popover.
+func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	borderCol := k.Line
-	bg := style.Transparent
-	if selected {
-		borderCol = k.Accent
-		bg = k.AccentSoft
-	}
-	b := ui.ButtonBase().Key("music-model-"+e.ID).Style(
-		style.Padding(px(t, sp2), px(t, sp3)),
+	rec := slices.Contains(cur.RecommendedFor, catalog.TaskMusic)
+	btn := ui.ButtonBase().Key("music-model-picker").Style(
+		style.Padding(px(t, 6), px(t, 10)),
+		style.Gap(px(t, sp2)),
 		style.Radius(px(t, radiusControl)),
+		style.Background(style.Palette.Surface),
 		style.BorderWidth(1),
-		style.BorderColor(borderCol),
-		style.Background(bg),
-		style.Hover(style.Background(k.Hover)),
-	).Label(e.DisplayName()).Disabled(a.musicRunning)
-	b.Children(func() {
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
-			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
-				ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				if slices.Contains(e.RecommendedFor, catalog.TaskMusic) {
+		style.BorderColor(style.Palette.Border),
+		style.Align(style.Center),
+	).Label(i18n.T("Model")).Tooltip(modelTip(cur)).Disabled(a.musicRunning)
+	if !a.musicRunning {
+		btn.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+	}
+	btn.Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.GapX(px(t, 6)), style.GapY(px(t, 2)), style.Align(style.Center)).Children(func() {
+				ui.Text(cur.DisplayName()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+				if rec {
 					ui.Text(i18n.T("Recommended")).Style(
 						style.FontSize(px(t, fsMicro)),
-						style.FontWeight(600),
-						style.TextColor(k.AccentInk),
-						style.Background(k.AccentSoft),
+						style.TextColor(k.Text2),
 						style.Padding(px(t, 1), px(t, 5)),
 						style.Radius(px(t, 4)),
+						style.Background(k.BadgeFill),
+						style.SingleLine(true),
 						style.NoShrink(true),
 					)
 				}
 			})
-			if desc := e.Description(); desc != "" {
-				ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
+			if desc := cur.Description(); desc != "" {
+				ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			}
 		})
+		ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
 	})
-	b.OnClick(func() {
-		defer a.bump()
-		a.selectMusicModel(e.ID)
+	openSig := ui.NewSignal(a.musicModelOpen && !a.musicRunning)
+	btn.OnClick(func() {
+		next := !openSig.Peek()
+		a.musicModelOpen = next
+		openSig.Set(next)
+	})
+	firstOpen := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if firstOpen {
+			firstOpen = false
+			return
+		}
+		if !v && a.musicModelOpen {
+			a.musicModelOpen = false
+		}
+	})
+	fitPopover(btn, openSig, 0, func() {
+		ui.Column().Key("music-model-list").Style(style.Width(px(t, 320)), style.Gap(px(t, 2)), style.Padding(px(t, 6))).Children(func() {
+			for _, e := range entries {
+				e := e
+				chosen := e.ID == cur.ID
+				row := ui.ButtonBase().Key("music-model-"+e.ID).Style(
+					style.Padding(px(t, 6), px(t, sp2)),
+					style.Radius(px(t, radiusControl)),
+					style.Gap(px(t, sp2)),
+					style.Align(style.Center),
+				).Label(e.DisplayName()).Tooltip(modelTip(e))
+				if chosen {
+					row.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
+				} else {
+					row.Style(style.Hover(style.Background(k.Hover)))
+				}
+				row.Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+						ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+							ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+							if slices.Contains(e.RecommendedFor, catalog.TaskMusic) {
+								ui.Text(i18n.T("Recommended")).Style(
+									style.FontSize(px(t, fsMicro)),
+									style.TextColor(k.Text2),
+									style.Background(k.BadgeFill),
+									style.Padding(px(t, 1), px(t, 5)),
+									style.Radius(px(t, 4)),
+									style.NoShrink(true),
+								)
+							}
+						})
+						if desc := e.Description(); desc != "" {
+							ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
+						}
+					})
+					if chosen {
+						ui.Icon(icons.Check.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
+					} else if !e.IsExternal() && e.Size > 0 {
+						m := a.model(e)
+						if !m.known || m.local.State != hub.Downloaded {
+							ui.Text(catalog.HumanSize(e.Size)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.NoShrink(true))
+						}
+					}
+				})
+				row.OnClick(func() {
+					a.musicModelOpen = false
+					openSig.Set(false)
+					a.selectMusicModel(e.ID)
+					a.bump()
+				})
+			}
+		})
 	})
 }
 
@@ -186,7 +268,7 @@ func (a *app) musicModelStatusHint(e catalog.Entry) {
 		}
 		caption(text)
 	case m.local.State == hub.Downloaded:
-		caption(i18n.T("Downloaded · %s", mb(m.local.Bytes))).Style(style.TextColor(k.Text3))
+		// Downloaded state is ready; size is shown in the Model info tooltip.
 	default:
 		ui.Row().Key("music-dl-hint").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			caption(i18n.T("Not downloaded · %s", catalog.HumanSize(e.Size))).Style(style.TextColor(k.Text2), style.Grow(1))
@@ -201,6 +283,7 @@ func (a *app) musicModelStatusHint(e catalog.Entry) {
 func (a *app) musicLanguagePicker(e catalog.Entry) {
 	c := ui.Current()
 	t := curTheme(c)
+	k := tok(t)
 	autoLabel := i18n.T("Auto")
 	labels := []string{autoLabel}
 	codes := []string{""}
@@ -212,8 +295,12 @@ func (a *app) musicLanguagePicker(e catalog.Entry) {
 		}
 		seen[code] = true
 		name := code
-		if info, ok := lang.Lookup(code); ok && info.Name != "" {
-			name = info.Name
+		if info, ok := lang.Lookup(code); ok {
+			if n := info.NameIn(i18n.Locale()); n != "" {
+				name = n
+			} else if info.Name != "" {
+				name = info.Name
+			}
 		}
 		labels = append(labels, name)
 		codes = append(codes, code)
@@ -222,12 +309,55 @@ func (a *app) musicLanguagePicker(e catalog.Entry) {
 	if idx := slices.Index(codes, a.musicLang); idx >= 0 {
 		curLabel = labels[idx]
 	}
-	sel := ui.NewSignal(curLabel)
-	ui.Select(sel, labels).Key("music-lang").Label(i18n.T("Language")).Style(style.Width(px(t, 140))).Disabled(a.musicRunning).OnChange(func() {
-		if idx := slices.Index(labels, sel.Peek()); idx >= 0 {
-			a.musicLang = codes[idx]
+	btn := dropButton(icons.Global, curLabel).Key("music-lang").Label(i18n.T("Language")).Tooltip(i18n.T("Vocal language")).Disabled(a.musicRunning)
+	openSig := ui.NewSignal(a.musicLangOpen && !a.musicRunning)
+	btn.OnClick(func() {
+		next := !openSig.Peek()
+		a.musicLangOpen = next
+		openSig.Set(next)
+	})
+	firstOpen := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if firstOpen {
+			firstOpen = false
+			return
 		}
-		a.bump()
+		if !v && a.musicLangOpen {
+			a.musicLangOpen = false
+		}
+	})
+	fitPopover(btn, openSig, 0, func() {
+		ui.ScrollView().Key("music-lang-scroll").Style(style.MaxHeight(px(t, 260)), style.MinHeight(0)).Children(func() {
+			ui.Column().Key("music-lang-list").Style(style.Width(px(t, 200)), style.Gap(px(t, 2)), style.Padding(px(t, 6))).Children(func() {
+				for i, label := range labels {
+					code, label := codes[i], label
+					chosen := code == a.musicLang
+					row := ui.ButtonBase().Key("music-lang-"+code).Style(
+						style.Padding(px(t, 5), px(t, sp2)),
+						style.Radius(px(t, radiusControl)),
+						style.Gap(px(t, sp2)),
+						style.Align(style.Center),
+					).Label(label)
+					if chosen {
+						row.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
+					} else {
+						row.Style(style.Hover(style.Background(k.Hover)))
+					}
+					row.Children(func() {
+						ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+						if chosen {
+							ui.Icon(icons.Check.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text2), style.NoShrink(true))
+						}
+					})
+					row.OnClick(func() {
+						a.musicLang = code
+						a.musicLangOpen = false
+						openSig.Set(false)
+						a.bump()
+					})
+				}
+			})
+		})
 	})
 }
 
