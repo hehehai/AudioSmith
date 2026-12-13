@@ -9,27 +9,45 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// EnvMusicBinDir overrides where AceStepRunner looks for ace-lm and ace-synth.
+// EnvMusicBinDir overrides where AceStepRunner looks for ace-lm and ace-synth
+// (built from https://github.com/ServeurpersoCom/acestep.cpp).
 const EnvMusicBinDir = "AUDIOSMITH_MUSIC_BIN_DIR"
 
+var (
+	reLMPhase2Step = regexp.MustCompile(`\[LM-Phase2\]\s+Step\s+(\d+)`)
+	reDiTStep      = regexp.MustCompile(`\[DiT\]\s+Step\s+(\d+)/(\d+)`)
+)
+
 // AceStepRunner executes native acestep.cpp binaries (ace-lm + ace-synth)
-// to render 48 kHz stereo WAV files with zero Python dependencies.
+// from https://github.com/ServeurpersoCom/acestep.cpp to render 48 kHz
+// stereo WAV files with zero Python dependencies.
+//
+// On Apple Silicon (darwin/arm64), ace-lm runs with --device CPU --max-seq 2048
+// (avoiding M4 Metal premature-EOS while keeping LM peak footprint ~2.6 GiB)
+// and ace-synth runs with --device MTL0 (achieving ~1.25x RT on M4 16 GB).
 type AceStepRunner struct {
 	// BinDir optionally pins the directory containing ace-lm and ace-synth
 	// (primarily for tests; production falls back to AUDIOSMITH_MUSIC_BIN_DIR,
 	// app-adjacent music/, and PATH).
 	BinDir string
+	// Optional overrides for target OS/arch in tests; "" uses runtime.GOOS/GOARCH.
+	goos   string
+	goarch string
 }
 
 var _ Runner = (*AceStepRunner)(nil)
 
-// aceRequest matches ServeurpersoCom/acestep.cpp's AceRequest JSON schema.
+// aceRequest matches ServeurpersoCom/acestep.cpp's AceRequest JSON schema (src/request.h).
 type aceRequest struct {
+	LMModel        string  `json:"lm_model,omitempty"`
+	SynthModel     string  `json:"synth_model,omitempty"`
 	Caption        string  `json:"caption"`
 	Lyrics         string  `json:"lyrics,omitempty"`
 	Duration       float64 `json:"duration,omitempty"`
@@ -38,10 +56,50 @@ type aceRequest struct {
 	TimeSignature  string  `json:"timesignature,omitempty"`
 	VocalLanguage  string  `json:"vocal_language,omitempty"`
 	Seed           int64   `json:"seed"`
+	LMSeed         *int64  `json:"lm_seed,omitempty"`
 	InferenceSteps int     `json:"inference_steps,omitempty"`
 	GuidanceScale  float64 `json:"guidance_scale,omitempty"`
 	Shift          float64 `json:"shift,omitempty"`
 	OutputFormat   string  `json:"output_format"`
+}
+
+func (r *AceStepRunner) targetOS() string {
+	if r.goos != "" {
+		return r.goos
+	}
+	return runtime.GOOS
+}
+
+func (r *AceStepRunner) targetArch() string {
+	if r.goarch != "" {
+		return r.goarch
+	}
+	return runtime.GOARCH
+}
+
+// lmArgs builds the CLI flags for ace-lm. On darwin/arm64 it selects
+// --device CPU --max-seq 2048 (or 4096 for tracks > 240 s) to work around
+// Apple M4 Metal premature EOS while staying within 16 GB memory limits.
+func (r *AceStepRunner) lmArgs(modelPath, reqPath string, duration float64) []string {
+	args := []string{"--models", modelPath}
+	if r.targetOS() == "darwin" && r.targetArch() == "arm64" {
+		maxSeq := 2048
+		if duration > 240 {
+			maxSeq = 4096
+		}
+		args = append(args, "--device", "CPU", "--max-seq", strconv.Itoa(maxSeq))
+	}
+	return append(args, "--request", reqPath)
+}
+
+// synthArgs builds the CLI flags for ace-synth. On darwin/arm64 it explicitly
+// selects --device MTL0 for Metal-accelerated DiT + VAE synthesis.
+func (r *AceStepRunner) synthArgs(modelPath, enrichedPath string) []string {
+	args := []string{"--models", modelPath}
+	if r.targetOS() == "darwin" && r.targetArch() == "arm64" {
+		args = append(args, "--device", "MTL0")
+	}
+	return append(args, "--request", enrichedPath)
 }
 
 // FindBinaries locates ace-lm and ace-synth in priority order:
@@ -137,7 +195,7 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 		Duration:       req.Duration,
 		BPM:            req.BPM,
 		KeyScale:       req.Key,
-		TimeSignature:  req.TimeSignature,
+		TimeSignature:  normalizeAceTimeSig(req.TimeSignature),
 		VocalLanguage:  req.Language,
 		Seed:           -1,
 		InferenceSteps: req.Steps,
@@ -147,12 +205,20 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 	}
 	if req.Instrumental {
 		ar.Lyrics = "[Instrumental]"
+		if ar.VocalLanguage == "" {
+			ar.VocalLanguage = "unknown"
+		}
 	}
 	if req.Seed != nil {
 		ar.Seed = *req.Seed
+		s := *req.Seed
+		ar.LMSeed = &s
 	}
 	if ar.InferenceSteps <= 0 {
 		ar.InferenceSteps = 8 // ACE-Step 1.5 Turbo default
+	}
+	if ar.GuidanceScale <= 0 {
+		ar.GuidanceScale = 1.0
 	}
 
 	reqPath := filepath.Join(workDir, "request.json")
@@ -164,10 +230,14 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 		return Result{}, err
 	}
 
-	// Stage 1: ace-lm (caption/lyrics -> enriched request0.json + audio codes).
-	emit(Progress{Stage: "planning", Fraction: 0.05, Message: "Composing song structure and audio codes"})
-	if err := runCommand(ctx, lmBin, []string{"--models", req.ModelPath, "--request", reqPath}, workDir, func(line string) {
-		emit(Progress{Stage: "planning", Fraction: -1, Message: line})
+	// Stage 1: ace-lm (0%–35%: load LM + Phase 1/2 5 Hz audio code generation).
+	targetCodes := req.Duration * 5.0
+	if targetCodes <= 0 {
+		targetCodes = 150
+	}
+	emit(Progress{Stage: "loading", Fraction: 0.02, Message: "Loading ACE-Step LM"})
+	if err := runCommand(ctx, lmBin, r.lmArgs(req.ModelPath, reqPath, req.Duration), workDir, func(line string) {
+		emit(parseLMProgress(line, targetCodes))
 	}); err != nil {
 		return Result{}, fmt.Errorf("acestep ace-lm: %w", err)
 	}
@@ -177,25 +247,20 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 		return Result{}, fmt.Errorf("acestep ace-lm did not produce request0.json: %w", err)
 	}
 
-	// Parse enriched metadata (resolved seed, bpm, keyscale, duration).
 	var enriched aceRequest
 	if data, err := os.ReadFile(enrichedPath); err == nil {
 		_ = json.Unmarshal(data, &enriched)
 	}
 
-	// Stage 2: ace-synth (DiT + VAE -> request00.wav).
-	emit(Progress{Stage: "rendering", Fraction: 0.45, Message: "Synthesizing audio with DiT and VAE"})
-	if err := runCommand(ctx, synthBin, []string{"--models", req.ModelPath, "--request", enrichedPath}, workDir, func(line string) {
-		stage := "rendering"
-		if strings.Contains(strings.ToLower(line), "vae") || strings.Contains(strings.ToLower(line), "decod") {
-			stage = "decoding"
-		}
-		emit(Progress{Stage: stage, Fraction: -1, Message: line})
+	// Stage 2: ace-synth (35%–95%: TextEnc/CondEnc/FSQ-Detok -> DiT steps -> VAE decode).
+	emit(Progress{Stage: "rendering", Fraction: 0.36, Message: "Synthesizing audio with DiT and VAE"})
+	if err := runCommand(ctx, synthBin, r.synthArgs(req.ModelPath, enrichedPath), workDir, func(line string) {
+		emit(parseSynthProgress(line))
 	}); err != nil {
 		return Result{}, fmt.Errorf("acestep ace-synth: %w", err)
 	}
 
-	emit(Progress{Stage: "finalizing", Fraction: 0.95, Message: "Writing WAV output"})
+	emit(Progress{Stage: "finalizing", Fraction: 0.96, Message: "Writing WAV output"})
 	wavSrc, err := findOutputWAV(workDir)
 	if err != nil {
 		return Result{}, err
@@ -210,7 +275,6 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 
 	sr, ch, dur, err := probeWAV(req.OutPath)
 	if err != nil {
-		// Fall back to standard ACE-Step 1.5 format if probe fails on unusual header.
 		sr, ch = 48000, 2
 		dur = enriched.Duration
 		if dur <= 0 {
@@ -243,6 +307,59 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 
 	emit(Progress{Stage: "finalizing", Fraction: 1.0, AudioSeconds: res.Duration, Message: "Done"})
 	return res, nil
+}
+
+// normalizeAceTimeSig maps "4/4" -> "4" to match acestep.cpp's timesignature format.
+func normalizeAceTimeSig(ts string) string {
+	ts = strings.TrimSpace(ts)
+	if ts == "" {
+		return ""
+	}
+	if beats, _, ok := strings.Cut(ts, "/"); ok {
+		return strings.TrimSpace(beats)
+	}
+	return ts
+}
+
+// parseLMProgress maps ace-lm stderr lines to 0.05–0.35 progress.
+func parseLMProgress(line string, targetCodes float64) Progress {
+	if strings.Contains(line, "[Store] Load LM") {
+		return Progress{Stage: "loading", Fraction: 0.08, Message: line}
+	}
+	if m := reLMPhase2Step.FindStringSubmatch(line); len(m) == 2 {
+		if step, err := strconv.Atoi(m[1]); err == nil && targetCodes > 0 {
+			f := min(1.0, float64(step)/targetCodes)
+			return Progress{Stage: "planning", Fraction: 0.15 + 0.19*f, Message: line}
+		}
+	}
+	if strings.Contains(line, "[Ace-LM] Total") {
+		return Progress{Stage: "planning", Fraction: 0.35, Message: line}
+	}
+	return Progress{Stage: "planning", Fraction: -1, Message: line}
+}
+
+// parseSynthProgress maps ace-synth stderr lines to 0.38–0.95 progress.
+func parseSynthProgress(line string) Progress {
+	if m := reDiTStep.FindStringSubmatch(line); len(m) == 3 {
+		step, err1 := strconv.Atoi(m[1])
+		total, err2 := strconv.Atoi(m[2])
+		if err1 == nil && err2 == nil && total > 0 {
+			f := min(1.0, float64(step)/float64(total))
+			return Progress{Stage: "rendering", Fraction: 0.45 + 0.35*f, Message: line}
+		}
+	}
+	lower := strings.ToLower(line)
+	switch {
+	case strings.Contains(line, "[Store] Load VAE-Dec"):
+		return Progress{Stage: "decoding", Fraction: 0.82, Message: line}
+	case strings.Contains(lower, "[vae]") || strings.Contains(lower, "vae-decode") || strings.Contains(lower, "decod"):
+		return Progress{Stage: "decoding", Fraction: 0.92, Message: line}
+	case strings.Contains(line, "[Ace-Synth] All done") || strings.Contains(line, "[WAV] Wrote"):
+		return Progress{Stage: "finalizing", Fraction: 0.95, Message: line}
+	case strings.Contains(line, "[Store] Load TextEnc") || strings.Contains(line, "[Store] Load CondEnc") || strings.Contains(line, "[Build-Context"):
+		return Progress{Stage: "rendering", Fraction: 0.40, Message: line}
+	}
+	return Progress{Stage: "rendering", Fraction: -1, Message: line}
 }
 
 func findOutputWAV(workDir string) (string, error) {

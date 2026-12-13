@@ -93,7 +93,9 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 dir=$(dirname "$req")
-echo "LM planning tokens" >&2
+echo "[Store] Load LM: 500 ms" >&2
+echo "[LM-Phase2] Step 50, 1 active, 51 total codes, 29.8 tok/s" >&2
+echo "[Ace-LM] Total 1200ms | N=1 seed=42" >&2
 cp "$req" "$dir/request0.json"
 `)
 	writeScript(t, binDir, "ace-synth", `#!/bin/sh
@@ -106,8 +108,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 dir=$(dirname "$req")
-echo "DiT step 8/8" >&2
-echo "VAE decoding" >&2
+echo "[Store] Load TextEnc: 400 ms" >&2
+echo "[DiT] Step 4/8 t=0.650" >&2
+echo "[DiT] Step 8/8 t=0.300" >&2
+echo "[Store] Load VAE-Dec: 300 ms" >&2
+echo "[VAE] Decoded: T_latent=6 -> T_audio=12000 (0.25s @ 48kHz)" >&2
+echo "[Ace-Synth] All done" >&2
 cp "`+wavPath+`" "$dir/request00.wav"
 `)
 
@@ -136,10 +142,40 @@ cp "`+wavPath+`" "$dir/request00.wav"
 		t.Fatalf("metadata mismatch: %+v", res)
 	}
 	joined := strings.Join(stages, ",")
-	for _, want := range []string{"planning", "rendering", "decoding", "finalizing"} {
+	for _, want := range []string{"loading", "planning", "rendering", "decoding", "finalizing"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing stage %q in %q", want, joined)
 		}
+	}
+}
+
+func TestAceStepDarwinArm64HybridArgs(t *testing.T) {
+	r := &AceStepRunner{goos: "darwin", goarch: "arm64"}
+	lm := strings.Join(r.lmArgs("/models", "/tmp/req.json", 60), " ")
+	if lm != "--models /models --device CPU --max-seq 2048 --request /tmp/req.json" {
+		t.Fatalf("darwin/arm64 lmArgs = %q", lm)
+	}
+	lmLong := strings.Join(r.lmArgs("/models", "/tmp/req.json", 300), " ")
+	if !strings.Contains(lmLong, "--max-seq 4096") {
+		t.Fatalf("long song lmArgs = %q, want --max-seq 4096", lmLong)
+	}
+	synth := strings.Join(r.synthArgs("/models", "/tmp/req0.json"), " ")
+	if synth != "--models /models --device MTL0 --request /tmp/req0.json" {
+		t.Fatalf("darwin/arm64 synthArgs = %q", synth)
+	}
+
+	// Verify real stderr progress parsing fractions.
+	pLM := parseLMProgress("[LM-Phase2] Step 50, 1 active, 51 total codes, 29.8 tok/s", 100)
+	if pLM.Stage != "planning" || pLM.Fraction < 0.24 || pLM.Fraction > 0.25 {
+		t.Fatalf("parseLMProgress = %+v", pLM)
+	}
+	pDiT := parseSynthProgress("[DiT] Step 4/8 t=0.650")
+	if pDiT.Stage != "rendering" || pDiT.Fraction < 0.62 || pDiT.Fraction > 0.63 {
+		t.Fatalf("parseSynthProgress DiT = %+v", pDiT)
+	}
+	pVAE := parseSynthProgress("[Store] Load VAE-Dec: 584 ms")
+	if pVAE.Stage != "decoding" || pVAE.Fraction != 0.82 {
+		t.Fatalf("parseSynthProgress VAE = %+v", pVAE)
 	}
 }
 

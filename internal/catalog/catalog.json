@@ -836,7 +836,7 @@
       "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
       "tasks": ["music"],
       "recommendedFor": ["music"],
-      "about": "Generates 48 kHz stereo songs with vocals or instrumental tracks from a style prompt and optional lyrics using acestep.cpp (GGML).",
+      "about": "Generates 48 kHz stereo songs with vocals or instrumental tracks from a style prompt and optional lyrics using acestep.cpp (https://github.com/ServeurpersoCom/acestep.cpp).",
       "languages": [
         {"code": "en"},
         {"code": "zh"},
@@ -851,9 +851,10 @@
       ],
       "capabilities": ["lyrics", "instrumental", "musicMeta", "duration", "seed", "steps", "language"],
       "sampleRate": 48000,
-      "size": 3277122816,
+      "rtf": 1.25,
+      "size": 4543113728,
       "files": [
-        {"path": "acestep-5Hz-lm-0.6B-Q8_0.gguf", "size": 709846656, "sha256": "bdaf9e292d4470f31c19cafeaca1b74936a114667e3a85e5d33b65247e9908ec"},
+        {"path": "acestep-5Hz-lm-1.7B-Q8_0.gguf", "size": 1975837568, "sha256": "726f99a82f050b32ebc5c5e36acaa9d7acd06bfe5e579a62b00e0d0d6d0b7ec6"},
         {"path": "acestep-v15-turbo-Q4_K_M.gguf", "size": 1445710272, "sha256": "55b4d8514850f3d0f82536f37e99673aaf48df802b5ae5b153eea32a2e2daa5e"},
         {"path": "Qwen3-Embedding-0.6B-Q8_0.gguf", "size": 784144960, "sha256": "972f23255e46adfe744a0eb9a0039f3c63988f65753b0968d776e8b27168c321"},
         {"path": "vae-BF16.gguf", "size": 337420928, "sha256": "0599862ac5d15cd308e1d2e368373aea6c02e25ebd1737ad4a4562a0901b0ef8"}
