@@ -27,7 +27,7 @@ func (a *app) tasksPage() {
 		note = i18n.N(n, "%d job", "%d jobs", n)
 	}
 	pageHeaderBar(pageHead{title: i18n.T("Tasks"), count: note})
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	scrollView(a, "tasks-main").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp5))).Children(func() {
 			caption(i18n.T("What AudioSmith is doing: renders, dubs, takes, exports and downloads go on in the background, a few at a time.")).Style(s.Wrap(true))
 			if len(a.actCards) == 0 && len(active) == 0 {

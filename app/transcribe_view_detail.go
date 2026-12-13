@@ -57,7 +57,8 @@ func (a *app) transcriptDetail() {
 			defer a.bump()
 			a.trExport = !a.trExport
 		})
-		ui.Popover(exp, usePtr(a, &a.trExport), func(_ ui.Element) {
+		ui.Popover(exp, usePtr(a, &a.trExport), func(panel ui.Element) {
+			panel.Style(popoverMotion())
 			ui.Column().Key("tr-export-menu").Style(s.Padding(px(t, sp1)), s.Gap(px(t, 2)), s.Width(px(t, 240))).Children(func() {
 				for _, f := range services.ExportFormats {
 					b := ui.ButtonBase().Key("tr-export-"+f).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl))).Label(exportLabel(f))
@@ -148,12 +149,11 @@ func (a *app) transcriptPlayer(tr *core.Transcript) {
 			a.toggleTranscriptPlayback()
 		})
 		seek := pos
-		ui.Slider(usePtr(a, &seek), 0, tr.Duration).Key("tr-seek").Style(s.Grow(1), s.MinWidth(0)).Label(i18n.T("Position")).OnChange(func() {
-			a.pullPtr(&seek)
-			defer a.bump()
-			a.playTranscriptAt(seek)
+		seekSig := localPtr(&seek)
+		ui.Slider(seekSig, 0, tr.Duration).Key("tr-seek").Style(s.Grow(1), s.MinWidth(0)).Label(i18n.T("Position")).OnChange(func() {
+			a.playTranscriptAt(seekSig.Peek())
 		})
-		ui.Text(clock(pos)+" / "+clock(tr.Duration)).Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(tok(t).Text2), s.SingleLine(true), s.NoShrink(true))
+		ui.Text(func() string { return clock(seekSig.Get()) + " / " + clock(tr.Duration) }).Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(tok(t).Text2), s.SingleLine(true), s.NoShrink(true))
 	})
 }
 

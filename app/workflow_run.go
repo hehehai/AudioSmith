@@ -59,7 +59,7 @@ func (a *app) wfRunPanel() {
 				label = n.StepName(n.Kind.Label()) + ": " + label
 			}
 			node := d.Node
-			row := ui.ButtonBase().Key(fmt.Sprintf("wf-run-diag-%d", i)).Label(label).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.Gap(px(t, sp2)), style.Align(style.Center))
+			row := ui.ButtonBase().Key(fmt.Sprintf("wf-run-diag-%d", i)).Label(label).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, radiusTag)), style.Gap(px(t, sp2)), style.Align(style.Center))
 			row.Style(style.Hover(style.Background(k.Hover)))
 			row.Children(func() {
 				statusDot(style.Palette.Danger)
@@ -207,7 +207,7 @@ func (a *app) wfItemRow(i int, it *workflow.RunItem, outs []services.WorkflowOut
 	open := a.wfExpanded[key]
 	k := tok(t)
 	ui.Column().Key("wf-item-"+key).Style(style.Gap(px(t, sp1)), style.Padding(px(t, 2), 0)).Children(func() {
-		head := ui.ButtonBase().Key("head").Label(it.Name).Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(px(t, 4), px(t, 6)), style.Radius(px(t, 6)))
+		head := ui.ButtonBase().Key("head").Label(it.Name).Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(px(t, 4), px(t, 6)), style.Radius(px(t, radiusTag)))
 		head.Style(style.Hover(style.Background(k.Hover)))
 		head.Children(func() {
 			ui.Column().Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {

@@ -144,7 +144,7 @@ func (a *app) designDetails() {
 				cur := labels[max(slices.Index(ids, d.attrs.Value(cat)), 0)]
 				ui.Row().Key("cat-"+string(cat)).Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 					ui.Text(info.Label.In(loc)).Style(style.FontSize(px(t, fsCaption)), style.Width(px(t, 110)), style.NoShrink(true))
-					ui.Select(usePtr(a, &cur), labels).Key("pick-" + string(cat)).Label(info.Label.In(loc)).Style(style.Grow(1)).OnChange(func() {
+					ui.Select(localPtr(&cur), labels).Key("pick-" + string(cat)).Label(info.Label.In(loc)).Style(style.Grow(1)).OnChange(func() {
 						a.pullPtr(&cur)
 						defer a.bump()
 						if i := slices.Index(labels, cur); i >= 0 {

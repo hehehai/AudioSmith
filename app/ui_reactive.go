@@ -27,6 +27,7 @@ type uiSync struct {
 	toastRev         *ui.Signal[int]
 	textInputFocused *ui.Signal[bool]
 	ptrs             map[any]ptrBinding
+	localPulls       map[any]func()
 	textSels         map[any]savedTextSel
 	caretSavers      map[any]*func() savedTextSel
 	syncing          bool
@@ -34,6 +35,7 @@ type uiSync struct {
 	lastTimerAt      time.Time
 	activeRoute      *ui.Route
 	settingsScroll   map[string]*ui.ScrollState
+	scrollStates     map[string]*ui.ScrollState
 	revealAnchors    map[string]ui.Element
 	onPageBuild      func()
 	lastTheme        string
@@ -154,6 +156,10 @@ func (a *app) pullPtr(p any) {
 	}
 	if b, ok := a.ptrs[p]; ok && b.pull != nil {
 		b.pull()
+		return
+	}
+	if fn, ok := a.localPulls[p]; ok && fn != nil {
+		fn()
 	}
 }
 
@@ -271,13 +277,83 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
+// sliderPtr binds a persistent float64 field to a signal without
+// scheduling a whole-page a.bump() on each drag step (which would
+// rebuild the page and interrupt the slider drag). Pair with a reactive
+// label reading sig.Get().
+func sliderPtr(a *app, p *float64) *ui.Signal[float64] {
+	sig := bindPtr(a, p)
+	first := true
+	ui.Watch(sig.Get, func(v, _ float64) {
+		if first {
+			first = false
+			return
+		}
+		if a != nil && a.syncing {
+			return
+		}
+		if *p == v {
+			return
+		}
+		if a != nil {
+			a.pullPtr(p)
+		} else {
+			*p = v
+		}
+	})
+	return sig
+}
+
+// scrollState returns a persistent *ui.ScrollState cached by key on a so
+// ui.ScrollView preserves its scroll position across ui.Dynamic rebuilds.
+func (a *app) scrollState(key string) *ui.ScrollState {
+	if a == nil {
+		return nil
+	}
+	if a.scrollStates == nil {
+		a.scrollStates = make(map[string]*ui.ScrollState)
+	}
+	st, ok := a.scrollStates[key]
+	if !ok {
+		st = ui.NewScrollState()
+		a.scrollStates[key] = st
+	}
+	return st
+}
+
+// scrollView returns a ui.ScrollView with Key(key) and TrackScroll bound
+// to a persistent *ui.ScrollState on a, preventing jump-to-top on a.bump().
+func scrollView(a *app, key string) ui.Element {
+	sv := ui.ScrollView()
+	if key != "" {
+		sv.Key(key)
+	}
+	if st := a.scrollState(key); st != nil {
+		sv.TrackScroll(st)
+	}
+	return sv
+}
+
 // localPtr creates a component-local signal initialized from *p and
-// mirrors changes back to *p (for helpers that do not take *app).
+// mirrors changes back to *p (for helpers that do not take *app, or
+// function-local variables that must not be registered in a.ptrs).
+// While mounted, a.pullPtr(p) pulls sig.Peek() into *p synchronously
+// inside OnChange handlers; OnCleanup removes the entry on unmount so
+// local variables never leak across rebuilds.
 func localPtr[T comparable](p *T) *ui.Signal[T] {
 	sig := ui.NewSignal(*p)
 	ui.Effect(func() {
 		*p = sig.Get()
 	})
+	if a := headerNav.app; a != nil {
+		if a.localPulls == nil {
+			a.localPulls = make(map[any]func())
+		}
+		a.localPulls[p] = func() { *p = sig.Peek() }
+		ui.OnCleanup(func() {
+			delete(a.localPulls, p)
+		})
+	}
 	return sig
 }
 

@@ -184,6 +184,7 @@ func (a *app) settingsDialog() {
 			style.Background(k.Bg),
 			style.Overflow(style.Clip),
 			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+			modalMotion(),
 		).Label(i18n.T("Settings"))
 		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 			ui.Column().Style(style.Width(min(px(t, settingsNavW), dw*0.3)), style.NoShrink(true), style.Background(k.Sidebar)).Children(func() {
@@ -202,7 +203,7 @@ func (a *app) settingsDialog() {
 						})
 					})
 				})
-				ui.ScrollView().Style(style.Grow(1)).Children(func() {
+				scrollView(a, "settings-nav").Style(style.Grow(1)).Children(func() {
 					ui.Column().Style(style.Padding(0, px(t, sp2), px(t, sp2)), style.Gap(px(t, 2))).Children(func() {
 						cur := strings.TrimPrefix(ui.Untrack(a.setRouter.Path), "/")
 						cur, _, _ = strings.Cut(cur, "/")

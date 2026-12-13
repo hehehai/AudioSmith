@@ -335,7 +335,7 @@ func (a *app) dictationSettings() {
 			settingBlock("dict-shortcut-block", func() { a.shortcutRow() })
 		}
 		settingRow("dict-mode", i18n.T("Mode"), i18n.T("Toggle: press once to start, again to stop. Hold: dictate while the keys are held; a quick tap keeps listening."), func() {
-			ui.Segmented(usePtr(a, &f.mode), i18n.T("Toggle"), i18n.T("Hold")).Key("dict-mode-seg").Label(i18n.T("Mode")).OnChange(func() {
+			segmentedStyle(usePtr(a, &f.mode), i18n.T("Toggle"), i18n.T("Hold")).Key("dict-mode-seg").Label(i18n.T("Mode")).OnChange(func() {
 				a.pullPtr(&f.mode)
 				m := settings.DictationToggle
 				if f.mode == 1 {
@@ -461,7 +461,7 @@ func (a *app) dictTextSettings() {
 			outDesc = i18n.T("Typing needs Accessibility (Settings → Dictation): until then the text is copied.")
 		}
 		settingRowNote("dict-output", i18n.T("Result"), outDesc, func() {
-			ui.Segmented(usePtr(a, &f.output), i18n.T("Type it"), i18n.T("Copy only")).Key("dict-output-seg").Label(i18n.T("Result")).OnChange(func() {
+			segmentedStyle(usePtr(a, &f.output), i18n.T("Type it"), i18n.T("Copy only")).Key("dict-output-seg").Label(i18n.T("Result")).OnChange(func() {
 				a.pullPtr(&f.output)
 				o := settings.OutputPaste
 				if f.output == 1 {
@@ -517,7 +517,7 @@ func (a *app) shortcutRow() {
 			ui.Text(dictation.GlyphsOf(d.Shortcut)).Style(style.FontSize(px(t, 15)), style.FontWeight(style.Bold))
 			ui.Text(status).Key("dict-shortcut-status").Style(style.FontSize(px(t, 12)), style.TextColor(color))
 		})
-		rec := ui.ButtonBase().Key("dict-record").Style(style.Padding(px(t, 5), px(t, 12)), style.Radius(6), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+		rec := ui.ButtonBase().Key("dict-record").Style(style.Padding(px(t, 5), px(t, 12)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
 			Label(i18n.T("Record a shortcut")).Ref(&f.recHandle)
 		if f.recording {
 			rec.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent)).AutoFocus().OnKey(a.recordKey)

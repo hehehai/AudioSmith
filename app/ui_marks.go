@@ -62,7 +62,7 @@ func tagChip(text string) ui.Element {
 		style.TextColor(k.Text2),
 		style.SingleLine(true),
 		style.Padding(px(t, 1), px(t, 6)),
-		style.Radius(px(t, 4)),
+		style.Radius(px(t, radiusTag)),
 		style.Background(k.Hover),
 		style.NoShrink(true),
 	)

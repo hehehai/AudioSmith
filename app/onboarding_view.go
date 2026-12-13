@@ -27,22 +27,33 @@ func (a *app) onboarding() {
 	k := tok(t)
 	sz := c.Size().Peek()
 	w, h := sz.Width, sz.Height
-	open := true
 	openSig := ui.NewSignal(true)
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
+		}
+		if !v && a.obOpen {
+			a.skipOnboarding()
+			a.bumpLater()
+		}
+	})
 	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		panel.Key("onboarding").Style(
 			style.Width(min(px(t, 720), w-px(t, sp6))),
 			style.Height(min(px(t, 600), h-px(t, sp6))),
-			style.Radius(px(t, radiusCard)),
+			style.Radius(px(t, radiusDialog)),
 			style.Background(k.Bg),
 			style.BorderWidth(1),
 			style.BorderColor(k.Line),
 			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
+			modalMotion(),
 		).Label(i18n.T("Set up AudioSmith"))
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			a.obHeader()
-			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			scrollView(a, "ob-body").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Padding(px(t, sp2), px(t, sp8), px(t, sp5)), style.Gap(px(t, sp3))).Children(func() {
 					a.obTitle()
 					switch a.obStep {
@@ -61,10 +72,6 @@ func (a *app) onboarding() {
 			a.obFooter()
 		})
 	})
-
-	if !open { // Esc: the setup can wait; Settings → General opens it
-		a.skipOnboarding()
-	}
 }
 
 // obSteps are the steps' titles.
@@ -408,7 +415,7 @@ func (a *app) obPrivacy() {
 	banner(icons.ShieldCheck, style.Palette.Success, i18n.T("Everything you write, record and generate stays on this Mac. AudioSmith has no analytics and no account."), nil)
 	local := a.prefs.Privacy.LocalOnlyLLM
 	settingRowNote("ob-local", i18n.T("Local language models only"), i18n.T("Writing help and translation never use a cloud provider, even one you add later."), func() {
-		ui.Switch(usePtr(a, &local), "").Key("ob-local").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
+		ui.Switch(localPtr(&local), "").Key("ob-local").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
 			a.pullPtr(&local)
 			defer a.bump()
 			on := local
@@ -417,7 +424,7 @@ func (a *app) obPrivacy() {
 	})
 	wm := !a.prefs.Privacy.NoWatermark
 	settingRowNote("ob-watermark", i18n.T("Invisible watermark"), i18n.T("Marks generated audio so it can be recognised as made by AudioSmith. Needs a small model."), func() {
-		ui.Switch(usePtr(a, &wm), "").Key("ob-watermark").Label(i18n.T("Add an invisible watermark to generated audio")).OnChange(func() {
+		ui.Switch(localPtr(&wm), "").Key("ob-watermark").Label(i18n.T("Add an invisible watermark to generated audio")).OnChange(func() {
 			a.pullPtr(&wm)
 			defer a.bump()
 			on := wm
@@ -425,7 +432,7 @@ func (a *app) obPrivacy() {
 		})
 	})
 	settingRowNote("ob-keep", i18n.T("History"), i18n.T("Older takes that are not starred are deleted beyond the limit."), func() {
-		ui.Segmented(usePtr(a, &a.obKeep), i18n.T("Keep every take"), i18n.T("Last 1000"), i18n.T("Last 200")).Key("ob-keep").Label(i18n.T("History"))
+		segmentedStyle(usePtr(a, &a.obKeep), i18n.T("Keep every take"), i18n.T("Last 1000"), i18n.T("Last 200")).Key("ob-keep").Label(i18n.T("History"))
 	})
 	caption(i18n.T("Settings → Privacy says exactly what may use the network, and when."))
 }

@@ -347,7 +347,8 @@ func (a *app) licenceModal() {
 	e := a.licenceEntry
 	lic := e.Licence
 	openSig := usePtr(a, &a.licenceOpen)
-	ui.Dialog(openSig, func(_ ui.Element) {
+	ui.Dialog(openSig, func(panel ui.Element) {
+		panel.Style(modalMotion())
 		ui.Column().Style(s.Width(px(t, 440)), s.Gap(px(t, sp3))).Children(func() {
 			sectionHeading(i18n.T("Licence of %s", modelRef(e)))
 			fillCard().Style(s.Gap(px(t, sp2))).Children(func() {

@@ -547,7 +547,7 @@ func betaBadge() ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	return ui.Text(i18n.T("Beta")).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.AccentInk), style.SingleLine(true), style.Padding(px(t, 1), px(t, 6)), style.Radius(px(t, 4)), style.Background(k.AccentSoft), style.NoShrink(true))
+	return ui.Text(i18n.T("Beta")).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.AccentInk), style.SingleLine(true), style.Padding(px(t, 1), px(t, 6)), style.Radius(px(t, radiusTag)), style.Background(k.AccentSoft), style.NoShrink(true))
 }
 
 // copyRedacted copies a log file line by line through logs.Redact.

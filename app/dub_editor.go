@@ -32,7 +32,7 @@ func (a *app) dubToolbar() {
 	locked := a.dubLocked()
 	ui.Row().Key("dub-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.NoShrink(true)).KeepFocus().Children(func() {
 		all := len(p.Segments) > 0 && len(a.dubSelected()) == len(p.Segments)
-		ui.Checkbox(usePtr(a, &all), "").Key("dub-all").Label(i18n.T("All")).Tooltip(i18n.T("Select all lines")).OnChange(func() {
+		ui.Checkbox(localPtr(&all), "").Key("dub-all").Label(i18n.T("All")).Tooltip(i18n.T("Select all lines")).OnChange(func() {
 			a.pullPtr(&all)
 			defer a.bump()
 			a.dubSel = map[string]bool{}
@@ -53,7 +53,7 @@ func (a *app) dubToolbar() {
 				ids = append(ids, l)
 			}
 			cur := names[max(slices.Index(ids, a.dubLang), 0)]
-			ui.Select(usePtr(a, &cur), names).Key("dub-showlang").Label(i18n.T("Language shown")).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120))).OnChange(func() {
+			ui.Select(localPtr(&cur), names).Key("dub-showlang").Label(i18n.T("Language shown")).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120))).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				a.dubCommitEdit()
@@ -334,7 +334,7 @@ func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
 			if len(names) > 0 {
 				who := p.SpeakerName(s.Speaker)
 				ui.Field(i18n.T("Speaker"), func() {
-					ui.Select(usePtr(a, &who), names).Key("speaker").Label(i18n.T("Speaker")).Disabled(locked).OnChange(func() {
+					ui.Select(localPtr(&who), names).Key("speaker").Label(i18n.T("Speaker")).Disabled(locked).OnChange(func() {
 						a.pullPtr(&who)
 						defer a.bump()
 						sp := speakers[slices.Index(names, who)]
@@ -372,7 +372,7 @@ func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
 		})
 		dir := s.Direction
 		ui.Field(i18n.T("Direction"), func() {
-			in := ui.TextInput(usePtr(a, &dir)).Placeholder(i18n.T("e.g. whispered, excited, slow")).Key("direction").Label(i18n.T("Direction")).Disabled(locked)
+			in := ui.TextInput(localPtr(&dir)).Placeholder(i18n.T("e.g. whispered, excited, slow")).Key("direction").Label(i18n.T("Direction")).Disabled(locked)
 			in.OnChange(func() {
 				d := strings.TrimSpace(dir)
 				a.dubSetLine(id, "direction", func(s *dub.Segment) { s.Direction = d })
@@ -396,7 +396,7 @@ func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
 				}})
 			})
 			lockT := s.Locked
-			ui.Checkbox(usePtr(a, &lockT), i18n.T("Lock timing")).Key("lock").Disabled(locked).OnChange(func() {
+			ui.Checkbox(localPtr(&lockT), i18n.T("Lock timing")).Key("lock").Disabled(locked).OnChange(func() {
 				a.pullPtr(&lockT)
 				defer a.bump()
 				a.dubSetLine(id, "lock", func(s *dub.Segment) { s.Locked = lockT })

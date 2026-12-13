@@ -10,12 +10,14 @@ package main
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	// Radii, DIPs at 100 % (scale them with px).
 )
 
+// Unified corner radius scale, DIPs at 100 % (scale them with px).
 const (
-	radiusControl = 8  // buttons, inputs, list rows
-	radiusCard    = 12 // cards, dialogs, popovers
+	radiusTag     = 8  // small tags, badges, chips, compact icon buttons
+	radiusControl = 10 // buttons, inputs, textareas, selects, segmented controls, list rows
+	radiusMenu    = 12 // menus, popovers, toasts
+	radiusCard    = 14 // standard and panel cards
 )
 
 // Type scale, DIPs at 100 % (px(t, fsBody)).
@@ -188,6 +190,14 @@ func styleTheme(th *ui.Theme) {
 	}
 	th.Scrollbar = k.Text.Alpha(0.22)
 	th.Radius = radiusControl
+	th.DialogRadius = radiusDialog
+	th.PopupRadius = radiusMenu
+	th.ToastRadius = radiusMenu
+	th.TooltipRadius = radiusTag
+	th.TooltipDelay = tooltipDelay
+	th.TooltipRest = true
+	th.TooltipFadeIn = tooltipFadeIn
+	th.TooltipFadeOut = tooltipFadeOut
 }
 
 // inkTheme is th with ink as its accent: MyGo's primary button in it is

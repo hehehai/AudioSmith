@@ -118,7 +118,7 @@ func (a *app) dragHandle(t *core.Take) {
 	c := ui.Current()
 	th := curTheme(c)
 	path := a.takeStore.AudioPath(*t)
-	h := ui.ButtonBase().Key("drag-out").Style(style.Width(px(th, 24)), style.Height(px(th, 28)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(th, 6)), style.Cursor(style.CursorGrab)).Label(i18n.T("Drag the file")).
+	h := ui.ButtonBase().Key("drag-out").Style(style.Width(px(th, 24)), style.Height(px(th, 28)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(th, radiusTag)), style.Cursor(style.CursorGrab)).Label(i18n.T("Drag the file")).
 		Tooltip(i18n.T("Drag to Finder or another app"))
 	h.DragDataFrom(func() transfer.Data {
 		d, _ := transfer.FileData(path)
@@ -142,7 +142,7 @@ func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice) {
 			} else if n.Severity == "info" {
 				color = style.Palette.TextMuted
 			}
-			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, 6))).Label(noticeText(n))
+			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, radiusTag))).Label(noticeText(n))
 			seek := n.Start > 0 || n.End > 0
 			if seek {
 				row.Style(style.Hover(style.Background(tok(th).Hover)))

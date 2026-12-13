@@ -62,7 +62,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 				row.Style(style.Background(k.AccentSoft))
 			}
 			row.Children(func() {
-				tb := ui.ButtonBase().Key("time").Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.NoShrink(true)).Label(clock(s.Start)).Tooltip(i18n.T("Play from here"))
+				tb := ui.ButtonBase().Key("time").Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, radiusTag)), style.NoShrink(true)).Label(clock(s.Start)).Tooltip(i18n.T("Play from here"))
 				tb.Style(style.Hover(style.Background(k.Hover)))
 				tb.OnClick(func() {
 					defer a.bump()
@@ -103,7 +103,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 						})
 						return
 					}
-					txt := ui.ButtonBase().Key("text").Label(s.Text).Tooltip(i18n.T("Click to edit")).Style(style.Padding(px(t, 2), px(t, 4)), style.Radius(px(t, 6)), style.Gap(px(t, sp2)), style.Cursor(style.CursorText))
+					txt := ui.ButtonBase().Key("text").Label(s.Text).Tooltip(i18n.T("Click to edit")).Style(style.Padding(px(t, 2), px(t, 4)), style.Radius(px(t, radiusTag)), style.Gap(px(t, sp2)), style.Cursor(style.CursorText))
 					if !playing {
 						txt.Style(style.Hover(style.Background(k.Hover)))
 					}
@@ -120,7 +120,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 					if playing && len(s.Words) > 0 && !s.Edited {
 						ui.Row().Key("words").Style(style.Gap(px(t, 4)), style.Wrap(true)).Children(func() {
 							for wi, w := range s.Words {
-								b := ui.ButtonBase().Key(wi).Style(style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, 4))).Label(w.Text)
+								b := ui.ButtonBase().Key(wi).Style(style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, radiusTag))).Label(w.Text)
 								if pos >= w.Start && pos < w.End {
 									b.Style(style.Background(style.Palette.Selection))
 								} else {
@@ -185,7 +185,8 @@ func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
 					a.bump()
 				}
 			})
-			ui.Popover(b, openSig, func(_ ui.Element) {
+			ui.Popover(b, openSig, func(panel ui.Element) {
+				panel.Style(popoverMotion())
 				ui.Column().Key("tr-spk-rename").Style(style.Width(px(t, 240)), style.Gap(px(t, sp2)), style.Padding(px(t, sp2))).Children(func() {
 					ui.Text(i18n.T("Name of %s", spk)).Style(style.FontSize(px(t, fsCaption)), style.FontWeight(600))
 					ui.TextInput(usePtr(a, &a.trRenBuf)).Placeholder(spk).OnSubmit(func() {

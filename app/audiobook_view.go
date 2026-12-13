@@ -277,7 +277,7 @@ func (a *app) manuscriptWarnings(p *lfPage) {
 					msg := problemText(pr)
 					if pr.Span.End > pr.Span.Start {
 						start, end := pr.Span.Start, pr.Span.End
-						b := ui.ButtonBase().Key("w-"+strconv.Itoa(i)).Label(msg).Tooltip(i18n.T("Show in the manuscript")).Style(style.Padding(px(t, 2), px(t, 6)), style.Radius(px(t, 6)))
+						b := ui.ButtonBase().Key("w-"+strconv.Itoa(i)).Label(msg).Tooltip(i18n.T("Show in the manuscript")).Style(style.Padding(px(t, 2), px(t, 6)), style.Radius(px(t, radiusTag)))
 						b.Style(style.Hover(style.Background(k.Hover)))
 						b.Children(func() {
 							caption(msg).Style(style.Grow(1), style.MinWidth(0))

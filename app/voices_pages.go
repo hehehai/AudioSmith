@@ -84,7 +84,7 @@ func (a *app) voicesTabbed(tab string, view func()) {
 	headerHost.inline = func() {
 		// A segmented control, not underlined tabs (user, 10-31).
 		selSig := ui.NewSignal(sel)
-		tabs := headerFit(ui.Segmented(selSig, i18n.T("Discover"), i18n.T("Mine")).Key("voices-tab")).Label(i18n.X("nav", "Voices")).Style(s.NoShrink(true))
+		tabs := headerFit(segmentedStyle(selSig, i18n.T("Discover"), i18n.T("Mine")).Key("voices-tab")).Label(i18n.X("nav", "Voices")).Style(s.NoShrink(true))
 		tabs.OnChange(func() {
 			a.navigate("/voices/" + voicesTabs[selSig.Peek()])
 		})
@@ -124,7 +124,7 @@ func (a *app) newVoicePage() {
 			a.navigate("/voices/mine")
 		})
 	})
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	scrollView(a, "voices-new").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp5))).Children(func() {
 			ui.Row().Key("nv-cards").Style(s.Gap(px(t, sp4)), s.Wrap(true), s.Align(s.Stretch)).Children(func() {
 				flowCard("nv-clone", cloneIcon, i18n.T("Quick clone"),

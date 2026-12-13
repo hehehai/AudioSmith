@@ -79,7 +79,7 @@ func (a *app) dubRowHead(i int, after *func()) {
 	overlap := i+1 < len(p.Segments) && s.End > p.Segments[i+1].Start+0.01
 	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).KeepFocus().Children(func() {
 		sel := a.dubSel[id]
-		ui.Checkbox(usePtr(a, &sel), "").Key("sel").Label(i18n.T("Select line %d", i+1)).OnChange(func() {
+		ui.Checkbox(localPtr(&sel), "").Key("sel").Label(i18n.T("Select line %d", i+1)).OnChange(func() {
 			a.pullPtr(&sel)
 			defer a.bump()
 			if sel {

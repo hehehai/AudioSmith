@@ -47,7 +47,7 @@ func (a *app) studioPanel(drawer bool) {
 	t := c.Theme()
 	ui.Row().Style(style.Padding(px(t, panelPad), px(t, panelPad), 0), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		// A segmented control, not underlined tabs (user, 10-31).
-		ui.Segmented(usePtr(a, &a.ttsUI.tab), i18n.T("Settings"), i18n.T("History")).Key("studio-tabs").Label(i18n.T("Text to speech panel")).Style(style.NoShrink(true))
+		segmentedStyle(usePtr(a, &a.ttsUI.tab), i18n.T("Settings"), i18n.T("History")).Key("studio-tabs").Label(i18n.T("Text to speech panel")).Style(style.NoShrink(true))
 		ui.Box().Style(style.Grow(1))
 		if drawer {
 			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
@@ -56,7 +56,7 @@ func (a *app) studioPanel(drawer bool) {
 			})
 		}
 	})
-	ui.ScrollView().Key("studio-panel-"+[]string{"settings", "history"}[a.ttsUI.tab]).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	scrollView(a, "studio-panel-"+[]string{"settings", "history"}[a.ttsUI.tab]).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
 			if a.ttsUI.tab == studioTabHistory {
 				a.studioHistory()
@@ -123,12 +123,13 @@ func (a *app) speedField() {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
+	speedSig := sliderPtr(a, &a.speed)
 	ui.Column().Key("speed-field").Style(style.Gap(px(t, 4))).Children(func() {
 		ui.Row().Children(func() {
 			ui.Text(i18n.T("Speed")).Style(style.FontWeight(600), style.Grow(1))
-			ui.Text(strconv.FormatFloat(a.speed, 'f', 2, 64)+"×").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			ui.Text(func() string { return strconv.FormatFloat(speedSig.Get(), 'f', 2, 64) + "×" }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
-		snapped(ui.Slider(usePtr(a, &a.speed), 0.5, 2).Key("speed").Label(i18n.T("Speed")), &a.speed, 0.05)
+		snapped(ui.Slider(speedSig, 0.5, 2).Key("speed").Label(i18n.T("Speed")), &a.speed, 0.05)
 		ui.Row().Children(func() {
 			ui.Text(i18n.X("speed", "Slower")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Grow(1))
 			ui.Text(i18n.X("speed", "Faster")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
@@ -146,11 +147,12 @@ func (a *app) settingsRows(p catalog.Entry) {
 	}
 	formRow("autoplay-row", i18n.T("Play when ready"), i18n.T("Play each take when it is ready"), func() {
 		on := a.autoplay
-		ui.Switch(usePtr(a, &on), "").Key("autoplay").Label(i18n.T("Play when ready")).OnChange(func() {
-			a.pullPtr(&on)
+		onSig := localPtr(&on)
+		ui.Switch(onSig, "").Key("autoplay").Label(i18n.T("Play when ready")).OnChange(func() {
 			defer a.bump()
-			a.autoplay = on
-			a.updateSettings(func(s *settings.Settings) { s.Studio.Autoplay = on })
+			v := onSig.Peek()
+			a.autoplay = v
+			a.updateSettings(func(s *settings.Settings) { s.Studio.Autoplay = v })
 		})
 	})
 }

@@ -198,7 +198,7 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 		if ids := p.AllVoiceIDs(); len(ids) > 0 {
 			speaker, style := splitVoice(a.voice, ids)
 			fieldInfo(i18n.T("Style"), i18n.T("How the speaker sounds, in a few words: “calm and warm”, “excited”."), func() {
-				ui.TextInput(usePtr(a, &style)).Placeholder(i18n.T("e.g. calm and warm")).Key("style").Label(i18n.T("Style")).OnChange(func() {
+				ui.TextInput(localPtr(&style)).Placeholder(i18n.T("e.g. calm and warm")).Key("style").Label(i18n.T("Style")).OnChange(func() {
 					a.pullPtr(&style)
 					a.voice = joinVoice(speaker, style)
 				})
@@ -240,28 +240,28 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 	rec := a.recommended()
 	if p.Has(catalog.CapGuidance) {
 		g := shown(a.guidance, rec.Guidance, 2)
-		ui.Field(i18n.T("Prompt guidance  %.1f", g), func() {
-			snapped(ui.Slider(usePtr(a, &g), 1, 4).Key("guidance").Label(i18n.T("Prompt guidance")), &g, 0.1).OnChange(func() {
-				a.pullPtr(&g)
-				defer a.bump()
-				a.guidance = g
+		gSig := localPtr(&g)
+		ui.Column().Style(mygostyle.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Prompt guidance  %.1f", gSig.Get()) }).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(tok(t).Text2))
+			snapped(ui.Slider(gSig, 1, 4).Key("guidance").Label(i18n.T("Prompt guidance")), &g, 0.1).OnChange(func() {
+				a.guidance = gSig.Peek()
 			})
 		})
 	}
 	if p.Has(catalog.CapSampling) {
 		temp, topP := shown(a.temperature, rec.Temperature, 0.9), shown(a.topP, rec.TopP, 1)
-		ui.Field(i18n.T("Temperature  %.2f", temp), func() {
-			snapped(ui.Slider(usePtr(a, &temp), 0.05, 1.5).Key("temperature").Label(i18n.T("Temperature")), &temp, 0.05).OnChange(func() {
-				a.pullPtr(&temp)
-				defer a.bump()
-				a.temperature = temp
+		tempSig := localPtr(&temp)
+		ui.Column().Style(mygostyle.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Temperature  %.2f", tempSig.Get()) }).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(tok(t).Text2))
+			snapped(ui.Slider(tempSig, 0.05, 1.5).Key("temperature").Label(i18n.T("Temperature")), &temp, 0.05).OnChange(func() {
+				a.temperature = tempSig.Peek()
 			})
 		})
-		ui.Field(i18n.T("Top P  %.2f", topP), func() {
-			snapped(ui.Slider(usePtr(a, &topP), 0.05, 1).Key("topp").Label(i18n.T("Top P")), &topP, 0.05).OnChange(func() {
-				a.pullPtr(&topP)
-				defer a.bump()
-				a.topP = topP
+		topPSig := localPtr(&topP)
+		ui.Column().Style(mygostyle.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Top P  %.2f", topPSig.Get()) }).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(tok(t).Text2))
+			snapped(ui.Slider(topPSig, 0.05, 1).Key("topp").Label(i18n.T("Top P")), &topP, 0.05).OnChange(func() {
+				a.topP = topPSig.Peek()
 			})
 		})
 	}

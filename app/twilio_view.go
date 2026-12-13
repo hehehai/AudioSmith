@@ -57,7 +57,7 @@ func (a *app) twilioPage() {
 	if b := a.twPageH.Bounds(); b.W > 0 {
 		wide = b.W/px(t, 1) >= 1040
 	}
-	ui.ScrollView().Key("tw-scroll").Ref(&a.twPageH).Style(style.Grow(1)).Children(func() {
+	scrollView(a, "tw-scroll").Ref(&a.twPageH).Style(style.Grow(1)).Children(func() {
 		body := func() {
 			ui.Column().Key("tw-steps").Style(style.Gap(px(t, sp3)), style.Grow(1), style.MinWidth(0)).Children(func() {
 				caption(i18n.T("Let an AI agent place and answer phone calls with your Twilio number. Twilio reaches AudioSmith through a tunnel you run; calls are off until you turn them on.")).Style(style.Wrap(true))
@@ -198,7 +198,7 @@ func (a *app) twStepTunnel() {
 		ui.Text(i18n.T("Twilio needs a public https address. A tunnel gives your Mac one and forwards it to AudioSmith's call gateway — a separate port that serves only Twilio, never the Local API.")).
 			Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		ui.Row().Children(func() {
-			ui.Segmented(usePtr(a, &w.tool), "cloudflared", "ngrok").Key("tw-tool").Label(i18n.T("Tunnel"))
+			segmentedStyle(usePtr(a, &w.tool), "cloudflared", "ngrok").Key("tw-tool").Label(i18n.T("Tunnel"))
 		})
 		install, run := tunnelCommands(w.tool, cfg.Port())
 		ui.Text(i18n.T("Install it (Homebrew):")).Style(style.FontSize(px(t, 12)))
@@ -350,7 +350,7 @@ func (a *app) twStepBehaviour() {
 		ui.Text(i18n.T("Said first on every outgoing call. {name} becomes your name (or the voice's). Leave it empty for the default.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		ui.Field(i18n.T("When someone calls"), func() {
 			ui.Row().Children(func() {
-				ui.Segmented(usePtr(a, &w.inbound), i18n.T("Play greeting"), i18n.T("AI agent")).Key("tw-inbound").Label(i18n.T("When someone calls"))
+				segmentedStyle(usePtr(a, &w.inbound), i18n.T("Play greeting"), i18n.T("AI agent")).Key("tw-inbound").Label(i18n.T("When someone calls"))
 			})
 		})
 		if w.inbound == 0 {
@@ -399,7 +399,7 @@ func (a *app) twChecklist(checks []callCheck) {
 			caption(i18n.T("%d of %d ready", n, len(checks))).Style(style.SingleLine(true))
 		})
 		for _, ck := range checks {
-			b := ui.ButtonBase().Key("twck-"+ck.id).Style(style.Padding(px(t, 4)), style.Radius(px(t, 6))).Label(ck.title)
+			b := ui.ButtonBase().Key("twck-"+ck.id).Style(style.Padding(px(t, 4)), style.Radius(px(t, radiusTag))).Label(ck.title)
 			b.Style(style.Hover(style.Background(k.Hover)))
 			b.Children(func() {
 				ui.Row().Style(style.Gap(px(t, sp2)), style.Grow(1), style.MinWidth(0)).Children(func() {

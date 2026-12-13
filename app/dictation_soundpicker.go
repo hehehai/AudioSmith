@@ -149,7 +149,9 @@ func soundPanel(sp soundPickerSpec, st *soundPickerState) {
 	ui.Row().Key("top").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 		// The field keeps its accessible name; its placeholder is short, so
 		// that the top line fits soundPanelW.
-		searchField("sound-q", localPtr(&st.query), i18n.T("Search sounds"), 0).Placeholder(i18n.T("Search")).AutoFocus() // type to search at once
+		searchField("sound-q", localPtr(&st.query), i18n.T("Search sounds"), 0).Placeholder(i18n.T("Search")).AutoFocus().OnChange(func() {
+			st.rev.Set(st.rev.Peek() + 1)
+		}) // type to search at once
 		soundTypeMenu(sp, st, lang)
 		if sp.SetVolume != nil {
 			soundVolumeMenu(sp)

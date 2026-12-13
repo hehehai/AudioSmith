@@ -28,7 +28,7 @@ func (a *app) apiSettings() {
 	settingGroup(i18n.T("Server"), func() {
 		on := cfg.Enabled
 		settingRow("api-on", i18n.T("Run the Local API"), i18n.T("OpenAI-compatible speech and transcription, AudioSmith's own API and an MCP server for agents, on this Mac only."), func() {
-			ui.Switch(usePtr(a, &on), "").Key("api-on-switch").Label(i18n.T("Run the Local API")).OnChange(func() {
+			ui.Switch(localPtr(&on), "").Key("api-on-switch").Label(i18n.T("Run the Local API")).OnChange(func() {
 				a.pullPtr(&on)
 				defer a.bump()
 				a.updateSettings(func(s *settings.Settings) { s.API.Enabled = on })
@@ -191,7 +191,7 @@ func (a *app) apiShareInfo(sh *api.Share) {
 func (a *app) apiAgentSettings() {
 	settingGroup(i18n.T("Agents (MCP)"), func() {
 		settingRow("api-mcp-output", i18n.T("Audio for agents"), i18n.T("How generate_speech hands back audio: in the answer, as a WAV file in the folder below, or both."), func() {
-			ui.Segmented(usePtr(a, &a.apiForm.output), i18n.T("Both"), i18n.T("Inline"), i18n.T("File")).Key("api-output-seg").Label(i18n.T("Audio for agents")).OnChange(func() {
+			segmentedStyle(usePtr(a, &a.apiForm.output), i18n.T("Both"), i18n.T("Inline"), i18n.T("File")).Key("api-output-seg").Label(i18n.T("Audio for agents")).OnChange(func() {
 				a.pullPtr(&a.apiForm.output)
 				defer a.bump()
 				mode := []string{settings.MCPOutputBoth, settings.MCPOutputInline, settings.MCPOutputFile}[a.apiForm.output]
@@ -376,7 +376,7 @@ func (a *app) revealAPIDir() {
 func (a *app) apiNewKeyRow() {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.Row().Key("api-new-key").Style(style.Gap(px(t, 8)), style.Align(style.Center), style.Padding(px(t, 8)), style.Radius(6), style.Background(style.Palette.Surface)).Children(func() {
+	ui.Row().Key("api-new-key").Style(style.Gap(px(t, 8)), style.Align(style.Center), style.Padding(px(t, 8)), style.Radius(px(t, radiusControl)), style.Background(style.Palette.Surface)).Children(func() {
 		ui.Text(a.apiNewKey).Style(style.Font(monoFont), style.Grow(1), style.SingleLine(true))
 		ui.Button(i18n.T("Copy")).Key("api-key-copy").OnClick(func() {
 			defer a.bump()

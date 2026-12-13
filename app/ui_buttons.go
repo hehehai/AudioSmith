@@ -23,6 +23,7 @@ func primaryButton(label string) ui.Element {
 	t := c.Theme()
 	k := tok(t)
 	b := ui.PrimaryButton(label).Style(
+		s.Radius(px(t, radiusControl)),
 		s.Background(k.Ink),
 		s.TextColor(k.OnInk),
 		s.Hover(s.Background(k.InkHover)),
@@ -39,6 +40,7 @@ func primaryIconButton(ic icons.Icon, label string) ui.Element {
 	t := c.Theme()
 	k := tok(t)
 	b := ui.PrimaryButton("").Style(
+		s.Radius(px(t, radiusControl)),
 		s.Background(k.Ink),
 		s.TextColor(k.OnInk),
 		s.Hover(s.Background(k.InkHover)),
@@ -62,6 +64,7 @@ func recordButton(label string) ui.Element {
 	recHover := k.Record.Mix(s.Hex("#000000"), 0.1)
 	recPressed := k.Record.Mix(s.Hex("#000000"), 0.2)
 	return ui.PrimaryButton(label).Style(
+		s.Radius(px(t, radiusControl)),
 		s.Background(k.Record),
 		s.TextColor(s.Hex("#ffffff")),
 		s.Hover(s.Background(recHover)),
@@ -76,7 +79,7 @@ func recordButton(label string) ui.Element {
 func secondaryIconButton(ic icons.Icon, label string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	b := ui.Button("")
+	b := ui.Button("").Style(s.Radius(px(t, radiusControl)))
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
 		ui.Text(label).Style(s.SingleLine(true))
@@ -201,6 +204,7 @@ func iconButton(ic icons.Icon, tip string) ui.Element {
 	t := c.Theme()
 	k := tok(t)
 	b := ghostBase().Style(
+		s.Radius(px(t, radiusTag)),
 		s.Width(iconSide(t)),
 		s.Height(iconSide(t)),
 		s.Align(s.Center),
