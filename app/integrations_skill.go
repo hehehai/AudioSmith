@@ -63,7 +63,7 @@ var skillAreaOrder = []string{areaSpeech, areaText, areaLongform, areaDub, areaT
 
 // skillAreas puts every tool in an area.
 var skillAreas = map[string]string{
-	"generate_speech": areaSpeech, "list_voices": areaSpeech, "list_models": areaSpeech, "list_languages": areaSpeech,
+	"generate_speech": areaSpeech, "generate_music": areaSpeech, "list_voices": areaSpeech, "list_models": areaSpeech, "list_languages": areaSpeech,
 	"design_voice": areaSpeech, "describe_voice": areaSpeech, "clone_voice": areaSpeech, "search_voices": areaSpeech, "use_gallery_voice": areaSpeech,
 	"transcribe": areaText, "export_transcript": areaText,
 	"create_audiobook": areaLongform, "create_story": areaLongform, "get_longform": areaLongform, "update_longform": areaLongform,
