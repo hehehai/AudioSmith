@@ -228,7 +228,7 @@ func TestTrimCleanup(t *testing.T) {
 	if !tt.HasText("Removed models still take 10 MB") {
 		t.Fatalf("row: %q", tt.Texts())
 	}
-	for k, want := range []bool{true, true, true, true, true} {
+	for k, want := range []bool{true, true, true, true, false, true} {
 		a.modelsKind = k
 		a.bump()
 		tt.Frame()

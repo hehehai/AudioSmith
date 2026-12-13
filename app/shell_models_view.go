@@ -78,6 +78,9 @@ func (a *app) modelsList() {
 			if (a.modelsKind == 0 || a.modelsKind == 1) && (find == "" || charactersEntry().Matches(find)) {
 				a.charactersSettings() // voicevox_view.go: VOICEVOX / AivisSpeech
 			}
+			if (a.modelsKind == 0 || a.modelsKind == modelKindMusic) && (find == "" || aceMusicEntry().Matches(find)) {
+				a.aceMusicSettings() // music_settings.go: ACE-Music-V1-Flash local HTTP connector
+			}
 			n := 0
 			for _, e := range entries {
 				if (a.modelsKind == 0 || modelKindOf(e) == a.modelsKind) && e.Matches(find) {
@@ -92,14 +95,18 @@ func (a *app) modelsList() {
 	})
 }
 
+// modelKindMusic is the index of Music in modelKinds.
+const modelKindMusic = 4
+
 // modelKinds are the Models page's tabs: all, then speech synthesis,
-// speech recognition (with word alignment), language models and the
-// rest (separation, speakers, VAD, enhancement, watermark).
+// speech recognition (with word alignment), language models, music
+// generation and the rest (separation, speakers, VAD, enhancement, watermark).
 var modelKinds = []func() string{
 	func() string { return i18n.T("All") },
 	func() string { return i18n.X("model kind", "Speech") },
 	func() string { return i18n.X("model kind", "Transcription") },
 	func() string { return i18n.X("model kind", "Writing") },
+	func() string { return i18n.X("model kind", "Music") },
 	func() string { return i18n.T("Other") },
 }
 
@@ -112,8 +119,10 @@ func modelKindOf(e catalog.Entry) int {
 		return 2
 	case slices.Contains(e.Tasks, catalog.TaskLLM):
 		return 3
+	case slices.Contains(e.Tasks, catalog.TaskMusic):
+		return modelKindMusic
 	}
-	return 4
+	return 5
 }
 
 func (a *app) modelCard(e catalog.Entry) {
