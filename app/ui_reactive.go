@@ -14,20 +14,20 @@ func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 // uiSync tracks pointer-backed signals so existing Go struct state and
 // MyGo 1.0 retained-mode widgets stay in sync without losing focus.
 type uiSync struct {
-	uiCtx       *ui.Context
-	rev         *ui.Signal[int]
-	toastRev    *ui.Signal[int]
-	ptrs        map[any]ptrBinding
-	syncing     bool
-	bumpQueued  bool
+	uiCtx          *ui.Context
+	rev            *ui.Signal[int]
+	toastRev       *ui.Signal[int]
+	ptrs           map[any]ptrBinding
+	syncing        bool
+	bumpQueued     bool
 	lastTimerAt    time.Time
 	activeRoute    *ui.Route
 	settingsScroll map[string]*ui.ScrollState
 	revealAnchors  map[string]ui.Element
 	onPageBuild    func()
-	lastTheme   string
-	lastScale   float64
-	lastRedMot  bool
+	lastTheme      string
+	lastScale      float64
+	lastRedMot     bool
 }
 
 type ptrBinding struct {
