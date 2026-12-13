@@ -451,7 +451,7 @@ func (a *app) toastsView() {
 		}
 		b := p.ActionButton().Label(p.Action).Style(
 			style.Padding(px(t, 3), px(t, 8)),
-			style.Radius(px(t, 6)),
+			style.Radius(px(t, radiusTag)),
 			style.TextColor(k.OnInk),
 			style.FontWeight(600),
 			style.Shrink(0),

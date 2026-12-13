@@ -43,7 +43,12 @@ func (a *app) moreFold(side *ui.Theme, item func(navPage, string) ui.Element) {
 	if a.moreExpanded {
 		label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
 	}
-	it := ui.SidebarItem("/more", ic.Linear, label).Style(s.Padding(px(t, 5), px(t, sp2)), s.TextColor(k.G[8])).Tooltip(tipText)
+	it := ui.SidebarItem("/more", ic.Linear, label).Style(
+		s.Padding(px(t, 5), px(t, sp2)),
+		s.Radius(px(t, radiusTag)),
+		s.TextColor(k.G[8]),
+		s.Hover(s.Background(k.Hover)),
+	).Tooltip(tipText)
 	if badge != "" {
 		it.Children(func() { ui.Badge(badge) })
 	}

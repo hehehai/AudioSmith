@@ -80,31 +80,39 @@ func (a *app) saveClosedSections() {
 // sidebar beside a divider that resizes it.
 func (a *app) sidebarFrame(page func()) {
 	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
+	sidebarBg := func() style.Color { return tok(c.Theme()).Sidebar }
+	canvasBg := func() style.Color { return tok(c.Theme()).Bg }
+	lineBg := func() style.Color { return tok(c.Theme()).Line }
 	isRail := ui.NewMemo(func() bool {
 		_ = a.rev.Get()
 		_ = c.Size().Get()
 		return a.railMode()
 	})
 	ui.Dynamic(func() {
+		t := curTheme(c)
 		headerInset = 0
 		if isRail.Get() {
 			// The window controls (the traffic lights) reach past the rail:
 			// the pages' headers move over to keep clear of them.
 			headerInset = max(0, c.TitleBar().Peek().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
 			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(k.Sidebar)).Children(func() {
+				ui.Column().Style(
+					style.Width(func() float32 { return px(c.Theme(), railWidth) }),
+					style.NoShrink(true),
+					style.Background(sidebarBg),
+					sidebarMotion(a),
+				).Children(func() {
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
+						_ = c.Theme()
 						if a.uiCtx != c {
 							return
 						}
 						a.navRail()
 					})
 				})
-				ui.Box().Style(style.Width(1), style.Background(k.Line))
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(k.Bg)).Children(page)
+				ui.Box().Style(style.Width(1), style.Background(lineBg))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(canvasBg)).Children(page)
 			})
 			return
 		}
@@ -119,7 +127,12 @@ func (a *app) sidebarFrame(page func()) {
 		sideSig := usePtr(a, &a.sideW)
 		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
 		split := ui.Split(sideSig, func() {
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.Sidebar)).Children(func() {
+			ui.Column().Style(
+				style.Width(style.Fill),
+				style.Height(style.Fill),
+				style.Background(sidebarBg),
+				sidebarMotion(a),
+			).Children(func() {
 				ui.Dynamic(func() {
 					_ = a.rev.Get()
 					_ = c.Theme()
@@ -138,7 +151,7 @@ func (a *app) sidebarFrame(page func()) {
 				})
 			})
 		}, func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(k.Bg)).Children(page)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(canvasBg)).Children(page)
 		}).Limits(ui.SplitLimits{FirstMin: lo, FirstMax: hi}).Key("sidebar-split").
 			Style(style.Grow(1), style.MinHeight(0)).
 			OnChange(func() {
@@ -183,7 +196,7 @@ func (a *app) navRail() {
 			})
 		})
 	}
-	ui.ScrollView().Style(style.Grow(1)).Children(func() {
+	scrollView(a, "nav-rail").Style(style.Grow(1)).Children(func() {
 		ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, sp1), 0)).Children(func() {
 			a.railSearch() // shell_search.go
 			ui.Box().Style(style.Height(px(t, 4)), style.NoShrink(true))
@@ -283,32 +296,52 @@ func (a *app) sidebar() {
 		})
 	})
 	a.sideSearch() // shell_search.go
-	// The sidebar's own theme: icons in the secondary grey, the chosen
-	// page's in the text colour (MyGo draws a sidebar item's icon in the
-	// accent, and the chosen one's in the accent's text colour).
+	// The sidebar's own theme: icons in the secondary neutral grey, the
+	// chosen page's in the primary text colour on a subtle neutral fill
+	// (never MyGo's default accent teal or white-on-light-grey).
 	side := *t
 	side.Accent, side.AccentText = k.Text2, k.Text
-	side.SurfaceHover, side.SurfacePressed = k.G[2], k.G[3]
+	side.SurfaceHover, side.SurfacePressed = k.Hover, k.Pressed
 	chosen := side
-	chosen.Accent = k.Text
+	chosen.Accent, chosen.AccentText = k.Text, k.Text
+	chosen.SurfaceHover, chosen.SurfacePressed = k.Pressed, k.Pressed
 	item := func(p navPage, badge string) ui.Element {
 		sel := p.path == a.nav && !a.settingsOpen || p.path == "/settings" && a.settingsOpen
-		it := ui.SidebarItem(p.path, p.icon.Get(sel), pageTitle(p.path)).Style(style.Padding(px(t, 5), px(t, sp2)))
+		buildItem := func() ui.Element {
+			it := ui.SidebarItem(p.path, p.icon.Get(sel), pageTitle(p.path)).Style(
+				style.Padding(px(t, 5), px(t, sp2)),
+				style.Radius(px(t, radiusTag)),
+			)
+			if sel {
+				it.Style(
+					style.Background(k.Pressed),
+					style.Hover(style.Background(k.Pressed)),
+					style.TextColor(k.Text),
+					style.FontWeight(600),
+				)
+			} else {
+				it.Style(
+					style.TextColor(k.G[8]),
+					style.Hover(style.Background(k.Hover)),
+				)
+			}
+			if keys := pageKeys(p.path); keys != "" {
+				it.Tooltip(tip(pageTitle(p.path), keys))
+			}
+			if badge != "" {
+				it.Children(func() { ui.Badge(badge) })
+			}
+			return it
+		}
 		if sel {
-			it.Style(style.Background(k.Pressed), style.FontWeight(600))
-		} else {
-			it.Style(style.TextColor(k.G[8]))
+			wrap := ui.Themed(&chosen).Style(style.Background(style.Transparent), style.NoShrink(true))
+			wrap.Children(func() { _ = buildItem() })
+			return wrap
 		}
-		if keys := pageKeys(p.path); keys != "" {
-			it.Tooltip(tip(pageTitle(p.path), keys))
-		}
-		if badge != "" {
-			it.Children(func() { ui.Badge(badge) })
-		}
-		return it
+		return buildItem()
 	}
 	navSig := usePtr(a, &a.nav)
-	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	ui.Themed(&side).Style(style.Background(style.Transparent), style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Sidebar(navSig, func() {
 			for _, g := range navGroups {
 				if g.id == "" {
@@ -328,7 +361,7 @@ func (a *app) sidebar() {
 						a.moreFold(&side, item)
 					})
 				}).Key("nav-" + g.id).
-					Style(style.Margin(px(t, 14), 0, 0, 0))
+					Style(style.Margin(px(t, 2), 0, 0, 0))
 			}
 		}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
 			a.pullPtr(&a.nav)
@@ -337,7 +370,7 @@ func (a *app) sidebar() {
 		})
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(px(t, 20)), ui.GradientFill(ui.LinearGradient{From: k.Sidebar.Alpha(0), To: k.Sidebar, Angle: 180})).PassThrough(true)
 	})
-	ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
+	ui.Themed(&side).Style(style.Background(style.Transparent), style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
 		ui.Column().Style(style.Padding(0, px(t, 10))).Children(func() {
 			a.updateEntry()
 		})

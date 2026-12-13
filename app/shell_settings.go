@@ -173,49 +173,69 @@ func systemLanguage() string {
 // applyLocale switches the UI to the settings' language, or the system's,
 // and rebuilds the native menu in it.
 func (a *app) applyLocale() {
+	// MyGo's own strings (controls, dialogs), the text
+	// engine's glyphs and AppKit's texts follow MyGo's language: give it
+	// the one chosen, or "" to clear any sticky per-app AppleLanguages
+	// override and follow the system again.
+	if want := a.prefs.General.Language; a.hasMenu && (!a.appLocaleSet || want != a.appLocale) {
+		a.appLocale, a.appLocaleSet = want, true
+		mygo.App.SetLocale(want)
+		if want == "" {
+			a.systemLocale = systemLanguage()
+		}
+	}
 	tag := a.prefs.General.Language
 	if tag == "" {
 		tag = a.systemLocale
 	}
 	i18n.SetLocale(tag)
-	// MyGo's own strings (controls, dialogs), the text
-	// engine's glyphs and AppKit's texts follow MyGo's language: give it
-	// the one chosen, or none to follow the system as we do.
-	if want := a.prefs.General.Language; a.hasMenu && (!a.appLocaleSet || want != a.appLocale) {
-		a.appLocale, a.appLocaleSet = want, true
-		mygo.App.SetLocale(want)
-	}
 	if i18n.Locale() != a.menuLocale {
 		a.buildMenu()
 	}
 	a.loadSettingsForm() // its labels are translated
 }
 
-// applyTheme sets the frame's theme from the appearance settings: a
-// forced light or dark theme, the UI scale, which grows the text and the
-// spacing (sizes of our own scale with px), and the design tokens
-// (ui_tokens.go) over MyGo's colours.
-func (a *app) applyTheme() {
-	c := ui.Current()
-	ap := a.prefs.Appearance
-	sys := c.Theme()
-	th := *sys
-	if (ap.Theme == "light" && sys.Dark) || (ap.Theme == "dark" && !sys.Dark) {
-		if ap.Theme == "dark" {
-			th = *ui.DarkTheme()
-		} else {
-			th = *ui.LightTheme()
-		}
-		if s := c.Preferences().TextScale; s > 0 {
-			th.FontSize *= s
-		}
+// buildTheme constructs a fresh light or dark theme from MyGo's base
+// theme, applying text scale, UI scale, and AudioSmith's design tokens.
+// Starting from LightTheme/DarkTheme avoids compounding Scale across
+// repeated applyTheme calls.
+func (a *app) buildTheme(c *ui.Context, dark bool) *ui.Theme {
+	var th ui.Theme
+	if dark {
+		th = *ui.DarkTheme()
+	} else {
+		th = *ui.LightTheme()
 	}
-	if s := float32(ap.Scale); s > 0 && s != 1 {
+	if ts := c.Preferences().TextScale; ts > 0 {
+		th.FontSize *= ts
+	}
+	if s := float32(a.prefs.Appearance.Scale); s > 0 && s != 1 {
 		th.FontSize *= s
 		th.Spacing = th.Space(1) * s
 	}
 	styleTheme(&th)
-	c.SetTheme(&th)
+	return &th
+}
+
+// applyTheme sets the window's theme from the appearance settings:
+// "system" installs both light and dark themes via SetThemes so OS
+// appearance changes continue to follow automatically; "light" and
+// "dark" force that appearance. UI scale and tooltip timings are
+// applied fresh on every call without compounding.
+func (a *app) applyTheme() {
+	c := ui.Current()
+	switch a.prefs.Appearance.Theme {
+	case "light":
+		c.SetTheme(a.buildTheme(c, false))
+	case "dark":
+		c.SetTheme(a.buildTheme(c, true))
+	default:
+		c.SetThemes(a.buildTheme(c, false), a.buildTheme(c, true))
+	}
+	a.applyRouterMotion()
+	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
+		c.DisableAnimations()
+	}
 }
 
 // The options of the selects, and what they mean.

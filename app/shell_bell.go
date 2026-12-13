@@ -103,7 +103,7 @@ func (a *app) tasksPopover() {
 		if len(a.actCards) == 0 {
 			ui.Text(i18n.T("Nothing is running.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Padding(px(t, 2), px(t, 4), px(t, sp1)))
 		} else {
-			ui.ScrollView().Style(s.MaxHeight(min(px(t, 260), h*0.35))).Children(func() {
+			scrollView(a, "bell-notices").Style(s.MaxHeight(min(px(t, 260), h*0.35))).Children(func() {
 				ui.Column().Style(s.Gap(px(t, 2))).Role(ui.RoleList).Label(i18n.T("In progress")).Children(func() {
 					for _, cd := range a.actCards {
 						a.bellTaskRow(cd)

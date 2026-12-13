@@ -227,7 +227,7 @@ func (a *app) floating(p floatPanel, open bool, build func()) {
 			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(build)
 			return
 		}
-		ui.ScrollView().Key(p.key).Style(s.Grow(1), s.MinHeight(0)).Children(build)
+		scrollView(headerNav.app, p.key).Style(s.Grow(1), s.MinHeight(0)).Children(build)
 	})
 }
 
