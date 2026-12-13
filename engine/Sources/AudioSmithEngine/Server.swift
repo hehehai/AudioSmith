@@ -167,6 +167,10 @@ final class Server: @unchecked Sendable {
         case .listen:
             m += [Method.captureDevices, Method.captureStart, Method.captureStop,
                   Method.modelsLoad, Method.modelsUnload, Method.modelsLoaded, Method.sttTranscribe]
+        case .music:
+            // Music generation runs via the native GGML acestep.cpp binaries or
+            // external HTTP connectors rather than the Swift MLX worker.
+            break
         }
         return m + [Method.jobCancel]
     }
