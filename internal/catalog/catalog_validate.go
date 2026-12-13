@@ -19,6 +19,7 @@ func (c *Catalog) Validate() error {
 		return fmt.Errorf("version %d", c.Version)
 	}
 	seen := map[string]bool{}
+	repoFileSigs := map[string][]string{}
 	for i, e := range append(slices.Clone(c.Entries), c.External...) {
 		if external := i >= len(c.Entries); external != e.IsExternal() {
 			return fmt.Errorf("entry %q: a runtime belongs to the external entries, and they need one", e.ID)
@@ -26,12 +27,31 @@ func (c *Catalog) Validate() error {
 		if e.ID == "" || e.Repo == "" || e.Label == "" || e.Family == "" || e.Name == "" {
 			return fmt.Errorf("entry %q: id, label, name, family and repo are required", e.ID)
 		}
-		for _, k := range []string{"id:" + e.ID, "repo:" + e.Repo, "label:" + e.Label, "name:" + strings.ToLower(e.Name)} {
+		for _, k := range []string{"id:" + e.ID, "label:" + e.Label, "name:" + strings.ToLower(e.Name)} {
 			if seen[k] {
 				return fmt.Errorf("duplicate %s", k)
 			}
 			seen[k] = true
 		}
+		// Multiple entries may share one HF repo (e.g. ACE-Step Turbo and SFT
+		// DiT variants) only when every entry sharing that repo pins an
+		// explicit, distinct file list.
+		fileSig := ""
+		if len(e.Files) > 0 {
+			paths := make([]string, len(e.Files))
+			for j, f := range e.Files {
+				paths[j] = f.Path
+			}
+			slices.Sort(paths)
+			fileSig = strings.Join(paths, "\x00")
+		}
+		if prevSigs, dup := repoFileSigs[e.Repo]; dup {
+			if fileSig == "" || slices.Contains(prevSigs, "") || slices.Contains(prevSigs, fileSig) {
+				return fmt.Errorf("duplicate repo:%s", e.Repo)
+			}
+		}
+		repoFileSigs[e.Repo] = append(repoFileSigs[e.Repo], fileSig)
+		seen["repo:"+e.Repo] = true
 		if len(e.Tasks) == 0 {
 			return fmt.Errorf("%s: no tasks", e.ID)
 		}

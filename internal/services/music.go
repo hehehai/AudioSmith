@@ -26,6 +26,7 @@ type MusicModelInfo struct {
 	External        bool     `json:"external,omitempty"`
 	DefaultURL      string   `json:"defaultURL,omitempty"`
 	Downloaded      bool     `json:"downloaded"`
+	Snapshot        string   `json:"-"` // per-entry local snapshot path when Downloaded
 	LicenceNeeded   bool     `json:"licenceNeeded,omitempty"`
 	AttributionText string   `json:"attributionText,omitempty"`
 	AttributionURL  string   `json:"attributionURL,omitempty"`
@@ -183,19 +184,36 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 	}
 
 	// 2. Model availability check.
+	// When MusicModels already resolved a per-entry snapshot path (important
+	// when two variants share one HF repo, e.g. ACE-Step Turbo and SFT), use it
+	// directly so each entry's pinned files are checked independently.
 	var modelPath string
 	if !m.External {
-		if s.ready != nil {
-			if err := s.ready(ctx, m.Repo); err != nil {
-				return core.Take{}, err
+		if m.Snapshot != "" {
+			modelPath = m.Snapshot
+		} else {
+			if !m.Downloaded {
+				name := m.Name
+				if name == "" {
+					name = m.Label
+				}
+				if name == "" {
+					name = m.ID
+				}
+				return core.Take{}, fmt.Errorf("%s: %w", name, core.ErrNotDownloaded)
 			}
-		}
-		if s.modelPath != nil {
-			p, err := s.modelPath(ctx, m.Repo)
-			if err != nil {
-				return core.Take{}, err
+			if s.ready != nil {
+				if err := s.ready(ctx, m.Repo); err != nil {
+					return core.Take{}, err
+				}
 			}
-			modelPath = p
+			if s.modelPath != nil {
+				p, err := s.modelPath(ctx, m.Repo)
+				if err != nil {
+					return core.Take{}, err
+				}
+				modelPath = p
+			}
 		}
 	}
 

@@ -862,6 +862,43 @@
       "minMemoryGB": 8,
       "quantization": "q4_k_m/q8_0",
       "licence": {"id": "mit", "name": "MIT", "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF", "commercial": true, "verified": true}
+    },
+    {
+      "id": "ace-step-1.5-sft-gguf",
+      "label": "ACE-Step 1.5 SFT Q8 (GGUF)",
+      "name": "Music generation · Clear vocals",
+      "summary": "Clearer vocal articulation via 32-step SFT Q8_0 with CFG; shares LM and VAE with Standard.",
+      "tags": ["multilingual", "quality"],
+      "family": "acestep",
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
+      "tasks": ["music"],
+      "about": "Generates 48 kHz stereo songs using the SFT Q8_0 DiT model (32 diffusion steps with classifier-free guidance) via acestep.cpp for clearer Mandarin and multilingual vocals. Shares the LM, text encoder and VAE weights with Standard.",
+      "languages": [
+        {"code": "en"},
+        {"code": "zh"},
+        {"code": "ja"},
+        {"code": "ko"},
+        {"code": "fr"},
+        {"code": "de"},
+        {"code": "es"},
+        {"code": "it"},
+        {"code": "pt"},
+        {"code": "ru"}
+      ],
+      "capabilities": ["lyrics", "instrumental", "musicMeta", "duration", "seed", "steps", "guidance", "language"],
+      "sampleRate": 48000,
+      "rtf": 0.6,
+      "size": 5646931392,
+      "files": [
+        {"path": "acestep-5Hz-lm-1.7B-Q8_0.gguf", "size": 1975837568, "sha256": "726f99a82f050b32ebc5c5e36acaa9d7acd06bfe5e579a62b00e0d0d6d0b7ec6"},
+        {"path": "acestep-v15-sft-Q8_0.gguf", "size": 2549527936, "sha256": "17f1984e48aaab27b3eb8ccbf0b754a6656e677884c60ea7003845cfc0059b70"},
+        {"path": "Qwen3-Embedding-0.6B-Q8_0.gguf", "size": 784144960, "sha256": "972f23255e46adfe744a0eb9a0039f3c63988f65753b0968d776e8b27168c321"},
+        {"path": "vae-BF16.gguf", "size": 337420928, "sha256": "0599862ac5d15cd308e1d2e368373aea6c02e25ebd1737ad4a4562a0901b0ef8"}
+      ],
+      "minMemoryGB": 12,
+      "quantization": "q8_0",
+      "licence": {"id": "mit", "name": "MIT", "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF", "commercial": true, "verified": true}
     }
   ],
   "removed": [

@@ -38,7 +38,17 @@ const (
 	musicMinDuration     = 15.0
 	musicMaxDuration     = 240.0
 	musicDefaultSteps    = 8
+	musicDefaultSFTSteps = 32
 )
+
+// musicDefaultStepsFor returns the model-appropriate default diffusion step count
+// (32 for SFT clear-vocals, 8 for Turbo).
+func musicDefaultStepsFor(modelID string) int {
+	if strings.Contains(strings.ToLower(modelID), "sft") {
+		return musicDefaultSFTSteps
+	}
+	return musicDefaultSteps
+}
 
 // musicState holds the /music page's view state and ACE-Music connector probe state.
 type musicState struct {
@@ -85,7 +95,7 @@ func (a *app) openMusic(lib *library) {
 		a.musicModel = catalog.DefaultMusic
 	}
 	a.musicDuration = musicDefaultDuration
-	a.musicSteps = musicDefaultSteps
+	a.musicSteps = 0 // 0 = model default (8 for Turbo, 32 + CFG 5.0 for SFT)
 	a.musicNormalize = true
 	a.aceMusicURLDraft = a.prefs.Music.ACEMusicURL
 	if lib != nil && lib.bus != nil {
@@ -203,6 +213,8 @@ func (a *app) reuseMusic(tk *core.Take) {
 	a.musicLang = tk.Language
 	if tk.Steps > 0 {
 		a.musicSteps = tk.Steps
+	} else {
+		a.musicSteps = 0
 	}
 	if tk.Seed > 0 {
 		a.musicSeed = strconv.FormatInt(tk.Seed, 10)

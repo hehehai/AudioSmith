@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // EnvMusicBinDir overrides where AceStepRunner looks for ace-lm and ace-synth
@@ -21,9 +23,94 @@ import (
 const EnvMusicBinDir = "AUDIOSMITH_MUSIC_BIN_DIR"
 
 var (
-	reLMPhase2Step = regexp.MustCompile(`\[LM-Phase2\]\s+Step\s+(\d+)`)
-	reDiTStep      = regexp.MustCompile(`\[DiT\]\s+Step\s+(\d+)/(\d+)`)
+	reLMPhase2Step     = regexp.MustCompile(`\[LM-Phase2\]\s+Step\s+(\d+)`)
+	reDiTStep          = regexp.MustCompile(`\[DiT\]\s+Step\s+(\d+)/(\d+)`)
+	reLyricsSectionTag = regexp.MustCompile(`\[[^\]]*\]`)
 )
+
+// isSFTModel reports whether model names an ACE-Step SFT (non-Turbo) DiT variant.
+func isSFTModel(model string) bool {
+	return strings.Contains(strings.ToLower(model), "sft")
+}
+
+// detectVocalLanguage infers an ACE-Step vocal_language code from lyrics when
+// the user left Language on Auto (""). Stripping [Verse]/[Chorus]/[Bridge]
+// section tags first avoids mistaking English structural tags in CJK lyrics.
+//
+// Precedence:
+//   - Hiragana/Katakana -> "ja" (Japanese mixes Kanji with Kana)
+//   - Hangul -> "ko" (Korean may contain Hanja)
+//   - Han (CJK Unified Ideographs) -> "zh" (prevents ace-lm defaulting to "yue")
+//   - Cyrillic -> "ru"
+//   - Latin -> "en"
+func detectVocalLanguage(lyrics string) string {
+	cleaned := reLyricsSectionTag.ReplaceAllString(lyrics, " ")
+	var hasHan, hasCyrillic, hasLatin bool
+	for _, r := range cleaned {
+		switch {
+		case unicode.In(r, unicode.Hiragana, unicode.Katakana):
+			return "ja"
+		case unicode.Is(unicode.Hangul, r):
+			return "ko"
+		case unicode.Is(unicode.Han, r):
+			hasHan = true
+		case unicode.Is(unicode.Cyrillic, r):
+			hasCyrillic = true
+		case unicode.Is(unicode.Latin, r):
+			hasLatin = true
+		}
+	}
+	switch {
+	case hasHan:
+		return "zh"
+	case hasCyrillic:
+		return "ru"
+	case hasLatin:
+		return "en"
+	default:
+		return ""
+	}
+}
+
+// resolveSynthModel picks the exact DiT GGUF filename inside modelPath when
+// multiple DiT weights (e.g. turbo-Q4_K_M and sft-Q8_0) coexist in the same
+// shared Hugging Face snapshot directory. Returns "" when no matching GGUF is
+// found on disk so ace-synth falls back to its registry default.
+func resolveSynthModel(modelPath, modelID string) string {
+	if modelPath == "" {
+		return ""
+	}
+	sft := isSFTModel(modelID)
+	preferred := "acestep-v15-turbo-Q4_K_M.gguf"
+	needle := "turbo"
+	if sft {
+		preferred = "acestep-v15-sft-Q8_0.gguf"
+		needle = "sft"
+	}
+	if info, err := os.Stat(filepath.Join(modelPath, preferred)); err == nil && !info.IsDir() {
+		return preferred
+	}
+	entries, err := os.ReadDir(modelPath)
+	if err != nil {
+		return ""
+	}
+	var matches []string
+	for _, de := range entries {
+		if de.IsDir() {
+			continue
+		}
+		name := de.Name()
+		lower := strings.ToLower(name)
+		if strings.HasSuffix(lower, ".gguf") && strings.Contains(lower, needle) {
+			matches = append(matches, name)
+		}
+	}
+	sort.Strings(matches)
+	if len(matches) > 0 {
+		return matches[0]
+	}
+	return ""
+}
 
 // AceStepRunner executes native acestep.cpp binaries (ace-lm + ace-synth)
 // from https://github.com/ServeurpersoCom/acestep.cpp to render 48 kHz
@@ -93,11 +180,17 @@ func (r *AceStepRunner) lmArgs(modelPath, reqPath string, duration float64) []st
 }
 
 // synthArgs builds the CLI flags for ace-synth. On darwin/arm64 it explicitly
-// selects --device MTL0 for Metal-accelerated DiT + VAE synthesis.
-func (r *AceStepRunner) synthArgs(modelPath, enrichedPath string) []string {
+// selects --device MTL0 for Metal-accelerated DiT + VAE synthesis. When
+// noBatchCFG is true (e.g. SFT models with guidance_scale > 1.0), it passes
+// --no-batch-cfg to split CFG into two sequential forwards and keep peak VRAM
+// comfortable on 16 GB Apple Silicon machines.
+func (r *AceStepRunner) synthArgs(modelPath, enrichedPath string, noBatchCFG bool) []string {
 	args := []string{"--models", modelPath}
 	if r.targetOS() == "darwin" && r.targetArch() == "arm64" {
 		args = append(args, "--device", "MTL0")
+	}
+	if noBatchCFG {
+		args = append(args, "--no-batch-cfg")
 	}
 	return append(args, "--request", enrichedPath)
 }
@@ -189,18 +282,25 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 	}
 	defer os.RemoveAll(workDir)
 
+	sft := isSFTModel(req.Model)
+	shift := 3.0
+	if sft {
+		shift = 1.0
+	}
+	vocalLang := strings.TrimSpace(req.Language)
 	ar := aceRequest{
+		SynthModel:     resolveSynthModel(req.ModelPath, req.Model),
 		Caption:        req.Prompt,
 		Lyrics:         req.Lyrics,
 		Duration:       req.Duration,
 		BPM:            req.BPM,
 		KeyScale:       req.Key,
 		TimeSignature:  normalizeAceTimeSig(req.TimeSignature),
-		VocalLanguage:  req.Language,
+		VocalLanguage:  vocalLang,
 		Seed:           -1,
 		InferenceSteps: req.Steps,
 		GuidanceScale:  req.Guidance,
-		Shift:          3.0,
+		Shift:          shift,
 		OutputFormat:   "wav16",
 	}
 	if req.Instrumental {
@@ -208,6 +308,8 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 		if ar.VocalLanguage == "" {
 			ar.VocalLanguage = "unknown"
 		}
+	} else if ar.VocalLanguage == "" {
+		ar.VocalLanguage = detectVocalLanguage(req.Lyrics)
 	}
 	if req.Seed != nil {
 		ar.Seed = *req.Seed
@@ -215,10 +317,18 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 		ar.LMSeed = &s
 	}
 	if ar.InferenceSteps <= 0 {
-		ar.InferenceSteps = 8 // ACE-Step 1.5 Turbo default
+		if sft {
+			ar.InferenceSteps = 32 // ACE-Step 1.5 SFT default
+		} else {
+			ar.InferenceSteps = 8 // ACE-Step 1.5 Turbo default
+		}
 	}
 	if ar.GuidanceScale <= 0 {
-		ar.GuidanceScale = 1.0
+		if sft {
+			ar.GuidanceScale = 5.0 // ACE-Step 1.5 SFT APG CFG default
+		} else {
+			ar.GuidanceScale = 1.0
+		}
 	}
 
 	reqPath := filepath.Join(workDir, "request.json")
@@ -253,8 +363,9 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 	}
 
 	// Stage 2: ace-synth (35%–95%: TextEnc/CondEnc/FSQ-Detok -> DiT steps -> VAE decode).
+	noBatchCFG := sft || ar.GuidanceScale > 1.0
 	emit(Progress{Stage: "rendering", Fraction: 0.36, Message: "Synthesizing audio with DiT and VAE"})
-	if err := runCommand(ctx, synthBin, r.synthArgs(req.ModelPath, enrichedPath), workDir, func(line string) {
+	if err := runCommand(ctx, synthBin, r.synthArgs(req.ModelPath, enrichedPath, noBatchCFG), workDir, func(line string) {
 		emit(parseSynthProgress(line))
 	}); err != nil {
 		return Result{}, fmt.Errorf("acestep ace-synth: %w", err)

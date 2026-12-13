@@ -19,6 +19,7 @@ type musicExample struct {
 	instrumental bool
 	duration     float64
 	bpm          string
+	language     map[string]string
 	prompt       map[string]string
 	lyrics       map[string]string
 }
@@ -46,11 +47,17 @@ func musicExamples() []musicExample {
 			instrumental: false,
 			duration:     30,
 			bpm:          "78",
+			language: map[string]string{
+				"en": "en",
+				"zh": "zh",
+				"ja": "ja",
+				"es": "es",
+			},
 			prompt: map[string]string{
-				"en": "Gentle acoustic pop ballad, warm expressive female vocal, soft piano and fingerpicked guitar",
-				"zh": "温柔的华语民谣流行抒情歌，温暖清澈的女声，柔和钢琴与指弹木吉他伴奏",
-				"ja": "優しいアコースティック・ポップ・バラード、温かみのある女性ボーカル、ピアノとフィンガーピッキングギター",
-				"es": "Balada pop acústica suave, voz femenina cálida y expresiva, piano delicado y guitarra acústica",
+				"en": "Gentle acoustic pop ballad, clear upfront female vocal, clean fingerpicked guitar and soft piano, light reverb",
+				"zh": "清澈靠前的普通话女声独唱，极简干净的指弹木吉他与轻柔钢琴伴奏，极少混响，无厚重合成器铺底",
+				"ja": "優しいアコースティック・ポップ・バラード、クリアで温かみのある女性ボーカル、ピアノとフィンガーピッキングギター、控えめなリバーブ",
+				"es": "Balada pop acústica suave, voz femenina clara y cercana, piano delicado y guitarra acústica limpia, reverberación sutil",
 			},
 			lyrics: map[string]string{
 				"en": "[Verse]\nStreetlights flicker in the evening rain\nQuiet footsteps down the windowpane\n[Chorus]\nStay with me until the morning light\nHold this melody through the night",
@@ -80,11 +87,17 @@ func musicExamples() []musicExample {
 			instrumental: false,
 			duration:     30,
 			bpm:          "118",
+			language: map[string]string{
+				"en": "en",
+				"zh": "zh",
+				"ja": "ja",
+				"es": "es",
+			},
 			prompt: map[string]string{
-				"en": "Upbeat retro 80s synthwave, shimmering arpeggios, punchy analog bass, bright vocals, neon night drive",
-				"zh": "轻快复古的 80 年代合成器浪潮，闪亮琶音与模拟贝斯，明亮人声，霓虹夜驰感",
-				"ja": "アップビートな80年代レトロ・シンセウェーブ、きらめくアルペジオ、アナログベースと明るいボーカル",
-				"es": "Synthwave retro animado de los 80, arpegios brillantes, bajo analógico potente y voz luminosa",
+				"en": "Upbeat retro 80s synthwave, shimmering arpeggios, punchy analog bass, clear bright vocals, neon night drive",
+				"zh": "轻快复古 80 年代流行合成器，清晰靠前的普通话人声，干脆的模拟贝斯与简洁鼓点，少量混响",
+				"ja": "アップビートな80年代レトロ・シンセウェーブ、きらめくアルペジオ、アナログベースとクリアで明るいボーカル",
+				"es": "Synthwave retro animado de los 80, arpegios brillantes, bajo analógico potente y voz clara y luminosa",
 			},
 			lyrics: map[string]string{
 				"en": "[Verse]\nNeon highways glowing in the dark\nChasing echoes of a midnight spark\n[Chorus]\nTurn it up and ride into the sky\nFeel the rhythm as the city flies",
@@ -120,6 +133,7 @@ func (a *app) fillMusicExample(ex musicExample) {
 	if ex.instrumental {
 		a.musicMode = musicModeInstrumental
 		a.musicLyrics = ""
+		a.musicLang = ""
 	} else {
 		a.musicMode = musicModeVocal
 		ly := ex.lyrics[lang]
@@ -127,6 +141,11 @@ func (a *app) fillMusicExample(ex musicExample) {
 			ly = ex.lyrics["en"]
 		}
 		a.musicLyrics = ly
+		if l := ex.language[lang]; l != "" {
+			a.musicLang = l
+		} else if l := ex.language["en"]; l != "" {
+			a.musicLang = l
+		}
 	}
 	if ex.duration > 0 {
 		a.musicDuration = ex.duration

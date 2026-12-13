@@ -159,9 +159,13 @@ func TestAceStepDarwinArm64HybridArgs(t *testing.T) {
 	if !strings.Contains(lmLong, "--max-seq 4096") {
 		t.Fatalf("long song lmArgs = %q, want --max-seq 4096", lmLong)
 	}
-	synth := strings.Join(r.synthArgs("/models", "/tmp/req0.json"), " ")
+	synth := strings.Join(r.synthArgs("/models", "/tmp/req0.json", false), " ")
 	if synth != "--models /models --device MTL0 --request /tmp/req0.json" {
 		t.Fatalf("darwin/arm64 synthArgs = %q", synth)
+	}
+	synthCFG := strings.Join(r.synthArgs("/models", "/tmp/req0.json", true), " ")
+	if synthCFG != "--models /models --device MTL0 --no-batch-cfg --request /tmp/req0.json" {
+		t.Fatalf("darwin/arm64 synthArgs(noBatchCFG) = %q", synthCFG)
 	}
 
 	// Verify real stderr progress parsing fractions.

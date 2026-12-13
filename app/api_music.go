@@ -39,6 +39,9 @@ func (l *library) musicModels(ctx context.Context) ([]services.MusicModelInfo, e
 		if !e.IsExternal() {
 			if loc, err := hub.StatusIn(caches, e); err == nil {
 				info.Downloaded = loc.State == hub.Downloaded
+				if info.Downloaded {
+					info.Snapshot = loc.Snapshot
+				}
 			}
 		}
 		out = append(out, info)

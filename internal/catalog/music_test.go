@@ -9,10 +9,10 @@ import (
 func TestMusicCatalogEntries(t *testing.T) {
 	c := Builtin()
 
-	// TaskMusic has ACE-Step 1.5 Turbo GGUF as default recommended built-in entry.
+	// TaskMusic has ACE-Step 1.5 Turbo GGUF (recommended default) and SFT Q8 (clear vocals).
 	music := c.ForTask(TaskMusic)
-	if len(music) != 1 || music[0].ID != DefaultMusic {
-		t.Fatalf("ForTask(TaskMusic) = %+v, want [%s]", music, DefaultMusic)
+	if len(music) != 2 || music[0].ID != DefaultMusic || music[1].ID != "ace-step-1.5-sft-gguf" {
+		t.Fatalf("ForTask(TaskMusic) = %+v, want [%s, ace-step-1.5-sft-gguf]", music, DefaultMusic)
 	}
 	rec, ok := c.RecommendedForTask(TaskMusic)
 	if !ok || rec.ID != DefaultMusic {
@@ -43,10 +43,39 @@ func TestMusicCatalogEntries(t *testing.T) {
 		}
 	}
 
+	// Verify SFT clear-vocals tier shares the same HF repo/revision and pins acestep-v15-sft-Q8_0.gguf.
+	sft := music[1]
+	if sft.Repo != rec.Repo || sft.Revision != rec.Revision {
+		t.Fatalf("sft repo/rev = %q@%q, want %q@%q", sft.Repo, sft.Revision, rec.Repo, rec.Revision)
+	}
+	if len(sft.Files) != 4 {
+		t.Fatalf("sft files = %d, want 4", len(sft.Files))
+	}
+	var sftSum int64
+	hasSFTDiT := false
+	for _, f := range sft.Files {
+		if f.Size <= 0 || f.SHA256 == "" {
+			t.Errorf("sft file %s missing size or sha256", f.Path)
+		}
+		if f.Path == "acestep-v15-sft-Q8_0.gguf" {
+			hasSFTDiT = true
+		}
+		sftSum += f.Size
+	}
+	if !hasSFTDiT {
+		t.Errorf("sft entry missing acestep-v15-sft-Q8_0.gguf")
+	}
+	if sftSum != sft.Size {
+		t.Errorf("sft size %d != sum of files %d", sft.Size, sftSum)
+	}
+	if !sft.Has(CapGuidance) || !sft.Has(CapSteps) {
+		t.Errorf("sft missing guidance or steps capability: %v", sft.Capabilities)
+	}
+
 	// External ACE-Music V1 Flash local connector.
 	all := c.AllForTask(TaskMusic)
-	if len(all) != 2 {
-		t.Fatalf("AllForTask(TaskMusic) = %d entries, want 2", len(all))
+	if len(all) != 3 {
+		t.Fatalf("AllForTask(TaskMusic) = %d entries, want 3", len(all))
 	}
 	flash, ok := c.ByID("ace-music-v1-flash-local")
 	if !ok {

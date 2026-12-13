@@ -221,6 +221,25 @@ func TestMusicExampleChipsPopulatePromptAndLyrics(t *testing.T) {
 	if a.musicMode != musicModeVocal || a.musicPrompt == "" || !strings.Contains(a.musicLyrics, "[Verse]") {
 		t.Fatalf("after pop chip: mode=%d prompt=%q lyrics=%q", a.musicMode, a.musicPrompt, a.musicLyrics)
 	}
+	if a.musicLang == "" {
+		t.Fatalf("vocal example chip must set musicLang, got empty")
+	}
+
+	// Switching to SFT Clear vocals without touching Advanced passes Steps=0 and Guidance=0
+	// so AceStepRunner applies SFT defaults (32 steps + CFG 5.0) instead of Turbo's 8.
+	if a.musicSteps != 0 {
+		t.Fatalf("default musicSteps=%d, want 0 (model default)", a.musicSteps)
+	}
+	a.selectMusicModel("ace-step-1.5-sft-gguf")
+	if a.musicModel != "ace-step-1.5-sft-gguf" {
+		t.Fatalf("musicModel=%q, want ace-step-1.5-sft-gguf", a.musicModel)
+	}
+	if musicDefaultStepsFor(a.musicModel) != 32 {
+		t.Fatalf("musicDefaultStepsFor(sft)=%d, want 32", musicDefaultStepsFor(a.musicModel))
+	}
+	if a.musicSteps != 0 {
+		t.Fatalf("musicSteps after switching to SFT=%d, want 0", a.musicSteps)
+	}
 }
 
 func TestMusicGenerateUpdatesHistoryAndAssets(t *testing.T) {

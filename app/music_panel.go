@@ -374,7 +374,8 @@ func (a *app) musicAdvancedSection() {
 	if a.musicTimeSig != "" {
 		changes = append(changes, i18n.T("Time signature"))
 	}
-	if a.musicSteps != musicDefaultSteps {
+	defaultSteps := musicDefaultStepsFor(a.musicModel)
+	if a.musicSteps > 0 && a.musicSteps != defaultSteps {
 		changes = append(changes, i18n.T("Steps"))
 	}
 	if strings.TrimSpace(a.musicSeed) != "" {
@@ -387,7 +388,7 @@ func (a *app) musicAdvancedSection() {
 		a.musicBPM = ""
 		a.musicKey = ""
 		a.musicTimeSig = ""
-		a.musicSteps = musicDefaultSteps
+		a.musicSteps = 0
 		a.musicSeed = ""
 		a.musicNormalize = true
 	}
@@ -414,14 +415,23 @@ func (a *app) musicAdvancedSection() {
 				a.bump()
 			})
 		})
-		formRow("music-steps-row", i18n.T("Steps"), i18n.T("Diffusion steps (8 recommended for Turbo)."), func() {
-			stepsF := float64(a.musicSteps)
+		formRow("music-steps-row", i18n.T("Steps"), i18n.T("Diffusion steps (8 for Standard, 32 for Clear vocals)."), func() {
+			steps := a.musicSteps
+			if steps <= 0 {
+				steps = defaultSteps
+			}
+			stepsF := float64(steps)
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				snapped(ui.Slider(usePtr(a, &stepsF), 4, 32).Key("music-steps").Label(i18n.T("Steps")).Style(style.Width(px(t, 96))).Disabled(a.musicRunning).OnChange(func() {
-					a.musicSteps = int(stepsF + 0.5)
+				snapped(ui.Slider(usePtr(a, &stepsF), 4, 50).Key("music-steps").Label(i18n.T("Steps")).Style(style.Width(px(t, 96))).Disabled(a.musicRunning).OnChange(func() {
+					v := int(stepsF + 0.5)
+					if v == defaultSteps {
+						a.musicSteps = 0
+					} else {
+						a.musicSteps = v
+					}
 					a.bump()
 				}), &stepsF, 1)
-				caption(itoa(a.musicSteps)).Style(style.Width(px(t, 24)))
+				caption(itoa(steps)).Style(style.Width(px(t, 24)))
 			})
 		})
 		formRow("music-seed-row", i18n.T("Seed"), i18n.T("Leave empty for a random seed each generation."), func() {
