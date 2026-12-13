@@ -52,11 +52,11 @@ func (a *app) lfProduction(p *lfPage, locked bool) {
 	}
 	if e.Has(catalog.CapGuidance) {
 		g := shown(pr.Guidance, rec.Guidance, 2)
-		ui.Field(i18n.T("Guidance %.1f", g), func() {
-			snapped(ui.Slider(usePtr(a, &g), 0, 4).Key("lf-cfg").Label(i18n.T("Guidance")).Disabled(locked), &g, 0.1).OnChange(func() {
-				a.pullPtr(&g)
-				defer a.bump()
-				pr.Guidance = g
+		gSig := localPtr(&g)
+		ui.Column().Style(s.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Guidance %.1f", gSig.Get()) }).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+			snapped(ui.Slider(gSig, 0, 4).Key("lf-cfg").Label(i18n.T("Guidance")).Disabled(locked), &g, 0.1).OnChange(func() {
+				pr.Guidance = gSig.Peek()
 			})
 		})
 	}
@@ -67,28 +67,28 @@ func (a *app) lfProduction(p *lfPage, locked bool) {
 		caption(i18n.T("Gaps between lines follow the pacing: %s (Performance).", pacingLabel(pr.Pacing)))
 	} else {
 		lg := float64(pr.LineGapMs)
-		ui.Field(i18n.T("Gap between lines %d ms", pr.LineGapMs), func() {
-			snapped(ui.Slider(usePtr(a, &lg), 0, 2000).Key("lf-line-gap").Label(i18n.T("Gap between lines")).Disabled(locked), &lg, 50).OnChange(func() {
-				a.pullPtr(&lg)
-				defer a.bump()
-				pr.LineGapMs = int(lg)
+		lgSig := localPtr(&lg)
+		ui.Column().Style(s.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Gap between lines %d ms", int(lgSig.Get())) }).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+			snapped(ui.Slider(lgSig, 0, 2000).Key("lf-line-gap").Label(i18n.T("Gap between lines")).Disabled(locked), &lg, 50).OnChange(func() {
+				pr.LineGapMs = int(lgSig.Peek())
 			})
 		})
 	}
 	pg := float64(pr.ParagraphGapMs)
-	ui.Field(i18n.T("Gap between paragraphs %d ms", pr.ParagraphGapMs), func() {
-		snapped(ui.Slider(usePtr(a, &pg), 0, 3000).Key("lf-para-gap").Label(i18n.T("Gap between paragraphs")).Disabled(locked), &pg, 50).OnChange(func() {
-			a.pullPtr(&pg)
-			defer a.bump()
-			pr.ParagraphGapMs = int(pg)
+	pgSig := localPtr(&pg)
+	ui.Column().Style(s.Gap(px(t, 4))).Children(func() {
+		ui.Text(func() string { return i18n.T("Gap between paragraphs %d ms", int(pgSig.Get())) }).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+		snapped(ui.Slider(pgSig, 0, 3000).Key("lf-para-gap").Label(i18n.T("Gap between paragraphs")).Disabled(locked), &pg, 50).OnChange(func() {
+			pr.ParagraphGapMs = int(pgSig.Peek())
 		})
 	})
 	trim := !pr.KeepEdges
+	trimSig := localPtr(&trim)
 	formRow("lf-trim-row", i18n.T("Trim engine silence"), i18n.T("Cut the silence engines pad onto each chunk before joining, so the gaps above are what you hear."), func() {
-		ui.Switch(usePtr(a, &trim), "").Key("lf-trim").Label(i18n.T("Trim engine silence")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&trim)
+		ui.Switch(trimSig, "").Key("lf-trim").Label(i18n.T("Trim engine silence")).Disabled(locked).OnChange(func() {
 			defer a.bump()
-			pr.KeepEdges = !trim
+			pr.KeepEdges = !trimSig.Peek()
 		})
 	})
 	seed := float64(pr.Seed)
@@ -151,7 +151,7 @@ func (a *app) lfBookCard(p *lfPage, locked bool) {
 		note = i18n.T("Podcast: −16 LUFS, peaks under −1.5 dBTP.")
 	}
 	fieldInfo(i18n.T("Loudness"), note, func() {
-		segmentedFit(usePtr(a, &li), i18n.T("Off"), i18n.T("ACX"), i18n.T("Podcast")).Label(i18n.T("Loudness")).Disabled(locked).OnChange(func() {
+		segmentedFit(localPtr(&li), i18n.T("Off"), i18n.T("ACX"), i18n.T("Podcast")).Label(i18n.T("Loudness")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&li)
 			defer a.bump()
 			b.Loudness = lfLoudness[li]

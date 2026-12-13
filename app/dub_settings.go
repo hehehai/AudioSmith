@@ -134,7 +134,7 @@ func (a *app) dubbingSettings() {
 	settingGroup(i18n.T("New dubs"), func() {
 		review := !d.NoReview
 		settingRow("dub-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), func() {
-			ui.Switch(usePtr(a, &review), "").Key("dub-review").Label(i18n.T("Review after each step")).OnChange(func() {
+			ui.Switch(localPtr(&review), "").Key("dub-review").Label(i18n.T("Review after each step")).OnChange(func() {
 				a.pullPtr(&review)
 				defer a.bump()
 				a.updateSettings(func(s *settings.Settings) { s.Dubbing.NoReview = !review })
@@ -149,7 +149,7 @@ func (a *app) dubbingSettings() {
 		}
 		cur := names[max(slices.Index(repos, d.Model), 0)]
 		settingRow("dub-model", i18n.T("Voice model"), i18n.T("Automatic uses a downloaded model that clones voices."), func() {
-			ui.Select(usePtr(a, &cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
+			ui.Select(localPtr(&cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				repo := repos[slices.Index(names, cur)]
@@ -173,7 +173,7 @@ func (a *app) dubbingSettings() {
 		}
 		tcur := langNames[max(slices.Index(langs, target), 0)]
 		settingRow("dub-target", i18n.T("Dub into"), dubAutoTargetHint(), func() {
-			ui.Select(usePtr(a, &tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
+			ui.Select(localPtr(&tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
 				a.pullPtr(&tcur)
 				defer a.bump()
 				l := langs[slices.Index(langNames, tcur)]

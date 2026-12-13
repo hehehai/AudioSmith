@@ -37,7 +37,7 @@ func (a *app) clonePage() {
 		afterShown(100*time.Millisecond, a.bump) // the timer, the level
 	}
 	s.syncStep()
-	page := ui.ScrollView().Key("clone-scroll").Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnFileDrop(func(files []string) {
+	page := scrollView(a, "clone-scroll").Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnFileDrop(func(files []string) {
 		if len(files) > 0 && s.step != cloneDone {
 			a.cloneDropped(files)
 			a.bump()
@@ -142,7 +142,7 @@ func (a *app) micControls(m *micState, done func(path string)) {
 			labels, ids = append(labels, d.Name), append(ids, d.ID)
 		}
 		dev := labels[max(slices.Index(ids, m.device), 0)]
-		ui.Select(usePtr(a, &dev), labels).Key("mic-device").Label(i18n.T("Input device")).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220))).OnChange(func() {
+		ui.Select(localPtr(&dev), labels).Key("mic-device").Label(i18n.T("Input device")).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220))).OnChange(func() {
 			a.pullPtr(&dev)
 			defer a.bump()
 			if i := slices.Index(labels, dev); i >= 0 {
@@ -150,7 +150,7 @@ func (a *app) micControls(m *micState, done func(path string)) {
 			}
 		})
 		ch := a.micChannels(m.channels) // mic_aec.go: one channel with echo cancellation
-		seg := ui.Segmented(usePtr(a, &ch), i18n.T("Auto"), i18n.T("Mono"), i18n.T("Stereo")).Key("mic-channels").Label(i18n.T("Channels")).Disabled(busy || a.echoOn())
+		seg := segmentedStyle(localPtr(&ch), i18n.T("Auto"), i18n.T("Mono"), i18n.T("Stereo")).Key("mic-channels").Label(i18n.T("Channels")).Disabled(busy || a.echoOn())
 		if a.echoOn() {
 			seg.Tooltip(channelsHint())
 		}

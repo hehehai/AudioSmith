@@ -135,7 +135,7 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 				i = 1
 			}
 			cur := labels[i]
-			ui.Select(usePtr(a, &cur), labels).Key("st-splitby").Label(i18n.T("Split by")).Tooltip(i18n.T("Split by")).Disabled(locked).OnChange(func() {
+			ui.Select(localPtr(&cur), labels).Key("st-splitby").Label(i18n.T("Split by")).Tooltip(i18n.T("Split by")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				p.doc.SplitBy = splitModes[slices.Index(labels, cur)]
@@ -332,7 +332,7 @@ func (a *app) characterSelect(p *lfPage, l *services.StoryLine, locked bool) {
 	if i := slices.Index(ids, l.Character); i >= 0 {
 		cur = labels[i]
 	}
-	ui.Select(usePtr(a, &cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
+	ui.Select(localPtr(&cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 		a.pullPtr(&cur)
 		defer a.bump()
 		if i := slices.Index(labels, cur); i >= 0 {
@@ -364,12 +364,12 @@ func (a *app) lineOptions(p *lfPage, l *services.StoryLine, locked bool) {
 			}
 		}
 		if e.Has(catalog.CapSpeed) {
-			formRow("opt-speed", i18n.T("Speed %.2f×", sp), "", func() {
-				snapped(ui.Slider(usePtr(a, &sp), 0.5, 2).Key("line-speed").Label(i18n.T("Speed")).Style(s.Width(px(t, 160)), s.Shrink(1)).Disabled(locked), &sp, 0.05).OnChange(func() {
-					a.pullPtr(&sp)
-					defer a.bump()
-					l.Speed = sp
+			spSig := localPtr(&sp)
+			formRow("opt-speed", i18n.T("Speed"), "", func() {
+				snapped(ui.Slider(spSig, 0.5, 2).Key("line-speed").Label(i18n.T("Speed")).Style(s.Width(px(t, 160)), s.Shrink(1)).Disabled(locked), &sp, 0.05).OnChange(func() {
+					l.Speed = spSig.Peek()
 				})
+				ui.Text(func() string { return strconv.FormatFloat(spSig.Get(), 'f', 2, 64) + "×" }).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2), s.NoShrink(true))
 				if l.Speed > 0 {
 					iconButton(icons.Restart, i18n.T("Reset")).Disabled(locked).OnClick(func() {
 						l.Speed = 0

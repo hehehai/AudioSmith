@@ -109,7 +109,7 @@ func (a *app) storyPerformance(p *lfPage, locked bool) {
 	labels := pacingLabels()
 	cur := pacingLabel(d.Production.Pacing)
 	fieldInfo(i18n.T("Pacing"), i18n.T("How long the silences between lines are: shorter when a character goes on or answers a question, a little longer after a statement, shortest when a line is cut off (… —). Fixed gap: one gap for every line, as stories made before pacing have. A line's own pause after it wins."), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("perf-pacing").Label(i18n.T("Pacing")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("perf-pacing").Label(i18n.T("Pacing")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(labels, cur); i >= 0 {
@@ -298,7 +298,7 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 		if i := slices.Index(services.Emotions, l.Emotion); i >= 0 {
 			cur = labels[i+1]
 		}
-		ui.Select(usePtr(a, &cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			l.Emotion, l.EmotionByUser = "", true

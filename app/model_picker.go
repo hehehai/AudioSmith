@@ -181,7 +181,7 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 			ui.Row().Style(s.Wrap(true), s.GapX(px(t, 6)), s.GapY(px(t, 2)), s.Align(s.Center)).Children(func() {
 				ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 				if rec {
-					ui.Text(i18n.T("Recommended")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.AccentInk), s.Padding(px(t, 1), px(t, 5)), s.Radius(px(t, 4)), s.Background(k.AccentSoft), s.SingleLine(true), s.NoShrink(true))
+					ui.Text(i18n.T("Recommended")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.AccentInk), s.Padding(px(t, 1), px(t, 5)), s.Radius(px(t, radiusTag)), s.Background(k.AccentSoft), s.SingleLine(true), s.NoShrink(true))
 				}
 			})
 			if about != "" {

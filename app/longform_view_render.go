@@ -21,7 +21,7 @@ import (
 func (a *app) lfRenderPanel(p *lfPage) {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.ScrollView().Key("lf-panel").Style(style.MaxHeight(style.Percent(55)), style.NoShrink(true)).Children(func() {
+	scrollView(a, "lf-panel").Style(style.MaxHeight(style.Percent(55)), style.NoShrink(true)).Children(func() {
 		ui.Column().Style(style.Gap(px(t, sp3))).Children(func() {
 			a.lfRenderBar(p)
 			a.lfOutputs(p)

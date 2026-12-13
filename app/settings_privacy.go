@@ -33,7 +33,7 @@ func (a *app) privacySettings() {
 		})
 		local := a.prefs.Privacy.LocalOnlyLLM
 		settingRow("priv-local-llm", i18n.T("Local language models only"), i18n.T("Writing help and translation use only local models (Ollama, LM Studio, the engine), never a cloud provider."), func() {
-			ui.Switch(usePtr(a, &local), "").Key("priv-local-llm").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
+			ui.Switch(localPtr(&local), "").Key("priv-local-llm").Label(i18n.T("Keep text on this Mac")).OnChange(func() {
 				a.pullPtr(&local)
 				defer a.bump()
 				on := local
@@ -42,7 +42,7 @@ func (a *app) privacySettings() {
 		})
 		search := a.prefs.Privacy.AllowNetworkSearch
 		settingRow("priv-search", i18n.T("Web lookups"), i18n.T("Lookups you did not ask for one by one, such as finding portraits for voices. Off by default."), func() {
-			ui.Switch(usePtr(a, &search), "").Key("priv-search").Label(i18n.T("Allow web lookups")).OnChange(func() {
+			ui.Switch(localPtr(&search), "").Key("priv-search").Label(i18n.T("Allow web lookups")).OnChange(func() {
 				a.pullPtr(&search)
 				defer a.bump()
 				on := search

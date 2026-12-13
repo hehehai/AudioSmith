@@ -229,7 +229,7 @@ func (a *app) dubExportFormatField(ex *dubExportState) {
 	}
 	cur := labels[max(slices.Index(formats, ex.format), 0)]
 	ui.Field(i18n.T("Format"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("dx-format").Label(i18n.T("Format")).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("dx-format").Label(i18n.T("Format")).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			ex.format = formats[slices.Index(labels, cur)]

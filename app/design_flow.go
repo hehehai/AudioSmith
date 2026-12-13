@@ -180,7 +180,7 @@ func (a *app) designPage() {
 		})
 	}})
 	step := a.designStep()
-	ui.ScrollView().Key("design-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	scrollView(a, "design-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
 			stepper("design-steps", []string{i18n.T("Describe"), i18n.T("Pick"), i18n.T("Save"), i18n.T("Done")}, step, nil)
 			if !a.designModelDefault() {

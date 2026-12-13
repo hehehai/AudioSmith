@@ -101,7 +101,7 @@ func (a *app) galleryPage() {
 	ui.Row().Key("gallery-body").Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		avail := a.pageWidth()
 		narrow := avail < px(t, 700)
-		ui.ScrollView().Key("gallery-scroll").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		scrollView(a, "gallery-scroll").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp3))).Children(func() {
 				a.galleryFilters(page)
 				if len(page.Items) == 0 {

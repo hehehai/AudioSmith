@@ -33,7 +33,7 @@ func (a *app) developersPage(slug string) {
 		// The sections as a segmented control in the header, after the
 		// title, as Voices' 发现 | 我的 (user, 10-31: not underlined tabs).
 		headerHost.inline = func() {
-			headerFit(ui.Segmented(usePtr(a, &a.devTab), i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools")).Key("dev-tab")).
+			headerFit(segmentedStyle(usePtr(a, &a.devTab), i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools")).Key("dev-tab")).
 				Label(i18n.T("Developer sections")).Style(s.NoShrink(true)).OnChange(func() {
 				a.pullPtr(&a.devTab)
 				defer a.bump()
@@ -47,7 +47,7 @@ func (a *app) developersPage(slug string) {
 			a.navigate("/api-reference")
 		})
 	})
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	scrollView(a, "dev-main").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
 			if slug != "" {
 				a.integrationDetail(slug, "/developers")

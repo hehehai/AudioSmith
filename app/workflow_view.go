@@ -100,7 +100,7 @@ func (a *app) workflowsPage() {
 	panel := func() {
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			ui.Row().Style(style.Padding(px(t, sp2), px(t, sp3)), style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-				ui.Segmented(usePtr(a, &a.wfPanel), i18n.T("Step"), i18n.T("Run")).Key("wf-panel-tabs").Label(i18n.T("Panel")).Style(style.Grow(1))
+				segmentedStyle(usePtr(a, &a.wfPanel), i18n.T("Step"), i18n.T("Run")).Key("wf-panel-tabs").Label(i18n.T("Panel")).Style(style.Grow(1))
 				if !panelInline {
 					iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
 						a.wfPanelOpen = false
@@ -109,7 +109,7 @@ func (a *app) workflowsPage() {
 				}
 			})
 			ui.Box().Style(style.Height(1), style.Background(k.Line))
-			ui.ScrollView().Key("wf-panel-scroll").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			scrollView(a, "wf-panel-scroll").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp3))).Children(func() {
 					if a.wfPanel == wfPanelRun {
 						a.wfRunPanel()
@@ -122,7 +122,7 @@ func (a *app) workflowsPage() {
 	}
 	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch), style.BorderColor(k.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		if railShown && railInline {
-			ui.ScrollView().Key("wf-rail").Style(style.Width(px(t, wfRailWidth)), style.NoShrink(true), style.Background(k.Subtle)).Children(rail)
+			scrollView(a, "wf-rail").Style(style.Width(px(t, wfRailWidth)), style.NoShrink(true), style.Background(k.Subtle)).Children(rail)
 			ui.Box().Style(style.Width(1), style.Background(k.Line))
 		}
 		ui.Column().Key("wf-middle").Style(style.Grow(1), style.MinWidth(0)).Children(func() {

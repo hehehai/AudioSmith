@@ -53,23 +53,23 @@ func (a *app) callsPage() {
 	}
 	main := func() {
 		if wide {
-			ui.ScrollView().Key("calls-call").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			scrollView(a, "calls-call").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Column().Style(s.Padding(bodyTop(t), px(t, sp6), px(t, sp6), lead), s.Gap(px(t, sp3))).Children(func() {
 					a.callsBanner()
 					a.callView()
 				})
 			})
 			ui.Box().Style(s.Width(1), s.Background(k.Line))
-			ui.ScrollView().Key("calls-new").Style(s.Width(px(t, 380)), s.NoShrink(true)).Children(func() {
+			scrollView(a, "calls-new").Style(s.Width(px(t, 380)), s.NoShrink(true)).Children(func() {
 				ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), px(t, sp5)), s.Gap(px(t, sp3))).Children(func() { a.newCallForm() })
 			})
 			return
 		}
-		ui.ScrollView().Key("calls-main").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		scrollView(a, "calls-main").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), lead), s.Gap(px(t, sp3))).Children(func() {
 				a.callsBanner()
 				ui.Row().Children(func() {
-					ui.Segmented(usePtr(a, &a.callTab), i18n.T("New call"), i18n.T("Call")).Key("calls-tab").Label(i18n.T("Show"))
+					segmentedStyle(usePtr(a, &a.callTab), i18n.T("New call"), i18n.T("Call")).Key("calls-tab").Label(i18n.T("Show"))
 				})
 				if a.callTab == 0 {
 					a.newCallForm()
@@ -162,7 +162,7 @@ func (a *app) callHistory(docked bool) {
 		})
 		return
 	}
-	ui.ScrollView().Key("calls-list").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	scrollView(a, "calls-list").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(px(t, sp1), px(t, sp2), px(t, sp1), rows), s.Gap(px(t, 2))).Children(func() {
 			for _, r := range a.callList {
 				a.callRow(r)

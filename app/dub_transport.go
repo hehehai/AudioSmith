@@ -73,14 +73,14 @@ func (a *app) dubPlayControls(tl *tlModel) {
 			i := max(slices.Index(tracks, pl.track), 0)
 			if level != tpFull {
 				cur := names[i]
-				ui.Select(usePtr(a, &cur), names).Key("dub-ab-select").Label(i18n.T("Track")).Style(style.Shrink(1), style.MinWidth(px(t, 72))).OnChange(func() {
+				ui.Select(localPtr(&cur), names).Key("dub-ab-select").Label(i18n.T("Track")).Style(style.Shrink(1), style.MinWidth(px(t, 72))).OnChange(func() {
 					a.pullPtr(&cur)
 					defer a.bump()
 					a.dubSwitchTrack(tracks[slices.Index(names, cur)])
 				})
 			} else {
 				selSig := ui.NewSignal(i)
-				ui.Segmented(selSig, names...).Key("dub-ab").Label(i18n.T("Track")).Style(style.NoShrink(true)).OnChange(func() {
+				segmentedStyle(selSig, names...).Key("dub-ab").Label(i18n.T("Track")).Style(style.NoShrink(true)).OnChange(func() {
 					if v := selSig.Peek(); v >= 0 && v < len(tracks) {
 						a.dubSwitchTrack(tracks[v])
 						a.bump()

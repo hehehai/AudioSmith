@@ -204,7 +204,7 @@ func (a *app) takeDetails(tk *core.Take) {
 			sectionTitle(i18n.N(len(tk.Render.Chunks), "%d chunk", "%d chunks", len(tk.Render.Chunks)))
 			ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 				for i, ch := range tk.Render.Chunks {
-					row := ui.ButtonBase().Key(fmt.Sprintf("chunk-%d", i)).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, 6)), style.Gap(px(t, sp1)), style.Align(style.Center)).
+					row := ui.ButtonBase().Key(fmt.Sprintf("chunk-%d", i)).Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, radiusTag)), style.Gap(px(t, sp1)), style.Align(style.Center)).
 						Label(ch.Text).Tooltip(i18n.T("Play from here"))
 					row.Style(style.Hover(style.Background(k.Hover)))
 					row.OnClick(func() {

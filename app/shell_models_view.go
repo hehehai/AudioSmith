@@ -43,7 +43,7 @@ func (a *app) modelsList() {
 				a.bump()
 			})
 		} else {
-			ui.Segmented(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
+			segmentedStyle(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
 		}
 		ui.Spacer()
 		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(func() {
@@ -267,7 +267,7 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 			style.Gap(px(t, 2)),
 			style.Align(style.Center),
 			style.Padding(px(t, 1), px(t, 4)),
-			style.Radius(px(t, 4)),
+			style.Radius(px(t, radiusTag)),
 			style.Hover(style.Background(k.Hover)),
 		).Label(label).Checked(open)
 		b.Children(func() {
