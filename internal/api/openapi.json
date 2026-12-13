@@ -521,6 +521,96 @@
         }
       }
     },
+    "/v1/audio/music": {
+      "post": {
+        "tags": [
+          "OpenAI"
+        ],
+        "summary": "Generate music",
+        "operationId": "generateMusic",
+        "description": "Generate a 48 kHz stereo song or instrumental track from a style prompt and optional lyrics.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompt"
+                ],
+                "properties": {
+                  "prompt": { "type": "string" },
+                  "lyrics": { "type": "string" },
+                  "instrumental": { "type": "boolean" },
+                  "duration": { "type": "number" },
+                  "language": { "type": "string" },
+                  "model": { "type": "string" },
+                  "bpm": { "type": "integer" },
+                  "key": { "type": "string" },
+                  "time_signature": { "type": "string" },
+                  "seed": { "type": "integer" },
+                  "steps": { "type": "integer" },
+                  "guidance": { "type": "number" },
+                  "score_abc": { "type": "string" },
+                  "normalize": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated music track metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/music/models": {
+      "get": {
+        "tags": [
+          "OpenAI"
+        ],
+        "summary": "List music models",
+        "operationId": "listMusicModels",
+        "description": "Music generation models (built-in GGUF and optional external local services) with download and readiness state.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": { "type": "string" },
+                    "data": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/models": {
       "get": {
         "tags": [

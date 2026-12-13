@@ -24,6 +24,8 @@ func (s *Server) routes() {
 
 	// OpenAI.
 	s.handle("POST /v1/audio/speech", accessConsume, s.v1Speech)
+	s.handle("POST /v1/audio/music", accessConsume, s.v1Music)
+	s.handle("GET /v1/music/models", accessConsume, s.v1MusicModels)
 	s.handle("POST /v1/audio/transcriptions", accessConsume, s.v1Transcriptions)
 	s.handle("POST /v1/audio/translations", accessConsume, s.v1Translations)
 	s.handle("GET /v1/models", accessConsume, s.v1Models)
