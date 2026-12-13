@@ -288,9 +288,9 @@ func (a *app) musicMainColumn(panelShown bool) {
 			ui.Column().Style(style.Padding(px(t, sp2), right, px(t, sp3), gutterL(t)), style.Gap(px(t, sp4))).Children(func() {
 				ui.Column().Key("music-prompt-box").Style(style.Gap(px(t, sp1))).Children(func() {
 					ui.Text(i18n.T("Style and prompt")).Style(style.FontWeight(600))
-					ui.TextArea(usePtr(a, &a.musicPrompt)).
+					keepTextAreaCaret(a, &a.musicPrompt, ui.TextArea(usePtr(a, &a.musicPrompt)).
 						Lines(3, 6).
-						Placeholder(i18n.T("Describe genre, mood, instruments, vocal style")).
+						Placeholder(i18n.T("Describe genre, mood, instruments, vocal style"))).
 						Key("music-prompt").
 						Label(i18n.T("Style and prompt"))
 				})
@@ -301,9 +301,9 @@ func (a *app) musicMainColumn(panelShown bool) {
 							ui.Text(i18n.T("Lyrics")).Style(style.FontWeight(600))
 							caption(i18n.T("Use [Verse], [Chorus], [Bridge] tags to guide structure")).Style(style.TextColor(k.Text3))
 						})
-						ui.TextArea(usePtr(a, &a.musicLyrics)).
+						keepTextAreaCaret(a, &a.musicLyrics, ui.TextArea(usePtr(a, &a.musicLyrics)).
 							Lines(5, 12).
-							Placeholder(i18n.T("[Verse]\nWrite your lyrics here\n\n[Chorus]\nSing the hook here")).
+							Placeholder(i18n.T("[Verse]\nWrite your lyrics here\n\n[Chorus]\nSing the hook here"))).
 							Key("music-lyrics").
 							Label(i18n.T("Lyrics"))
 					})

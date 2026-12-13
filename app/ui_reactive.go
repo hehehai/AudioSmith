@@ -11,23 +11,34 @@ import (
 // c.Theme()).
 func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 
+// savedTextSel records a text input's caret/selection and text length
+// right before a ui.Dynamic rebuild so the newly mounted widget restores
+// the exact caret position instead of resetting to the end.
+type savedTextSel struct {
+	start, end int
+	textLen    int
+}
+
 // uiSync tracks pointer-backed signals so existing Go struct state and
 // MyGo 1.0 retained-mode widgets stay in sync without losing focus.
 type uiSync struct {
-	uiCtx          *ui.Context
-	rev            *ui.Signal[int]
-	toastRev       *ui.Signal[int]
-	ptrs           map[any]ptrBinding
-	syncing        bool
-	bumpQueued     bool
-	lastTimerAt    time.Time
-	activeRoute    *ui.Route
-	settingsScroll map[string]*ui.ScrollState
-	revealAnchors  map[string]ui.Element
-	onPageBuild    func()
-	lastTheme      string
-	lastScale      float64
-	lastRedMot     bool
+	uiCtx            *ui.Context
+	rev              *ui.Signal[int]
+	toastRev         *ui.Signal[int]
+	textInputFocused *ui.Signal[bool]
+	ptrs             map[any]ptrBinding
+	textSels         map[any]savedTextSel
+	caretSavers      map[any]*func() savedTextSel
+	syncing          bool
+	bumpQueued       bool
+	lastTimerAt      time.Time
+	activeRoute      *ui.Route
+	settingsScroll   map[string]*ui.ScrollState
+	revealAnchors    map[string]ui.Element
+	onPageBuild      func()
+	lastTheme        string
+	lastScale        float64
+	lastRedMot       bool
 }
 
 type ptrBinding struct {
@@ -43,9 +54,98 @@ func (a *app) initUI() {
 	if a.toastRev == nil {
 		a.toastRev = ui.NewSignal(0)
 	}
+	if a.textInputFocused == nil {
+		a.textInputFocused = ui.NewSignal(false)
+	}
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}
+	if a.textSels == nil {
+		a.textSels = make(map[any]savedTextSel)
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+}
+
+// saveCarets snapshots the live caret/selection of every tracked TextInput
+// and TextArea before a.rev triggers a ui.Dynamic rebuild.
+func (a *app) saveCarets() {
+	if a == nil || len(a.caretSavers) == 0 {
+		return
+	}
+	if a.textSels == nil {
+		a.textSels = make(map[any]savedTextSel)
+	}
+	for k, fn := range a.caretSavers {
+		if fn != nil && *fn != nil {
+			a.textSels[k] = (*fn)()
+		}
+	}
+}
+
+// keepTextAreaCaret preserves ta's caret and selection across ui.Dynamic
+// rebuilds (a.bump), preventing MyGo's newTextEdit from resetting the caret
+// to the end of the text.
+func keepTextAreaCaret(a *app, p *string, ta *ui.TextAreaElement) *ui.TextAreaElement {
+	if a == nil || p == nil || ta == nil {
+		return ta
+	}
+	if a.textSels != nil {
+		if sel, ok := a.textSels[p]; ok {
+			curLen := len(*p)
+			if !(sel.textLen == 0 && curLen > 0) {
+				ta.SetTextSelection(sel.start, sel.end)
+			}
+		}
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+	fn := func() savedTextSel {
+		s, e := ta.TextSelection()
+		return savedTextSel{start: s, end: e, textLen: len(*p)}
+	}
+	slot := &fn
+	a.caretSavers[p] = slot
+	ui.OnCleanup(func() {
+		if a.caretSavers[p] == slot {
+			delete(a.caretSavers, p)
+		}
+	})
+	return ta
+}
+
+// keepTextInputCaret preserves ti's caret and selection across ui.Dynamic
+// rebuilds (a.bump), preventing MyGo's newTextEdit from resetting the caret
+// to the end of the text.
+func keepTextInputCaret(a *app, p *string, ti *ui.TextInputElement) *ui.TextInputElement {
+	if a == nil || p == nil || ti == nil {
+		return ti
+	}
+	if a.textSels != nil {
+		if sel, ok := a.textSels[p]; ok {
+			curLen := len(*p)
+			if !(sel.textLen == 0 && curLen > 0) {
+				ti.SetTextSelection(sel.start, sel.end)
+			}
+		}
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+	fn := func() savedTextSel {
+		s, e := ti.TextSelection()
+		return savedTextSel{start: s, end: e, textLen: len(*p)}
+	}
+	slot := &fn
+	a.caretSavers[p] = slot
+	ui.OnCleanup(func() {
+		if a.caretSavers[p] == slot {
+			delete(a.caretSavers, p)
+		}
+	})
+	return ti
 }
 
 func (a *app) pullPtr(p any) {
@@ -72,6 +172,7 @@ func (a *app) bump() {
 	if a.rev == nil {
 		return
 	}
+	a.saveCarets()
 	a.syncPtrs()
 	a.rev.Set(a.rev.Peek() + 1)
 }
@@ -161,9 +262,9 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 		} else {
 			*p = v
 		}
-		if a != nil && a.uiCtx != nil {
+		if a != nil {
 			if _, isStr := any(v).(string); !isStr {
-				a.uiCtx.Post(a.bump)
+				a.bumpLater()
 			}
 		}
 	})

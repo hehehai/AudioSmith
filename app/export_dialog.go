@@ -148,14 +148,14 @@ func (a *app) exportDialog() {
 	ef := f.fmt_()
 	sub := kindLabel(&f.take) + " · " + fileDetails(&f.take)
 	dialogFrame("export-dialog", usePtr(a, &f.open), i18n.T("Export audio"), sub, px(t, 560), func() {
-		exportAudioRows(f)
-		exportFileRows(f, ef)
+		a.exportAudioRows(f)
+		a.exportFileRows(f, ef)
 		if f.take.Credit != "" {
 			// The credit goes into the file's tags; the user names it too.
 			a.creditLine(f.take.Credit) // voicevox_view.go (thread #171)
 		}
 		ui.Box().Style(s.Height(px(t, sp1)))
-		a.advancedSection("export", f.changes(), false, f.restore, func() { exportAdvancedRows(f, ef) })
+		a.advancedSection("export", f.changes(), false, f.restore, func() { a.exportAdvancedRows(f, ef) })
 	}, func() {
 		size := humanBytes(f.estimate())
 		ui.Text(i18n.T("About %s · %s", size, i18n.T("%.1f s", f.seconds()))).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
@@ -171,7 +171,7 @@ func (a *app) exportDialog() {
 }
 
 // exportAudioRows are the format and the loudness.
-func exportAudioRows(f *exportForm) {
+func (a *app) exportAudioRows(f *exportForm) {
 	c := ui.Current()
 	t := curTheme(c)
 	sectionTitle(i18n.T("Audio"))
@@ -185,7 +185,7 @@ func exportAudioRows(f *exportForm) {
 				tips[i] = f.availWhy[x.id]
 			}
 		}
-		segmentedSome(localPtr(&f.format), labels, off, tips).Label(i18n.T("Format"))
+		segmentedSome(localPtr(&f.format), labels, off, tips).Label(i18n.T("Format")).OnChange(a.bumpLater)
 		if slices.Contains(off, true) {
 			infoTip(exportMissing(f))
 		}
@@ -198,33 +198,33 @@ func exportAudioRows(f *exportForm) {
 		if f.info != nil && f.info.Integrated > -70 {
 			caption(i18n.T("Now %s LUFS", signedDB(f.info.Integrated))).Style(s.SingleLine(true))
 		}
-		ui.Select(localPtr(&f.loud), opts).Key("ex-loud-select").Label(i18n.T("Loudness")).Style(s.Width(px(t, 200)), s.Shrink(1), s.MinWidth(px(t, 120)))
+		ui.Select(localPtr(&f.loud), opts).Key("ex-loud-select").Label(i18n.T("Loudness")).Style(s.Width(px(t, 200)), s.Shrink(1), s.MinWidth(px(t, 120))).OnChange(a.bumpLater)
 	})
 }
 
 // exportFileRows are the file name, the tags and what else to save.
-func exportFileRows(f *exportForm, ef exportFormat) {
+func (a *app) exportFileRows(f *exportForm, ef exportFormat) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	sectionTitle(i18n.T("File"))
 	formRow("ex-name", i18n.T("File name"), "", func() {
-		ui.TextInput(localPtr(&f.name)).Key("ex-name-input").Label(i18n.T("File name")).Style(s.Width(px(t, 220)), s.Shrink(1), s.MinWidth(px(t, 120)))
+		keepTextInputCaret(a, &f.name, ui.TextInput(localPtr(&f.name))).Key("ex-name-input").Label(i18n.T("File name")).Style(s.Width(px(t, 220)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		ui.Text("."+ef.ext).Style(s.TextColor(k.Text2), s.SingleLine(true))
 	})
 	if ef.tags && f.kind.tags {
 		formRow("ex-title", i18n.T("Title"), i18n.T("Written into the file, for players and libraries."), func() {
-			ui.TextInput(localPtr(&f.title)).Key("ex-title-input").Label(i18n.T("Title")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
+			keepTextInputCaret(a, &f.title, ui.TextInput(localPtr(&f.title))).Key("ex-title-input").Label(i18n.T("Title")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		})
 		formRow("ex-artist", i18n.T("Artist"), "", func() {
-			ui.TextInput(localPtr(&f.artist)).Key("ex-artist-input").Label(i18n.T("Artist")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
+			keepTextInputCaret(a, &f.artist, ui.TextInput(localPtr(&f.artist))).Key("ex-artist-input").Label(i18n.T("Artist")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		})
 	}
 	if extras := f.extrasShown(); len(extras) > 0 {
 		sectionTitle(i18n.T("Also save"))
 		ui.Column().Key("ex-extras").Style(s.Gap(px(t, sp2)), s.Padding(px(t, 2), 0)).Children(func() {
 			for _, x := range extras {
-				ui.Checkbox(localPtr(f.extras[x]), extraLabel(x, ef.ext)).Key("ex-extra-" + x)
+				ui.Checkbox(localPtr(f.extras[x]), extraLabel(x, ef.ext)).Key("ex-extra-" + x).OnChange(a.bumpLater)
 			}
 		})
 	}
@@ -232,14 +232,14 @@ func exportFileRows(f *exportForm, ef exportFormat) {
 
 // exportAdvancedRows are the format's bit depth, bitrate and sample rate,
 // the channels and trimming.
-func exportAdvancedRows(f *exportForm, ef exportFormat) {
+func (a *app) exportAdvancedRows(f *exportForm, ef exportFormat) {
 	if len(ef.bits) > 0 {
 		formRow("ex-bits", i18n.T("Bit depth"), i18n.T("16-bit plays everywhere; 24-bit keeps more headroom for editing; 32-bit float keeps the model's own samples."), func() {
 			labels := make([]string, len(ef.bits))
 			for i, b := range ef.bits {
 				labels[i] = bitsLabel(b)
 			}
-			segmentedFit(localPtr(&f.bits[f.format]), labels...).Label(i18n.T("Bit depth"))
+			segmentedFit(localPtr(&f.bits[f.format]), labels...).Label(i18n.T("Bit depth")).OnChange(a.bumpLater)
 		})
 	}
 	if len(ef.bitrates) > 0 {
@@ -248,7 +248,7 @@ func exportAdvancedRows(f *exportForm, ef exportFormat) {
 			for i, b := range ef.bitrates {
 				labels[i] = i18n.T("%d kb/s", b)
 			}
-			segmentedFit(localPtr(&f.bitrate[f.format]), labels...).Label(i18n.T("Bitrate"))
+			segmentedFit(localPtr(&f.bitrate[f.format]), labels...).Label(i18n.T("Bitrate")).OnChange(a.bumpLater)
 		})
 	}
 	if ef.rates {
@@ -267,7 +267,7 @@ func exportAdvancedRows(f *exportForm, ef exportFormat) {
 				}
 			}
 			f.rate[f.format] = min(max(f.rate[f.format], 0), len(opts)-1)
-			segmentedFit(localPtr(&f.rate[f.format]), labels...).Label(i18n.T("Sample rate"))
+			segmentedFit(localPtr(&f.rate[f.format]), labels...).Label(i18n.T("Sample rate")).OnChange(a.bumpLater)
 		})
 	}
 	formRow("ex-channels", i18n.T("Channels"), i18n.T("Stereo puts the same voice in both channels, for players and editors that expect two."), func() {
@@ -275,13 +275,13 @@ func exportAdvancedRows(f *exportForm, ef exportFormat) {
 		if f.srcChannels() > 1 {
 			orig, other = i18n.T("Original (stereo)"), i18n.T("Mono")
 		}
-		segmentedFit(localPtr(&f.channels), orig, other).Label(i18n.T("Channels"))
+		segmentedFit(localPtr(&f.channels), orig, other).Label(i18n.T("Channels")).OnChange(a.bumpLater)
 	})
 	formRow("ex-trim", i18n.T("Trim silence"), i18n.T("Cuts the silence before the first sound and after the last, keeping a short breath at each end."), func() {
 		if f.trim && f.info != nil && f.info.Seconds-f.info.Trimmed >= 0.05 {
 			caption(i18n.T("−%.1f s", f.info.Seconds-f.info.Trimmed)).Style(s.SingleLine(true))
 		}
-		ui.Switch(localPtr(&f.trim), "").Key("ex-trim-switch").Label(i18n.T("Trim silence"))
+		ui.Switch(localPtr(&f.trim), "").Key("ex-trim-switch").Label(i18n.T("Trim silence")).OnChange(a.bumpLater)
 	})
 }
 

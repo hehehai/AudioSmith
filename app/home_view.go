@@ -159,7 +159,7 @@ func (a *app) homeComposer() {
 			hp.send = false
 			a.homeSubmit()
 		}
-		in := ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n])
+		in := keepTextAreaCaret(a, &hp.text, ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n]))
 		in.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEnter || (k.Mods != 0 && k.Mods != ui.Cmd) || in.Composing() {
 				return false
