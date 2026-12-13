@@ -824,6 +824,43 @@
       ],
       "minMemoryGB": 1,
       "licence": {"id": "mit", "name": "MIT / Apache 2.0", "url": "https://github.com/Rikorose/DeepFilterNet", "commercial": true, "verified": true}
+    },
+    {
+      "id": "ace-step-1.5-turbo-gguf",
+      "label": "ACE-Step 1.5 Turbo (GGUF)",
+      "name": "Music generation · Standard",
+      "summary": "Full 48 kHz stereo vocal songs and instrumentals offline, via native GGML (MIT, no Python).",
+      "tags": ["multilingual", "fast", "light"],
+      "family": "acestep",
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
+      "tasks": ["music"],
+      "recommendedFor": ["music"],
+      "about": "Generates 48 kHz stereo songs with vocals or instrumental tracks from a style prompt and optional lyrics using acestep.cpp (GGML).",
+      "languages": [
+        {"code": "en"},
+        {"code": "zh"},
+        {"code": "ja"},
+        {"code": "ko"},
+        {"code": "fr"},
+        {"code": "de"},
+        {"code": "es"},
+        {"code": "it"},
+        {"code": "pt"},
+        {"code": "ru"}
+      ],
+      "capabilities": ["lyrics", "instrumental", "musicMeta", "duration", "seed", "steps", "language"],
+      "sampleRate": 48000,
+      "size": 3277122816,
+      "files": [
+        {"path": "acestep-5Hz-lm-0.6B-Q8_0.gguf", "size": 709846656, "sha256": "bdaf9e292d4470f31c19cafeaca1b74936a114667e3a85e5d33b65247e9908ec"},
+        {"path": "acestep-v15-turbo-Q4_K_M.gguf", "size": 1445710272, "sha256": "55b4d8514850f3d0f82536f37e99673aaf48df802b5ae5b153eea32a2e2daa5e"},
+        {"path": "Qwen3-Embedding-0.6B-Q8_0.gguf", "size": 784144960, "sha256": "972f23255e46adfe744a0eb9a0039f3c63988f65753b0968d776e8b27168c321"},
+        {"path": "vae-BF16.gguf", "size": 337420928, "sha256": "0599862ac5d15cd308e1d2e368373aea6c02e25ebd1737ad4a4562a0901b0ef8"}
+      ],
+      "minMemoryGB": 8,
+      "quantization": "q4_k_m/q8_0",
+      "licence": {"id": "mit", "name": "MIT", "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF", "commercial": true, "verified": true}
     }
   ],
   "removed": [
@@ -857,6 +894,31 @@
       "about": "Connects to VOICEVOX ENGINE (127.0.0.1:50021) or AivisSpeech Engine (127.0.0.1:10101) running on this Mac; AudioSmith bundles none of their files. Japanese only, no cloning.",
       "languages": [{"code": "ja"}], "capabilities": ["speed"], "deterministic": true, "size": 0,
       "licence": {"id": "voicevox-terms", "name": "Per character (VOICEVOX / AivisSpeech terms)", "url": "https://voicevox.hiroshiba.jp/term/", "commercial": true, "verified": true,
-        "note": "Each VOICEVOX character's terms (credit \"VOICEVOX:<name>\"; some non-commercial) or each AivisSpeech model's licence (ACML, ACML-NC, CC0, own); shown per voice."}}
+        "note": "Each VOICEVOX character's terms (credit \"VOICEVOX:<name>\"; some non-commercial) or each AivisSpeech model's licence (ACML, ACML-NC, CC0, own); shown per voice."}},
+    {"id": "ace-music-v1-flash-local", "label": "ACE-Music V1 Flash (Local)", "name": "ACE Music V1 Flash (local service)",
+      "summary": "Flagship vocal and instrumental music generation via a locally running ACE Music service (127.0.0.1:23765).",
+      "tags": ["multilingual", "quality"], "family": "acemusic", "repo": "ACE-Music/ACE-Music-V1-Flash", "runtime": "acemusic",
+      "defaultURL": "http://127.0.0.1:23765", "tasks": ["music"],
+      "about": "Connects to a locally running ACE-Music-V1-Flash service (http://127.0.0.1:23765); AudioSmith bundles none of its files. Supports 30 languages, up to 10 minutes, streaming and ABC score planning.",
+      "languages": [
+        {"code": "en"}, {"code": "zh"}, {"code": "ja"}, {"code": "ko"}, {"code": "es"}, {"code": "pt"},
+        {"code": "fr"}, {"code": "de"}, {"code": "ru"}, {"code": "it"}, {"code": "th"}, {"code": "vi"},
+        {"code": "id"}, {"code": "sv"}, {"code": "pl"}, {"code": "ms"}, {"code": "uk"}, {"code": "ro"},
+        {"code": "tl"}, {"code": "hu"}, {"code": "tr"}, {"code": "da"}, {"code": "cs"}, {"code": "hi"},
+        {"code": "nl"}, {"code": "sr"}, {"code": "af"}, {"code": "bg"}, {"code": "no"}, {"code": "el"}
+      ],
+      "capabilities": ["lyrics", "instrumental", "musicMeta", "scoreABC", "duration", "seed", "stream", "language"],
+      "sampleRate": 48000, "size": 0,
+      "licence": {
+        "id": "ace-music-v1-flash-community",
+        "name": "ACE Music v1 Flash Community License",
+        "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE",
+        "commercial": true,
+        "requiresAcceptance": true,
+        "verified": true,
+        "attributionText": "ACE Music",
+        "attributionURL": "https://acemusic.ai",
+        "note": "Community License Agreement: requires accepting Section 5 & Acceptable Use Policy before use, and displaying a clickable ACE Music (https://acemusic.ai) attribution."
+      }}
   ]
 }

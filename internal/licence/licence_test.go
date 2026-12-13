@@ -95,6 +95,28 @@ func TestBuiltinNeedsNoAcceptance(t *testing.T) {
 	}
 }
 
+func TestMusicLicenceGate(t *testing.T) {
+	ctx := context.Background()
+	g := New(&memRepo{}, nil, nil)
+	if err := g.Check(ctx, catalog.DefaultMusic); err != nil {
+		t.Fatalf("MIT music model should not require acceptance: %v", err)
+	}
+	err := g.Check(ctx, "ace-music-v1-flash-local")
+	var req *core.LicenceRequiredError
+	if !errors.As(err, &req) {
+		t.Fatalf("ACE-Music V1 Flash should require acceptance, got %v", err)
+	}
+	if req.Licence != "ace-music-v1-flash-community" {
+		t.Fatalf("unexpected licence id %q", req.Licence)
+	}
+	if err := g.Accept(ctx, core.LicenceAcceptance{Licence: req.Licence, Model: req.Model}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Check(ctx, "ace-music-v1-flash-local"); err != nil {
+		t.Fatalf("after acceptance: %v", err)
+	}
+}
+
 // memRepo is a Repo in memory.
 type memRepo struct {
 	mu   sync.Mutex

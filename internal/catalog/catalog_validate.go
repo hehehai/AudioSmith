@@ -45,6 +45,11 @@ func (c *Catalog) Validate() error {
 				return fmt.Errorf("%s: unknown task %q", e.ID, t)
 			}
 		}
+		for _, t := range e.RecommendedFor {
+			if !slices.Contains(knownTasks, t) {
+				return fmt.Errorf("%s: unknown recommendedFor task %q", e.ID, t)
+			}
+		}
 		for _, cp := range e.Capabilities {
 			if !slices.Contains(knownCaps, cp) {
 				return fmt.Errorf("%s: unknown capability %q", e.ID, cp)
@@ -118,4 +123,5 @@ func (c *Catalog) UsesRepo(repo string) bool {
 }
 
 var knownCaps = []Capability{CapSpeed, CapSampling, CapClone, CapVoiceStyle, CapLanguage, CapInstruct, CapDesign, CapSeed, CapDuration, CapStream, CapWordTimes,
-	CapVoicePrompt, CapSteps, CapGuidance, CapNonVerbal, CapTranslate, CapSpeakers, CapDialogue, CapCloneAudioOnly}
+	CapVoicePrompt, CapSteps, CapGuidance, CapNonVerbal, CapTranslate, CapSpeakers, CapDialogue, CapCloneAudioOnly,
+	CapLyrics, CapInstrumental, CapMusicMeta, CapScoreABC}

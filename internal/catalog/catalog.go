@@ -37,9 +37,10 @@ const (
 	TaskLLM       Task = "llm"       // text generation (cleanup, direction)
 	TaskWatermark Task = "watermark" // invisible watermark: embed and detect (AudioSeal)
 	TaskTranslate Task = "translate" // machine translation
+	TaskMusic     Task = "music"     // text/lyrics → music (48 kHz stereo)
 )
 
-var knownTasks = []Task{TaskTTS, TaskSTT, TaskAlign, TaskVAD, TaskDiarize, TaskEnhance, TaskSeparate, TaskLID, TaskLLM, TaskTranslate, TaskWatermark}
+var knownTasks = []Task{TaskTTS, TaskSTT, TaskAlign, TaskVAD, TaskDiarize, TaskEnhance, TaskSeparate, TaskLID, TaskLLM, TaskTranslate, TaskWatermark, TaskMusic}
 
 // Capability is an optional feature of a model, which shows or hides a
 // control and lets the API reject a request early.
@@ -78,6 +79,12 @@ const (
 	// its speaker's clip is cloned this way (thread #90): given the
 	// transcript, the model goes on in the clip's language.
 	CapCloneAudioOnly Capability = "cloneAudioOnly"
+
+	// Music generation capabilities (M1-A, thread #190).
+	CapLyrics       Capability = "lyrics"       // accepts vocal lyrics input
+	CapInstrumental Capability = "instrumental" // supports instrumental-only mode
+	CapMusicMeta    Capability = "musicMeta"    // honours BPM / musical key / time signature
+	CapScoreABC     Capability = "scoreABC"     // plans or follows an ABC notation score
 )
 
 // Catalog is a versioned list of entries.
@@ -206,9 +213,16 @@ type Entry struct {
 	Licence Licence `json:"licence"`
 
 	// Runtime names the outside engine an External entry runs in
-	// ("voicevox": VOICEVOX ENGINE or AivisSpeech Engine over HTTP); ""
-	// for the models of the app's own engine.
+	// ("voicevox": VOICEVOX ENGINE or AivisSpeech Engine over HTTP;
+	// "acemusic": ACE-Music-V1-Flash local HTTP service); "" for models
+	// managed by AudioSmith itself.
 	Runtime string `json:"runtime,omitempty"`
+	// DefaultURL is the default local HTTP endpoint for an External entry
+	// (e.g. "http://127.0.0.1:23765" for ACE-Music-V1-Flash).
+	DefaultURL string `json:"defaultURL,omitempty"`
+	// RecommendedFor lists tasks for which this entry is the default
+	// recommended choice (e.g. ["music"]).
+	RecommendedFor []Task `json:"recommendedFor,omitempty"`
 }
 
 // IsExternal reports whether the model runs in an engine the user
@@ -273,6 +287,11 @@ type Licence struct {
 	// Note explains a licence that differs from the repo's own tag (for
 	// the credits and reviewers; English, not shown in pickers).
 	Note string `json:"note,omitempty"`
+	// AttributionText and AttributionURL are an optional licence-mandated
+	// credit (e.g. "ACE Music" / "https://acemusic.ai") rendered by the
+	// UI and returned in API/MCP responses.
+	AttributionText string `json:"attributionText,omitempty"`
+	AttributionURL  string `json:"attributionURL,omitempty"`
 }
 
 //go:embed catalog.json
@@ -347,4 +366,7 @@ const (
 	DefaultLLM = "qwen3-4b-instruct-2507-4bit"
 	// DefaultWatermark marks generated speech (AudioSeal, 16 bits).
 	DefaultWatermark = "audioseal-16bits"
+	// DefaultMusic is the default local music generation model
+	// (ACE-Step 1.5 Turbo GGUF, MIT, zero-Python via acestep.cpp).
+	DefaultMusic = "ace-step-1.5-turbo-gguf"
 )
