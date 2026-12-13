@@ -65,8 +65,9 @@ type library struct {
 	synth   func() jobs.Executor // the engine's tts.synthesize, for renders (useEngine)
 	// engineFn is the engine's executor of other gpu methods, for renders
 	// that align or check what they made (useEngine).
-	engineFn func(method string) jobs.Executor
-	encode   func() jobs.Executor // M3: the engine's media.encode, for M4B books (useEncoder, longform.go)
+	engineFn  func(method string) jobs.Executor
+	unloadGPU func(context.Context) error // memory guardrail before music generation
+	encode    func() jobs.Executor        // M3: the engine's media.encode, for M4B books (useEncoder, longform.go)
 
 	wm watermarkState // watermark_app.go (thread #14)
 
@@ -140,18 +141,21 @@ func openLibrary(dataDir, cacheDir string, opts ...libraryOptions) (*library, er
 	l.svc = services.New(services.Config{
 		Store: st, Bus: bus, Scheduler: l.sched, Licences: l.licences,
 		Ready: l.modelReady, Async: o.Async,
-		Synth:      l.synthExecutor,
-		ModelPath:  l.modelSnapshot,
-		Models:     modelInfo,
-		Replace:    replaceRemovedTake, // models_removed.go
-		CacheDir:   cacheDir,
-		KeepTakes:  func() int { return l.settings.Get().Studio.KeepTakes },
-		Encode:     l.encodeExecutor,  // M3: longform.go
-		Watermark:  l.watermarkRender, // watermark_app.go (thread #14)
-		Engine:     l.engineExecutor,
-		Aligner:    modelRepo(catalog.DefaultAlign),
-		Recognizer: modelRepo(catalog.DefaultSTT),
-		Credit:     l.takeCredit, // voicevox_app.go
+		Synth:       l.synthExecutor,
+		ModelPath:   l.modelSnapshot,
+		Models:      modelInfo,
+		Replace:     replaceRemovedTake, // models_removed.go
+		CacheDir:    cacheDir,
+		KeepTakes:   func() int { return l.settings.Get().Studio.KeepTakes },
+		Encode:      l.encodeExecutor,  // M3: longform.go
+		Watermark:   l.watermarkRender, // watermark_app.go (thread #14)
+		Engine:      l.engineExecutor,
+		Aligner:     modelRepo(catalog.DefaultAlign),
+		Recognizer:  modelRepo(catalog.DefaultSTT),
+		Credit:      l.takeCredit, // voicevox_app.go
+		MusicModels: l.musicModels,
+		ACEMusicURL: func() string { return l.settings.Get().Music.URL() },
+		UnloadGPU:   l.unloadIdleGPU,
 	})
 	async := o.Async
 	if async == nil {
@@ -380,6 +384,7 @@ func (a *app) openTakes(lib *library) {
 		}
 		return engine.Executor(host.sup, proto.RoleGPU, method, engine.ExecutorOptions{AuxPaths: lib.auxSnapshots})
 	})
+	lib.useMusicUnloadGPU(host)
 	a.takeStore = lib.store.Takes()
 	a.peaks = map[string][]float32{}
 	a.peaksPending = map[string]bool{}

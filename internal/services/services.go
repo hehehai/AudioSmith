@@ -22,6 +22,7 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/jobs"
+	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/store"
 )
 
@@ -97,6 +98,12 @@ type Config struct {
 	// carry (a VOICEVOX character's, thread #171; "" = none): renders
 	// record it with the take. nil: none.
 	Credit func(ctx context.Context, model, voice string) string
+
+	// Music generation (M1-A, thread #190).
+	MusicModels func(ctx context.Context) ([]MusicModelInfo, error)
+	ACEMusicURL func() string
+	MusicRunner func(m MusicModelInfo) music.Runner
+	UnloadGPU   func(ctx context.Context) error
 }
 
 // Services is the set of services over one store, as core.Services for
@@ -112,8 +119,11 @@ type Services struct {
 	// and searches everything the Projects page lists (M3).
 	Longform *Longform
 	Library  *Library
-	takes    *Takes
-	drafts   *Drafts
+	// Music generates 48 kHz stereo music tracks and persists them to the
+	// takes library (M1-A, thread #190).
+	Music  *Music
+	takes  *Takes
+	drafts *Drafts
 }
 
 // New builds the services. Close releases them.
@@ -156,6 +166,7 @@ func New(cfg Config) *Services {
 		}
 	}
 	s.Library = newLibrary(cfg, projects)
+	s.Music = newMusic(cfg)
 	return s
 }
 

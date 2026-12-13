@@ -163,6 +163,7 @@ const (
 	LibVoice      = "voice"
 	LibTranscript = "transcript"
 	LibTake       = "take"
+	LibMusic      = "music"
 	LibExport     = "export"
 )
 

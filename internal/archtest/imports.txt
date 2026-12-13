@@ -156,6 +156,7 @@ services                 gallery/persona
 services                 i18n
 services                 jobs
 services                 lang
+services                 music
 services                 oplog
 services                 store
 services                 telephony

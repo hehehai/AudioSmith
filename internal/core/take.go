@@ -64,6 +64,10 @@ type Take struct {
 	// Library state (M1+).
 	Starred bool `json:"starred,omitempty"`
 
+	// Music carries music-generation metadata when Origin == TakeMusic
+	// (M1-A, thread #190). nil for speech takes.
+	Music *TakeMusicMeta `json:"music,omitempty"`
+
 	// Render is how the script became audio (M1 render pipeline): output
 	// options, chunks and findings. nil for takes made by one engine call
 	// (MVP, M0).
@@ -94,7 +98,20 @@ const (
 	TakeVoice   = "voice"
 	TakeConvert = "convert"
 	TakeAPI     = "api"
+	TakeMusic   = "music"
 )
+
+// TakeMusicMeta is the music-specific recipe and metadata stored on a
+// generated music take (Take.Music).
+type TakeMusicMeta struct {
+	Prompt        string `json:"prompt,omitempty"`
+	Lyrics        string `json:"lyrics,omitempty"`
+	Instrumental  bool   `json:"instrumental,omitempty"`
+	BPM           int    `json:"bpm,omitempty"`
+	Key           string `json:"key,omitempty"`
+	TimeSignature string `json:"timeSignature,omitempty"`
+	ScoreABC      string `json:"scoreABC,omitempty"`
+}
 
 // TakeRender is a take's render: the output options of its recipe (which
 // Reuse restores) and what the render found.

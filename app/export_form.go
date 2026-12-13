@@ -39,6 +39,8 @@ var exportKinds = map[string]exportKind{
 	core.TakeConvert: {id: "convert", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script"}},
 	// A voice's preview or sample: a short clip, plain audio.
 	core.TakeVoice: {id: "voice", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 16}},
+	// A generated music track (M1-A): 24-bit WAV by default.
+	core.TakeMusic: {id: "music", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true},
 }
 
 // exportKindOf is a take's kind (takes from before origins were kept are
@@ -62,6 +64,8 @@ func kindLabel(t *core.Take) string {
 		return i18n.T("Converted recording")
 	case core.TakeVoice:
 		return i18n.T("Voice preview")
+	case core.TakeMusic:
+		return i18n.T("Music track")
 	}
 	return i18n.T("Studio take")
 }
