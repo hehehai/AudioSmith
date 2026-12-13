@@ -193,6 +193,9 @@ func (a *app) outputPanel(t *core.Take, latest bool) {
 // takePanel is outputPanel; studio adds Text to speech's hand-offs (0.5
 // F3): 「换个音色」 beside the actions, and the rest in ⋯ (takeHandoffs).
 func (a *app) takePanel(t *core.Take, latest, studio bool) {
+	if t.Origin == core.TakeMusic || t.Music != nil {
+		studio = false
+	}
 	c := ui.Current()
 	th := curTheme(c)
 	k := tok(th)

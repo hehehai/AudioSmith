@@ -120,6 +120,7 @@ home-2                  # Home
 archive                 # Assets
 code-square             # Developers
 music-notes             # Voice isolator
+vinyl                   # Music
 arrow-up                # the composer's submit
 stars                   # smart routing
 # 0.5 F2 (thread #115): the tool pages.

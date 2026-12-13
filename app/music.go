@@ -58,6 +58,8 @@ type musicState struct {
 	musicPanelTab  int // 0 Settings, 1 History
 	musicPanelOpen bool
 	musicPanelSet  bool
+	musicModelOpen bool
+	musicLangOpen  bool
 
 	musicRunning bool
 	musicCancel  context.CancelFunc
@@ -234,16 +236,23 @@ func (a *app) musicPage() {
 	c := ui.Current()
 	t := c.Theme()
 	inline, shown := a.musicPanelShown()
-	pageHeaderBar(pageHead{title: pageTitle("/music"), tools: func(bool) {
-		tip := i18n.T("Show settings and history")
-		if shown {
-			tip = i18n.T("Hide settings and history")
-		}
-		panelToggle(icons.PanelRight, shown, tip).OnClick(func() {
-			a.musicPanelOpen, a.musicPanelSet = !shown, true
-			a.bump()
-		})
-	}})
+	pageHeaderBar(pageHead{
+		title: pageTitle("/music"),
+		inline: func() {
+			headerFit(ui.Segmented(usePtr(a, &a.musicMode), i18n.T("Vocal song"), i18n.T("Instrumental")).Key("music-mode-seg")).
+				Label(i18n.T("Music mode")).Style(style.NoShrink(true)).OnChange(a.bump)
+		},
+		tools: func(bool) {
+			tip := i18n.T("Show settings and history")
+			if shown {
+				tip = i18n.T("Hide settings and history")
+			}
+			panelToggle(icons.PanelRight, shown, tip).OnClick(func() {
+				a.musicPanelOpen, a.musicPanelSet = !shown, true
+				a.bump()
+			})
+		},
+	})
 	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 		a.musicMainColumn(shown)
 		a.floating(floatPanel{key: "music-panel", label: i18n.T("Music panel"), w: px(t, studioPanelWidth),
@@ -276,49 +285,78 @@ func (a *app) musicMainColumn(panelShown bool) {
 	inline, _ := a.musicPanelShown()
 	right := gutterRBeside(t, px(t, studioPanelWidth), inline && panelShown)
 	ui.Column().Key("music-column").Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-		// Top segmented toggle: Vocal song vs Instrumental.
-		ui.Row().Key("music-mode-bar").Style(style.Padding(bodyTop(t), right, px(t, sp2), gutterL(t)), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-			ui.Segmented(usePtr(a, &a.musicMode), i18n.T("Vocal song"), i18n.T("Instrumental")).
-				Key("music-mode-seg").Label(i18n.T("Music mode")).OnChange(a.bump)
-			ui.Spacer()
-		})
-
-		// Scrollable editor area: Prompt + (in Vocal mode) Lyrics + example chips.
-		ui.ScrollView().Key("music-scroll").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-			ui.Column().Style(style.Padding(px(t, sp2), right, px(t, sp3), gutterL(t)), style.Gap(px(t, sp4))).Children(func() {
-				ui.Column().Key("music-prompt-box").Style(style.Gap(px(t, sp1))).Children(func() {
-					ui.Text(i18n.T("Style and prompt")).Style(style.FontWeight(600))
-					ui.TextArea(usePtr(a, &a.musicPrompt)).
-						Lines(3, 6).
-						Placeholder(i18n.T("Describe genre, mood, instruments, vocal style")).
-						Key("music-prompt").
-						Label(i18n.T("Style and prompt"))
-				})
-
-				if a.musicMode == musicModeVocal {
-					ui.Column().Key("music-lyrics-box").Style(style.Gap(px(t, sp1))).Children(func() {
-						ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-							ui.Text(i18n.T("Lyrics")).Style(style.FontWeight(600))
-							caption(i18n.T("Use [Verse], [Chorus], [Bridge] tags to guide structure")).Style(style.TextColor(k.Text3))
-						})
-						ui.TextArea(usePtr(a, &a.musicLyrics)).
-							Lines(5, 12).
-							Placeholder(i18n.T("[Verse]\nWrite your lyrics here\n\n[Chorus]\nSing the hook here")).
-							Key("music-lyrics").
-							Label(i18n.T("Lyrics"))
-					})
+		styleArea := func(e ui.Element) ui.Element {
+			return e.Style(
+				style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line),
+				style.Radius(px(t, 10)), style.Padding(px(t, sp3)), style.FontSize(px(t, 14)),
+			)
+		}
+		// Writing canvas: Prompt + (in Vocal mode) expanding Lyrics, with
+		// example chips anchored cleanly at the bottom above the divider.
+		ui.Column().Key("music-canvas").Style(
+			style.Grow(1),
+			style.MinHeight(0),
+			style.Padding(bodyTop(t), right, px(t, sp3), gutterL(t)),
+			style.Gap(px(t, sp4)),
+		).Children(func() {
+			instrumental := a.musicMode == musicModeInstrumental
+			promptBox := ui.Column().Key("music-prompt-box").Style(style.Gap(px(t, sp2)))
+			if instrumental {
+				promptBox.Style(style.Grow(1), style.MinHeight(0))
+			} else {
+				promptBox.Style(style.NoShrink(true))
+			}
+			promptBox.Children(func() {
+				ui.Text(i18n.T("Style and prompt")).Style(style.FontWeight(600), style.TextColor(k.Text))
+				promptArea := ui.TextArea(usePtr(a, &a.musicPrompt)).
+					Placeholder(i18n.T("Describe genre, mood, instruments, vocal style"))
+				if !instrumental {
+					promptArea.Lines(3, 5)
 				}
-
-				if strings.TrimSpace(a.musicPrompt) == "" {
-					a.musicExampleChips()
+				promptEl := styleArea(promptArea.Key("music-prompt").Label(i18n.T("Style and prompt")))
+				if instrumental {
+					promptEl.Style(style.Grow(1), style.MinHeight(px(t, 120)))
 				}
 			})
+
+			if !instrumental {
+				ui.Column().Key("music-lyrics-box").Style(style.Grow(1), style.MinHeight(0), style.Gap(px(t, sp2))).Children(func() {
+					ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+						ui.Text(i18n.T("Lyrics")).Style(style.FontWeight(600), style.TextColor(k.Text))
+						for _, tag := range []string{"[Verse]", "[Chorus]", "[Bridge]"} {
+							tag := tag
+							pill := ui.ButtonBase().Key("music-tag-"+tag).Style(
+								style.Padding(px(t, 2), px(t, 8)), style.Radius(px(t, 6)),
+								style.BorderWidth(1), style.BorderColor(k.Line), style.Background(k.Bg),
+								style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)),
+								style.NoShrink(true),
+							).Label(tag).Tooltip(i18n.T("Insert %s", tag))
+							pill.Children(func() {
+								ui.Text(tag).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true))
+							})
+							pill.OnClick(func() {
+								defer a.bump()
+								a.insertMusicSectionTag(tag)
+							})
+						}
+					})
+					styleArea(ui.TextArea(usePtr(a, &a.musicLyrics)).
+						Placeholder(i18n.T("[Verse]\nWrite your lyrics here\n\n[Chorus]\nSing the hook here")).
+						Key("music-lyrics").
+						Label(i18n.T("Lyrics"))).
+						Style(style.Grow(1), style.MinHeight(px(t, 120)))
+				})
+			}
+
+			if strings.TrimSpace(a.musicPrompt) == "" {
+				a.musicExampleChips()
+			}
 		})
 
 		// Footer: latest take, progress/error, conditional attribution, bottom bar.
 		ui.Column().Key("music-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
 			if tk := a.musicLastTake(); tk != nil {
-				a.takePanel(tk, true, true)
+				a.takePanel(tk, true, false)
 			}
 			if a.musicRunning {
 				a.musicProgressView()
@@ -329,6 +367,21 @@ func (a *app) musicMainColumn(panelShown bool) {
 			a.musicBottomBar(panelShown)
 		})
 	})
+}
+
+// insertMusicSectionTag appends a [Verse]/[Chorus]/[Bridge] tag to the lyrics buffer.
+func (a *app) insertMusicSectionTag(tag string) {
+	cur := strings.TrimRight(a.musicLyrics, " \t")
+	switch {
+	case strings.TrimSpace(cur) == "":
+		a.musicLyrics = tag + "\n"
+	case strings.HasSuffix(cur, "\n\n"):
+		a.musicLyrics = cur + tag + "\n"
+	case strings.HasSuffix(cur, "\n"):
+		a.musicLyrics = cur + "\n" + tag + "\n"
+	default:
+		a.musicLyrics = cur + "\n\n" + tag + "\n"
+	}
 }
 
 // musicAttributionBar renders the clickable compliance attribution link ONLY

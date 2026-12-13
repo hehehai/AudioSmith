@@ -185,7 +185,7 @@ var (
 	historyIcon    = icons.History
 	assetsIcon     = icons.Archive
 	isolateIcon    = icons.MusicNotes
-	musicIcon      = icons.MusicNotes
+	musicIcon      = icons.Vinyl
 	developersIcon = icons.CodeSquare
 	bellIcon       = icons.Bell
 	searchIcon     = icons.Magnifer
