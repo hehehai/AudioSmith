@@ -94,15 +94,6 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 		if s.del != nil {
 			body.OnShortcut(0, ui.KeyDelete, s.del)
 			body.OnShortcut(0, ui.KeyBackspace, s.del)
-			// A press gives the row the keyboard, so that Delete acts on
-			// the row pressed, as before: MyGo 1.0 on macOS gives a
-			// pressed button the focus only with Full Keyboard Access.
-			b := body
-			body.OnPointer(func(ev ui.PointerEvent) {
-				if ev.Kind == ui.PointerPress && ev.Button == 0 {
-					b.Focus()
-				}
-			})
 		}
 		body.Children(cells)
 		if actions == nil && s.menu == nil {
@@ -123,6 +114,18 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 			})
 		})
 	})
+	if s.del != nil {
+		// A click on the row gives it the keyboard, so that Delete acts on
+		// the row clicked, as before: MyGo 1.0 on macOS gives a clicked
+		// button (the body) the focus only with Full Keyboard Access. The
+		// row takes it as a click in a list does: no ring (a click is not
+		// keyboard navigation), no scroll to show it, no stop of Tab (the
+		// body is that). (A Focus on the press drew a ring and scrolled
+		// the row into view: VoxtMini, threads/204-user-1213.)
+		row.Focusable().TabStop(false).FocusRing(false)
+		row.OnShortcut(0, ui.KeyDelete, s.del)
+		row.OnShortcut(0, ui.KeyBackspace, s.del)
+	}
 	if s.menu != nil {
 		row.ContextMenu(func(m *ui.Menu) {
 			body.Focus()

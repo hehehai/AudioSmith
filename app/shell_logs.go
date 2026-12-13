@@ -194,7 +194,9 @@ func (a *app) logRows(lines []core.LogEntry, v logView) {
 			})
 		}).Style(style.Grow(1), style.MinHeight(0), style.Padding(px(t, 5), px(t, sp3-4), px(t, 5), px(t, sp6-4))).Key("logs-rows")
 
-		listEl := list.TrackScroll(st).Focusable().Label(i18n.T("Log lines"))
+		// No ring: a press on the lines focuses the list (for ⌘C, ⌘A), and
+		// a click is not keyboard navigation, which macOS draws none for.
+		listEl := list.TrackScroll(st).Focusable().FocusRing(false).Label(i18n.T("Log lines"))
 		s.listEl = listEl
 		listEl.OnFocus(func(on bool) {
 			if s.listEl == listEl {
