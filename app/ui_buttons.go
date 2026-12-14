@@ -172,10 +172,20 @@ func quietButton(ic icons.Icon, label string) ui.Element {
 	return b
 }
 
-// ghostBase is the face of ghost and icon buttons.
-func ghostBase() ui.Element {
+// A virtual row builds outside the Dynamic page that tracks its theme.
+// Read it once there, without asking MyGo to track each action too.
+func ghostTheme() *ui.Theme {
 	c := ui.Current()
-	t := c.Theme()
+	if inRowActs {
+		return curTheme(c)
+	}
+	return c.Theme()
+}
+
+// ghostBase is the face of ghost and icon buttons.
+func ghostBase() ui.Element { return ghostFace(ghostTheme()) }
+
+func ghostFace(t *ui.Theme) ui.Element {
 	k := tok(t)
 	hover, pressed := k.Hover, k.Pressed
 	if inRowActs { // over a row's own tint: a face that shows on it
@@ -197,24 +207,7 @@ func ghostBase() ui.Element {
 // a page header, headerControlH); tip names it (for the tooltip,
 // assistive technology and tests).
 func iconButton(ic icons.Icon, tip string) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	k := tok(t)
-	b := ghostBase().Style(
-		s.Width(iconSide(t)),
-		s.Height(iconSide(t)),
-		s.Align(s.Center),
-		s.Justify(s.Center),
-		s.TextColor(k.Text2),
-		s.Hover(s.TextColor(k.Text)),
-	).Label(tip).Tooltip(tip)
-	if inHeader && headerProbe != nil {
-		headerProbe(b)
-	}
-	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
-	})
-	return b
+	return iconControl(ic, tip, nil)
 }
 
 // floatIconButton is an icon-only button with a face of its own (the
@@ -245,21 +238,28 @@ func floatIconButton(ic icons.Icon, tip string) ui.Element {
 // iconToggle is an icon button for something on or off (Star, the
 // inspector): Bold and in the pressed face while on.
 func iconToggle(ic icons.Icon, on bool, tip string) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
+	return iconControl(ic, tip, &on)
+}
+
+func iconControl(ic icons.Icon, tip string, checked *bool) ui.Element {
+	t := ghostTheme()
+	on := checked != nil && *checked
 	k := tok(t)
 	col := k.Text2
 	if on {
 		col = k.Text
 	}
-	b := ghostBase().Style(
+	b := ghostFace(t).Style(
 		s.Width(iconSide(t)),
 		s.Height(iconSide(t)),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.TextColor(col),
 		s.Hover(s.TextColor(k.Text)),
-	).Label(tip).Tooltip(tip).Checked(on)
+	).Label(tip).Tooltip(tip)
+	if checked != nil {
+		b.Checked(on)
+	}
 	if inHeader && headerProbe != nil {
 		headerProbe(b)
 	}
