@@ -8,15 +8,28 @@ import wave
 sys.path.append(str(Path(__file__).resolve().parent / "packages"))
 
 
+def check_cpu():
+    from importlib.util import find_spec
+    from transformers.models.auto.tokenization_auto import tokenizer_class_from_name
+    from transformers import Qwen2Tokenizer
+    from py3langid.langid import LanguageIdentifier
+
+    if tokenizer_class_from_name("Qwen2Tokenizer") is not Qwen2Tokenizer:
+        raise RuntimeError("DiT tokenizer not found")
+    for name in ("mlx", "mlx_lm", "mlx_dspark", "acemusic"):
+        if find_spec(name) is None:
+            raise RuntimeError("Missing Flash module: " + name)
+
+
 def check():
+    check_cpu()
     from acemusic.backend.mlx.audio_decoder import AceMusicFlashAudioDecoder
     from acemusic.backend.mlx.dit import AceMusicFlashDiT
     from acemusic.backend.mlx.lm import AceMusicFlashLoopLM
     from acemusic.lm.flash_loop import Model
     from mlx_dspark.load import load_drafter
     from mlx_lm import load
-    from py3langid.langid import LanguageIdentifier
-    from transformers import AutoTokenizer, Qwen2Tokenizer
+
 
 
 def planning():
@@ -77,6 +90,9 @@ def decoding():
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "check-cpu":
+        check_cpu()
+        sys.exit(0)
     import mlx.core as mx
     {"check": check, "planning": planning, "rendering": rendering,
      "decoding": decoding}[sys.argv[1]]()

@@ -42,8 +42,16 @@ while read -r sha url; do
         *) echo "Unexpected artifact: $url" >&2; exit 1 ;;
     esac
 done < "$here/build-flash.lock"
-# Keep Qwen's tokenizers, not hundreds of unrelated model implementations.
-find "$pkg/transformers/models" -mindepth 1 -maxdepth 1 -type d ! -name auto ! -name qwen2 ! -name qwen3_5 ! -name gemma ! -name gpt2 ! -name llama ! -name t5 ! -name encoder_decoder -exec rm -rf {} +
+# AutoTokenizer probes every earlier alias of Qwen2Tokenizer, even when
+# only Qwen2 weights are present. Keep those and GGUF's tokenizer imports.
+for model in "$pkg/transformers/models/"*/; do
+    model_name=${model%/}
+    case ${model_name##*/} in
+        auto|encoder_decoder|qwen2|qwen3_5|gemma|gpt2|llama|t5) ;;
+        audioflamingo3|colqwen2|cosmos3_omni|fun_asr_nano|hunyuan_vl|internvl|lighton_ocr|moss_transcribe_diarize|ovis2|qianfan_ocr) ;;
+        *) rm -rf "$model" ;;
+    esac
+done
 find "$pkg/numpy" -type d -name tests -prune -exec rm -rf {} +
 rm -rf "$pkg/numpy/"{doc,f2py,distutils} "$pkg/acemusic/backend/"{pytorch,cpp}
 cp "$here/build-flash-worker.py" "$rt/worker.py"
@@ -58,6 +66,11 @@ while IFS= read -r -d '' bin; do
     codesign --force "${sign_flags[@]}" --sign "$identity" "$bin"
 done
 # Check imports after trimming and signing, isolated just as at inference.
-env -i PATH=/usr/bin:/bin HOME="$tmp" HF_HUB_OFFLINE=1 "$rt/bin/python3.12" -I -S -B "$rt/worker.py" check
+check=check
+if [[ ${CI:-} == true ]]; then
+    echo "CI: checking CPU dependencies and tokenizer resolution only; Metal smoke test required on hardware."
+    check=check-cpu
+fi
+env -i PATH=/usr/bin:/bin HOME="$tmp" HF_HUB_OFFLINE=1 "$rt/bin/python3.12" -I -S -B "$rt/worker.py" "$check"
 mv "$rt" "$out"
 du -sh "$out"
