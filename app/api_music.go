@@ -97,7 +97,7 @@ func (b *apiBackend) GenerateMusic(ctx context.Context, req api.MusicRequest) (a
 		return api.MusicResult{}, err
 	}
 	modelID := take.Model
-	if e, ok := catalog.Builtin().ByRepo(take.Model); ok {
+	if e, ok := musicTakeEntry(&take); ok {
 		modelID = e.ID
 	}
 	res := api.MusicResult{

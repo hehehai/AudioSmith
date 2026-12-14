@@ -425,3 +425,24 @@ func TestSettingsModelsMusicTabAndConnectorCard(t *testing.T) {
 		t.Fatalf("Settings -> About missing ACE Music attribution: %q", tt.Texts())
 	}
 }
+
+func TestMusicVariantAndControls(t *testing.T) {
+	entry, ok := catalog.Builtin().ByID("ace-step-1.5-sft-gguf")
+	if !ok {
+		t.Fatal("missing SFT")
+	}
+	take := core.Take{Model: entry.Repo, Music: &core.TakeMusicMeta{ModelID: entry.ID}}
+	if e, ok := musicTakeEntry(&take); !ok || e.ID != entry.ID {
+		t.Fatal("lost SFT on shared snapshot")
+	}
+	old := core.Take{Model: aceMusicEntry().Repo, Music: &core.TakeMusicMeta{}}
+	if e, ok := musicTakeEntry(&old); !ok || !e.IsExternal() {
+		t.Fatal("legacy HTTP recipe selected a local model")
+	}
+	seed := int64(0)
+	r := services.MusicRequest{Duration: 90, Language: "zh", Steps: 32, BPM: 96, Key: "C", TimeSignature: "4", Seed: &seed}
+	applyMusicLimits(catalog.Entry{ID: "ace-music-v1-flash-mlx"}, &r)
+	if r.Duration != 30 || r.Steps != 0 || r.BPM != 0 || r.Key != "" || r.TimeSignature != "" || r.Language != "" || r.Seed != &seed {
+		t.Fatalf("hidden Flash settings: %+v", r)
+	}
+}

@@ -69,6 +69,7 @@ func (MusicProgress) Topic() string { return "music.progress" }
 // Music coordinates music generation, licence checks, GPU memory guardrails,
 // persistence to the takes library, and external ACE-Music status checks.
 type Music struct {
+	genSlot     chan struct{} // a local generation must not overlap another via API/MCP
 	takes       store.Takes
 	bus         *core.Bus
 	licences    core.LicenceService
@@ -84,6 +85,7 @@ type Music struct {
 
 func newMusic(cfg Config) *Music {
 	return &Music{
+		genSlot:     make(chan struct{}, 1),
 		takes:       cfg.Store.Takes(),
 		bus:         cfg.Bus,
 		licences:    cfg.Licences,
@@ -217,6 +219,16 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 		}
 	}
 
+	select {
+	case <-ctx.Done():
+		return core.Take{}, ctx.Err()
+	case s.genSlot <- struct{}{}:
+		defer func() { <-s.genSlot }()
+	}
+	if err := ctx.Err(); err != nil {
+		return core.Take{}, err
+	}
+
 	// 3. Memory guardrail: unload idle heavy GPU models before music generation.
 	if s.unloadGPU != nil {
 		if err := s.unloadGPU(ctx); err != nil {
@@ -308,6 +320,7 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 		Origin:    core.TakeMusic,
 		Client:    req.Client,
 		Music: &core.TakeMusicMeta{
+			ModelID:       m.ID,
 			Prompt:        req.Prompt,
 			Lyrics:        req.Lyrics,
 			Instrumental:  req.Instrumental,

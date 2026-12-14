@@ -104,6 +104,7 @@ const (
 // TakeMusicMeta is the music-specific recipe and metadata stored on a
 // generated music take (Take.Music).
 type TakeMusicMeta struct {
+	ModelID       string `json:"modelId,omitempty"` // precise variant; Take.Model is the shared repo
 	Prompt        string `json:"prompt,omitempty"`
 	Lyrics        string `json:"lyrics,omitempty"`
 	Instrumental  bool   `json:"instrumental,omitempty"`

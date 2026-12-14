@@ -3644,6 +3644,7 @@
   "Use": "使う",
   "Use %s": "%sを使う",
   "Use AudioSmith wherever OpenAI's audio API works: curl, Python, JavaScript.": "OpenAIのオーディオAPIが使える場所ならどこでもAudioSmithを使えます：curl、Python、JavaScript。",
+  "Use a seed between 0 and 4294967295, or leave it blank.": "シードは 0～4294967295 の整数を入力するか、空欄にしてください。",
   "Use a different setting for this app": "このアプリだけ別の設定にする",
   "Use a subtitle file as the transcript instead of recognising speech": "音声認識の代わりに字幕ファイルを文字起こしとして使う",
   "Use as a story character": "ストーリーのキャラクターに使う",

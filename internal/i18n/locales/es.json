@@ -3644,6 +3644,7 @@
   "Use": "Uso",
   "Use %s": "Usar %s",
   "Use AudioSmith wherever OpenAI's audio API works: curl, Python, JavaScript.": "Usa AudioSmith donde funcione la API de audio de OpenAI: curl, Python, JavaScript.",
+  "Use a seed between 0 and 4294967295, or leave it blank.": "Usa una semilla entre 0 y 4294967295 o deja el campo vacío.",
   "Use a different setting for this app": "Usar un ajuste diferente para esta app",
   "Use a subtitle file as the transcript instead of recognising speech": "Usar un archivo de subtítulos como transcripción en lugar de reconocer el habla",
   "Use as a story character": "Usar como personaje de historia",

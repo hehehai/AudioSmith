@@ -3644,6 +3644,7 @@
   "Use": "用途",
   "Use %s": "改用%s",
   "Use AudioSmith wherever OpenAI's audio API works: curl, Python, JavaScript.": "凡是能用 OpenAI 音频 API 的地方都能用 AudioSmith：curl、Python、JavaScript。",
+  "Use a seed between 0 and 4294967295, or leave it blank.": "种子请输入 0 到 4294967295 之间的整数，或留空。",
   "Use a different setting for this app": "仅为此 app 单独设置",
   "Use a subtitle file as the transcript instead of recognising speech": "用字幕文件作为文字稿，不做语音识别",
   "Use as a story character": "用于故事角色",

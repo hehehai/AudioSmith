@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +23,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/licence"
 	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/services"
-	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
 const (
@@ -107,6 +105,7 @@ func (a *app) openMusic(lib *library) {
 				a.musicStage = ev.Stage
 				a.musicFrac = ev.Fraction
 				a.musicMsg = ev.Message
+				a.markLive()
 			})
 		})
 	}
@@ -121,44 +120,6 @@ func (a *app) musicBadge() string {
 		return fmt.Sprintf("%d%%", int(a.musicFrac*100))
 	}
 	return "…"
-}
-
-// musicEntry returns the currently selected TaskMusic catalogue entry.
-func (a *app) musicEntry() catalog.Entry {
-	if e, ok := catalog.Builtin().ByID(a.musicModel); ok && slices.Contains(e.Tasks, catalog.TaskMusic) {
-		return e
-	}
-	if e, ok := catalog.Builtin().RecommendedForTask(catalog.TaskMusic); ok {
-		return e
-	}
-	if all := catalog.Builtin().AllForTask(catalog.TaskMusic); len(all) > 0 {
-		return all[0]
-	}
-	return catalog.Entry{}
-}
-
-// aceMusicEntry returns the external ACE-Music-V1-Flash catalogue entry.
-func aceMusicEntry() catalog.Entry {
-	e, _ := catalog.Builtin().ByID("ace-music-v1-flash-local")
-	return e
-}
-
-// selectMusicModel switches the selected music model, persists the choice, and
-// triggers the licence gate if the model requires acceptance.
-func (a *app) selectMusicModel(id string) {
-	e, ok := catalog.Builtin().ByID(id)
-	if !ok {
-		return
-	}
-	a.musicModel = e.ID
-	a.musicErr, a.musicNeedDL, a.musicNeedLic = "", nil, nil
-	a.updateSettings(func(s *settings.Settings) { s.Music.Model = e.ID })
-	if e.IsExternal() && e.Runtime == "acemusic" {
-		a.probeACEMusic(false)
-	}
-	if licence.Required(e) != nil && !licence.Covers(a.accepted, e) {
-		a.askLicence(e, nil)
-	}
 }
 
 // musicLastTake returns the latest generated music take, if still present.
@@ -186,7 +147,7 @@ func (a *app) reuseMusic(tk *core.Take) {
 	if tk == nil {
 		return
 	}
-	if e, ok := catalog.Builtin().ByRepo(tk.Model); ok && slices.Contains(e.Tasks, catalog.TaskMusic) {
+	if e, ok := musicTakeEntry(tk); ok {
 		a.musicModel = e.ID
 	}
 	if tk.Music != nil {
@@ -207,8 +168,8 @@ func (a *app) reuseMusic(tk *core.Take) {
 	} else {
 		a.musicPrompt = tk.Text
 	}
-	if tk.Duration >= musicMinDuration && tk.Duration <= musicMaxDuration {
-		a.musicDuration = tk.Duration
+	if tk.Duration >= musicDurationMin(a.musicEntry()) && tk.Duration <= musicMaxDuration {
+		a.musicDuration = min(tk.Duration, musicDurationLimit(a.musicEntry()))
 	}
 	a.musicLang = tk.Language
 	if tk.Steps > 0 {
@@ -371,7 +332,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 				a.takePanel(tk, true, false)
 			}
 			if a.musicRunning {
-				a.musicProgressView()
+				a.liveRegion(a.musicProgressView)
 			} else if a.musicErr != "" {
 				a.musicErrorView()
 			}
@@ -479,11 +440,13 @@ func (a *app) musicBottomBar(panelShown bool) {
 	if a.musicMode == musicModeInstrumental {
 		modeLabel = i18n.T("Instrumental")
 	}
-	summary := fmt.Sprintf("%s · %s", formatMusicDuration(a.musicDuration), modeLabel)
-	if !panelShown {
-		if e := a.musicEntry(); e.ID != "" {
-			summary += " · " + e.DisplayName()
-		}
+	duration := bindPtr(a, &a.musicDuration)
+	entry := a.musicEntry()
+	if !panelShown && entry.ID != "" {
+		modeLabel += " · " + entry.DisplayName()
+	}
+	summary := func() string {
+		return formatMusicDuration(min(duration.Get(), musicDurationLimit(entry))) + " · " + modeLabel
 	}
 	ui.Row().Key("music-bar").Style(
 		style.Gap(px(t, sp2)),
@@ -552,10 +515,17 @@ func (a *app) generateMusic() {
 	if bpm, err := strconv.Atoi(strings.TrimSpace(a.musicBPM)); err == nil && bpm > 0 {
 		req.BPM = bpm
 	}
-	if seed, err := strconv.ParseInt(strings.TrimSpace(a.musicSeed), 10, 64); err == nil && seed > 0 {
-		req.Seed = &seed
+	if text := strings.TrimSpace(a.musicSeed); text != "" {
+		seed, err := strconv.ParseUint(text, 10, 32)
+		if err != nil {
+			a.musicErr = i18n.T("Use a seed between 0 and 4294967295, or leave it blank.")
+			return
+		}
+		value := int64(seed)
+		req.Seed = &value
 	}
 
+	applyMusicLimits(e, &req)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.musicRunning = true
 	a.musicCancel = cancel

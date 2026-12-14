@@ -146,7 +146,7 @@ func TestMusicServiceGenerateListDeleteAndGuardrail(t *testing.T) {
 	if gotEvents < 2 {
 		t.Errorf("expected MusicProgress events, got %d", gotEvents)
 	}
-	if take.Origin != core.TakeMusic || take.Music == nil || take.Music.BPM != 110 || take.Music.Key != "G major" {
+	if take.Origin != core.TakeMusic || take.Music == nil || take.Music.ModelID != models[0].ID || take.Music.BPM != 110 || take.Music.Key != "G major" {
 		t.Fatalf("unexpected music take: %+v", take)
 	}
 	if _, err := os.Stat(svc.Music.AudioPath(take)); err != nil {
@@ -180,5 +180,47 @@ func TestMusicServiceGenerateListDeleteAndGuardrail(t *testing.T) {
 	list, _ = svc.Music.List(ctx, 10)
 	if len(list) != 1 || list[0].ID != flashTake.ID {
 		t.Fatalf("after delete List = %+v", list)
+	}
+}
+
+func TestMusicConcurrentGenerationCancellation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	st, err := sqlitestore.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	started := make(chan struct{})
+	paused := make(chan struct{})
+	done := make(chan error, 1)
+	svc := New(Config{Store: st, MusicModels: func(context.Context) ([]MusicModelInfo, error) {
+		return []MusicModelInfo{{ID: "test", External: true}}, nil
+	}, MusicRunner: func(MusicModelInfo) music.Runner {
+		return &fakeMusicRunner{fn: func(ctx context.Context, _ music.Request, _ func(music.Progress)) (music.Result, error) {
+			close(started)
+			select {
+			case <-ctx.Done():
+			case <-paused:
+			}
+			return music.Result{}, context.Canceled
+		}}
+	}})
+	req := MusicRequest{Prompt: "test"}
+	go func() { _, err := svc.Music.Generate(ctx, req); done <- err }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	queued, stop := context.WithTimeout(ctx, 30*time.Millisecond)
+	defer stop()
+	_, err = svc.Music.Generate(queued, req)
+	close(paused)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("waiting: %v", err)
+	}
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("active: %v", err)
 	}
 }

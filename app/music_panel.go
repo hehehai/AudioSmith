@@ -44,7 +44,7 @@ func (a *app) musicPanel(drawer bool) {
 	if a.musicPanelTab == musicTabHistory {
 		tabName = "history"
 	}
-	ui.ScrollView().Key("music-panel-"+tabName).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	scrollView(a, "music-panel-"+tabName).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
 			if a.musicPanelTab == musicTabHistory {
 				a.musicHistoryPanel()
@@ -85,26 +85,37 @@ func (a *app) musicSettingsPanel() {
 	})
 
 	// 2. Duration slider (15s – 240s, default 30s), matching Studio's speedField.
+	lo, limit := musicDurationMin(cur), musicDurationLimit(cur)
+	step := 5.0
+	if lo == 1 {
+		step = 1
+	}
+	duration := sliderPtr(a, &a.musicDuration)
 	ui.Column().Key("music-duration-field").Style(style.Gap(px(t, 4))).Children(func() {
 		ui.Row().Children(func() {
 			ui.Text(i18n.T("Duration")).Style(style.FontWeight(600), style.Grow(1))
-			ui.Text(formatMusicDuration(a.musicDuration)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			ui.Text(func() string { return formatMusicDuration(min(limit, duration.Get())) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
-		snapped(ui.Slider(usePtr(a, &a.musicDuration), musicMinDuration, musicMaxDuration).
-			Key("music-duration").Label(i18n.T("Duration")).Disabled(a.musicRunning), &a.musicDuration, 5)
+		ui.StepSlider(duration, lo, limit, step).
+			Key("music-duration").Label(i18n.T("Duration")).Disabled(a.musicRunning)
 		ui.Row().Children(func() {
-			ui.Text(i18n.T("15 s")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Grow(1))
-			ui.Text(i18n.T("4 min")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+			ui.Text(i18n.T("%.0f s", lo)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Grow(1))
+			longest := i18n.T("4 min")
+			if limit < 60 {
+				longest = i18n.T("%.0f s", limit)
+			}
+			ui.Text(longest).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 		})
 	})
 
-	// 3. Language selector row (matching Studio's settingsRows).
-	ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
-		formRow("music-lang-row", i18n.T("Language"), i18n.T("Vocal language; Auto follows the prompt and lyrics."), func() {
-			a.musicLanguagePicker(cur)
+	if cur.Has(catalog.CapLanguage) && !cur.IsExternal() {
+		ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
+			formRow("music-lang-row", i18n.T("Language"), i18n.T("Vocal language; Auto follows the prompt and lyrics."), func() {
+				a.musicLanguagePicker(cur)
+			})
 		})
-	})
 
+	}
 	ui.Divider()
 
 	// 4. Single Advanced (高级) collapse.
@@ -365,17 +376,20 @@ func (a *app) musicAdvancedSection() {
 	c := ui.Current()
 	t := curTheme(c)
 	var changes []string
-	if strings.TrimSpace(a.musicBPM) != "" {
-		changes = append(changes, i18n.T("BPM"))
-	}
-	if strings.TrimSpace(a.musicKey) != "" {
-		changes = append(changes, i18n.T("Key"))
-	}
-	if a.musicTimeSig != "" {
-		changes = append(changes, i18n.T("Time signature"))
+	entry := a.musicEntry()
+	if entry.Has(catalog.CapMusicMeta) {
+		if strings.TrimSpace(a.musicBPM) != "" {
+			changes = append(changes, i18n.T("BPM"))
+		}
+		if strings.TrimSpace(a.musicKey) != "" {
+			changes = append(changes, i18n.T("Key"))
+		}
+		if a.musicTimeSig != "" {
+			changes = append(changes, i18n.T("Time signature"))
+		}
 	}
 	defaultSteps := musicDefaultStepsFor(a.musicModel)
-	if a.musicSteps > 0 && a.musicSteps != defaultSteps {
+	if entry.Has(catalog.CapSteps) && a.musicSteps > 0 && a.musicSteps != defaultSteps {
 		changes = append(changes, i18n.T("Steps"))
 	}
 	if strings.TrimSpace(a.musicSeed) != "" {
@@ -393,47 +407,48 @@ func (a *app) musicAdvancedSection() {
 		a.musicNormalize = true
 	}
 	a.advancedSection("music", changes, a.musicRunning, reset, func() {
-		formRow("music-bpm-row", i18n.T("BPM"), i18n.T("Optional tempo (beats per minute); leave empty for auto."), func() {
-			ui.TextInput(usePtr(a, &a.musicBPM)).Placeholder(i18n.T("Auto")).Key("music-bpm").Label(i18n.T("BPM")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning)
-		})
-		formRow("music-key-row", i18n.T("Key"), i18n.T("Optional musical key, e.g. C major or A minor."), func() {
-			ui.TextInput(usePtr(a, &a.musicKey)).Placeholder(i18n.T("Auto")).Key("music-key").Label(i18n.T("Key")).Style(style.Width(px(t, 120))).Disabled(a.musicRunning)
-		})
-		formRow("music-ts-row", i18n.T("Time signature"), i18n.T("Optional metre; Auto lets the model choose."), func() {
-			auto := i18n.T("Auto")
-			opts := []string{auto, "4/4", "3/4", "6/8"}
-			vals := []string{"", "4", "3", "6"}
-			cur := auto
-			if idx := slices.Index(vals, a.musicTimeSig); idx >= 0 {
-				cur = opts[idx]
-			}
-			sel := ui.NewSignal(cur)
-			ui.Select(sel, opts).Key("music-ts").Label(i18n.T("Time signature")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning).OnChange(func() {
-				if idx := slices.Index(opts, sel.Peek()); idx >= 0 {
-					a.musicTimeSig = vals[idx]
-				}
-				a.bump()
+		if entry.Has(catalog.CapMusicMeta) {
+			formRow("music-bpm-row", i18n.T("BPM"), i18n.T("Optional tempo (beats per minute); leave empty for auto."), func() {
+				ui.TextInput(usePtr(a, &a.musicBPM)).Placeholder(i18n.T("Auto")).Key("music-bpm").Label(i18n.T("BPM")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning)
 			})
-		})
-		formRow("music-steps-row", i18n.T("Steps"), i18n.T("Diffusion steps (8 for Standard, 32 for Clear vocals)."), func() {
-			steps := a.musicSteps
-			if steps <= 0 {
-				steps = defaultSteps
-			}
-			stepsF := float64(steps)
-			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				snapped(ui.Slider(usePtr(a, &stepsF), 4, 50).Key("music-steps").Label(i18n.T("Steps")).Style(style.Width(px(t, 96))).Disabled(a.musicRunning).OnChange(func() {
-					v := int(stepsF + 0.5)
-					if v == defaultSteps {
-						a.musicSteps = 0
-					} else {
-						a.musicSteps = v
+			formRow("music-key-row", i18n.T("Key"), i18n.T("Optional musical key, e.g. C major or A minor."), func() {
+				ui.TextInput(usePtr(a, &a.musicKey)).Placeholder(i18n.T("Auto")).Key("music-key").Label(i18n.T("Key")).Style(style.Width(px(t, 120))).Disabled(a.musicRunning)
+			})
+			formRow("music-ts-row", i18n.T("Time signature"), i18n.T("Optional metre; Auto lets the model choose."), func() {
+				auto := i18n.T("Auto")
+				opts := []string{auto, "4/4", "3/4", "6/8"}
+				vals := []string{"", "4", "3", "6"}
+				cur := auto
+				if idx := slices.Index(vals, a.musicTimeSig); idx >= 0 {
+					cur = opts[idx]
+				}
+				sel := ui.NewSignal(cur)
+				ui.Select(sel, opts).Key("music-ts").Label(i18n.T("Time signature")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning).OnChange(func() {
+					if idx := slices.Index(opts, sel.Peek()); idx >= 0 {
+						a.musicTimeSig = vals[idx]
 					}
 					a.bump()
-				}), &stepsF, 1)
-				caption(itoa(steps)).Style(style.Width(px(t, 24)))
+				})
 			})
-		})
+		}
+		if entry.Has(catalog.CapSteps) {
+			formRow("music-steps-row", i18n.T("Steps"), i18n.T("Diffusion steps (8 for Standard, 32 for Clear vocals)."), func() {
+				steps := a.musicSteps
+				if steps <= 0 {
+					steps = defaultSteps
+				}
+				sig := ui.NewSignal(float64(steps))
+				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+					ui.StepSlider(sig, 4, 50, 1).Key("music-steps").Label(i18n.T("Steps")).Style(style.Width(px(t, 96))).Disabled(a.musicRunning).OnChange(func() {
+						a.musicSteps = int(sig.Peek())
+						if a.musicSteps == defaultSteps {
+							a.musicSteps = 0
+						}
+					})
+					ui.Text(func() string { return itoa(int(sig.Get())) }).Style(style.Width(px(t, 28)), style.FontSize(px(t, fsCaption)))
+				})
+			})
+		}
 		formRow("music-seed-row", i18n.T("Seed"), i18n.T("Leave empty for a random seed each generation."), func() {
 			ui.TextInput(usePtr(a, &a.musicSeed)).Placeholder(i18n.T("Random")).Key("music-seed").Label(i18n.T("Seed")).Style(style.Width(px(t, 110))).Disabled(a.musicRunning)
 		})
