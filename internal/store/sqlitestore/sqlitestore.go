@@ -272,6 +272,43 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// Repositories supply the SQL and the row decoder. Keep database error
+// handling, missing records and the non-nil empty list consistent.
+func queryList[T any](ctx context.Context, db *sqlite.DB, what string, scan func([]any) T, sql string, args ...any) ([]T, error) {
+	rows, err := db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, wrap(what, err)
+	}
+	out := make([]T, len(rows.Values))
+	for i, row := range rows.Values {
+		out[i] = scan(row)
+	}
+	return out, nil
+}
+
+func queryOne[T any](ctx context.Context, db *sqlite.DB, what string, scan func([]any) T, sql, arg string) (T, error) {
+	var zero T
+	rows, err := db.Query(ctx, sql, arg)
+	if err != nil {
+		return zero, wrap(what, err)
+	}
+	if len(rows.Values) == 0 {
+		return zero, fmt.Errorf("%s: %w", what, core.ErrNotFound)
+	}
+	return scan(rows.Values[0]), nil
+}
+
+func execOne(ctx context.Context, db *sqlite.DB, what, sql string, args ...any) error {
+	res, err := db.Execute(ctx, sql, args...)
+	if err != nil {
+		return wrap(what, err)
+	}
+	if res.Changes == 0 {
+		return fmt.Errorf("%s: %w", what, core.ErrNotFound)
+	}
+	return nil
+}
+
 // --- value helpers ----------------------------------------------------
 
 // The plugin returns nil, int64, float64, string or []byte.

@@ -63,16 +63,10 @@ const dubColumns = `id, created_at, updated_at, batch, title, source, languages,
 func scanDub(row []any) store.DubRecord {
 	d := store.DubRecord{
 		ID: asString(row[0]), CreatedAt: fromMS(row[1]), UpdatedAt: fromMS(row[2]), Batch: asString(row[3]),
-		Title: asString(row[4]), Source: asString(row[5]), Phase: asString(row[7]),
+		Title: asString(row[4]), Source: asString(row[5]), Phase: asString(row[7]), Duration: asFloat(row[8]),
 	}
 	if l := asString(row[6]); l != "" {
 		d.Languages = strings.Split(l, ",")
-	}
-	switch v := row[8].(type) {
-	case float64:
-		d.Duration = v
-	case int64:
-		d.Duration = float64(v)
 	}
 	if len(row) > 9 {
 		d.Doc = json.RawMessage(asBytes(row[9]))
@@ -81,14 +75,8 @@ func scanDub(row []any) store.DubRecord {
 }
 
 func (r *dubRepo) Get(ctx context.Context, id string) (store.DubRecord, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+dubColumns+`, doc FROM dubs WHERE id = ?`, id)
-	if err != nil {
-		return store.DubRecord{}, wrap("dub "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return store.DubRecord{}, fmt.Errorf("dub %s: %w", id, core.ErrNotFound)
-	}
-	return scanDub(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "dub "+id, scanDub,
+		`SELECT `+dubColumns+`, doc FROM dubs WHERE id = ?`, id)
 }
 
 func (r *dubRepo) List(ctx context.Context, q store.DubQuery) ([]store.DubRecord, error) {
@@ -100,24 +88,9 @@ func (r *dubRepo) List(ctx context.Context, q store.DubQuery) ([]store.DubRecord
 	}
 	sql += ` ORDER BY updated_at DESC, id DESC`
 	sql, args = page(sql, args, q.Limit, q.Offset)
-	rows, err := r.db.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, wrap("dubs", err)
-	}
-	out := make([]store.DubRecord, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanDub(row))
-	}
-	return out, nil
+	return queryList(ctx, r.db, "dubs", scanDub, sql, args...)
 }
 
 func (r *dubRepo) Delete(ctx context.Context, id string) error {
-	rows, err := r.db.Query(ctx, `DELETE FROM dubs WHERE id = ? RETURNING id`, id)
-	if err != nil {
-		return wrap("dub "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return fmt.Errorf("dub %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "dub "+id, `DELETE FROM dubs WHERE id = ?`, id)
 }

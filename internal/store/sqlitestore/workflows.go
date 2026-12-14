@@ -61,14 +61,8 @@ func (r *workflowRepo) PutRun(ctx context.Context, w store.WorkflowRecord) error
 		}
 		run = string(w.Run)
 	}
-	res, err := r.db.Execute(ctx, `UPDATE workflows SET state = ?, items = ?, done = ?, run = ? WHERE id = ?`, w.State, w.Items, w.Done, run, w.ID)
-	if err != nil {
-		return wrap("workflow "+w.ID, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("workflow %s: %w", w.ID, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "workflow "+w.ID,
+		`UPDATE workflows SET state = ?, items = ?, done = ?, run = ? WHERE id = ?`, w.State, w.Items, w.Done, run, w.ID)
 }
 
 const workflowColumns = `id, created_at, updated_at, name, summary, state, items, done`
@@ -86,35 +80,14 @@ func scanWorkflow(row []any) store.WorkflowRecord {
 }
 
 func (r *workflowRepo) Get(ctx context.Context, id string) (store.WorkflowRecord, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+workflowColumns+`, doc, run FROM workflows WHERE id = ?`, id)
-	if err != nil {
-		return store.WorkflowRecord{}, wrap("workflow "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return store.WorkflowRecord{}, fmt.Errorf("workflow %s: %w", id, core.ErrNotFound)
-	}
-	return scanWorkflow(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "workflow "+id, scanWorkflow,
+		`SELECT `+workflowColumns+`, doc, run FROM workflows WHERE id = ?`, id)
 }
 
 func (r *workflowRepo) List(ctx context.Context) ([]store.WorkflowRecord, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+workflowColumns+` FROM workflows ORDER BY updated_at DESC, id DESC`)
-	if err != nil {
-		return nil, wrap("workflows", err)
-	}
-	out := make([]store.WorkflowRecord, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanWorkflow(row))
-	}
-	return out, nil
+	return queryList(ctx, r.db, "workflows", scanWorkflow, `SELECT `+workflowColumns+` FROM workflows ORDER BY updated_at DESC, id DESC`)
 }
 
 func (r *workflowRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.Execute(ctx, `DELETE FROM workflows WHERE id = ?`, id)
-	if err != nil {
-		return wrap("workflow "+id, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("workflow %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "workflow "+id, `DELETE FROM workflows WHERE id = ?`, id)
 }

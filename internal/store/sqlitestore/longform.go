@@ -79,7 +79,7 @@ ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, kind = excluded.
 	return wrap("render "+x.ID, err)
 }
 
-const renderColumns = `id, project_id, kind, title, state, audition, audio_seconds, created_at, updated_at, body`
+const renderColumns = `id, project_id, kind, title, state, audition, audio_seconds, created_at, updated_at, `
 
 // renderLightBody is the body of RenderQuery.Light: its output only,
 // but the whole body of a render with no project, and of a body that is
@@ -107,14 +107,8 @@ func asFloat(v any) float64 {
 }
 
 func (r *renderRepo) Get(ctx context.Context, id string) (core.Render, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+renderColumns+` FROM renders WHERE id = ?`, id)
-	if err != nil {
-		return core.Render{}, wrap("render "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return core.Render{}, fmt.Errorf("render %s: %w", id, core.ErrNotFound)
-	}
-	return scanRender(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "render "+id, scanRender,
+		`SELECT `+renderColumns+`CAST(body AS BLOB) FROM renders WHERE id = ?`, id)
 }
 
 func (r *renderRepo) List(ctx context.Context, q store.RenderQuery) ([]core.Render, error) {
@@ -124,45 +118,36 @@ func (r *renderRepo) List(ctx context.Context, q store.RenderQuery) ([]core.Rend
 		where, args = append(where, `project_id = ?`), append(args, q.ProjectID)
 	}
 	if len(q.States) > 0 {
-		marks := make([]string, len(q.States))
-		for i, s := range q.States {
-			marks[i] = "?"
-			args = append(args, string(s))
+		where = append(where, `state IN (`+marks(len(q.States))+`)`)
+		for _, state := range q.States {
+			args = append(args, string(state))
 		}
-		where = append(where, `state IN (`+strings.Join(marks, ", ")+`)`)
 	}
 	if !q.Auditions {
 		where = append(where, `audition = 0`)
 	}
-	cols := renderColumns
+	body := `body`
 	if q.Light {
-		cols = strings.TrimSuffix(cols, `body`) + renderLightBody
+		body = renderLightBody
 	}
-	sql := `SELECT ` + cols + ` FROM renders`
+	const order = ` ORDER BY created_at DESC, id DESC`
+	from := ` FROM renders`
 	if len(where) > 0 {
-		sql += ` WHERE ` + strings.Join(where, ` AND `)
+		from += ` WHERE ` + strings.Join(where, ` AND `)
 	}
-	sql, args = page(sql+` ORDER BY created_at DESC, id DESC`, args, q.Limit, 0)
-	rows, err := r.db.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, wrap("renders", err)
+	// Startup lists just 50 recent renders. Sort keys first so SQLite
+	// doesn't copy every book manifest through the temporary sort table.
+	if q.Limit > 0 {
+		from = ` FROM renders WHERE seq IN (SELECT seq` + from + order + ` LIMIT ?)`
+		args = append(args, q.Limit)
 	}
-	out := make([]core.Render, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanRender(row))
-	}
-	return out, nil
+	// Request bytes from the plugin, not a string we must copy to bytes.
+	sql := `SELECT ` + renderColumns + `CAST(` + body + ` AS BLOB)` + from + order
+	return queryList(ctx, r.db, "renders", scanRender, sql, args...)
 }
 
 func (r *renderRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.Execute(ctx, `DELETE FROM renders WHERE id = ?`, id)
-	if err != nil {
-		return wrap("render "+id, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("render %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "render "+id, `DELETE FROM renders WHERE id = ?`, id)
 }
 
 // --- exports ------------------------------------------------------------
@@ -192,14 +177,8 @@ func scanExport(row []any) core.Export {
 }
 
 func (r *exportRepo) Get(ctx context.Context, id string) (core.Export, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+exportColumns+` FROM exports WHERE id = ?`, id)
-	if err != nil {
-		return core.Export{}, wrap("export "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return core.Export{}, fmt.Errorf("export %s: %w", id, core.ErrNotFound)
-	}
-	return scanExport(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "export "+id, scanExport,
+		`SELECT `+exportColumns+` FROM exports WHERE id = ?`, id)
 }
 
 func (r *exportRepo) List(ctx context.Context, search string, limit int) ([]core.Export, error) {
@@ -215,26 +194,11 @@ func (r *exportRepo) List(ctx context.Context, search string, limit int) ([]core
 		}
 	}
 	sql, args = page(sql+` ORDER BY created_at DESC, id DESC`, args, limit, 0)
-	rows, err := r.db.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, wrap("exports", err)
-	}
-	out := make([]core.Export, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanExport(row))
-	}
-	return out, nil
+	return queryList(ctx, r.db, "exports", scanExport, sql, args...)
 }
 
 func (r *exportRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.Execute(ctx, `DELETE FROM exports WHERE id = ?`, id)
-	if err != nil {
-		return wrap("export "+id, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("export %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "export "+id, `DELETE FROM exports WHERE id = ?`, id)
 }
 
 // --- the library --------------------------------------------------------

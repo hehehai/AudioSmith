@@ -22,7 +22,7 @@ import (
 
 var ctx = context.Background()
 
-func openTest(t *testing.T, dir string) *Store {
+func openTest(t testing.TB, dir string) *Store {
 	t.Helper()
 	s, err := Open(ctx, dir)
 	if err != nil {

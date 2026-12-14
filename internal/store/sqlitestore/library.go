@@ -47,14 +47,8 @@ func scanProject(row []any) core.Project {
 }
 
 func (r *projectRepo) Get(ctx context.Context, id string) (core.Project, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+projectColumns+` FROM projects WHERE id = ?`, id)
-	if err != nil {
-		return core.Project{}, wrap("project "+id, err)
-	}
-	if len(rows.Values) == 0 {
-		return core.Project{}, fmt.Errorf("project %s: %w", id, core.ErrNotFound)
-	}
-	return scanProject(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "project "+id, scanProject,
+		`SELECT `+projectColumns+` FROM projects WHERE id = ?`, id)
 }
 
 // List returns projects of kind ("" = all) whose title matches search,
@@ -76,26 +70,11 @@ func (r *projectRepo) List(ctx context.Context, kind core.ProjectKind, search st
 	if len(where) > 0 {
 		sql += ` WHERE ` + strings.Join(where, ` AND `)
 	}
-	rows, err := r.db.Query(ctx, sql+` ORDER BY updated_at DESC, id DESC`, args...)
-	if err != nil {
-		return nil, wrap("projects", err)
-	}
-	out := make([]core.Project, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanProject(row))
-	}
-	return out, nil
+	return queryList(ctx, r.db, "projects", scanProject, sql+` ORDER BY updated_at DESC, id DESC`, args...)
 }
 
 func (r *projectRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.Execute(ctx, `DELETE FROM projects WHERE id = ?`, id)
-	if err != nil {
-		return wrap("project "+id, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("project %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "project "+id, `DELETE FROM projects WHERE id = ?`, id)
 }
 
 // --- licences -----------------------------------------------------------

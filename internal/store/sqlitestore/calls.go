@@ -68,14 +68,8 @@ func scanCall(row []any) store.CallRecord {
 }
 
 func (r *callRepo) get(ctx context.Context, where, arg, what string) (store.CallRecord, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+callColumns+`, doc FROM calls WHERE `+where+` ORDER BY created_at DESC LIMIT 1`, arg)
-	if err != nil {
-		return store.CallRecord{}, wrap("call "+what, err)
-	}
-	if len(rows.Values) == 0 {
-		return store.CallRecord{}, fmt.Errorf("call %s: %w", what, core.ErrNotFound)
-	}
-	return scanCall(rows.Values[0]), nil
+	return queryOne(ctx, r.db, "call "+what, scanCall,
+		`SELECT `+callColumns+`, doc FROM calls WHERE `+where+` ORDER BY created_at DESC LIMIT 1`, arg)
 }
 
 func (r *callRepo) Get(ctx context.Context, id string) (store.CallRecord, error) {
@@ -91,29 +85,10 @@ func (r *callRepo) BySID(ctx context.Context, sid string) (store.CallRecord, err
 
 func (r *callRepo) List(ctx context.Context, q store.CallQuery) ([]store.CallRecord, error) {
 	sql := `SELECT ` + callColumns + ` FROM calls ORDER BY created_at DESC, id DESC`
-	var args []any
-	if q.Limit > 0 {
-		sql += ` LIMIT ?`
-		args = append(args, q.Limit)
-	}
-	rows, err := r.db.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, wrap("calls", err)
-	}
-	out := make([]store.CallRecord, 0, len(rows.Values))
-	for _, row := range rows.Values {
-		out = append(out, scanCall(row))
-	}
-	return out, nil
+	sql, args := page(sql, nil, q.Limit, 0)
+	return queryList(ctx, r.db, "calls", scanCall, sql, args...)
 }
 
 func (r *callRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.Execute(ctx, `DELETE FROM calls WHERE id = ?`, id)
-	if err != nil {
-		return wrap("call "+id, err)
-	}
-	if res.Changes == 0 {
-		return fmt.Errorf("call %s: %w", id, core.ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, r.db, "call "+id, `DELETE FROM calls WHERE id = ?`, id)
 }
