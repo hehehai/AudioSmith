@@ -293,19 +293,10 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 	t := curTheme(c)
 	k := tok(t)
 	formRow("opt-emotion", i18n.T("Emotion"), i18n.T("How this line feels, in the AI director's words: most lines are steady (the character's baseline goes on), a few carry a strong feeling. Models that take instructions hear a short instruction made from it; it is never spoken."), func() {
-		labels := append([]string{i18n.T("Emotion: —")}, emotionLabels()...)
-		cur := labels[0]
-		if i := slices.Index(services.Emotions, l.Emotion); i >= 0 {
-			cur = labels[i+1]
-		}
-		ui.Select(usePtr(a, &cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			l.Emotion, l.EmotionByUser = "", true
-			if i := slices.Index(labels, cur); i > 0 {
-				l.Emotion = services.Emotions[i-1]
-			}
-		})
+		emotionSelect("line-emotion", i18n.T("Emotion"), i18n.T("Emotion: —"), l.Emotion, func(emotion string) {
+			l.Emotion, l.EmotionByUser = emotion, true
+			a.bump()
+		}).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked)
 		il := emotionIntensityLabels()
 		ci := il[min(max(l.Intensity, 0), 3)]
 		ciSig := ui.NewSignal(ci)
@@ -336,26 +327,22 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 	}
 }
 
+func emotionSelect(key, label, none, current string, set func(string)) ui.Element {
+	ids := append([]string{""}, services.Emotions...)
+	labels := append([]string{none}, emotionLabels()...)
+	return selectValue(key, label, current, ids, labels, set)
+}
+
 // baselineSelect picks a character's baseline emotion.
 func baselineSelect(m *services.CastMember, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	labels := append([]string{"—"}, emotionLabels()...)
-	cur := labels[0]
-	if i := slices.Index(services.Emotions, m.Baseline); i >= 0 {
-		cur = labels[i+1]
-	}
 	ui.Row().Key("baseline-row").Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
 		caption(i18n.T("Usual mood")).Style(s.TextColor(k.Text2), s.NoShrink(true))
-		curSig := ui.NewSignal(cur)
-		ui.Select(curSig, labels).Key("baseline").Label(i18n.T("Baseline mood of %s", m.Name)).
-			Tooltip(i18n.T("The character's usual feeling in this story: their steady lines are said in it, faintly.")).
-			Style(s.Grow(1), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
-			m.Baseline = ""
-			if i := slices.Index(labels, curSig.Peek()); i > 0 {
-				m.Baseline = services.Emotions[i-1]
-			}
-		})
+		emotionSelect("baseline", i18n.T("Baseline mood of %s", m.Name), "—", m.Baseline, func(emotion string) {
+			m.Baseline = emotion
+		}).Tooltip(i18n.T("The character's usual feeling in this story: their steady lines are said in it, faintly.")).
+			Style(s.Grow(1), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked)
 	})
 }

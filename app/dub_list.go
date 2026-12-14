@@ -122,12 +122,12 @@ func (a *app) dubLinkOptions() {
 func (a *app) dubTargetChip() {
 	c := ui.Current()
 	t := curTheme(c)
-	label := i18n.T("Into: %s", dubLangPlain(a.dubDefaultTarget()))
+	label := i18n.T("Into: %s", langPlain(a.dubDefaultTarget()))
 	if a.dubTarget == "" && len(a.prefs.Dubbing.Targets) == 0 {
-		label = i18n.T("Into: %s (auto)", dubLangPlain(dub.DefaultTarget))
+		label = i18n.T("Into: %s (auto)", langPlain(dub.DefaultTarget))
 	}
 	dropButton(icons.Global, label).Style(s.MaxWidth(px(t, 260))).Tooltip(dubAutoTargetHint()).Menu(func(m *ui.Menu) {
-		m.Item(i18n.T("Default (%s)", dubLangPlain(firstOf(firstTarget(a.prefs.Dubbing.Targets), dub.DefaultTarget)))).Checked(a.dubTarget == "").OnClick(func() {
+		m.Item(i18n.T("Default (%s)", langPlain(firstOf(firstTarget(a.prefs.Dubbing.Targets), dub.DefaultTarget)))).Checked(a.dubTarget == "").OnClick(func() {
 			defer a.bump()
 			a.dubTarget = ""
 		})

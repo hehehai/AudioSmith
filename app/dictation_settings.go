@@ -7,8 +7,6 @@ package main
 // the menu bar".
 
 import (
-	"slices"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
@@ -23,16 +21,7 @@ import (
 
 // dictSettingsForm is what Settings → Dictation binds to.
 type dictSettingsForm struct {
-	enabled   bool
-	mode      int // 0 toggle, 1 hold
-	model     string
-	language  string // label
-	device    string // label
-	cleanup   bool
 	vocab     string
-	output    int // 0 type, 1 copy
-	sounds    bool
-	closeTray bool
 	recording bool   // the shortcut recorder listens
 	pending   string // the shortcut it heard
 	recErr    string
@@ -41,21 +30,7 @@ type dictSettingsForm struct {
 
 // loadDictSettingsForm sets the form from a.prefs.
 func (a *app) loadDictSettingsForm() {
-	d := a.prefs.Dictation
-	f := &a.dictSet
-	f.enabled, f.cleanup, f.sounds = d.Enabled, d.Cleanup, d.Sounds
-	f.mode, f.output = 0, 0
-	if d.Mode == settings.DictationHold {
-		f.mode = 1
-	}
-	if d.Output == settings.OutputCopy {
-		f.output = 1
-	}
-	f.model = a.dictModel().Label
-	f.language = dictLangLabel(d.Language)
-	f.device = a.deviceLabel(d.Device)
-	f.vocab = d.Vocabulary
-	f.closeTray = a.prefs.General.CloseToTray
+	a.dictSet.vocab = a.prefs.Dictation.Vocabulary
 }
 
 // dictLanguages are the languages dictation offers: Auto, then Whisper's.
@@ -63,28 +38,10 @@ func dictLanguages() (labels, codes []string) {
 	labels, codes = []string{i18n.T("Auto-detect")}, []string{""}
 	for _, l := range lang.All() {
 		if l.Whisper {
-			labels, codes = append(labels, strings.TrimSpace(l.Flag()+" "+l.NameIn(i18n.Locale()))), append(codes, l.Code)
+			labels, codes = append(labels, flaggedLanguage(l)), append(codes, l.Code)
 		}
 	}
 	return labels, codes
-}
-
-func dictLangLabel(code string) string {
-	labels, codes := dictLanguages()
-	if i := slices.Index(codes, code); i >= 0 {
-		return labels[i]
-	}
-	return labels[0]
-}
-
-// deviceLabel names a capture device ("" = the system's default).
-func (a *app) deviceLabel(id string) string {
-	for _, d := range a.clone.devices {
-		if d.ID == id && id != "" {
-			return d.Name
-		}
-	}
-	return i18n.T("System default")
 }
 
 // m2SettingsChanged applies changed settings to transcription, dictation
@@ -107,6 +64,13 @@ func (a *app) m2SettingsChanged(old, new settings.Settings) {
 	a.updateTray()
 }
 
+func (a *app) dictEnabledSwitch(key string) {
+	switchValue(key, i18n.T("Dictation shortcut"), a.prefs.Dictation.Enabled, func(on bool) {
+		a.updateSettings(func(s *settings.Settings) { s.Dictation.Enabled = on })
+		a.applyDictShortcut()
+	})
+}
+
 func (a *app) dictationSettings() {
 	c := ui.Current()
 	t := c.Theme()
@@ -116,23 +80,14 @@ func (a *app) dictationSettings() {
 		Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 	settingGroup("", func() {
 		settingRow("dict-enabled", i18n.T("Dictation shortcut"), i18n.T("Works in every app while AudioSmith runs."), func() {
-			ui.Switch(usePtr(a, &f.enabled), "").Key("dict-enabled-switch").Label(i18n.T("Dictation shortcut")).OnChange(func() {
-				a.pullPtr(&f.enabled)
-				on := f.enabled
-				a.updateSettings(func(s *settings.Settings) { s.Dictation.Enabled = on })
-				a.applyDictShortcut()
-			})
+			a.dictEnabledSwitch("dict-enabled-switch")
 		})
 		if d.Enabled {
 			settingBlock("dict-shortcut-block", func() { a.shortcutRow() })
 		}
 		settingRow("dict-mode", i18n.T("Mode"), i18n.T("Toggle: press once to start, again to stop. Hold: dictate while the keys are held; a quick tap keeps listening."), func() {
-			ui.Segmented(usePtr(a, &f.mode), i18n.T("Toggle"), i18n.T("Hold")).Key("dict-mode-seg").Label(i18n.T("Mode")).OnChange(func() {
-				a.pullPtr(&f.mode)
-				m := settings.DictationToggle
-				if f.mode == 1 {
-					m = settings.DictationHold
-				}
+			modes := []string{settings.DictationToggle, settings.DictationHold}
+			segmentedValue("dict-mode-seg", i18n.T("Mode"), d.Mode, modes, []string{i18n.T("Toggle"), i18n.T("Hold")}, func(m string) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Mode = m })
 			})
 		})
@@ -145,9 +100,7 @@ func (a *app) dictationSettings() {
 			desc = i18n.T("%s is not downloaded yet.", modelRef(e))
 		}
 		settingRowNote("dict-model", i18n.T("Model"), desc, func() {
-			cur, _ := catalog.Builtin().ByLabel(f.model)
-			modelSelect("dict-model-select", cur, sttEntries(), i18n.T("Model"), px(t, 260), func(x catalog.Entry) {
-				f.model = x.Label
+			modelSelect("dict-model-select", e, sttEntries(), i18n.T("Model"), px(t, 260), func(x catalog.Entry) {
 				id := x.ID
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Model = id })
 				a.bump()
@@ -166,26 +119,15 @@ func (a *app) dictationSettings() {
 		})
 		settingRow("dict-lang", i18n.T("Language"), i18n.T("Choosing your language makes short dictations more accurate."), func() {
 			labels, codes := dictLanguages()
-			ui.Select(usePtr(a, &f.language), labels).Key("dict-lang-select").Label(i18n.T("Language")).Style(style.Width(px(t, 260))).OnChange(func() {
-				a.pullPtr(&f.language)
-				code := codes[max(slices.Index(labels, f.language), 0)]
+			selectValue("dict-lang-select", i18n.T("Language"), d.Language, codes, labels, func(code string) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Language = code })
-			})
+			}).Style(style.Width(px(t, 260)))
 		})
 		settingRow("dict-device", i18n.T("Microphone"), "", func() {
 			a.loadDevices()
-			labels, ids := []string{i18n.T("System default")}, []string{""}
-			for _, dv := range a.clone.devices {
-				labels, ids = append(labels, dv.Name), append(ids, dv.ID)
-			}
-			if !slices.Contains(labels, f.device) {
-				f.device = labels[max(slices.Index(ids, d.Device), 0)]
-			}
-			ui.Select(usePtr(a, &f.device), labels).Key("dict-device-select").Label(i18n.T("Microphone")).Style(style.Width(px(t, 260))).OnChange(func() {
-				a.pullPtr(&f.device)
-				id := ids[max(slices.Index(labels, f.device), 0)]
+			a.deviceSelect("dict-device-select", i18n.T("Microphone"), d.Device, func(id string) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Device = id })
-			})
+			}).Style(style.Width(px(t, 260)))
 		})
 		// Shared by every recording, not only dictation (mic_aec.go).
 		settingRow("rec-aec", i18n.T("Echo cancellation"), echoSettingHint(), func() {
@@ -225,7 +167,7 @@ func (a *app) vocabField(n int) {
 func (a *app) dictTextSettings() {
 	c := ui.Current()
 	t := c.Theme()
-	f := &a.dictSet
+	d := a.prefs.Dictation
 	settingGroup(i18n.T("Text"), func() {
 		ok, who := a.llmAvailable()
 		cleanDesc := i18n.T("No language model: only the built-in polish runs. Set one up in Writing help.")
@@ -233,9 +175,7 @@ func (a *app) dictTextSettings() {
 			cleanDesc = i18n.T("%s removes fillers and applies self-corrections; after 4 seconds the polished text is used instead.", who)
 		}
 		settingRowNote("dict-cleanup", i18n.T("Clean up with a language model"), cleanDesc, func() {
-			ui.Switch(usePtr(a, &f.cleanup), "").Key("dict-cleanup-switch").Label(i18n.T("Clean up with a language model")).OnChange(func() {
-				a.pullPtr(&f.cleanup)
-				on := f.cleanup
+			switchValue("dict-cleanup-switch", i18n.T("Clean up with a language model"), d.Cleanup, func(on bool) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Cleanup = on })
 				if on {
 					a.warmLocalLLM(llm.SkillDictationCleanup) // local_llm_warm.go
@@ -250,23 +190,17 @@ func (a *app) dictTextSettings() {
 			outDesc = i18n.T("Typing needs Accessibility (Settings → Dictation): until then the text is copied.")
 		}
 		settingRowNote("dict-output", i18n.T("Result"), outDesc, func() {
-			ui.Segmented(usePtr(a, &f.output), i18n.T("Type it"), i18n.T("Copy only")).Key("dict-output-seg").Label(i18n.T("Result")).OnChange(func() {
-				a.pullPtr(&f.output)
-				o := settings.OutputPaste
-				if f.output == 1 {
-					o = settings.OutputCopy
-				}
+			outputs := []string{settings.OutputPaste, settings.OutputCopy}
+			segmentedValue("dict-output-seg", i18n.T("Result"), d.Output, outputs, []string{i18n.T("Type it"), i18n.T("Copy only")}, func(o string) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Output = o })
 			})
 		})
 		settingRow("dict-sounds", i18n.T("Sounds"), i18n.T("A sound when listening starts and stops, and when something goes wrong. Choosing a sound plays it."), func() {
-			ui.Switch(usePtr(a, &f.sounds), "").Key("dict-sounds-switch").Label(i18n.T("Sounds")).OnChange(func() {
-				a.pullPtr(&f.sounds)
-				on := f.sounds
+			switchValue("dict-sounds-switch", i18n.T("Sounds"), d.Sounds, func(on bool) {
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Sounds = on })
 			})
 		})
-		if f.sounds {
+		if d.Sounds {
 			a.dictSoundRows()
 		}
 		settingRow("dict-try", i18n.T("Try it"), i18n.T("Dictates here: the text is copied, since AudioSmith is in front."), func() {
@@ -363,11 +297,8 @@ func (a *app) shortcutRow() {
 
 // m2GeneralSettings adds M2's rows to Settings → General.
 func (a *app) m2GeneralSettings() {
-	f := &a.dictSet
 	settingRow("close-tray", i18n.T("Keep running in the menu bar"), i18n.T("Closing the window keeps AudioSmith in the menu bar, so dictation keeps working."), func() {
-		ui.Switch(usePtr(a, &f.closeTray), "").Key("close-tray-switch").Label(i18n.T("Keep running in the menu bar")).OnChange(func() {
-			a.pullPtr(&f.closeTray)
-			on := f.closeTray
+		switchValue("close-tray-switch", i18n.T("Keep running in the menu bar"), a.prefs.General.CloseToTray, func(on bool) {
 			a.updateSettings(func(s *settings.Settings) { s.General.CloseToTray = on })
 		})
 	})

@@ -5,6 +5,7 @@ package main
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,48 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
+
+// selectValue shows labels but commits the corresponding ID. An unknown
+// ID displays the first option without editing the model. Only the label
+// is local to this mount; no pointer binding or change watcher is needed.
+func selectValue[T comparable](key, label string, current T, ids []T, labels []string, set func(T)) ui.Element {
+	n := min(len(ids), len(labels))
+	if n == 0 {
+		return ui.Select(ui.NewSignal(""), []string{}).Key(key).Label(label).Disabled(true)
+	}
+	ids, labels = ids[:n], labels[:n]
+	selected := ui.NewSignal(labels[max(slices.Index(ids, current), 0)])
+	return ui.Select(selected, labels).Key(key).Label(label).OnChange(func() {
+		if i := slices.Index(labels, selected.Peek()); i >= 0 {
+			set(ids[i])
+		}
+	})
+}
+
+func selectField[T comparable](key, label string, locked bool, current T, ids []T, labels []string, set func(T)) {
+	ui.Field(label, func() {
+		field := selectValue(key, label, current, ids, labels, set)
+		if locked {
+			field.Disabled(true)
+		}
+	})
+}
+
+// switchValue and segmentedValue are for settings saved on change. As
+// with selectValue, the model is authoritative when the form reopens.
+func switchValue(key, label string, current bool, set func(bool)) {
+	value := ui.NewSignal(current)
+	ui.Switch(value, "").Key(key).Label(label).OnChange(func() { set(value.Peek()) })
+}
+
+func segmentedValue[T comparable](key, label string, current T, ids []T, labels []string, set func(T)) {
+	selected := ui.NewSignal(max(slices.Index(ids, current), 0))
+	ui.Segmented(selected, labels...).Key(key).Label(label).OnChange(func() {
+		if i := selected.Peek(); i >= 0 && i < len(ids) {
+			set(ids[i])
+		}
+	})
+}
 
 // segmentedFit is ui.Segmented as wide as its segments, for a form's
 // column: there a plain Segmented stretches across, its segments keeping

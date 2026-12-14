@@ -131,12 +131,10 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 			if i < 0 {
 				i = 1
 			}
-			cur := labels[i]
-			ui.Select(usePtr(a, &cur), labels).Key("st-splitby").Label(i18n.T("Split by")).Tooltip(i18n.T("Split by")).Disabled(locked).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
-				p.doc.SplitBy = splitModes[slices.Index(labels, cur)]
-			})
+			selectValue("st-splitby", i18n.T("Split by"), splitModes[i], splitModes, labels, func(mode string) {
+				p.doc.SplitBy = mode
+				a.bump()
+			}).Tooltip(i18n.T("Split by")).Disabled(locked)
 			if p.doc.SplitBy == "sentences" {
 				mc := float64(p.doc.MaxChars)
 				if mc == 0 {
@@ -299,17 +297,10 @@ func (a *app) characterSelect(p *lfPage, l *services.StoryLine, locked bool) {
 		}
 		labels, ids = append(labels, name), append(ids, m.ID)
 	}
-	cur := labels[0]
-	if i := slices.Index(ids, l.Character); i >= 0 {
-		cur = labels[i]
-	}
-	ui.Select(usePtr(a, &cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
-		a.pullPtr(&cur)
-		defer a.bump()
-		if i := slices.Index(labels, cur); i >= 0 {
-			l.Character = ids[i]
-		}
-	})
+	selectValue("who", i18n.T("Character"), l.Character, ids, labels, func(id string) {
+		l.Character = id
+		a.bump()
+	}).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked)
 }
 
 // lineOptions: direction, voice override, speed, pause after, and

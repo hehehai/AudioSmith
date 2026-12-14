@@ -154,16 +154,11 @@ func (a *app) dubGeneratePanel() {
 		caption(i18n.T("This model can speak each line in exactly its time (Lip sync), but then it may change words: Smart fit is safer.")).Style(mygostyle.TextColor(tok(t).Text3))
 	}
 	// Timing.
-	timings := dub.Timings
-	tnames := []string{i18n.T("Concise"), i18n.T("Smart fit"), i18n.T("Stretch video"), i18n.T("Lip sync")}
-	tcur := tnames[max(slices.Index(timings, p.Settings.Timing), 0)]
 	fieldInfo(i18n.T("Timing"), dubTimingHelp(p.Settings.Timing), func() {
-		ui.Select(usePtr(a, &tcur), tnames).Key("gen-timing").Label(i18n.T("Timing")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&tcur)
-			defer a.bump()
-			tm := timings[slices.Index(tnames, tcur)]
+		names := []string{i18n.T("Concise"), i18n.T("Smart fit"), i18n.T("Stretch video"), i18n.T("Lip sync")}
+		selectValue("gen-timing", i18n.T("Timing"), p.Settings.Timing, dub.Timings, names, func(tm dub.Timing) {
 			a.dubSettings(func(s *dub.Settings) { s.Timing = tm })
-		})
+		}).Disabled(locked)
 	})
 	dubSwitch("gen-bg", i18n.T("Keep background (music and effects)"), "", p.Settings.KeepBackground, locked, func(v bool) {
 		a.dubSettings(func(s *dub.Settings) { s.KeepBackground = v })

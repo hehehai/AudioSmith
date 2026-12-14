@@ -201,15 +201,7 @@ func dubRetargetNote(p *dub.Project) string {
 	if p == nil || !p.TargetsAuto || p.TargetSwitched == "" {
 		return ""
 	}
-	return i18n.T("The video is in %s, so it is dubbed into %s.", dubLangPlain(p.SourceLanguage()), dubLangPlain(p.Primary()))
-}
-
-// dubLangPlain is a language's name in the UI's language, without a flag.
-func dubLangPlain(code string) string {
-	if l, ok := lang.Lookup(code); ok {
-		return l.NameIn(i18n.Locale())
-	}
-	return code
+	return i18n.T("The video is in %s, so it is dubbed into %s.", langPlain(p.SourceLanguage()), langPlain(p.Primary()))
 }
 
 // dubLangName names a language for lists: flag and name.

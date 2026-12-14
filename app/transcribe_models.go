@@ -127,7 +127,11 @@ func langName(code string) string {
 		return i18n.T("Auto-detect")
 	}
 	if l, ok := lang.Lookup(code); ok {
-		return strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))
+		return flaggedLanguage(l)
 	}
 	return code
+}
+
+func flaggedLanguage(l lang.Language) string {
+	return strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))
 }

@@ -52,14 +52,12 @@ func (a *app) dubToolbar() {
 				names = append(names, fmt.Sprintf("%s %d/%d", dubLangName(l), done, total))
 				ids = append(ids, l)
 			}
-			cur := names[max(slices.Index(ids, a.dubLang), 0)]
-			ui.Select(usePtr(a, &cur), names).Key("dub-showlang").Label(i18n.T("Language shown")).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120))).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
+			selectValue("dub-showlang", i18n.T("Language shown"), a.dubLang, ids, names, func(lang string) {
 				a.dubCommitEdit()
-				a.dubLang = ids[slices.Index(names, cur)]
+				a.dubLang = lang
 				a.dubPaste.parsed = ""
-			})
+				a.bump()
+			}).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120)))
 		}
 		iconButton(icons.UndoLeft, i18n.T("Undo")).Tooltip(i18n.T("Undo (⌘Z)")).Disabled(locked || !a.dubHist.CanUndo()).OnClick(a.uiAction((*app).dubUndo))
 		iconButton(icons.UndoRight, i18n.T("Redo")).Tooltip(i18n.T("Redo (⇧⌘Z)")).Disabled(locked || !a.dubHist.CanRedo()).OnClick(a.uiAction((*app).dubRedo))

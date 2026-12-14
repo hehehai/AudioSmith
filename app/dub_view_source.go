@@ -77,31 +77,18 @@ func (a *app) dubSourcePanel() {
 		})
 	}
 	// The spoken language.
-	ui.Field(i18n.T("Spoken language"), func() {
-		names := []string{i18n.T("Auto-detect")}
-		ids := []string{""}
-		for _, l := range dubTargetLangs {
-			names = append(names, dubLangName(l))
-			ids = append(ids, l)
-		}
-		if p.SourceLang != "" && !slices.Contains(ids, p.SourceLang) {
-			names, ids = append(names, dubLangName(p.SourceLang)), append(ids, p.SourceLang)
-		}
-		cur := names[max(slices.Index(ids, p.SourceLang), 0)]
-		ui.Select(usePtr(a, &cur), names).Key("src-lang").Label(i18n.T("Spoken language")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			l := ids[slices.Index(names, cur)]
-			a.dubSet(func(p *dub.Project) {
-				p.SourceLang = l
-				if len(p.Segments) == 0 {
-					p.AutoRetarget() // the transcript does it otherwise
-				}
-			})
-			if !slices.Contains(a.dub.Languages(), a.dubLang) {
-				a.dubLang = a.dub.Primary()
+	ids, names := dubLanguageOptions(p.SourceLang, i18n.T("Auto-detect"))
+	selectField("src-lang", i18n.T("Spoken language"), locked, p.SourceLang, ids, names, func(l string) {
+		defer a.bump()
+		a.dubSet(func(p *dub.Project) {
+			p.SourceLang = l
+			if len(p.Segments) == 0 {
+				p.AutoRetarget() // the transcript does it otherwise
 			}
 		})
+		if !slices.Contains(a.dub.Languages(), a.dubLang) {
+			a.dubLang = a.dub.Primary()
+		}
 	})
 	if p.Detected != "" && p.SourceLang == "" {
 		caption(i18n.T("Detected: %s", dubLangName(p.Detected)))

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +11,15 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
+
+// deviceSelect chooses a microphone by ID, system default first.
+func (a *app) deviceSelect(key, label, current string, set func(string)) ui.Element {
+	labels, ids := []string{i18n.T("System default")}, []string{""}
+	for _, d := range a.clone.devices {
+		labels, ids = append(labels, d.Name), append(ids, d.ID)
+	}
+	return selectValue(key, label, current, ids, labels, set)
+}
 
 // clonePage is Quick clone (/voices/new/clone): a guided page with a
 // step indicator (clone_steps.go) — 添加录音, 检查, 命名保存, then 完成
@@ -134,18 +142,10 @@ func (a *app) micControls(m *micState, done func(path string)) {
 	}
 	busy := m.phase != ""
 	ui.Row().Style(mygostyle.Wrap(true), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(px(t, sp2)), mygostyle.Align(mygostyle.Center)).Children(func() {
-		labels, ids := []string{i18n.T("System default")}, []string{""}
-		for _, d := range a.clone.devices {
-			labels, ids = append(labels, d.Name), append(ids, d.ID)
-		}
-		dev := labels[max(slices.Index(ids, m.device), 0)]
-		ui.Select(usePtr(a, &dev), labels).Key("mic-device").Label(i18n.T("Input device")).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220))).OnChange(func() {
-			a.pullPtr(&dev)
-			defer a.bump()
-			if i := slices.Index(labels, dev); i >= 0 {
-				m.device = ids[i]
-			}
-		})
+		a.deviceSelect("mic-device", i18n.T("Input device"), m.device, func(id string) {
+			m.device = id
+			a.bump()
+		}).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220)))
 		ch := a.micChannels(m.channels) // mic_aec.go: one channel with echo cancellation
 		seg := ui.Segmented(usePtr(a, &ch), i18n.T("Auto"), i18n.T("Mono"), i18n.T("Stereo")).Key("mic-channels").Label(i18n.T("Channels")).Disabled(busy || a.echoOn())
 		if a.echoOn() {

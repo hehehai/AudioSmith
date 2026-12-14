@@ -18,7 +18,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
-	"github.com/hehehai/AudioSmith/internal/lang"
+
 	"github.com/hehehai/AudioSmith/internal/services"
 )
 
@@ -251,25 +251,15 @@ func (a *app) lfLanguage(d *services.LongformDoc, e catalog.Entry, locked bool) 
 	if all {
 		codes = []string{"en", "zh", "ja", "ko", "es", "fr", "de", "it", "pt", "ru"}
 	}
-	labels, values := []string{i18n.T("Auto-detect")}, []string{""}
-	for _, code := range codes {
-		name := code
-		if l, ok := lang.Lookup(code); ok {
-			name = strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))
-		}
-		labels, values = append(labels, name), append(values, code)
+	ids := append([]string{""}, codes...)
+	labels := make([]string, len(ids))
+	for i, code := range ids {
+		labels[i] = langName(code)
 	}
-	cur := labels[0]
-	if i := slices.Index(values, d.Language); i >= 0 {
-		cur = labels[i]
-	}
-	ui.Select(usePtr(a, &cur), labels).Key("lf-lang").Label(i18n.T("Language")).Disabled(locked).OnChange(func() {
-		a.pullPtr(&cur)
-		defer a.bump()
-		if i := slices.Index(labels, cur); i >= 0 {
-			d.Language = values[i]
-		}
-	})
+	selectValue("lf-lang", i18n.T("Language"), d.Language, ids, labels, func(id string) {
+		d.Language = id
+		a.bump()
+	}).Disabled(locked)
 }
 
 // lfConfirm asks before replacing or deleting.

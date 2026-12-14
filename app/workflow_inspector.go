@@ -69,16 +69,9 @@ func (a *app) wfInspector() {
 		for i, m := range workflow.Matches {
 			labels[i] = m.Label()
 		}
-		cur := n.P.Match.Label()
-		ui.Field(i18n.T("Match"), func() {
-			ui.Select(usePtr(a, &cur), labels).Key("wf-cond-match-" + id).Label(i18n.T("Match")).Disabled(locked).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
-				if i := slices.Index(labels, cur); i >= 0 {
-					m := workflow.Matches[i]
-					a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Match = m })
-				}
-			})
+		selectField("wf-cond-match-"+id, i18n.T("Match"), locked, n.P.Match, workflow.Matches, labels, func(m workflow.Match) {
+			a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Match = m })
+			a.bump()
 		})
 		ui.Field(i18n.T("Text to look for"), func() {
 			ui.TextInput(usePtr(a, &n.P.Text)).Key("wf-cond-text-" + id).Label(i18n.T("Text to look for")).Disabled(locked).OnChange(func() {
@@ -283,21 +276,16 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	if n.P.Model == "" {
 		labels, repos = append([]string{i18n.T("Choose a voice model")}, labels...), append([]string{""}, repos...)
 	}
-	cur := labels[max(slices.Index(repos, n.P.Model), 0)]
-	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("wf-model-" + id).Label(i18n.T("Voice model")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			if i := slices.Index(labels, cur); i >= 0 && repos[i] != "" {
-				repo := repos[i]
-				a.wfEdit(func(w *workflow.Workflow) {
-					p := &w.Node(id).P
-					if p.Model != repo {
-						p.Model, p.Voice = repo, ""
-					}
-				})
-			}
-		})
+	selectField("wf-model-"+id, i18n.T("Voice model"), locked, n.P.Model, repos, labels, func(repo string) {
+		if repo != "" {
+			a.wfEdit(func(w *workflow.Workflow) {
+				p := &w.Node(id).P
+				if p.Model != repo {
+					p.Model, p.Voice = repo, ""
+				}
+			})
+			a.bump()
+		}
 	})
 	if n.P.Model != "" {
 		if e := entryFor(n.P.Model); e.Repo != "" {
@@ -313,24 +301,16 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 		}
 	}
 	choices := a.wfVoiceChoices(n.P.Model)
-	vl := make([]string, len(choices))
+	vl, refs := make([]string, len(choices)), make([]string, len(choices))
 	for i, ch := range choices {
-		vl[i] = ch.label
+		vl[i], refs[i] = ch.label, ch.ref
 	}
-	vi := slices.IndexFunc(choices, func(ch dubVoiceChoice) bool { return ch.ref == n.P.Voice })
-	if vi < 0 {
+	if !slices.Contains(refs, n.P.Voice) {
 		vl = append(vl, a.wfVoiceLabel(n.P.Voice))
-		choices = append(choices, dubVoiceChoice{ref: n.P.Voice})
-		vi = len(vl) - 1
+		refs = append(refs, n.P.Voice)
 	}
-	vcurSig := ui.NewSignal(vl[vi])
-	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(vcurSig, vl).Key("wf-voice-" + id).Label(i18n.T("Voice")).Disabled(locked || n.P.Model == "").OnChange(func() {
-			if i := slices.Index(vl, vcurSig.Peek()); i >= 0 {
-				ref := choices[i].ref
-				a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Voice = ref })
-			}
-		})
+	selectField("wf-voice-"+id, i18n.T("Voice"), locked || n.P.Model == "", n.P.Voice, refs, vl, func(ref string) {
+		a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Voice = ref })
 	})
 	a.wfLangSelect("wf-lang-"+id, i18n.T("Language"), &n.P.Language, true)
 	ui.Field(i18n.T("Speed"), func() {
@@ -404,27 +384,14 @@ func (a *app) wfVoiceLabel(ref string) string {
 
 // wfLangSelect picks a language (auto: with "Auto-detect").
 func (a *app) wfLangSelect(key, label string, v *string, auto bool) {
-	ids := slices.Clone(dubTargetLangs)
+	first := ""
 	if auto {
-		ids = append([]string{""}, ids...)
+		first = i18n.T("Auto-detect")
 	}
-	if *v != "" && !slices.Contains(ids, *v) {
-		ids = append(ids, *v)
-	}
-	names := make([]string, len(ids))
-	for i, l := range ids {
-		names[i] = dubLangName(l)
-	}
-	cur := names[max(slices.Index(ids, *v), 0)]
-	ui.Field(label, func() {
-		ui.Select(usePtr(a, &cur), names).Key(key).Label(label).Disabled(a.wfLocked()).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			if i := slices.Index(names, cur); i >= 0 {
-				l := ids[i]
-				a.wfEdit(func(*workflow.Workflow) { *v = l })
-			}
-		})
+	ids, names := dubLanguageOptions(*v, first)
+	selectField(key, label, a.wfLocked(), *v, ids, names, func(l string) {
+		a.wfEdit(func(*workflow.Workflow) { *v = l })
+		a.bump()
 	})
 }
 
@@ -435,16 +402,9 @@ func (a *app) wfTranslatorSelect(n *workflow.Node) {
 	id := n.ID
 	ids := []string{"", "deepl", "google", "microsoft"}
 	names := []string{i18n.T("Language model (Settings → Writing help)"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
-	cur := names[max(slices.Index(ids, n.P.Translator), 0)]
-	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("wf-translator-" + id).Label(i18n.T("Translator")).Disabled(a.wfLocked()).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			if i := slices.Index(names, cur); i >= 0 {
-				tr := ids[i]
-				a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Translator = tr })
-			}
-		})
+	selectField("wf-translator-"+id, i18n.T("Translator"), a.wfLocked(), n.P.Translator, ids, names, func(tr string) {
+		a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Translator = tr })
+		a.bump()
 	})
 	if ok, name := a.dubTranslatorReady(dub.Settings{Translator: n.P.Translator}); ok && name != "" {
 		ui.Text(i18n.T("Translates with %s.", name)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
@@ -542,16 +502,9 @@ func (a *app) wfExportPanel(n *workflow.Node) {
 	for i, f := range formats {
 		names[i] = wfFormatName(f)
 	}
-	cur := names[max(slices.Index(formats, workflow.ExportFormat(n.P.Format, in)), 0)]
-	ui.Field(i18n.T("Format"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("wf-format-" + id).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			if i := slices.Index(names, cur); i >= 0 {
-				f := formats[i]
-				a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Format = f })
-			}
-		})
+	selectField("wf-format-"+id, i18n.T("Format"), locked, workflow.ExportFormat(n.P.Format, in), formats, names, func(f string) {
+		a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Format = f })
+		a.bump()
 	})
 }
 

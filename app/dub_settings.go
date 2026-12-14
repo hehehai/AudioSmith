@@ -9,7 +9,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -126,51 +125,25 @@ func (a *app) dubbingSettings() {
 
 	})
 	settingGroup(i18n.T("New dubs"), func() {
-		review := !d.NoReview
 		settingRow("dub-review", i18n.T("Review after each step"), i18n.T("Stops after the transcript and after the translation, so they can be checked first."), func() {
-			ui.Switch(usePtr(a, &review), "").Key("dub-review").Label(i18n.T("Review after each step")).OnChange(func() {
-				a.pullPtr(&review)
-				defer a.bump()
+			switchValue("dub-review", i18n.T("Review after each step"), !d.NoReview, func(review bool) {
 				a.updateSettings(func(s *settings.Settings) { s.Dubbing.NoReview = !review })
 			})
 		})
-		models := dubTTSModels()
-		names := []string{i18n.T("Automatic")}
-		repos := []string{""}
-		for _, e := range models {
-			names = append(names, e.DisplayName())
-			repos = append(repos, e.Repo)
-		}
-		cur := names[max(slices.Index(repos, d.Model), 0)]
 		settingRow("dub-model", i18n.T("Voice model"), i18n.T("Automatic uses a downloaded model that clones voices."), func() {
-			ui.Select(usePtr(a, &cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
-				repo := repos[slices.Index(names, cur)]
+			dubModelSelect("dub-model", d.Model, func(repo string) {
 				a.updateSettings(func(s *settings.Settings) { s.Dubbing.Model = repo })
 			})
 		})
 		// "" is the default (dub.DefaultTarget, switched for a video in that
 		// language); a language picked here is used as it is.
-		langs := []string{""}
-		langNames := []string{i18n.T("%s (default)", dubLangName(dub.DefaultTarget))}
-		for _, l := range dubTargetLangs {
-			langs = append(langs, l)
-			langNames = append(langNames, dubLangName(l))
-		}
 		target := ""
 		if len(d.Targets) > 0 {
 			target = d.Targets[0]
-			if !slices.Contains(langs, target) {
-				langs, langNames = append(langs, target), append(langNames, dubLangName(target))
-			}
 		}
-		tcur := langNames[max(slices.Index(langs, target), 0)]
 		settingRow("dub-target", i18n.T("Dub into"), dubAutoTargetHint(), func() {
-			ui.Select(usePtr(a, &tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
-				a.pullPtr(&tcur)
-				defer a.bump()
-				l := langs[slices.Index(langNames, tcur)]
+			ids, labels := dubLanguageOptions(target, i18n.T("%s (default)", dubLangName(dub.DefaultTarget)))
+			selectValue("dub-target", i18n.T("Dub into"), target, ids, labels, func(l string) {
 				a.updateSettings(func(s *settings.Settings) {
 					s.Dubbing.Targets = nil
 					if l != "" {
@@ -180,6 +153,15 @@ func (a *app) dubbingSettings() {
 			})
 		})
 	})
+}
+
+// dubModelSelect sets the default voice model for new dubs or a batch.
+func dubModelSelect(key, current string, set func(string)) {
+	names, repos := []string{i18n.T("Automatic")}, []string{""}
+	for _, e := range dubTTSModels() {
+		names, repos = append(names, e.DisplayName()), append(repos, e.Repo)
+	}
+	selectValue(key, i18n.T("Voice model"), current, repos, names, set)
 }
 
 // --- small helpers of the dub area -------------------------------------------------------

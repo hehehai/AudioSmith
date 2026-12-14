@@ -69,7 +69,7 @@ func (a *app) trComposer() {
 			caption(a.trMic.err).Style(style.TextColor(style.Palette.Danger), style.TextAlign(style.Center))
 		}
 	}, func() {
-		a.trLanguageButton(a.trModel(a.trMode == 0))
+		a.trLanguageButton()
 		a.trSpeakersToggle(busy)
 		ui.Spacer()
 		a.trModeControl(busy)

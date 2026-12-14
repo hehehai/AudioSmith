@@ -149,8 +149,16 @@ func TestLanguagePicker(t *testing.T) {
 	if !tt.HasText("Auto-detect") || !tt.HasText("Not supported by “Standard voices”") {
 		t.Fatalf("picker: %q", tt.Texts())
 	}
-	a.composer.langQuery = "japan"
-	a.bump()
+	if err := tt.Focus("Search languages"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("jap")
+	tt.Frame()
+	tt.Type("an")
+	tt.Frame()
+	if a.composer.langQuery != "japan" || tt.HasExactText("English") {
+		t.Fatalf("search should keep focus and narrow the list: %q", tt.Texts())
+	}
 	tt.Frame()
 	tt.Click("Japanese · 日本語")
 	tt.Frame()

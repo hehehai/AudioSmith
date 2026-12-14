@@ -118,7 +118,7 @@ func dubDialogueBlocked(gb int, p *dub.Project, e catalog.Entry, lang string, sk
 func dubDialogueSkipped(langs []string) string {
 	names := make([]string, len(langs))
 	for i, l := range langs {
-		names[i] = dubLangPlain(l)
+		names[i] = langPlain(l)
 	}
 	return i18n.T("%s: line by line; the multi-speaker models speak only Chinese and English.", strings.Join(names, i18n.T(", ")))
 }
@@ -205,7 +205,7 @@ func (a *app) dubDialogueRefNote(d dubDlg, sp string) {
 	}
 	t := curTheme(c)
 	ui.Row().Key("ref-dialogue").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
-		caption(i18n.T("In conversations: their %s voice speaks %s", dubLangPlain(src), dubLangPlain(d.lang))).Style(style.TextColor(tok(t).Text3), style.Grow(1), style.MinWidth(0))
+		caption(i18n.T("In conversations: their %s voice speaks %s", langPlain(src), langPlain(d.lang))).Style(style.TextColor(tok(t).Text3), style.Grow(1), style.MinWidth(0))
 		infoTip(i18n.T("The dialogue model clones them from about 12 s of their own lines and what they say there, and speaks the track's language."))
 	})
 }

@@ -32,6 +32,26 @@ var dubTargetLangs = []string{"es", "es-MX", "fr", "fr-CA", "de", "it", "pt", "p
 	"en", "en-GB", "ru", "uk", "pl", "nl", "sv", "da", "nb", "fi", "cs", "el", "tr", "ar", "he", "fa", "hi", "bn", "ur", "ta", "te",
 	"id", "ms", "vi", "th", "fil", "sw", "ro", "hu"}
 
+// dubLanguageOptions keeps a project's custom tag alongside the shared
+// choices. An optional first row (automatic or default) has the empty ID.
+func dubLanguageOptions(current, first string) (ids, labels []string) {
+	ids = slices.Clone(dubTargetLangs)
+	if current != "" && !slices.Contains(ids, current) {
+		ids = append(ids, current)
+	}
+	if first != "" {
+		ids = append([]string{""}, ids...)
+	}
+	labels = make([]string, len(ids))
+	for i, id := range ids {
+		labels[i] = dubLangName(id)
+	}
+	if first != "" {
+		labels[0] = first
+	}
+	return ids, labels
+}
+
 // dubDialects are the dialect variants offered for a language.
 var dubDialects = map[string][]string{
 	"es": {"es-ES", "es-MX", "es-AR", "es-CO", "es-CL"}, "pt": {"pt-BR", "pt-PT"}, "en": {"en-US", "en-GB", "en-AU", "en-IN"},

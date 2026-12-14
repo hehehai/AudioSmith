@@ -192,11 +192,7 @@ func (a *app) languageLabel() string {
 		}
 	}
 	if l, ok := lang.Lookup(code); ok {
-		name := l.NameIn(i18n.Locale())
-		if f := l.Flag(); f != "" {
-			name = f + " " + name
-		}
-		return name
+		return flaggedLanguage(l)
 	}
 	return a.language
 }
@@ -216,6 +212,16 @@ func (a *app) languageChosen(code, value string) {
 	a.composer.langOpen = false
 }
 
+// languageSearch drives a virtual list directly from the input signal. A
+// string edit alone doesn't rebuild the page. Preserve search rank within
+// each group, putting the model's supported languages first.
+func (a *app) languageSearch(key string, query *string, codes []string, all bool) func() []lang.Option {
+	q := usePtr(a, query)
+	ui.TextInput(q).Placeholder(i18n.T("Search 650 languages")).Key(key).Label(i18n.T("Search languages"))
+	search := lang.Picker(codes, all)
+	return func() []lang.Option { return search(q.Get()) }
+}
+
 // languagePicker is the language button and its searchable list.
 func (a *app) languagePicker() {
 	c := ui.Current()
@@ -231,30 +237,8 @@ func (a *app) languagePicker() {
 	})
 	ui.Popover(btn, usePtr(a, &a.composer.langOpen), func(_ ui.Element) {
 		codes, valueOf, all := languageSupport(p)
-		var langs []lang.Language
-		if q := strings.TrimSpace(a.composer.langQuery); q != "" {
-			langs = lang.Search(q)
-		} else {
-			langs = lang.All()
-		}
-		opts := lang.Annotate(langs, codes)
-		if all {
-			for i := range opts {
-				opts[i].Supported, opts[i].ModelCode = true, opts[i].Code
-			}
-		}
-		// What the model speaks first.
-		slices.SortStableFunc(opts, func(x, y lang.Option) int {
-			switch {
-			case x.Supported == y.Supported:
-				return 0
-			case x.Supported:
-				return -1
-			}
-			return 1
-		})
 		ui.Column().Key("lang-picker").Style(style.Width(px(t, 320)), style.Gap(px(t, 6)), style.Padding(px(t, 6))).Children(func() {
-			ui.TextInput(usePtr(a, &a.composer.langQuery)).Placeholder(i18n.T("Search 650 languages")).Key("lang-search").Label(i18n.T("Search languages"))
+			opts := a.languageSearch("lang-search", &a.composer.langQuery, codes, all)
 			ui.Row().Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
 				ui.Button(i18n.T("Auto-detect")).Key("lang-auto").OnClick(func() {
 					defer a.bump()
@@ -276,7 +260,7 @@ func (a *app) languagePicker() {
 					if !supported {
 						continue
 					}
-					ui.Button(strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))).Key("lang-recent-" + code).OnClick(func() {
+					ui.Button(flaggedLanguage(l)).Key("lang-recent-" + code).OnClick(func() {
 						defer a.bump()
 						a.languageChosen(code, valueOf(mc))
 					})
