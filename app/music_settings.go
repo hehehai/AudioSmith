@@ -62,7 +62,7 @@ func (a *app) aceMusicSettings() {
 			ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.Grow(1), style.MinWidth(0))
 			modelTags(e, 2)
 		})
-		caption(i18n.T("AudioSmith connects to a local ACE-Music-V1-Flash HTTP service on this machine; it bundles none of its weights. Requires accepting the ACE Music Community License."))
+		caption(i18n.T("Connect to an ACE Music service you have already installed on this Mac. The ACE Music Community License applies."))
 		ui.Row().Key("acemusic-row").Style(style.Wrap(true), style.GapX(px(t, sp3)), style.GapY(px(t, 4)), style.Align(style.Center)).Children(func() {
 			stateText, col := i18n.T("Not running"), k.Text3
 			if st.Reachable {

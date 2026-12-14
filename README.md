@@ -118,7 +118,8 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 ### Music generation
 
 - Compose an instrumental or a vocal track with your own lyrics. Start with ACE-Step 1.5 Turbo for sketches, or try the SFT model for vocals. Both use [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) and share the language model, text encoder and decoder.
-- [ACE Music](https://acemusic.ai) V1 Flash is optional. Review its [Community License and acceptable use policy](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) before use. Weights are not included. The local service option connects to your own server on this Mac.
+- [ACE Music](https://acemusic.ai) V1 Flash is optional. Review its [Community License and acceptable use policy](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) before use. Weights are not included. [On-device Flash](docs/music-flash.md) runs in three stages (Apple silicon, 16 GB minimum, 7.75 GB download, 1–30 seconds). On 16 GB Macs the memory guard may stop a job even after planning succeeds. The separate local service option connects to your own server on this Mac.
+- Explore styles or draft lyrics with a downloaded local writing model. Preview the edits before applying them. Compare a processed mix with the original at matched loudness, check for quiet sections or harsh peaks, and save a new take without changing the original.
 - Agents can use `generate_music` or `POST /v1/audio/music`. See [Local API](docs/local-api.md).
 
 ### Projects and Assets
@@ -247,7 +248,7 @@ You need Xcode 26 (Swift 6.2 or later) and Go 1.27.3 (`GOTOOLCHAIN=auto` downloa
 ```sh
 scripts/fetch-engine-deps.sh    # upstream mlx-audio-swift + AudioSmith's patches
 scripts/build-engine.sh         # the Swift engine (xcodebuild; about 4 min the first time)
-scripts/build-music-engine.sh   # optional ACE-Step helpers (requires CMake)
+scripts/build-music-resources.sh # optional: ACE-Step and on-device Flash (requires CMake)
 go tool mygo dev                # run with live reload
 go tool mygo build              # build/darwin-arm64/AudioSmith.app and a DMG
 ```

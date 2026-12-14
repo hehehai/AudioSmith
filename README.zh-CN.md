@@ -118,7 +118,8 @@ AudioSmith 能把文字变成语音，克隆和设计音色，给故事配齐角
 ### 音乐生成
 
 - 输入曲风描述生成纯音乐，或配上自己的歌词创作歌曲。可以先用 ACE-Step 1.5 Turbo 试旋律，再用 SFT 试人声。两者通过 [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) 运行，共用语言模型、文本编码器和解码器。
-- [ACE Music](https://acemusic.ai) V1 Flash 可选，使用前请阅读[社区许可及可接受使用政策](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)。安装包不含模型权重。「本地服务」选项连接你在这台 Mac 上启动的服务。
+- [ACE Music](https://acemusic.ai) V1 Flash 可选，使用前请阅读[社区许可及可接受使用政策](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)。安装包不含模型权重。[本机 Flash](docs/music-flash.md) 分三阶段运行，需 Apple 芯片、至少 16 GB 内存及 7.75 GB 模型，支持生成 1–30 秒。在 16 GB 的 Mac 上，规划完成后仍可能因内存不足而中止。「本地服务」是另一个选项，连接你在这台 Mac 上启动的服务。
+- 从风格库选配方，用已下载的本地写作模型起草歌词，预览后再采用。生成后可检查静音和尖锐频段，用相同响度对比优化前后效果，另存新作品而不覆盖原曲。
 - Agent 可调用 `generate_music` 或 `POST /v1/audio/music`，详见[本地 API](docs/local-api.md)。
 
 ### 项目与素材
@@ -247,7 +248,7 @@ AudioSmith 用“能做什么”来给模型起名。技术名称、大小和许
 ```sh
 scripts/fetch-engine-deps.sh    # 上游 mlx-audio-swift + AudioSmith 的补丁
 scripts/build-engine.sh         # Swift 引擎（xcodebuild；首次约 4 分钟）
-scripts/build-music-engine.sh   # 可选：ACE-Step 音乐引擎（需 CMake）
+scripts/build-music-resources.sh # 可选：ACE-Step 和本机 Flash 运行环境（需 CMake）
 go tool mygo dev                # 热重载运行
 go tool mygo build              # 生成 build/darwin-arm64/AudioSmith.app 和 DMG
 ```
