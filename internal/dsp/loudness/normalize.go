@@ -110,11 +110,14 @@ func NewStream(rate, channels int, gainDB, ceilingDB float64, limit bool) *Strea
 
 // Process appends processed output for in to dst. in is not modified.
 func (s *Stream) Process(dst, in []float32) []float32 {
+	if s.lim == nil {
+		n := len(dst)
+		dst = append(dst, in...)
+		dsp.Gain(dst[n:], s.g)
+		return dst
+	}
 	s.buf = append(s.buf[:0], in...)
 	dsp.Gain(s.buf, s.g)
-	if s.lim == nil {
-		return append(dst, s.buf...)
-	}
 	return s.lim.Process(dst, s.buf)
 }
 
@@ -134,13 +137,6 @@ func (s *Stream) MaxReductionDB() float64 {
 	return s.lim.MaxReductionDB()
 }
 
-func apply(b dsp.Buffer, gainDB, ceil float64, limit bool) (dsp.Buffer, float64) {
-	s := NewStream(b.Rate, b.Channels, gainDB, ceil, limit)
-	out := make([]float32, 0, len(b.Samples))
-	out = s.Flush(s.Process(out, b.Samples))
-	return dsp.Buffer{Rate: b.Rate, Channels: b.Channels, Samples: out}, s.MaxReductionDB()
-}
-
 // Normalize returns b brought to t's integrated loudness with true peaks
 // under t's ceiling, and a report. Limiting lowers the loudness a little, so
 // the gain is corrected and the audio redone (at most twice) until the
@@ -157,10 +153,17 @@ func Normalize(b dsp.Buffer, t Target, opt NormalizeOptions) (dsp.Buffer, Report
 			gain = t.TruePeak - before.TruePeak
 			limit = false
 		}
+		// Reuse the destination on corrections. Keep the limiter FIFO and
+		// oversampling scratch bounded independently of programme length.
+		out.Samples = make([]float32, 0, len(b.Samples))
 		for range 3 {
-			var red float64
-			out, red = apply(b, gain, t.TruePeak, limit)
-			r.GainDB, r.LimitDB = gain, red
+			s := NewStream(b.Rate, b.Channels, gain, t.TruePeak, limit)
+			out.Samples = out.Samples[:0]
+			for block := range sampleBlocks(b) {
+				out.Samples = s.Process(out.Samples, block)
+			}
+			out.Samples = s.Flush(out.Samples)
+			r.GainDB, r.LimitDB = gain, s.MaxReductionDB()
 			if !limit {
 				break
 			}
@@ -228,18 +231,26 @@ func NoiseFloor(b dsp.Buffer, seconds float64) float64 {
 		return dsp.DB(dsp.RMS(b.Samples))
 	}
 	step := max(w/10, 1)
-	// Prefix sums of per-frame energy.
-	pre := make([]float64, n+1)
+	// Keep only the prefix sums at overlapping window starts. Even for
+	// short, odd-sized windows ceil(w / max(w/10, 1)) is at most 19.
+	var starts [20]float64
+	var sum float64
+	low := math.Inf(1)
+	next, end := 0, w
 	for i := range n {
+		if i == next {
+			starts[(i/step)%len(starts)] = sum
+			next += step
+		}
 		var e float64
 		for _, v := range b.Samples[i*b.Channels : (i+1)*b.Channels] {
 			e += float64(v) * float64(v)
 		}
-		pre[i+1] = pre[i] + e
-	}
-	low := math.Inf(1)
-	for s := 0; s+w <= n; s += step {
-		low = min(low, pre[s+w]-pre[s])
+		sum += e
+		if i+1 == end {
+			low = min(low, sum-starts[((end-w)/step)%len(starts)])
+			end += step
+		}
 	}
 	return dsp.PowerDB(max(low, 0) / float64(w*b.Channels))
 }

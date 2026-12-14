@@ -341,3 +341,18 @@ func BenchmarkMeterSpeech24kMono(b *testing.B) {
 		m.Stats()
 	}
 }
+
+func BenchmarkNoiseFloorStereo(b *testing.B) {
+	x := dsptest.Noise(48000, 2, -20, 10, 1)
+	for b.Loop() {
+		NoiseFloor(x, 0.5)
+	}
+}
+
+func BenchmarkNormalizeLimit(b *testing.B) {
+	x := dsptest.Noise(48000, 2, -36, 5, 1)
+	x.Samples[len(x.Samples)/2] = 1
+	for b.Loop() {
+		Normalize(x, Podcast, NormalizeOptions{})
+	}
+}
