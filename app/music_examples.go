@@ -1,25 +1,24 @@
 package main
 
-// Music's empty-state quick example chips: 4 localized presets across en, zh,
-// ja, and es that populate prompt, lyrics, mode, and suggested duration in one
-// click.
+// Localised arrangements shared by the starter buttons and the style library.
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/i18n"
-	"github.com/hehehai/AudioSmith/internal/icons"
+	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
 type musicExample struct {
 	key          string
 	label        string
-	icon         icons.Icon
+	scene, genre string
 	instrumental bool
 	duration     float64
 	bpm          string
-	language     map[string]string
 	prompt       map[string]string
 	lyrics       map[string]string
 }
@@ -27,9 +26,9 @@ type musicExample struct {
 func musicExamples() []musicExample {
 	return []musicExample{
 		{
-			key:          "lofi",
-			label:        i18n.T("Lo-fi guitar BGM"),
-			icon:         icons.HeadphonesRound,
+			key:   "lofi",
+			label: i18n.T("Lo-fi guitar BGM"),
+			scene: i18n.T("Study"), genre: i18n.T("Lo-fi"),
 			instrumental: true,
 			duration:     30,
 			bpm:          "82",
@@ -41,18 +40,12 @@ func musicExamples() []musicExample {
 			},
 		},
 		{
-			key:          "pop",
-			label:        i18n.T("Acoustic pop vocal"),
-			icon:         icons.Microphone3,
+			key:   "pop",
+			label: i18n.T("Acoustic pop vocal"),
+			scene: i18n.T("Evening"), genre: i18n.T("Pop"),
 			instrumental: false,
 			duration:     30,
 			bpm:          "78",
-			language: map[string]string{
-				"en": "en",
-				"zh": "zh",
-				"ja": "ja",
-				"es": "es",
-			},
 			prompt: map[string]string{
 				"en": "Gentle acoustic pop ballad, clear upfront female vocal, clean fingerpicked guitar and soft piano, light reverb",
 				"zh": "清澈靠前的普通话女声独唱，极简干净的指弹木吉他与轻柔钢琴伴奏，极少混响，无厚重合成器铺底",
@@ -67,9 +60,9 @@ func musicExamples() []musicExample {
 			},
 		},
 		{
-			key:          "cinematic",
-			label:        i18n.T("Cinematic orchestral"),
-			icon:         icons.Stars,
+			key:   "cinematic",
+			label: i18n.T("Cinematic orchestral"),
+			scene: i18n.T("Film"), genre: i18n.T("Orchestral"),
 			instrumental: true,
 			duration:     45,
 			bpm:          "92",
@@ -81,18 +74,12 @@ func musicExamples() []musicExample {
 			},
 		},
 		{
-			key:          "synthwave",
-			label:        i18n.T("Upbeat synthwave"),
-			icon:         icons.Soundwave,
+			key:   "synthwave",
+			label: i18n.T("Upbeat synthwave"),
+			scene: i18n.T("Road trip"), genre: i18n.T("Electronic"),
 			instrumental: false,
 			duration:     30,
 			bpm:          "118",
-			language: map[string]string{
-				"en": "en",
-				"zh": "zh",
-				"ja": "ja",
-				"es": "es",
-			},
 			prompt: map[string]string{
 				"en": "Upbeat retro 80s synthwave, shimmering arpeggios, punchy analog bass, clear bright vocals, neon night drive",
 				"zh": "轻快复古 80 年代流行合成器，清晰靠前的普通话人声，干脆的模拟贝斯与简洁鼓点，少量混响",
@@ -104,6 +91,48 @@ func musicExamples() []musicExample {
 				"zh": "[Verse]\n霓虹公路在夜色里闪耀\n追逐午夜划过的星火\n[Chorus]\n加速驶向无尽的夜空\n感受城市律动在心中",
 				"ja": "[Verse]\nネオンのハイウェイが夜に光る\n真夜中の火花を追いかけて\n[Chorus]\nボリューム上げて空へ駆け出そう\n街のリズムを感じながら",
 				"es": "[Verse]\nAutopistas de neón en la ciudad\nSiguiendo luces en la oscuridad\n[Chorus]\nSube el ritmo y vuela sin parar\nBajo el cielo eléctrico al pasar",
+			},
+		},
+		{
+			key: "jazz", label: i18n.T("Midnight jazz trio"), scene: i18n.T("Evening"), genre: i18n.T("Jazz"), instrumental: true, duration: 45, bpm: "86",
+			prompt: map[string]string{
+				"en": "Intimate late-night jazz trio, brushed swing drums, upright bass answering a muted piano melody, dry small-room sound",
+				"zh": "深夜小酒馆的爵士三重奏，鼓刷轻摇，低音提琴回应柔和的钢琴旋律，近距离录音，少混响",
+				"ja": "深夜の小さなバーで奏でるジャズトリオ。ブラシのスウィング、柔らかなピアノに応えるウッドベース、残響は控えめ",
+				"es": "Trío de jazz nocturno, batería con escobillas y swing, contrabajo en diálogo con un piano suave, acústica íntima y seca",
+			},
+		},
+		{
+			key: "piano", label: i18n.T("Felt piano in rain"), scene: i18n.T("Study"), genre: i18n.T("Ambient"), instrumental: true, duration: 60, bpm: "66",
+			prompt: map[string]string{
+				"en": "Ambient felt piano, a repeating four-note motif over distant rain and a slowly shifting cello drone, no percussion",
+				"zh": "氛围音乐，毛毡钢琴反复弹奏四音动机，远处的雨声，缓慢变化的大提琴长音，无打击乐",
+				"ja": "雨音とゆっくり移ろうチェロの持続音に、フェルトピアノが4音のモチーフを繰り返すアンビエント。打楽器なし",
+				"es": "Piano de fieltro ambiental, motivo de cuatro notas sobre lluvia distante y un bordón de chelo que cambia lentamente, sin percusión",
+			},
+		},
+		{
+			key: "house", label: i18n.T("Daybreak house"), scene: i18n.T("Road trip"), genre: i18n.T("Electronic"), instrumental: true, duration: 30, bpm: "124",
+			prompt: map[string]string{
+				"en": "Melodic house, four-on-the-floor kick, syncopated plucked synth, airy pads opening into a bright octave bass groove",
+				"zh": "旋律浩室，四拍底鼓，切分节奏的拨弦合成器，空灵铺底渐渐展开，明亮跳跃的八度贝斯",
+				"ja": "メロディックハウス、四つ打ちのキック、シンコペーションの効いたプラック、空気感のあるパッドから弾むオクターブベースへ",
+				"es": "House melódico, bombo a negras, sintetizador pulsado a contratiempo y colchones etéreos que dan paso a un bajo en octavas",
+			},
+		},
+		{
+			key: "folk", label: i18n.T("River folk"), scene: i18n.T("Film"), genre: i18n.T("Folk"), duration: 45, bpm: "96",
+			prompt: map[string]string{
+				"en": "Indie folk duet, dry close vocals, fingerpicked steel-string guitar, a mandolin countermelody and low harmonies in the chorus",
+				"zh": "独立民谣二重唱，近距离干声，钢弦吉他指弹，曼陀林副旋律，副歌加入低声部和声",
+				"ja": "インディーフォークのデュエット。近くで響くドライな歌声、指弾きのスチール弦ギター、マンドリンの対旋律、サビに低いハーモニー",
+				"es": "Dúo de folk indie, voces cercanas y secas, guitarra de acero arpegiada, contracanto de mandolina y armonías graves en el estribillo",
+			},
+			lyrics: map[string]string{
+				"en": "[Verse]\nWe drew a map in a line of sand\nThe river took it out of my hand\n\n[Chorus]\nRow me home by the sycamore tree\nLeave the light on the water for me",
+				"zh": "[Verse]\n沙滩上画了一张地图\n河水悄悄把小路抹去\n\n[Chorus]\n划到老树下就到了家\n为我留一盏水上的灯吧",
+				"ja": "[Verse]\n砂に描いた帰り道\n川がさらって消えていく\n\n[Chorus]\nあの木の下まで舟をこいで\n水面に灯りを残してね",
+				"es": "[Verse]\nDibujamos un mapa en la arena\nSe lo llevó la marea llena\n\n[Chorus]\nRema hasta el árbol del viejo canal\nDeja una luz sobre el agua al pasar",
 			},
 		},
 	}
@@ -123,64 +152,36 @@ func (a *app) musicExampleLang() string {
 	return "en"
 }
 
-func (a *app) fillMusicExample(ex musicExample) {
-	lang := a.musicExampleLang()
-	p := ex.prompt[lang]
-	if p == "" {
-		p = ex.prompt["en"]
-	}
-	a.musicPrompt = p
-	if ex.instrumental {
-		a.musicMode = musicModeInstrumental
-		a.musicLyrics = ""
-		a.musicLang = ""
-	} else {
-		a.musicMode = musicModeVocal
-		ly := ex.lyrics[lang]
-		if ly == "" {
-			ly = ex.lyrics["en"]
-		}
-		a.musicLyrics = ly
-		if l := ex.language[lang]; l != "" {
-			a.musicLang = l
-		} else if l := ex.language["en"]; l != "" {
-			a.musicLang = l
-		}
-	}
-	if ex.duration > 0 {
-		a.musicDuration = ex.duration
-	}
-	a.musicBPM = ex.bpm
+func (ex musicExample) recipe(lang string) settings.MusicRecipe {
+	return settings.MusicRecipe{ID: ex.key, Name: ex.label, Prompt: ex.prompt[lang], Instrumental: ex.instrumental, Duration: ex.duration, BPM: ex.bpm}
 }
 
 func (a *app) musicExampleChips() {
-	c := ui.Current()
-	t := curTheme(c)
+	t := curTheme(ui.Current())
 	k := tok(t)
 	ui.Column().Key("music-examples").Style(style.Gap(px(t, sp2)), style.NoShrink(true)).Children(func() {
-		ui.Text(i18n.T("Get started with")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
-		ui.Row().Style(style.Wrap(true), style.GapX(px(t, sp2)), style.GapY(px(t, sp2))).Children(func() {
-			for _, ex := range musicExamples() {
-				ex := ex
-				b := ui.ButtonBase().Key("music-ex-"+ex.key).Style(
-					style.Gap(px(t, 6)),
-					style.Align(style.Center),
-					style.Padding(px(t, 5), px(t, 10)),
-					style.Radius(px(t, radiusControl)),
-					style.BorderWidth(1),
-					style.BorderColor(k.Line),
-					style.Hover(style.Background(k.Hover)),
-					style.Pressed(style.Background(k.Pressed)),
-				).Label(ex.label).Tooltip(i18n.T("Fill prompt and lyrics with an example"))
-				b.Children(func() {
-					ui.Icon(ex.icon.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
-					ui.Text(ex.label).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true))
-				})
-				b.OnClick(func() {
-					defer a.bump()
-					a.fillMusicExample(ex)
-				})
+		caption(i18n.T("Get started with"))
+		ui.Row().Style(style.Gap(px(t, sp2))).Children(func() {
+			for _, ex := range musicExamples()[:2] {
+				b := ghostBase().Key("music-ex-"+ex.key).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Padding(px(t, 4), px(t, 8), px(t, 4), px(t, 4)), style.BorderColor(k.Line), style.MinWidth(0)).Label(ex.label).Tooltip(i18n.T("Fill prompt and lyrics with an example")).Disabled(a.musicRunning)
+				b.Children(func() { musicCover(ex.key, 24); truncText(ex.label).Style(style.FontSize(px(t, fsCaption))) })
+				b.OnClick(func() { lang := a.musicExampleLang(); a.applyMusicStyle(ex.recipe(lang), ex.lyrics[lang]) })
 			}
 		})
 	})
+}
+
+// insertMusicSectionTag appends a [Verse]/[Chorus]/[Bridge] tag to the lyrics buffer.
+func (a *app) insertMusicSectionTag(tag string) {
+	cur := strings.TrimRight(a.musicLyrics, " \t")
+	switch {
+	case strings.TrimSpace(cur) == "":
+		a.musicLyrics = tag + "\n"
+	case strings.HasSuffix(cur, "\n\n"):
+		a.musicLyrics = cur + tag + "\n"
+	case strings.HasSuffix(cur, "\n"):
+		a.musicLyrics = cur + "\n" + tag + "\n"
+	default:
+		a.musicLyrics = cur + "\n\n" + tag + "\n"
+	}
 }

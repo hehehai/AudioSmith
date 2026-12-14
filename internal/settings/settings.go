@@ -74,7 +74,21 @@ type Music struct {
 	Model string `json:"model,omitempty"`
 	// ACEMusicURL is the address of a locally running ACE-Music-V1-Flash
 	// service ("" = DefaultACEMusicURL).
-	ACEMusicURL string `json:"aceMusicURL,omitempty"`
+	ACEMusicURL string        `json:"aceMusicURL,omitempty"`
+	StyleStars  []string      `json:"styleStars,omitempty"`
+	Recipes     []MusicRecipe `json:"recipes,omitempty"`
+}
+
+// MusicRecipe stores arrangement choices, not lyrics, model, or render settings.
+type MusicRecipe struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Prompt        string  `json:"prompt"`
+	Instrumental  bool    `json:"instrumental,omitempty"`
+	Duration      float64 `json:"duration"`
+	BPM           string  `json:"bpm,omitempty"`
+	Key           string  `json:"key,omitempty"`
+	TimeSignature string  `json:"timeSignature,omitempty"`
 }
 
 // URL returns the configured ACE-Music-V1-Flash address or DefaultACEMusicURL.

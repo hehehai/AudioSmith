@@ -50,6 +50,8 @@ func musicDefaultStepsFor(modelID string) int {
 
 // musicState holds the /music page's view state and ACE-Music connector probe state.
 type musicState struct {
+	musicStyles    musicStyleBook
+	musicWriter    musicWriter
 	musicModel     string // catalogue ID
 	musicMode      int    // 0 Vocal song, 1 Instrumental
 	musicPrompt    string
@@ -233,6 +235,8 @@ func (a *app) musicPage() {
 			lane: inline, fill: true, close: func() { a.musicPanelOpen, a.musicPanelSet = false, true; a.bump() }},
 			shown, func() { a.musicPanel(!inline) })
 	})
+	a.musicStyleLibrary()
+	a.musicWriterDialog()
 }
 
 func (a *app) musicPanelShown() (inline, shown bool) {
@@ -281,7 +285,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 				promptBox.Style(style.NoShrink(true))
 			}
 			promptBox.Children(func() {
-				ui.Text(i18n.T("Style and prompt")).Style(style.FontWeight(600), style.TextColor(k.Text))
+				a.musicPromptHeading()
 				promptArea := keepTextAreaCaret(a, &a.musicPrompt, ui.TextArea(usePtr(a, &a.musicPrompt)).
 					Placeholder(i18n.T("Describe genre, mood, instruments, vocal style")))
 				if !instrumental {
@@ -322,9 +326,8 @@ func (a *app) musicMainColumn(panelShown bool) {
 				})
 			}
 
-			if strings.TrimSpace(a.musicPrompt) == "" {
-				a.musicExampleChips()
-			}
+			prompt := bindPtr(a, &a.musicPrompt)
+			ui.Show(func() bool { return strings.TrimSpace(prompt.Get()) == "" }, a.musicExampleChips)
 		})
 		a.musicPolishView()
 		ui.Column().Key("music-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
@@ -340,21 +343,6 @@ func (a *app) musicMainColumn(panelShown bool) {
 			a.musicBottomBar(panelShown)
 		})
 	})
-}
-
-// insertMusicSectionTag appends a [Verse]/[Chorus]/[Bridge] tag to the lyrics buffer.
-func (a *app) insertMusicSectionTag(tag string) {
-	cur := strings.TrimRight(a.musicLyrics, " \t")
-	switch {
-	case strings.TrimSpace(cur) == "":
-		a.musicLyrics = tag + "\n"
-	case strings.HasSuffix(cur, "\n\n"):
-		a.musicLyrics = cur + tag + "\n"
-	case strings.HasSuffix(cur, "\n"):
-		a.musicLyrics = cur + "\n" + tag + "\n"
-	default:
-		a.musicLyrics = cur + "\n\n" + tag + "\n"
-	}
 }
 
 // musicAttributionBar renders the clickable compliance attribution link ONLY
@@ -463,10 +451,10 @@ func (a *app) musicBottomBar(panelShown bool) {
 			})
 			return
 		}
-		canGen := strings.TrimSpace(a.musicPrompt) != ""
+		prompt := bindPtr(a, &a.musicPrompt)
 		primaryButton(i18n.T("Generate")).
 			Key("music-generate").
-			Disabled(!canGen).
+			Disabled(func() bool { return strings.TrimSpace(prompt.Get()) == "" }).
 			OnClick(func() {
 				defer a.bump()
 				a.generateMusic()
