@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/music"
 )
 
 func musicClick(t *testing.T, tt *ui.Tester, s string) {
@@ -151,7 +152,7 @@ func TestMusicPromptFirstGenerate(t *testing.T) {
 
 func TestMusicStyleDuration(t *testing.T) {
 	a := &app{}
-	a.musicModel = "ace-music-v1-flash-mlx"
+	a.musicModel = music.FlashModelID
 	r := musicExamples()[2].recipe("en")
 	a.applyMusicStyle(r, "")
 	if a.musicDuration != 30 {

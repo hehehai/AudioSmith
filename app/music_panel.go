@@ -2,7 +2,7 @@ package main
 
 // Music's right drawer (Settings | History, matching Studio's panel):
 // Settings has the music model picker (recommended badge, download/status hint,
-// licence gate), duration slider (15–240 s), language selector, and one
+// licence gate), model-specific duration slider, language selector, and one
 // Advanced (高级) collapse (BPM, Key, Time signature, Steps, Seed, Normalize).
 // History lists generated TakeMusic takes with play/pause, export, copy prompt,
 // reuse settings, attribution credit badge, and delete.
@@ -21,6 +21,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 	"github.com/hehehai/AudioSmith/internal/lang"
 	"github.com/hehehai/AudioSmith/internal/licence"
+	"github.com/hehehai/AudioSmith/internal/music"
 )
 
 const musicHistoryMax = 50
@@ -84,10 +85,10 @@ func (a *app) musicSettingsPanel() {
 		a.musicModelStatusHint(cur)
 	})
 
-	// 2. Duration slider (15s – 240s, default 30s), matching Studio's speedField.
+	// 2. Duration slider (default 30s), matching Studio's speedField.
 	lo, limit := musicDurationMin(cur), musicDurationLimit(cur)
 	step := 5.0
-	if lo == 1 {
+	if cur.ID == music.FlashModelID {
 		step = 1
 	}
 	duration := sliderPtr(a, &a.musicDuration)
@@ -156,7 +157,7 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 					)
 				}
 			})
-			if desc := cur.Description(); desc != "" {
+			if desc := musicDescription(cur); desc != "" {
 				ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			}
 		})
@@ -183,12 +184,17 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 			for _, e := range entries {
 				e := e
 				chosen := e.ID == cur.ID
+				unavailable := a.flashUnavailable(e)
+				desc, tip := musicDescription(e), modelTip(e)
+				if unavailable {
+					desc, tip = flashUnavailableHint(), flashUnavailableHint()
+				}
 				row := ui.ButtonBase().Key("music-model-"+e.ID).Style(
 					style.Padding(px(t, 6), px(t, sp2)),
 					style.Radius(px(t, radiusControl)),
 					style.Gap(px(t, sp2)),
 					style.Align(style.Center),
-				).Label(e.DisplayName()).Tooltip(modelTip(e))
+				).Label(e.DisplayName()).Tooltip(tip).Disabled(unavailable)
 				if chosen {
 					row.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
 				} else {
@@ -209,13 +215,13 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 								)
 							}
 						})
-						if desc := e.Description(); desc != "" {
+						if desc != "" {
 							ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
 						}
 					})
 					if chosen {
 						ui.Icon(icons.Check.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
-					} else if !e.IsExternal() && e.Size > 0 {
+					} else if !unavailable && !e.IsExternal() && e.Size > 0 {
 						m := a.model(e)
 						if !m.known || m.local.State != hub.Downloaded {
 							ui.Text(catalog.HumanSize(e.Size)).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.NoShrink(true))
@@ -233,8 +239,15 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 	})
 }
 
+func musicDescription(e catalog.Entry) string {
+	if e.Runtime == "acemusic" {
+		return "HTTP · " + e.Description()
+	}
+	return e.Description()
+}
+
 func (a *app) musicModelStatusHint(e catalog.Entry) {
-	if e.ID == "" {
+	if e.ID == "" || a.flashUnavailable(e) {
 		return
 	}
 	c := ui.Current()
@@ -255,16 +268,22 @@ func (a *app) musicModelStatusHint(e catalog.Entry) {
 				a.navigate("/settings/models")
 			})
 		})
-		if licence.Required(e) != nil && !licence.Covers(a.accepted, e) {
-			ui.Row().Key("music-lic-hint").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				caption(i18n.T("Licence acceptance required before generating")).Style(style.TextColor(style.Palette.Warning), style.Grow(1))
-				linkButton(i18n.T("Review licence")).OnClick(func() {
-					defer a.bump()
-					a.askLicence(e, nil)
-				})
+	}
+	if licence.Required(e) != nil && !licence.Covers(a.accepted, e) {
+		ui.Row().Key("music-lic-hint").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+			caption(i18n.T("Licence acceptance required before generating")).Style(style.TextColor(style.Palette.Warning), style.Grow(1))
+			linkButton(i18n.T("Review licence")).OnClick(func() {
+				defer a.bump()
+				a.askLicence(e, nil)
 			})
-		}
+		})
+	}
+	if e.IsExternal() {
 		return
+	}
+	if e.ID == music.FlashModelID {
+		caption(flashTextHint())
+		caption(i18n.T("Language, tempo and key are automatic."))
 	}
 	m := a.model(e)
 	if !m.known {
@@ -273,11 +292,13 @@ func (a *app) musicModelStatusHint(e catalog.Entry) {
 	}
 	switch {
 	case m.downloading:
-		text := i18n.T("Downloading %s", modelRef(e))
-		if m.progress.TotalBytes > 0 {
-			text = i18n.T("Downloading %s · %d%%", modelRef(e), int(100*m.progress.Bytes/m.progress.TotalBytes))
-		}
-		caption(text)
+		ui.Text(func() string {
+			a.liveTick()
+			if m.progress.TotalBytes > 0 {
+				return i18n.T("Downloading %s · %d%%", modelRef(e), int(100*m.progress.Bytes/m.progress.TotalBytes))
+			}
+			return i18n.T("Downloading %s", modelRef(e))
+		}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 	case m.local.State == hub.Downloaded:
 		// Downloaded state is ready; size is shown in the Model info tooltip.
 	default:
@@ -449,7 +470,11 @@ func (a *app) musicAdvancedSection() {
 				})
 			})
 		}
-		formRow("music-seed-row", i18n.T("Seed"), i18n.T("Leave empty for a random seed each generation."), func() {
+		seedHint := i18n.T("Leave empty for a random seed each generation.")
+		if entry.ID == music.FlashModelID {
+			seedHint = i18n.T("Use a seed between 0 and 4294967295, or leave it blank.")
+		}
+		formRow("music-seed-row", i18n.T("Seed"), seedHint, func() {
 			ui.TextInput(usePtr(a, &a.musicSeed)).Placeholder(i18n.T("Random")).Key("music-seed").Label(i18n.T("Seed")).Style(style.Width(px(t, 110))).Disabled(a.musicRunning)
 		})
 		formRow("music-norm-row", i18n.T("Loudness normalise"), i18n.T("Normalise stereo output to −16 LUFS."), func() {
@@ -509,7 +534,7 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 	spec := listRowSpec{
 		key:   "mhist-" + tk.ID,
 		label: title,
-		tip:   prompt,
+		tip:   takeModelName(tk) + "\n" + prompt,
 		dense: true,
 		state: rowState{playing: playing, selected: a.musicLastID == tk.ID},
 		menu: func(m *ui.Menu) {

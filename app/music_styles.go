@@ -39,7 +39,7 @@ func (a *app) composition() musicComposition {
 	}
 }
 func (a *app) setComposition(m musicComposition) {
-	a.musicPrompt, a.musicBPM, a.musicDuration = m.Prompt, m.BPM, m.Duration
+	a.musicPrompt, a.musicBPM, a.musicDuration = m.Prompt, m.BPM, a.musicStyleDuration(m.Duration)
 	a.musicKey, a.musicTimeSig = m.Key, m.TimeSignature
 	a.musicMode = musicModeVocal
 	if m.Instrumental {
@@ -49,10 +49,7 @@ func (a *app) setComposition(m musicComposition) {
 }
 
 func (a *app) musicStyleDuration(seconds float64) float64 {
-	if a.musicModel == "ace-music-v1-flash-mlx" {
-		return min(max(seconds, 1), 30)
-	}
-	return min(max(seconds, musicMinDuration), musicMaxDuration)
+	return musicDurationFor(a.musicEntry(), seconds)
 }
 
 func (a *app) applyMusicStyle(r settings.MusicRecipe, sample string) {
@@ -62,7 +59,6 @@ func (a *app) applyMusicStyle(r settings.MusicRecipe, sample string) {
 	before := a.composition()
 	m := before
 	m.MusicRecipe = r
-	m.Duration = a.musicStyleDuration(m.Duration)
 	// Instrumental mode hides the lyrics but must never erase them. A vocal
 	// example can seed a blank sheet only in its supported languages.
 	if !r.Instrumental && m.lyrics == "" && sample != "" && (m.language == "" || a.musicLang == a.musicExampleLang()) {

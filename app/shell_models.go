@@ -126,6 +126,9 @@ func (a *app) setLocal(e catalog.Entry, l hub.Local, err error) {
 	defer a.bump()
 	m := a.model(e)
 	m.local, m.known = l, true
+	if a.musicNeedDL != nil && a.musicNeedDL.ID == e.ID && l.State == hub.Downloaded {
+		a.musicNeedDL, a.musicErr = nil, ""
+	}
 	if err != nil {
 		m.err = err.Error()
 	}
@@ -135,6 +138,9 @@ func (a *app) setLocal(e catalog.Entry, l hub.Local, err error) {
 // download queues the download of e, asking for its licence first when it
 // needs one.
 func (a *app) download(e catalog.Entry) {
+	if e.IsExternal() || a.flashUnavailable(e) {
+		return
+	}
 	m := a.model(e)
 	if m.downloading {
 		return
@@ -201,7 +207,7 @@ func (a *app) downloadUpdated(j jobs.Job) {
 		lg.Append(core.LogEntry{Source: "hub", Level: core.SeveritySuccess, Message: "downloaded " + e.Repo})
 		a.notify(core.SeveritySuccess, i18n.T("%s is downloaded", modelRef(e)), "", "/models")
 		a.refreshFamily() // family_reuse.go: shared with whom
-		if a.needDownload != nil && a.needDownload.Repo == e.Repo {
+		if a.needDownload != nil && modelKey(*a.needDownload) == modelKey(e) {
 			a.needDownload, a.jobError = nil, ""
 		}
 	case jobs.StateCancelled:
@@ -333,7 +339,7 @@ func (a *app) deleteModel(e catalog.Entry, scope models.Scope) {
 func (a *app) askLicence(e catalog.Entry, then func()) {
 	a.licenceEntry, a.licenceThen, a.licenceAgree = e, then, false
 	a.licenceFromFamily(e, func() {
-		if a.licenceEntry.Repo == e.Repo {
+		if modelKey(a.licenceEntry) == modelKey(e) {
 			a.licenceOpen = true
 			a.bump()
 		}
@@ -353,6 +359,9 @@ func (a *app) licenceModal() {
 			sectionHeading(i18n.T("Licence of %s", modelRef(e)))
 			fillCard().Style(s.Gap(px(t, sp2))).Children(func() {
 				ui.Text(i18n.T("%s's weights are licensed under %s.", modelRef(e), lic.Name))
+				if e.Family == "acemusic" {
+					ui.Text(i18n.T("Review Section 5 and the Acceptable Use Policy. Credit ACE Music with a link to acemusic.ai when sharing.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+				}
 				if !lic.Commercial {
 					ui.Text(i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
 						Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))

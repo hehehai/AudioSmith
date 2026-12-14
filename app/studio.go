@@ -430,6 +430,10 @@ func (a *app) recipe(now time.Time) core.Take {
 // reuse copies a take's whole recipe back into the form: text, model,
 // voice, language, parameters, seed (pinned) and output options.
 func (a *app) reuse(t *core.Take) {
+	if t.Origin == core.TakeMusic || t.Music != nil {
+		a.reuseMusic(t)
+		return
+	}
 	a.text = t.Text
 	a.script.set(t.Text)
 	if p, ok := catalog.Builtin().ByRepo(t.Model); ok {

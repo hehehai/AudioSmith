@@ -18,6 +18,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
+	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
@@ -84,7 +85,7 @@ func (a *app) historyTakeOK(t *core.Take) bool {
 	if h.filter == 1 && !t.Starred {
 		return false
 	}
-	if h.model != "" && modelName(t.Model) != h.model {
+	if h.model != "" && takeModelName(t) != h.model {
 		return false
 	}
 	if q := strings.TrimSpace(h.query); q != "" {
@@ -96,11 +97,24 @@ func (a *app) historyTakeOK(t *core.Take) bool {
 	return true
 }
 
+// Music variants can share the same repository, including old HTTP takes.
+func takeModelName(t *core.Take) string {
+	if t.Origin == core.TakeMusic || t.Music != nil {
+		if e, ok := musicTakeEntry(t); ok {
+			return e.DisplayName()
+		}
+		if t.Music != nil && t.Music.ModelID != "" {
+			return t.Music.ModelID
+		}
+	}
+	return modelName(t.Model)
+}
+
 // historyModels are the models of the takes, for the filter.
 func (a *app) historyModels() []string {
 	var out []string
 	for _, t := range a.takes {
-		if n := modelName(t.Model); !slices.Contains(out, n) {
+		if n := takeModelName(&t); !slices.Contains(out, n) {
 			out = append(out, n)
 		}
 	}
@@ -117,13 +131,20 @@ func (a *app) openTakesFolder() { openPath(a.takeStore.AudioDir()) }
 
 // recipeRows are a take's recipe as label/value pairs.
 func recipeRows(t *core.Take) [][2]string {
-	rows := [][2]string{{i18n.T("Model"), modelName(t.Model)}}
+	name := takeModelName(t)
+	rows := [][2]string{{i18n.T("Model"), name}}
+	tech := catalog.Builtin().TechnicalName(t.Model)
+	if t.Origin == core.TakeMusic || t.Music != nil {
+		if e, ok := musicTakeEntry(t); ok {
+			tech = modelDetailLabel(e)
+		}
+	}
 	add := func(label, value string) {
 		if value != "" {
 			rows = append(rows, [2]string{label, value})
 		}
 	}
-	if tech := catalog.Builtin().TechnicalName(t.Model); tech != modelName(t.Model) {
+	if tech != name {
 		add(i18n.T("Technical name"), tech) // the family and version (thread #45)
 	}
 	add(i18n.T("Voice"), t.Voice)
@@ -150,7 +171,7 @@ func recipeRows(t *core.Take) [][2]string {
 		add(i18n.T("Max tokens"), fmt.Sprint(t.MaxTokens))
 	}
 	add(i18n.T("Guidance"), f(t.Guidance, "%.1f"))
-	if t.Seed != 0 {
+	if t.Seed != 0 || (t.Music != nil && t.Music.ModelID == music.FlashModelID) {
 		seed := fmt.Sprint(t.Seed)
 		if t.Render != nil && t.Render.SeedPinned {
 			seed += " · " + i18n.T("pinned")
@@ -184,7 +205,11 @@ func (a *app) takeDetails(tk *core.Take) {
 		panelHeader(i18n.T("Take details"), a.dismissPanel("details"))
 		a.outputPanel(tk, false)
 		ui.Row().Style(style.Gap(px(t, sp2))).Children(func() {
-			primaryButton(i18n.T("Reuse")).Tooltip(i18n.T("Load the whole recipe into the studio, seed included")).OnClick(func() {
+			tip := i18n.T("Load the whole recipe into the studio, seed included")
+			if tk.Origin == core.TakeMusic || tk.Music != nil {
+				tip = i18n.T("Reuse settings")
+			}
+			primaryButton(i18n.T("Reuse")).Tooltip(tip).OnClick(func() {
 				defer a.bump()
 				a.reuse(tk)
 			})
@@ -301,7 +326,7 @@ func (a *app) waveform(cl *core.Take) {
 }
 
 func clipMeta(cl *core.Take) string {
-	parts := []string{catalog.Builtin().DisplayName(cl.Model)}
+	parts := []string{takeModelName(cl)}
 	if cl.Voice != "" {
 		parts = append(parts, cl.Voice)
 	}

@@ -152,7 +152,7 @@ func (a *app) exportDialog() {
 		a.exportFileRows(f, ef)
 		if f.take.Credit != "" {
 			// The credit goes into the file's tags; the user names it too.
-			a.creditLine(f.take.Credit) // voicevox_view.go (thread #171)
+			a.creditLine(&f.take) // voicevox_view.go (thread #171)
 		}
 		ui.Box().Style(s.Height(px(t, sp1)))
 		a.advancedSection("export", f.changes(), false, f.restore, func() { a.exportAdvancedRows(f, ef) })

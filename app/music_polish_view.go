@@ -64,7 +64,7 @@ func (a *app) musicPolishView() {
 						a.polishLyrics(d)
 					}
 					if d.source.Credit != "" {
-						a.creditLine(d.source.Credit)
+						a.creditLine(&d.source)
 					}
 					if d.problem != "" {
 						ui.Text(d.problem).Style(s.TextColor(s.Palette.Danger)).Selectable()

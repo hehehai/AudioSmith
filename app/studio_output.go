@@ -281,7 +281,7 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 			})
 		})
 		if t.Credit != "" {
-			a.creditLine(t.Credit) // voicevox_view.go (thread #171)
+			a.creditLine(t) // voicevox_view.go (thread #171)
 		}
 		if t.Render != nil && len(t.Render.Warnings) > 0 {
 			a.noticeList(t, "warn", t.Render.Warnings)

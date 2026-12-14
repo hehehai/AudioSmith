@@ -160,7 +160,7 @@ func (a *app) takeAssets() []asset {
 	out := make([]asset, 0, len(a.takes))
 	for i := range a.takes {
 		tk := &a.takes[i]
-		sub := modelName(tk.Model)
+		sub := takeModelName(tk)
 		if tk.Origin == core.TakeMusic || tk.Music != nil {
 			if tk.Music != nil && tk.Music.Instrumental {
 				sub += " · " + i18n.T("Instrumental")
