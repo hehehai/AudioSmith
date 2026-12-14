@@ -186,12 +186,11 @@ func TestWorkflowsTemplateRunAndResults(t *testing.T) {
 	if got, _ := filepath.Glob(filepath.Join(all, "*.wav")); len(got) != 2 {
 		t.Errorf("export all %v", got)
 	}
-	// The Projects page lists it.
-	a.navigate("/projects")
-	tt.Frame()
-	tt.Frame()
-	if !tt.HasText(a.wf.Name) || !tt.HasText("Workflow · Done") && !strings.Contains(strings.Join(tt.Texts(), "|"), "Workflow") {
-		t.Errorf("projects: %q", tt.Texts())
+	// The run's end was told by name. (The Projects page does not list
+	// workflows: this used to pass on that toast, still showing under the
+	// newer ones; the window shows one at a time now, MyGo fork 2721a3e4a.)
+	if !hasOp(a, "toast", a.wf.Name) {
+		t.Errorf("no toast named %q: %q", a.wf.Name, opLines(a))
 	}
 }
 

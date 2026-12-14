@@ -170,20 +170,23 @@ func (a *app) chapterTracker(r *lfRender) {
 	if b.Assembling || r.rec.State == core.RenderDone {
 		frac = 1
 	}
-	now := time.Now()
 	if r.rec.State == core.RenderRunning {
-		afterShown(time.Second, a.bump) // the clock
+		a.everySecond() // the clock, a live part (live.go)
 	}
 	fillCard().Style(style.Padding(px(t, sp3)), style.Gap(px(t, sp2))).Children(func() {
 		ui.ProgressBar(frac).Label(i18n.T("Render progress"))
-		info := i18n.T("%d of %d chapters", b.Done(), len(b.Chapters))
-		if !b.Started.IsZero() && r.rec.State == core.RenderRunning {
-			info += " · " + i18n.T("elapsed %s", lfClock(now.Sub(b.Started)))
-			if eta, ok := services.ETA(b, now); ok && !b.Assembling {
-				info += " · " + i18n.T("~%s left", lfClock(eta))
+		ui.Text(func() string {
+			a.liveTick()
+			now := time.Now()
+			info := i18n.T("%d of %d chapters", b.Done(), len(b.Chapters))
+			if !b.Started.IsZero() && r.rec.State == core.RenderRunning {
+				info += " · " + i18n.T("elapsed %s", lfClock(now.Sub(b.Started)))
+				if eta, ok := services.ETA(b, now); ok && !b.Assembling {
+					info += " · " + i18n.T("~%s left", lfClock(eta))
+				}
 			}
-		}
-		caption(info).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			return info
+		}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 		ui.ScrollView().Key("lf-chapters").Style(style.MaxHeight(px(t, 200))).Children(func() {
 			ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 				for i, ch := range b.Chapters {

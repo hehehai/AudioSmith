@@ -189,13 +189,13 @@ func (a *app) openDubs(lib *library) {
 	core.On(lib.bus, func(ev services.DubChanged) { a.post(func() { a.dubChanged(ev) }) })
 	core.On(lib.bus, func(u jobs.Updated) {
 		if u.Chunk == nil && (strings.HasPrefix(u.Job.Owner, services.DubOwner) || strings.HasPrefix(u.Job.Owner, services.DubExportOwner)) {
-			a.post(func() { a.dubJobUpdated(u.Job) })
+			a.postJob(u.Job, func() { a.dubJobUpdated(u.Job) })
 		}
 	})
 	core.On(lib.bus, func(ev services.WatchChanged) { a.post(func() { a.batch.watch = ev.State }) })
 	core.On(lib.bus, func(u jobs.Updated) {
 		if u.Chunk == nil && strings.HasPrefix(u.Job.Owner, "preview:") {
-			a.post(func() { a.dubAuditionUpdated(u.Job) })
+			a.postJob(u.Job, func() { a.dubAuditionUpdated(u.Job) })
 		}
 	})
 	a.loadDubs()

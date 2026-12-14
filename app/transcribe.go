@@ -120,7 +120,7 @@ func (a *app) openTranscripts(lib *library) {
 	core.On(lib.bus, func(ev core.TranscriptChanged) { a.post(func() { a.transcriptChanged(ev) }) })
 	core.On(lib.bus, func(u jobs.Updated) {
 		if u.Chunk == nil && strings.HasPrefix(u.Job.Owner, services.TranscriptOwner) {
-			a.post(func() { a.transcriptJobUpdated(u.Job) })
+			a.postJob(u.Job, func() { a.transcriptJobUpdated(u.Job) })
 		}
 	})
 	a.loadTranscripts()

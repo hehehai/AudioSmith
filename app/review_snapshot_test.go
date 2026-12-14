@@ -66,7 +66,7 @@ func snapshotsReview(t *testing.T, out string) {
 					t.Fatal(err)
 				}
 				defer f.Close()
-				if err := png.Encode(f, tt.Image()); err != nil {
+				if err := png.Encode(f, shotImage(tt)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -154,7 +154,7 @@ func snapshotsAccents(t *testing.T, out string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			png.Encode(f, tt.Image())
+			png.Encode(f, shotImage(tt))
 			f.Close()
 			eng.cancelled(req.ID)
 		}

@@ -75,7 +75,15 @@ func (a *app) taskCardRow(cd actCard) {
 					a.bump()
 				}
 			})
-			b.Children(func() { taskCardFace(cd, false) })
+			key := cd.key
+			b.Children(func() {
+				// Its detail and bar are live (live.go).
+				a.liveRegion(func() {
+					if cur, ok := a.actCardOf(key); ok {
+						taskCardFace(cur, false)
+					}
+				})
+			})
 			if cd.action != nil {
 				iconButton(cd.action.icon, cd.action.tip).OnClick(func() {
 					defer a.bump()
@@ -103,20 +111,28 @@ func (a *app) taskJobRow(j jobs.Job) {
 					title = strings.ReplaceAll(title, p.Source.URL, p.Title) // named before the video's title was known
 				}
 				truncText(title).Style(s.FontSize(px(t, 13)))
-				state := i18n.T("Waiting")
-				if j.State == jobs.StateRunning {
-					state = stageText(j.Progress.Stage)
-					if j.Progress.Fraction >= 0 {
-						state += fmt.Sprintf(" · %d%%", int(100*j.Progress.Fraction))
+				// Its state and bar are live (live.go): the job as it is now.
+				id := j.ID
+				a.liveRegion(func() {
+					j := j
+					if cur, ok := a.jobList[id]; ok {
+						j = cur
 					}
-					if j.Kind == services.KindDubFetch {
-						state = dubFetchStatus(j.Progress) // with the size and time left
+					state := i18n.T("Waiting")
+					if j.State == jobs.StateRunning {
+						state = stageText(j.Progress.Stage)
+						if j.Progress.Fraction >= 0 {
+							state += fmt.Sprintf(" · %d%%", int(100*j.Progress.Fraction))
+						}
+						if j.Kind == services.KindDubFetch {
+							state = dubFetchStatus(j.Progress) // with the size and time left
+						}
+						if f := determinate(j); f > 0 {
+							ui.ProgressBar(f).Label(title)
+						}
 					}
-					if f := determinate(j); f > 0 {
-						ui.ProgressBar(f).Label(title)
-					}
-				}
-				ui.Text(state).Style(s.FontSize(px(t, 11)), s.TextColor(k.Text3))
+					ui.Text(state).Style(s.FontSize(px(t, 11)), s.TextColor(k.Text3))
+				})
 			})
 			iconButton(icons.CloseCircle, i18n.T("Cancel")).OnClick(func() {
 				defer a.bump()

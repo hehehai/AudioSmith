@@ -93,16 +93,23 @@ func (a *app) dubSourceMedia(w, h float32) {
 			}
 		})
 	}
-	// The download: a thin bar under the cover, with the size and time left.
+	// The download: a thin bar under the cover, with the size and time
+	// left, live (live.go).
 	if j := a.dubRunning(); j.Kind == services.KindDubFetch && j.State == jobs.StateRunning {
-		if f := determinate(j); f > 0 {
-			ui.ProgressBar(f).Key("dub-src-bar").Style(style.Width(w), style.Height(px(t, 4))).Label(dubFetchStatus(j.Progress))
-		}
-		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
-			if determinate(j) <= 0 {
-				ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12)))
+		a.liveRegion(func() {
+			j := a.dubRunning()
+			if j.Kind != services.KindDubFetch || j.State != jobs.StateRunning {
+				return
 			}
-			caption(dubFetchStatus(j.Progress)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			if f := determinate(j); f > 0 {
+				ui.ProgressBar(f).Key("dub-src-bar").Style(style.Width(w), style.Height(px(t, 4))).Label(dubFetchStatus(j.Progress))
+			}
+			ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
+				if determinate(j) <= 0 {
+					ui.Spinner().Style(style.Width(px(t, 12)), style.Height(px(t, 12)))
+				}
+				caption(dubFetchStatus(j.Progress)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			})
 		})
 	}
 	if video && p.Media.Audio != "" {

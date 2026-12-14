@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/ffmpeg"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/settings"
@@ -46,6 +47,7 @@ func snapshotsSettingsPages(t *testing.T, out string) {
 		{"1100-zh", 1100, 3200, 1, "zh-Hans"},
 		{"min125-zh", 820, 3600, 1.25, "zh-Hans"},
 		{"1100-en", 1100, 3200, 1, "en"},
+		{"1100-es", 1100, 3200, 1, "es"},
 	} {
 		i18n.SetLocale("en")
 		a, _, tt := newTestApp(t)
@@ -73,11 +75,29 @@ func snapshotsSettingsPages(t *testing.T, out string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := png.Encode(f, tt.Image()); err != nil {
+			if err := png.Encode(f, shotImage(tt)); err != nil {
 				t.Fatal(err)
 			}
 			f.Close()
 			tt.Resize(float32(cfg.w), float32(cfg.h))
+			if s.id == "privacy" {
+				// A setting changed: its group keeps its rows' lines and
+				// notes as the section is built again (thread #205).
+				label := i18n.T("Allow web lookups")
+				if err := tt.Focus(label); err != nil {
+					t.Fatalf("%s: %v", s.id, err)
+				}
+				tt.Key(0, ui.KeySpace)
+				tt.Frame()
+				tt.Frame()
+				tt.Frame()
+				f, err := os.Create(filepath.Join(out, fmt.Sprintf("sp-%s-changed-%s.png", s.id, cfg.name)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				png.Encode(f, shotImage(tt))
+				f.Close()
+			}
 		}
 	}
 }

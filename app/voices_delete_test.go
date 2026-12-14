@@ -240,7 +240,7 @@ func TestVoiceDeleteUsage(t *testing.T) {
 		t.Errorf("not logged: %q", opLines(a))
 	}
 	// The Studio says its voice went; the other places name it deleted.
-	if a.studioVoice != "" || !strings.Contains(strings.Join(tt.Texts(), "\n"), "was the Studio's voice") {
+	if a.studioVoice != "" || !hasOp(a, "toast", "was the Studio's voice") { // a toast, maybe under the newer one
 		t.Errorf("studio: %q %q", a.studioVoice, tt.Texts())
 	}
 	if a.lfVoiceLabel(v.ID) != "Voice deleted" || a.dubVoiceLabel(v.ID) != "Voice deleted" || a.wfVoiceLabel(v.ID) != "Voice deleted" {

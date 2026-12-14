@@ -309,7 +309,7 @@ func snapshotsAgentPrompt(t *testing.T, out string) {
 					t.Fatal(err)
 				}
 				defer f.Close()
-				if err := png.Encode(f, tt.Image()); err != nil {
+				if err := png.Encode(f, shotImage(tt)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -325,6 +325,12 @@ func snapshotsAgentPrompt(t *testing.T, out string) {
 				png.Encode(f, tall.Image())
 				f.Close()
 				a.integManual = false
+				// MyGo 1.0: an app's views draw in the window built last
+				// (a.uiCtx): the shot's own window again.
+				tt = ui.NewTester(a.view, float32(sz.w), float32(sz.h))
+				pinTester(tt)
+				tt.SetDark(run.dark)
+				tt.SetScale(2)
 				a.updateSettings(func(s *settings.Settings) { s.API.RequireKey = true })
 				save("agent-prompt-claude-code-key")
 				a.updateSettings(func(s *settings.Settings) { s.API.RequireKey = false })

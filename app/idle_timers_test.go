@@ -19,6 +19,12 @@ func countingTester(a *app) (*ui.Tester, *int) {
 	return tt, n
 }
 
+// liveTicks counts the live bumps (live.go) from now.
+func liveTicks(a *app) func() int {
+	from := a.live.Peek()
+	return func() int { return a.live.Peek() - from }
+}
+
 // Code review 11-02 M2 (thread #155): clocks build the view once a
 // second, and not at all while the window is hidden (closed to the menu
 // bar, minimized, covered); shown again, it builds at once with what
@@ -39,16 +45,20 @@ func TestNoTimedBuildsWhileHidden(t *testing.T) {
 	a.navigate("/transcripts")
 	tt.Frame()
 	advance(time.Second)
+	// Since thread #205 (round 2) a clock makes its live parts again, not
+	// the page (live.go).
 	*builds = 0
+	ticks := liveTicks(a)
 	advance(10 * time.Second)
-	if *builds != 10 {
-		t.Fatalf("a transcription's clock: %d builds in 10 s, want one a second", *builds)
+	if *builds != 0 || ticks() != 10 {
+		t.Fatalf("a transcription's clock: %d builds and %d live ticks in 10 s, want none and one a second", *builds, ticks())
 	}
 	tt.SetWindowHidden(true)
 	*builds = 0
+	ticks = liveTicks(a)
 	advance(10 * time.Second)
-	if *builds > 1 {
-		t.Fatalf("hidden: %d builds in 10 s", *builds)
+	if *builds > 1 || ticks() > 1 {
+		t.Fatalf("hidden: %d builds, %d live ticks in 10 s", *builds, ticks())
 	}
 	a.trJob.stage = "Aligning words" // an update while hidden
 	*builds = 0
@@ -64,16 +74,18 @@ func TestNoTimedBuildsWhileHidden(t *testing.T) {
 	a.navigate("/dub")
 	tt.Frame()
 	*builds = 0
+	ticks = liveTicks(a)
 	advance(10 * time.Second)
-	if *builds != 0 {
-		t.Errorf("engine busy on /dub: %d builds in 10 s, want none", *builds)
+	if *builds != 0 || ticks() != 0 {
+		t.Errorf("engine busy on /dub: %d builds, %d live ticks in 10 s, want none", *builds, ticks())
 	}
 	a.navigate("/studio")
 	tt.Frame()
 	*builds = 0
+	ticks = liveTicks(a)
 	advance(10 * time.Second)
-	if *builds != 10 {
-		t.Errorf("engine busy on /studio: %d builds in 10 s, want one a second", *builds)
+	if *builds != 0 || ticks() != 10 {
+		t.Errorf("engine busy on /studio: %d builds, %d live ticks in 10 s, want none and one a second", *builds, ticks())
 	}
 }
 

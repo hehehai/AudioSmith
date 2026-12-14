@@ -49,6 +49,10 @@ func (a *app) downloads() []*modelState {
 // jobsChanged keeps the snapshot of unfinished jobs (every owner) the
 // status bar lists; it runs on the main thread.
 func (a *app) jobsChanged(j jobs.Job) {
+	if prev, ok := a.jobList[j.ID]; ok && progressOnly(prev, j) {
+		a.jobList[j.ID] = j // its progress: live parts (live.go), the caller's post
+		return
+	}
 	defer a.bumpLater()
 	defer a.updateTray() // the dot: red while a job generates
 	if j.State.Terminal() || j.State == jobs.StateInterrupted {

@@ -55,7 +55,7 @@ func floatSetup(t *testing.T, a *app, tt *ui.Tester, out string, cfg floatCfg) f
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
+		if err := png.Encode(f, shotImage(tt)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,7 +138,7 @@ func snapshotsFloatingSlide(t *testing.T, out string) {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
+		if err := png.Encode(f, shotImage(tt)); err != nil {
 			t.Fatal(err)
 		}
 	}

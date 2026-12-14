@@ -83,7 +83,7 @@ func (s *b1Shooter) save(tt *ui.Tester, name string) {
 		s.t.Fatal(err)
 	}
 	defer f.Close()
-	if err := png.Encode(f, tt.Image()); err != nil {
+	if err := png.Encode(f, shotImage(tt)); err != nil {
 		s.t.Fatal(err)
 	}
 }

@@ -137,11 +137,14 @@ func (a *app) dubSteps() {
 				}
 				if running {
 					// Narrow, the header has no status: the ring is here.
-					if f := determinate(a.dubRunning()); narrow && f > 0 {
-						progressRing(f, px(t, 16))
-					} else {
-						ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
-					}
+					// Live (live.go): the ring follows the run's progress.
+					a.liveRegion(func() {
+						if f := determinate(a.dubRunning()); narrow && f > 0 {
+							progressRing(f, px(t, 16))
+						} else {
+							ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
+						}
+					})
 					return
 				}
 				ic := dubStepIcons[i].Linear

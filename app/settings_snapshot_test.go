@@ -62,17 +62,16 @@ func snapshotsM7(t *testing.T, out string) {
 				t.Fatal(err)
 			}
 			defer f.Close()
-			if err := png.Encode(f, tt.Image()); err != nil {
+			if err := png.Encode(f, shotImage(tt)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		save := func(name string) { shot(tt, name) }
-		tall := ui.NewTester(a.view, 1100, 1600)
-		tall.SetDark(run.dark)
-
 		// Audio tools: not set up, then ready.
 		a.navigate("/settings/audio-tools")
 		save("settings-audio-tools-none")
+		tall := ui.NewTester(a.view, 1100, 1600) // built after the shots in tt (a.uiCtx)
+		tall.SetDark(run.dark)
 		tool, _ := ffmpeg.Inspect(context.Background(), fake)
 		tool.FFmpeg = "/opt/homebrew/bin/ffmpeg"
 		a.updateSettings(func(s *settings.Settings) {
@@ -103,6 +102,12 @@ func snapshotsM7(t *testing.T, out string) {
 		connectFeedbackShots(t, a) // feedback_test.go
 		a.navigate("/settings/feedback")
 		shot(tall, "settings-feedback")
+		// MyGo 1.0: an app's views draw in the window built last (a.uiCtx):
+		// the default window again, for the shots after the tall ones.
+		tt = ui.NewTester(a.view, 1100, 720)
+		pinTester(tt)
+		tt.SetDark(run.dark)
+		tt.SetScale(2)
 		a.navigate("/settings/appearance")
 		save("settings-appearance-m7")
 

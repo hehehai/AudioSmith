@@ -197,6 +197,12 @@ func TestMineTable(t *testing.T) {
 			t.Errorf("kind %d: %v", kind, got)
 		}
 	}
+	// Back to All, shown: the loop set the field without a bump, and the
+	// map's order is random; left on Saved, the click below changed
+	// nothing and the page still showed Narrator.
+	a.voiceKind = kindAll
+	a.bump()
+	tt.Frame()
 	tt.Click("Saved") // the segmented control
 	tt.Frame()
 	if a.voiceKind != kindSaved || tt.HasText("Narrator") {

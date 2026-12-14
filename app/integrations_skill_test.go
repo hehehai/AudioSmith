@@ -603,7 +603,7 @@ func snapshotsAgentSkill(t *testing.T, out string) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				png.Encode(f, tt.Image())
+				png.Encode(f, shotImage(tt))
 				f.Close()
 			}
 			a.navigate("/integrations/claude-code")

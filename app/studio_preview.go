@@ -50,7 +50,11 @@ func (a *app) followRenders() {
 		}
 		a.post(func() {
 			if id != a.awaitTake {
+				a.markLive() // nothing changed (live.go)
 				return
+			}
+			if a.renderTake == id {
+				a.markLive() // the job status's chunk, a live part (studio_view.go)
 			}
 			a.renderTake = id
 			a.renderChunk, a.renderChunks, a.renderCached = p.Chunk, p.Chunks, p.Cached
@@ -81,7 +85,13 @@ func (a *app) followRenders() {
 		if json.Unmarshal(u.Chunk, &c) != nil || c.Encoding != "pcm16le" {
 			return
 		}
-		a.post(func() { a.previewChunk(id, c) })
+		a.post(func() {
+			avail, started := a.previewAvailable(), a.previewStarted()
+			a.previewChunk(id, c)
+			if a.previewAvailable() == avail && a.previewStarted() == started {
+				a.markLive() // more of the same preview (live.go)
+			}
+		})
 	})
 }
 

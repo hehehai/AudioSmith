@@ -80,39 +80,40 @@ func (a *app) saveClosedSections() {
 // sidebar beside a divider that resizes it.
 func (a *app) sidebarFrame(page func()) {
 	c := ui.Current()
-	sidebarBg := func() style.Color { return tok(c.Theme()).Sidebar }
-	canvasBg := func() style.Color { return tok(c.Theme()).Bg }
-	lineBg := func() style.Color { return tok(c.Theme()).Line }
+	// The grounds follow the theme (the system's appearance as it
+	// changes) without building the frame again.
+	ground := func(pick func(*tokens) style.Color) func() style.Color {
+		return func() style.Color { return pick(tok(c.Theme())) }
+	}
+	sideBg := ground(func(k *tokens) style.Color { return k.Sidebar })
+	pageBg := ground(func(k *tokens) style.Color { return k.Bg })
+	line := ground(func(k *tokens) style.Color { return k.Line })
 	isRail := ui.NewMemo(func() bool {
 		_ = a.rev.Get()
 		_ = c.Size().Get()
 		return a.railMode()
 	})
 	ui.Dynamic(func() {
-		t := curTheme(c)
+		// Built again as the theme changes (the UI scale sets the
+		// sidebar's width and the rail's; 0.10 read it every frame).
+		t := c.Theme()
 		headerInset = 0
 		if isRail.Get() {
 			// The window controls (the traffic lights) reach past the rail:
 			// the pages' headers move over to keep clear of them.
-			headerInset = max(0, c.TitleBar().Peek().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
+			headerInset = max(0, c.TitleBar().Get().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
 			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-				ui.Column().Style(
-					style.Width(func() float32 { return px(c.Theme(), railWidth) }),
-					style.NoShrink(true),
-					style.Background(sidebarBg),
-					sidebarMotion(a),
-				).Children(func() {
+				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg), sidebarMotion(a)).Children(func() {
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
-						_ = c.Theme()
 						if a.uiCtx != c {
 							return
 						}
 						a.navRail()
 					})
 				})
-				ui.Box().Style(style.Width(1), style.Background(lineBg))
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(canvasBg)).Children(page)
+				ui.Box().Style(style.Width(1), style.Background(line))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(pageBg)).Children(page)
 			})
 			return
 		}
@@ -127,12 +128,7 @@ func (a *app) sidebarFrame(page func()) {
 		sideSig := usePtr(a, &a.sideW)
 		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
 		split := ui.Split(sideSig, func() {
-			ui.Column().Style(
-				style.Width(style.Fill),
-				style.Height(style.Fill),
-				style.Background(sidebarBg),
-				sidebarMotion(a),
-			).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg), sidebarMotion(a)).Children(func() {
 				ui.Dynamic(func() {
 					_ = a.rev.Get()
 					_ = c.Theme()
@@ -151,7 +147,7 @@ func (a *app) sidebarFrame(page func()) {
 				})
 			})
 		}, func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(canvasBg)).Children(page)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(pageBg)).Children(page)
 		}).Limits(ui.SplitLimits{FirstMin: lo, FirstMax: hi}).Key("sidebar-split").
 			Style(style.Grow(1), style.MinHeight(0)).
 			OnChange(func() {
@@ -178,7 +174,7 @@ func (a *app) navRail() {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	if bar := c.TitleBar().Peek(); bar.Left > 0 {
+	if bar := c.TitleBar().Get(); bar.Left > 0 { // the rail is built again as it changes
 		// The traffic lights sit at the top of the rail: the button goes
 		// under them, in a row of its own.
 		ui.Box().Style(style.Height(titleBarHeight), style.NoShrink(true)).DragWindow()
@@ -296,52 +292,22 @@ func (a *app) sidebar() {
 		})
 	})
 	a.sideSearch() // shell_search.go
-	// The sidebar's own theme: icons in the secondary neutral grey, the
-	// chosen page's in the primary text colour on a subtle neutral fill
-	// (never MyGo's default accent teal or white-on-light-grey).
-	side := *t
-	side.Accent, side.AccentText = k.Text2, k.Text
-	side.SurfaceHover, side.SurfacePressed = k.Hover, k.Pressed
-	chosen := side
-	chosen.Accent, chosen.AccentText = k.Text, k.Text
-	chosen.SurfaceHover, chosen.SurfacePressed = k.Pressed, k.Pressed
 	item := func(p navPage, badge string) ui.Element {
 		sel := p.path == a.nav && !a.settingsOpen || p.path == "/settings" && a.settingsOpen
-		buildItem := func() ui.Element {
-			it := ui.SidebarItem(p.path, p.icon.Get(sel), pageTitle(p.path)).Style(
-				style.Padding(px(t, 5), px(t, sp2)),
-				style.Radius(px(t, radiusTag)),
-			)
-			if sel {
-				it.Style(
-					style.Background(k.Pressed),
-					style.Hover(style.Background(k.Pressed)),
-					style.TextColor(k.Text),
-					style.FontWeight(600),
-				)
-			} else {
-				it.Style(
-					style.TextColor(k.G[8]),
-					style.Hover(style.Background(k.Hover)),
-				)
-			}
-			if keys := pageKeys(p.path); keys != "" {
-				it.Tooltip(tip(pageTitle(p.path), keys))
-			}
-			if badge != "" {
-				it.Children(func() { ui.Badge(badge) })
-			}
-			return it
+		it := navItem(p.path, p.icon.Get(sel), pageTitle(p.path), sel)
+		if !sel {
+			it.Style(style.TextColor(k.G[8]))
 		}
-		if sel {
-			wrap := ui.Themed(&chosen).Style(style.Background(style.Transparent), style.NoShrink(true))
-			wrap.Children(func() { _ = buildItem() })
-			return wrap
+		if keys := pageKeys(p.path); keys != "" {
+			it.Tooltip(tip(pageTitle(p.path), keys))
 		}
-		return buildItem()
+		if badge != "" {
+			it.Children(func() { ui.Badge(badge) })
+		}
+		return it
 	}
 	navSig := usePtr(a, &a.nav)
-	ui.Themed(&side).Style(style.Background(style.Transparent), style.Grow(1), style.MinHeight(0)).Children(func() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Sidebar(navSig, func() {
 			for _, g := range navGroups {
 				if g.id == "" {
@@ -358,10 +324,11 @@ func (a *app) sidebar() {
 					}
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
-						a.moreFold(&side, item)
+						a.moreFold(item)
 					})
-				}).Key("nav-" + g.id).
-					Style(style.Margin(px(t, 2), 0, 0, 0))
+				}).Key("nav-"+g.id).
+					// MyGo 1.0 pads a section after the first by 12 above: 0.10's had none.
+					Style(style.Padding(0), style.Margin(px(t, 14), 0, 0, 0))
 			}
 		}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
 			a.pullPtr(&a.nav)
@@ -370,7 +337,7 @@ func (a *app) sidebar() {
 		})
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(px(t, 20)), ui.GradientFill(ui.LinearGradient{From: k.Sidebar.Alpha(0), To: k.Sidebar, Angle: 180})).PassThrough(true)
 	})
-	ui.Themed(&side).Style(style.Background(style.Transparent), style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
+	ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
 		ui.Column().Style(style.Padding(0, px(t, 10))).Children(func() {
 			a.updateEntry()
 		})
@@ -479,4 +446,21 @@ func (a *app) unreadNotices() int {
 		}
 	}
 	return n
+}
+
+// navItem is a sidebar item: its icon in the secondary grey, the chosen
+// page's in the text colour on the pressed grey, focused or not, hovered
+// or not. MyGo 1.0 draws a SidebarItem's icon in the accent, the chosen
+// one's in the accent's text colour (white) while the sidebar has the
+// focus, with an accent ground under the pointer: 0.10 had a theme of the
+// sidebar's own around the items for that (lost in the migration).
+func navItem(id string, icon *ui.SVG, label string, chosen bool) ui.Element {
+	t := curTheme(ui.Current())
+	k := tok(t)
+	it := ui.SidebarItem(id, icon, label).Style(style.Radius(px(t, radiusTag)), style.Padding(px(t, 5), px(t, sp2)))
+	if chosen {
+		return it.IconColor(k.Text).Style(style.Background(k.Pressed), style.FontWeight(600), style.TextColor(k.Text),
+			style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)))
+	}
+	return it.IconColor(k.Text2).Style(style.Hover(style.Background(k.G[2])), style.Pressed(style.Background(k.G[3])))
 }

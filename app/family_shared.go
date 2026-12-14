@@ -254,7 +254,7 @@ func (a *app) registerMoveModels() {
 	core.On(lib.bus, func(u jobs.Updated) {
 		if u.Job.Kind == kindMoveModels {
 			j := u.Job
-			a.post(func() { a.modelsMoveUpdated(j) })
+			a.postJob(j, func() { a.modelsMoveUpdated(j) })
 		}
 	})
 }

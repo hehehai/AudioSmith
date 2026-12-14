@@ -53,14 +53,11 @@ func snapshotsM5(t *testing.T, out string) {
 				t.Fatal(err)
 			}
 			defer f.Close()
-			if err := png.Encode(f, tt.Image()); err != nil {
+			if err := png.Encode(f, shotImage(tt)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		save := func(name string) { shot(tt, name) }
-		// A tall window shows the long settings page whole.
-		tall := ui.NewTester(a.view, 1100, 2000)
-		tall.SetDark(run.dark)
 		// The API, as if it ran on 3901, with a key, sharing and a binding.
 		a.voices = append(a.voices, core.Voice{ID: "v1", Name: "Narrator", Kind: core.VoiceCloned})
 		a.updateSettings(func(s *settings.Settings) {
@@ -73,10 +70,19 @@ func snapshotsM5(t *testing.T, out string) {
 		a.apiClients = []mcpsrv.Client{{ID: "claude-code", Name: "claude-code 2.1", LastSeen: time.Date(2026, 10, 14, 9, 30, 0, 0, time.Local), Calls: 12}}
 		a.navigate("/settings/api")
 		save("settings-api")
+		// A tall window shows the long settings page whole. MyGo 1.0: an
+		// app's views draw in the window built last (a.uiCtx), so the
+		// default one is built again after it.
+		tall := ui.NewTester(a.view, 1100, 2000)
+		tall.SetDark(run.dark)
 		shot(tall, "settings-api-full")
 		a.apiForm.ops = true
 		shot(tall, "settings-api-endpoints")
 		a.apiForm.ops = false
+		tt = ui.NewTester(a.view, 1100, 720)
+		pinTester(tt)
+		tt.SetDark(run.dark)
+		tt.SetScale(2)
 
 		a.navigate("/integrations")
 		save("integrations")

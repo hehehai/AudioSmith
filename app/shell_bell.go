@@ -3,8 +3,6 @@ package main
 // The tasks bell (0.5 F1; at the sidebar's foot since 0.5 H).
 
 import (
-	"time"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -15,7 +13,7 @@ func (a *app) tasksBell(rail bool) {
 	t := curTheme(c)
 	k := tok(t)
 	if a.actTick {
-		afterShown(time.Second, a.bump)
+		a.everySecond() // the cards' times (live.go)
 	}
 	n := len(a.actCards)
 	unread := a.unreadNotices()
@@ -140,7 +138,15 @@ func (a *app) bellTaskRow(cd actCard) {
 				a.bump()
 			}
 		})
-		b.Children(func() { taskCardFace(cd, true) })
+		key := cd.key
+		b.Children(func() {
+			// Its detail and bar are live (live.go).
+			a.liveRegion(func() {
+				if cur, ok := a.actCardOf(key); ok {
+					taskCardFace(cur, true)
+				}
+			})
+		})
 		if cd.action != nil {
 			iconButton(cd.action.icon, cd.action.tip).Key("action").OnClick(func() {
 				cd.action.run()

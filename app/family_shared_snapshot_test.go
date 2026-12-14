@@ -51,7 +51,7 @@ func snapshotsFamilyShared(t *testing.T, out string) {
 				t.Fatal(err)
 			}
 			defer f.Close()
-			if err := png.Encode(f, tt.Image()); err != nil {
+			if err := png.Encode(f, shotImage(tt)); err != nil {
 				t.Fatal(err)
 			}
 		}

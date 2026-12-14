@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-beta.7 — 2026-12-13
+
+### Fixed
+- Appearance follows macOS's light or dark mode again, and the sidebar icons are grey again instead of the accent colour.
+- Lists scroll again: the script, Dub, Batch, Isolate voices, Transcribe, tool and command palette lists.
+- Pages no longer rebuild every second while a job runs: only its progress and clock update, so typing, menus and scrolling stay smooth during generation.
+- Delete removes the row you clicked again, without a focus ring or the list jumping.
+- Notifications show at the foot of the window, one at a time; dialogs follow the window's size; the sound and voice pickers look as before.
+
 ## 0.5.0-beta.6 — 2026-12-10
 
 ### Added
