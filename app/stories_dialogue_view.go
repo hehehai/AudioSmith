@@ -78,14 +78,16 @@ func dialogueChoice(gb int, d *services.LongformDoc) (catalog.Entry, []catalog.E
 	if len(all) == 0 {
 		return catalog.Entry{}, nil, i18n.T("This version of AudioSmith has no dialogue model.")
 	}
-	var ok []catalog.Entry
+	// Check the text once, not once per candidate. Filter the fresh slice in place.
+	lang := strings.ToLower(storyLanguage(d))
+	ok := all[:0]
 	for _, e := range all {
-		if dialogueBlockedOn(gb, d, e) == "" {
+		if dialogueBlockReason(gb, d.Kind, lang, e) == "" {
 			ok = append(ok, e)
 		}
 	}
 	if len(ok) == 0 {
-		return all[0], nil, dialogueBlockedOn(gb, d, all[0])
+		return all[0], nil, dialogueBlockReason(gb, d.Kind, lang, all[0])
 	}
 	for _, e := range ok {
 		if e.Repo == d.Production.DialogueModel || e.ID == d.Production.DialogueModel {
@@ -114,11 +116,11 @@ func storyLanguage(d *services.LongformDoc) string {
 	if m.ok && m.script == script && len(m.texts) == len(d.Lines) && slices.EqualFunc(d.Lines, m.texts, func(l services.StoryLine, s string) bool { return l.Text == s }) {
 		return m.lang
 	}
-	texts := make([]string, 0, len(d.Lines)+1)
-	for _, l := range d.Lines {
-		texts = append(texts, l.Text)
+	texts := make([]string, len(d.Lines), len(d.Lines)+1)
+	for i := range d.Lines {
+		texts[i] = d.Lines[i].Text
 	}
-	m.texts, m.script, m.ok = slices.Clone(texts), script, true
+	m.texts, m.script, m.ok = texts, script, true
 	if script != "" {
 		texts = append(texts, script)
 	}
@@ -163,12 +165,16 @@ func textsLanguage(texts []string) string {
 // dialogueBlockedOn says why a story cannot use dialogue model e on a Mac
 // of gb GB (0: unknown), "" when it can.
 func dialogueBlockedOn(gb int, d *services.LongformDoc, e catalog.Entry) string {
+	return dialogueBlockReason(gb, d.Kind, strings.ToLower(storyLanguage(d)), e)
+}
+
+func dialogueBlockReason(gb int, kind core.ProjectKind, lang string, e catalog.Entry) string {
 	if gb > 0 && float64(gb) < e.MinMemoryGB {
 		return i18n.T("Needs %g GB of memory; this Mac has %d GB.", e.MinMemoryGB, gb)
 	}
-	lang := strings.ToLower(storyLanguage(d))
+
 	if !slices.ContainsFunc(e.Languages, func(l catalog.Language) bool { return strings.HasPrefix(lang, l.Code) }) {
-		if d.Kind == core.ProjectAudiobook {
+		if kind == core.ProjectAudiobook {
 			return i18n.T("For Chinese and English books.")
 		}
 		return i18n.T("For Chinese and English stories.")
@@ -245,8 +251,10 @@ func (a *app) storyDialogue(p *lfPage, locked bool) {
 // with whole dialogue on the dialogue model and the story's.
 func (a *app) storyModelSummary(p *lfPage) string {
 	name := entryFor(p.doc.Model).DisplayName()
-	if dl := a.storyDialoguePick(p); dl != nil && dl.On {
-		return dl.Cur.DisplayName() + " + " + name
+	if p.doc.Production.Dialogue {
+		if e, _, blocked := dialogueChoice(a.macMemoryGB(), &p.doc); blocked == "" {
+			return e.DisplayName() + " + " + name
+		}
 	}
 	return name
 }

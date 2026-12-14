@@ -146,10 +146,7 @@ func (a *app) composerToolbar() {
 		ui.Row().Key("script-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 			a.insertMenu(narrow)
 			imp := i18n.T("Import script")
-			labelOrIcon(icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).OnClick(func() {
-				defer a.bump()
-				a.importScript()
-			})
+			labelOrIcon(icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).OnClick(a.uiAction((*app).importScript))
 			pron := i18n.T("Pronunciation")
 			labelOrIcon(icons.TextSquare, pron, narrow).Tooltip(i18n.T("How words are said: your pronunciation dictionary")).OnClick(func() {
 				defer a.bump()
@@ -352,10 +349,7 @@ func (a *app) generateBar(st scriptStats, panelShown bool) {
 				}
 			})
 			if a.job != nil {
-				ui.Button(i18n.T("Cancel")).Key("cancel").OnClick(func() {
-					defer a.bump()
-					a.cancel()
-				})
+				ui.Button(i18n.T("Cancel")).Key("cancel").OnClick(a.uiAction((*app).cancel))
 			}
 			label := i18n.T("Generate")
 			if a.job != nil && a.job.kind == "synthesize" {

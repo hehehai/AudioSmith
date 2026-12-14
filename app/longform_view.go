@@ -22,6 +22,14 @@ import (
 	"github.com/hehehai/AudioSmith/internal/services"
 )
 
+// lfAction is uiAction for a command on a particular story or book.
+func (a *app) lfAction(p *lfPage, run func(*app, *lfPage)) func() {
+	return func() {
+		defer a.bump()
+		run(a, p)
+	}
+}
+
 // lfLayout places a longform page's inspector: beside the main column
 // when both fit, else a drawer; it also notes whether the main column is
 // narrow (rows fold their actions into ⋯, the header shows icons).
@@ -69,6 +77,34 @@ func lfImportButton(p *lfPage, key, tip string, locked bool) ui.Element {
 		b = ghostIconButton(icons.Import, imp).Label(imp)
 	}
 	return b.Key(key).Tooltip(tip).Disabled(locked)
+}
+
+// lfEditorMenu is the inspector toggle and project menu shared by both editors.
+func (a *app) lfEditorMenu(p *lfPage, locked, shown bool) {
+	p.panel.toggle(a, icons.PanelRight, shown, i18n.T("Show the inspector"), i18n.T("Hide the inspector"))
+	moreMenu("", func(m *ui.Menu) {
+		a.lfSaveItems(m, p)
+		sample := (*app).loadSample
+		if p.kind == core.ProjectStory {
+			sample = (*app).loadSampleStory
+			m.Item(i18n.T("Paste or import text")).Checked(a.reviewOpen(p)).Disabled(locked).OnClick(func() {
+				defer a.bump()
+				p.open["review"] = !a.reviewOpen(p)
+			})
+		}
+		m.Item(i18n.T("Load sample")).Disabled(locked).OnClick(a.lfAction(p, sample))
+		m.Item(i18n.T("Clear")).Disabled(locked || !p.clearable()).OnClick(func() {
+			defer a.bump()
+			p.confirm, p.confirmOpen = "clear", true
+		})
+		m.Separator()
+		if p.kind == core.ProjectStory {
+			m.Item(i18n.T("Go to Audiobook")).OnClick(a.navAction("/audiobook"))
+		} else {
+			m.Item(i18n.T("Go to Stories")).OnClick(a.navAction("/stories"))
+		}
+		a.lfDeleteItem(m, p, locked)
+	})
 }
 
 // lfSection is a collapsible section of a page's inspector; summary

@@ -49,10 +49,7 @@ func (a *app) storiesPage() {
 // storyHeader is an open story's header: Import, Add ▾, the inspector
 // toggle, and ⋯ (Save, the review buffer, the sample, Clear, Audiobook).
 func (a *app) storyHeader(p *lfPage, locked, shown bool) {
-	lfImportButton(p, "st-import", i18n.T("TXT, Markdown, SRT, VTT, EPUB or DOCX, into the review buffer"), locked).OnClick(func() {
-		defer a.bump()
-		a.importStory(p)
-	})
+	lfImportButton(p, "st-import", i18n.T("TXT, Markdown, SRT, VTT, EPUB or DOCX, into the review buffer"), locked).OnClick(a.lfAction(p, (*app).importStory))
 	var b ui.Element
 	add := i18n.T("Add")
 	if p.narrow {
@@ -70,25 +67,7 @@ func (a *app) storyHeader(p *lfPage, locked, shown bool) {
 			a.addLine(p, true)
 		})
 	})
-	p.panel.toggle(a, icons.PanelRight, shown, i18n.T("Show the inspector"), i18n.T("Hide the inspector"))
-	moreMenu("", func(m *ui.Menu) {
-		a.lfSaveItems(m, p) // longform_entry.go
-		m.Item(i18n.T("Paste or import text")).Checked(a.reviewOpen(p)).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			p.open["review"] = !a.reviewOpen(p)
-		})
-		m.Item(i18n.T("Load sample")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			a.loadSampleStory(p)
-		})
-		m.Item(i18n.T("Clear")).Disabled(locked || !p.clearable()).OnClick(func() {
-			defer a.bump()
-			p.confirm, p.confirmOpen = "clear", true
-		})
-		m.Separator()
-		m.Item(i18n.T("Go to Audiobook")).OnClick(a.navAction("/audiobook"))
-		a.lfDeleteItem(m, p, locked) // longform_entry.go
-	})
+	a.lfEditorMenu(p, locked, shown)
 }
 
 // reviewOpen says whether the review buffer shows: opened from ⋯, or
@@ -146,15 +125,9 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 				}})
 			}
 			ui.Spacer()
-			ui.Button(i18n.T("Split into lines")).Key("st-split").Disabled(locked || empty).OnClick(func() {
-				defer a.bump()
-				a.splitStory(p)
-			})
+			ui.Button(i18n.T("Split into lines")).Key("st-split").Disabled(locked || empty).OnClick(a.lfAction(p, (*app).splitStory))
 			secondaryIconButton(icons.MagicStick3, i18n.T("Auto-cast")).Label(i18n.T("Auto-cast")).
-				Tooltip(i18n.T("Find who speaks and give each a voice")).Disabled(locked || empty).OnClick(func() {
-				defer a.bump()
-				a.autoCastStory(p)
-			})
+				Tooltip(i18n.T("Find who speaks and give each a voice")).Disabled(locked || empty).OnClick(a.lfAction(p, (*app).autoCastStory))
 		})
 	})
 }
@@ -167,10 +140,7 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 	heard := storyContinuity(p.doc.Model) != services.ContinuityLines
 	if len(lines) == 0 {
 		emptyState(icons.Dialog2, i18n.T("New story"), i18n.T("Start your story with dialogue and narration lines, and give each character a voice in the Cast."), func() {
-			ui.Button(i18n.T("Load sample")).Key("st-empty-sample").Disabled(locked).OnClick(func() {
-				defer a.bump()
-				a.loadSampleStory(p)
-			})
+			ui.Button(i18n.T("Load sample")).Key("st-empty-sample").Disabled(locked).OnClick(a.lfAction(p, (*app).loadSampleStory))
 			secondaryIconButton(icons.AddCircle, i18n.T("Add first line")).Label(i18n.T("Add first line")).Disabled(locked).OnClick(func() {
 				defer a.bump()
 				a.addLine(p, false)

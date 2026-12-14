@@ -58,25 +58,8 @@ func (a *app) audiobookPage() {
 // bookHeader is an open book's header: Import, the inspector toggle,
 // and ⋯ (Save, the sample, Clear, Stories).
 func (a *app) bookHeader(p *lfPage, locked, shown bool) {
-	lfImportButton(p, "ab-import", i18n.T("TXT, Markdown, EPUB or DOCX, up to 64 MB, split into chapters"), locked).OnClick(func() {
-		defer a.bump()
-		a.importBook(p)
-	})
-	p.panel.toggle(a, icons.PanelRight, shown, i18n.T("Show the inspector"), i18n.T("Hide the inspector"))
-	moreMenu("", func(m *ui.Menu) {
-		a.lfSaveItems(m, p) // longform_entry.go
-		m.Item(i18n.T("Load sample")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			a.loadSample(p)
-		})
-		m.Item(i18n.T("Clear")).Disabled(locked || !p.clearable()).OnClick(func() {
-			defer a.bump()
-			p.confirm, p.confirmOpen = "clear", true
-		})
-		m.Separator()
-		m.Item(i18n.T("Go to Stories")).OnClick(a.navAction("/stories"))
-		a.lfDeleteItem(m, p, locked) // longform_entry.go
-	})
+	lfImportButton(p, "ab-import", i18n.T("TXT, Markdown, EPUB or DOCX, up to 64 MB, split into chapters"), locked).OnClick(a.lfAction(p, (*app).importBook))
+	a.lfEditorMenu(p, locked, shown)
 }
 
 // lfLocked reports whether a page's inputs are locked: its render runs,
@@ -115,10 +98,7 @@ func (a *app) manuscriptToolbar(p *lfPage, locked bool) {
 				defer a.bump()
 				a.insertMarkup(p, "[pause 500ms]")
 			})
-			m.Item(i18n.T("Voice")).OnClick(func() {
-				defer a.bump()
-				a.insertVoice(p)
-			})
+			m.Item(i18n.T("Voice")).OnClick(a.lfAction(p, (*app).insertVoice))
 			m.Item(i18n.T("Dialogue passage")).OnClick(func() {
 				defer a.bump()
 				a.insertDialogue(p) // audiobook_dialogue.go
@@ -144,10 +124,7 @@ func (a *app) manuscriptToolbar(p *lfPage, locked bool) {
 		})
 		ui.Spacer()
 		if strings.TrimSpace(p.doc.Script) == "" {
-			ghostButton(i18n.T("Load sample")).Tooltip(i18n.T("A short book that shows chapters, voices, pauses and reactions")).Disabled(locked).OnClick(func() {
-				defer a.bump()
-				a.loadSample(p)
-			})
+			ghostButton(i18n.T("Load sample")).Tooltip(i18n.T("A short book that shows chapters, voices, pauses and reactions")).Disabled(locked).OnClick(a.lfAction(p, (*app).loadSample))
 			return
 		}
 		a.manuscriptStats(p)
@@ -165,7 +142,7 @@ func (a *app) manuscriptView(p *lfPage, locked bool) {
 	st.ReadOnly = locked
 	st.Theme = manuscriptTheme(t)
 	st.Refresh()
-	box := ui.Column().Key("ms-box").Style(style.Grow(1), style.MinHeight(px(t, 140)), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), px(t, sp1))).OnFileDrop(func(files []string) {
+	box := ui.Column().Key("ms-box").Style(style.Grow(1), style.MinHeight(px(t, 140)), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Background(st.Theme.Background), style.Padding(px(t, sp2), px(t, sp1))).OnFileDrop(func(files []string) {
 		if len(files) > 0 && !locked {
 			a.importBookFrom(p, files[0])
 		}

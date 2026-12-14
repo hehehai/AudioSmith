@@ -108,10 +108,7 @@ func (a *app) bookUncast(p *lfPage, locked bool) {
 				"%[2]s have no voices yet: given ones of their own when the book is generated.", len(names), strings.Join(names, i18n.X("list separator", ", ")))).Style(s.Grow(1), s.MinWidth(0))
 		})
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Padding(0, 0, 0, px(t, 22))).Children(func() {
-			ui.Button(i18n.T("Assign voices")).Key("ab-uncast-auto").Disabled(locked).OnClick(func() {
-				defer a.bump()
-				a.autoCastBook(p)
-			})
+			ui.Button(i18n.T("Assign voices")).Key("ab-uncast-auto").Disabled(locked).OnClick(a.lfAction(p, (*app).autoCastBook))
 			ghostButton(i18n.T("Choose")).Disabled(locked).OnClick(func() {
 				defer a.bump()
 				p.open["cast"] = true

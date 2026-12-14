@@ -131,10 +131,7 @@ func (a *app) lfBookCard(p *lfPage, locked bool) {
 			name = filepath.Base(b.Cover)
 		}
 		truncText(name).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2), s.Grow(1))
-		ghostButton(i18n.T("Choose cover")).Tooltip(i18n.T("PNG or JPEG, at most 8 MB; embedded in M4B books")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			a.chooseCover(p)
-		})
+		ghostButton(i18n.T("Choose cover")).Tooltip(i18n.T("PNG or JPEG, at most 8 MB; embedded in M4B books")).Disabled(locked).OnClick(a.lfAction(p, (*app).chooseCover))
 		if b.Cover != "" {
 			iconButton(icons.TrashBinMinimalistic, i18n.T("Remove")).Disabled(locked).OnClick(func() {
 				b.Cover = ""

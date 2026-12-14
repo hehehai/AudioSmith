@@ -163,17 +163,11 @@ func (a *app) dubHeaderActions(shown, embed, narrow bool) {
 	}
 	moreMenu("", func(m *ui.Menu) {
 		if narrow && a.dub != nil && a.dubStatusNow().cancel {
-			m.Item(i18n.T("Stop the run")).OnClick(func() {
-				defer a.bump()
-				a.dubCancel()
-			})
+			m.Item(i18n.T("Stop the run")).OnClick(a.uiAction((*app).dubCancel))
 			m.Separator()
 		}
 		if a.dub != nil {
-			m.Item(i18n.T("Create Story")).Disabled(len(a.dub.Segments) == 0).OnClick(func() {
-				defer a.bump()
-				a.dubAskStory()
-			})
+			m.Item(i18n.T("Create Story")).Disabled(len(a.dub.Segments) == 0).OnClick(a.uiAction((*app).dubAskStory))
 			m.Item(i18n.T("Delete")).OnClick(func() {
 				defer a.bump()
 				a.dubConfirm, a.dubConfirmOpen = "delete:"+a.dub.ID, true
@@ -195,10 +189,7 @@ func (a *app) dubBanners() {
 	p := a.dub
 	if a.dubInterrupted() {
 		notice("b-recover", noticeWarn, i18n.T("The last run stopped before it finished (the app quit, or a step failed)."), "", func() {
-			ui.Button(i18n.T("Continue the run")).Key("b-resume").OnClick(func() {
-				defer a.bump()
-				a.dubResume()
-			})
+			ui.Button(i18n.T("Continue the run")).Key("b-resume").OnClick(a.uiAction((*app).dubResume))
 		}, func() { a.dubSet(func(p *dub.Project) { p.Run = nil }) })
 	}
 	if a.dubErr != "" {

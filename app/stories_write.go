@@ -74,10 +74,7 @@ func (a *app) storyWriteProgress(p *lfPage) {
 	ui.Row().Key("st-writing").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Grow(1), style.MinWidth(0)).Children(func() {
 		ui.Spinner()
 		truncText(i18n.T("Writing a draft…")).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
-		ghostButton(i18n.T("Cancel")).OnClick(func() {
-			defer a.bump()
-			a.storyWriteCancel(p)
-		})
+		ghostButton(i18n.T("Cancel")).OnClick(a.lfAction(p, (*app).storyWriteCancel))
 	})
 }
 
