@@ -31,6 +31,33 @@ func makeIndices(n int) []int {
 	return indices
 }
 
+// keepRecentRows lets a short scroll back reuse the rows the list just
+// made, including their shaped text. Keep only neighbours already seen,
+// never prebuild more on a first layout or a jump. The indices live as
+// long as this list (its items are fixed until the view rebuilds).
+func keepRecentRows(list *ui.ListElement[int, string], n int) {
+	const overscan, extra = 2, 8
+	var lo, hi int
+	var kept [2 * extra]int
+	list.Overscan(overscan).Keep(func() []int {
+		first, last := list.Visible()
+		start, end := max(first-overscan, 0), min(last+overscan, n)
+		if start > hi || end < lo {
+			lo, hi = start, end
+		}
+		lo = max(start-extra, min(lo, start))
+		hi = min(end+extra, max(hi, end))
+		rows := kept[:0]
+		for i := lo; i < start; i++ {
+			rows = append(rows, i)
+		}
+		for i := end; i < hi; i++ {
+			rows = append(rows, i)
+		}
+		return rows
+	})
+}
+
 // Row sizes, DIPs at 100 %.
 const (
 	listRowH      = 52
@@ -65,7 +92,7 @@ type listRowSpec struct {
 // then actions.
 func listRow(s listRowSpec, cells, actions func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
 	h := float32(listRowH)
 	if s.dense {

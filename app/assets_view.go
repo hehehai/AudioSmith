@@ -101,9 +101,11 @@ func (a *app) historyPage() {
 				listNoMatch(i18n.T("Nothing matches."))
 				return
 			}
-			ui.List(rows, func(idx int) string { return all[idx].key }, func(idx int, _ ui.ListRow) {
+			list := ui.List(rows, func(idx int) string { return all[idx].key }, func(idx int, _ ui.ListRow) {
 				a.assetRow(all[idx], narrow)
-			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4))).Key("assets-list")
+			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4)))
+			list.Key("assets-list")
+			keepRecentRows(list, len(rows))
 		})
 		var build func()
 		if sel != nil {
