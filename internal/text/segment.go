@@ -73,64 +73,75 @@ func Chunks(src string, opt Options) []Chunk {
 	if max == 0 {
 		max = DefaultMaxChars
 	}
-	paras := Paras(src)
-	tags := Tags(src)
+	var tags []Span
+	if max > 0 || opt.Mode == Sentences {
+		tags = Tags(src)
+	}
 	var out []Chunk
-	emit := func(sp Span, para int, heading bool, cut Cut) {
-		sp = sp.TrimSpace(src)
-		if sp.Len() == 0 {
-			return
+	var cur Chunk
+	curRunes := 0
+	flush := func() {
+		if cur.Len() > 0 {
+			cur.Text = cur.Of(src)
+			out = append(out, cur)
+			cur = Chunk{}
 		}
-		out = append(out, Chunk{Span: sp, Text: sp.Of(src), Paragraph: para, Heading: heading, Cut: cut})
 	}
-	type group struct {
-		first int // first paragraph index
-		sents []Span
-	}
-	flush := func(g *group, perSentence bool) {
-		if len(g.sents) == 0 {
-			return
-		}
-		if perSentence {
-			for _, s := range g.sents {
-				for _, p := range splitLong(src, s, max, tags) {
-					emit(p.Span, paraOf(paras, p.Start, g.first), false, p.cut)
-				}
-			}
-		} else {
-			for _, p := range pack(src, g.sents, max, tags) {
-				emit(p.Span, paraOf(paras, p.Start, g.first), false, p.cut)
-			}
-		}
-		g.sents = nil
-	}
-	var g group
-	for i, p := range paras {
+	cross := opt.Mode == Chapters || (opt.CrossParagraphs && opt.Mode != Paragraphs && opt.Mode != Sentences)
+	for i, p := range Paras(src) {
 		if p.Heading {
-			flush(&g, opt.Mode == Sentences)
-			emit(p.Span, i, true, CutNatural)
+			flush()
+			out = append(out, Chunk{Span: p.Span, Text: p.Of(src), Paragraph: i, Heading: true})
 			continue
 		}
-		if len(g.sents) == 0 {
-			g.first = i
-		}
-		switch opt.Mode {
-		case Sentences:
-			g.sents = append(g.sents, sentenceSpans(src, p.Span, tags)...)
-			flush(&g, true)
-		case Paragraphs:
-			g.sents = sentenceSpans(src, p.Span, tags)
-			flush(&g, false)
-		case Chapters:
-			g.sents = append(g.sents, sentenceSpans(src, p.Span, tags)...)
-		default:
-			g.sents = append(g.sents, sentenceSpans(src, p.Span, tags)...)
-			if !opt.CrossParagraphs {
-				flush(&g, false)
+		// Keep only the last piece pending. Its starting paragraph survives
+		// packing across blank lines, without looking up offsets again.
+		add := func(s Span) {
+			n := 0
+			if max > 0 {
+				n = utf8.RuneCountInString(s.Of(src))
+			}
+			if cur.Len() > 0 {
+				if max < 0 {
+					cur.End = s.End
+					return
+				}
+				total := curRunes + utf8.RuneCountInString(src[cur.End:s.Start]) + n
+				if total <= max {
+					cur.End, curRunes = s.End, total
+					return
+				}
+				flush()
+			}
+			cur = Chunk{Span: s, Paragraph: i}
+			curRunes = n
+			if max > 0 && n > max {
+				for {
+					cut, kind := nextCut(src, cur.Span, max, tags)
+					if cut >= cur.End {
+						break
+					}
+					cur.Span = Span{cur.Start, cut}.TrimSpace(src)
+					cur.Cut = kind
+					flush()
+					cur = Chunk{Span: Span{cut, s.End}.TrimSpace(src), Paragraph: i}
+				}
+				curRunes = utf8.RuneCountInString(cur.Of(src))
+			}
+			if opt.Mode == Sentences {
+				flush()
 			}
 		}
+		if max < 0 && opt.Mode != Sentences {
+			add(p.Span)
+		} else {
+			sentenceSpans(src, p.Span, tags, add)
+		}
+		if !cross {
+			flush()
+		}
 	}
-	flush(&g, opt.Mode == Sentences)
+	flush()
 	return out
 }
 
@@ -139,7 +150,7 @@ func SentenceSpans(src string) []Span {
 	tags := Tags(src)
 	var out []Span
 	for _, p := range Paras(src) {
-		out = append(out, sentenceSpans(src, p.Span, tags)...)
+		sentenceSpans(src, p.Span, tags, func(s Span) { out = append(out, s) })
 	}
 	return out
 }
@@ -148,65 +159,32 @@ func SentenceSpans(src string) []Span {
 // line at all, every non-empty line is a paragraph (a script typed one line
 // per thought). "# Title" lines are always paragraphs of their own.
 func Paras(src string) []Paragraph {
-	type line struct {
-		Span
-		blank, heading bool
-	}
-	var lines []line
-	hasBlank := false
-	nonBlank := 0
-	for start := 0; start < len(src); {
-		end := strings.IndexByte(src[start:], '\n')
-		next := 0
-		if end < 0 {
-			end = len(src)
-			next = len(src)
-		} else {
-			end += start
-			next = end + 1
+	// Leading blank lines don't change how the following lines are grouped.
+	grouped := false
+	for line := range strings.Lines(strings.TrimLeftFunc(src, unicode.IsSpace)) {
+		if strings.TrimSpace(line) == "" {
+			grouped = true
+			break
 		}
-		l := line{Span: Span{start, end}}
-		body := strings.TrimRight(src[start:end], "\r")
-		l.blank = isBlank(body)
-		l.heading = IsHeading(body)
-		if l.blank {
-			if nonBlank > 0 {
-				hasBlank = true
-			}
-		} else {
-			nonBlank++
-		}
-		lines = append(lines, l)
-		start = next
 	}
 	var out []Paragraph
-	cur := Span{-1, -1}
-	flush := func() {
-		if cur.Start >= 0 {
-			if sp := cur.TrimSpace(src); sp.Len() > 0 {
-				out = append(out, Paragraph{Span: sp})
-			}
+	off := 0
+	join := false
+	for line := range strings.Lines(src) {
+		sp := Span{off, off + len(line)}.TrimSpace(src)
+		off += len(line)
+		if sp.Len() == 0 {
+			join = false
+			continue
 		}
-		cur = Span{-1, -1}
-	}
-	for _, l := range lines {
-		switch {
-		case l.blank:
-			flush()
-		case l.heading:
-			flush()
-			out = append(out, Paragraph{Span: l.Span.TrimSpace(src), Heading: true})
-		default:
-			if !hasBlank {
-				flush()
-			}
-			if cur.Start < 0 {
-				cur.Start = l.Start
-			}
-			cur.End = l.End
+		heading := IsHeading(strings.TrimSuffix(line, "\n"))
+		if join && !heading {
+			out[len(out)-1].End = sp.End
+		} else {
+			out = append(out, Paragraph{Span: sp, Heading: heading})
 		}
+		join = grouped && !heading
 	}
-	flush()
 	return out
 }
 
@@ -215,24 +193,6 @@ func Paras(src string) []Paragraph {
 func IsHeading(line string) bool {
 	line = strings.TrimRight(line, " \t\r")
 	return line == "#" || strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "#\t")
-}
-
-func isBlank(s string) bool {
-	for _, r := range s {
-		if !unicode.IsSpace(r) {
-			return false
-		}
-	}
-	return true
-}
-
-func paraOf(paras []Paragraph, off, from int) int {
-	for i := from; i < len(paras); i++ {
-		if off < paras[i].End {
-			return i
-		}
-	}
-	return len(paras) - 1
 }
 
 // inTag returns the tag containing byte offset i (strictly inside: after
@@ -303,14 +263,15 @@ var abbreviations = map[string]bool{
 }
 
 // sentenceSpans splits one paragraph into sentences.
-func sentenceSpans(src string, para Span, tags []Span) []Span {
-	var out []Span
+func sentenceSpans(src string, para Span, tags []Span, emit func(Span)) {
 	start := para.Start
 	i := para.Start
 	for i < para.End {
-		if t, ok := inTag(tags, i+1); ok && t.Start == i {
-			i = t.End
-			continue
+		if src[i] == '[' {
+			if t, ok := inTag(tags, i+1); ok && t.Start == i {
+				i = t.End
+				continue
+			}
 		}
 		r, n := utf8.DecodeRuneInString(src[i:para.End])
 		if !isTerminator(r) {
@@ -321,7 +282,7 @@ func sentenceSpans(src string, para Span, tags []Span) []Span {
 		j := i + n
 		for j < para.End {
 			r2, n2 := utf8.DecodeRuneInString(src[j:para.End])
-			if isTerminator(r2) || (isCloser(r2) && !isTagStart(tags, j)) {
+			if isTerminator(r2) || isCloser(r2) {
 				j += n2
 				continue
 			}
@@ -329,21 +290,15 @@ func sentenceSpans(src string, para Span, tags []Span) []Span {
 		}
 		if sentenceEnds(src, para, i, j, r) {
 			if sp := (Span{start, j}).TrimSpace(src); sp.Len() > 0 {
-				out = append(out, sp)
+				emit(sp)
 			}
 			start = j
 		}
 		i = j
 	}
 	if sp := (Span{start, para.End}).TrimSpace(src); sp.Len() > 0 {
-		out = append(out, sp)
+		emit(sp)
 	}
-	return out
-}
-
-func isTagStart(tags []Span, i int) bool {
-	t, ok := inTag(tags, i+1)
-	return ok && t.Start == i
 }
 
 // sentenceEnds decides whether the terminator r at i (with closers up to
@@ -401,81 +356,21 @@ func sentenceEnds(src string, para Span, i, j int, r rune) bool {
 	return !abbreviations[strings.ToLower(word)]
 }
 
-type piece struct {
-	Span
-	cut Cut
-}
-
-// pack groups consecutive sentences into pieces of at most max runes.
-func pack(src string, sents []Span, max int, tags []Span) []piece {
-	if max < 0 {
-		return []piece{{Span: Span{sents[0].Start, sents[len(sents)-1].End}}}
-	}
-	var out []piece
-	cur := Span{-1, -1}
-	curRunes := 0
-	for _, s := range sents {
-		sr := utf8.RuneCountInString(s.Of(src))
-		if cur.Start >= 0 {
-			gap := utf8.RuneCountInString(src[cur.End:s.Start])
-			if curRunes+gap+sr <= max {
-				cur.End = s.End
-				curRunes += gap + sr
-				continue
-			}
-			out = append(out, piece{Span: cur})
-			cur = Span{-1, -1}
+// nextCut scans just one window, not the whole remaining sentence. Prefer
+// a clause, line or word boundary in the last 60% of the window.
+func nextCut(src string, rest Span, max int, tags []Span) (int, Cut) {
+	minCut := rest.Start
+	n := 0
+	for off := range rest.Of(src) {
+		if n == max {
+			return bestCut(src, rest, minCut, rest.Start+off, tags)
 		}
-		if sr <= max {
-			cur, curRunes = s, sr
-			continue
+		if n == max*2/5 {
+			minCut = rest.Start + off
 		}
-		long := splitLong(src, s, max, tags)
-		out = append(out, long[:len(long)-1]...)
-		last := long[len(long)-1]
-		cur, curRunes = last.Span, utf8.RuneCountInString(last.Of(src))
+		n++
 	}
-	if cur.Start >= 0 {
-		out = append(out, piece{Span: cur})
-	}
-	return out
-}
-
-// splitLong cuts one sentence into pieces of at most max runes. The cut is
-// the best candidate in the last 60% of the window: a clause mark, else a
-// line break, else a space, else any rune boundary outside a tag.
-func splitLong(src string, s Span, max int, tags []Span) []piece {
-	if max < 0 {
-		return []piece{{Span: s}}
-	}
-	var out []piece
-	rest := s
-	for utf8.RuneCountInString(rest.Of(src)) > max {
-		// Byte offset of the end of the window (max runes).
-		lim := rest.Start
-		for n := 0; n < max && lim < rest.End; n++ {
-			_, sz := utf8.DecodeRuneInString(src[lim:rest.End])
-			lim += sz
-		}
-		minCut := rest.Start
-		for n := 0; n < max*2/5 && minCut < lim; n++ {
-			_, sz := utf8.DecodeRuneInString(src[minCut:rest.End])
-			minCut += sz
-		}
-		cut, kind := bestCut(src, rest, minCut, lim, tags)
-		if cut <= rest.Start || cut >= rest.End {
-			break
-		}
-		out = append(out, piece{Span: Span{rest.Start, cut}.TrimSpace(src), cut: kind})
-		rest = Span{cut, rest.End}.TrimSpace(src)
-		if rest.Len() == 0 {
-			break
-		}
-	}
-	if rest.Len() > 0 {
-		out = append(out, piece{Span: rest})
-	}
-	return out
+	return rest.End, CutNatural
 }
 
 // bestCut picks the cut position (a byte offset where the next piece
@@ -483,7 +378,7 @@ func splitLong(src string, s Span, max int, tags []Span) []piece {
 func bestCut(src string, rest Span, minCut, lim int, tags []Span) (int, Cut) {
 	best := [4]int{-1, -1, -1, -1} // clause, line, space, hard
 	for i := minCut; i <= lim && i < rest.End; {
-		if t, ok := inTag(tags, i); ok && t.Start < i {
+		if t, ok := inTag(tags, i); ok {
 			i = t.End
 			continue
 		}
@@ -494,7 +389,7 @@ func bestCut(src string, rest Span, minCut, lim int, tags []Span) (int, Cut) {
 			j := after
 			for j < rest.End {
 				r2, n2 := utf8.DecodeRuneInString(src[j:rest.End])
-				if !isCloser(r2) || isTagStart(tags, j) {
+				if !isCloser(r2) {
 					break
 				}
 				j += n2
@@ -508,9 +403,7 @@ func bestCut(src string, rest Span, minCut, lim int, tags []Span) (int, Cut) {
 			best[2] = i
 		}
 		if i > rest.Start && !unicode.Is(unicode.Mn, r) && !unicode.Is(unicode.Mc, r) {
-			if _, ok := inTag(tags, i); !ok {
-				best[3] = i
-			}
+			best[3] = i
 		}
 		i = after
 	}

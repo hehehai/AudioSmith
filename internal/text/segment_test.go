@@ -289,3 +289,33 @@ func TestKey(t *testing.T) {
 		t.Error("field boundaries ambiguous")
 	}
 }
+
+func BenchmarkChunks(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		opt  Options
+	}{
+		{"LongSentence", strings.Repeat("海上升明月，天涯共此时", 4000), Options{MaxChars: 120}},
+		{"TaggedChapter", strings.Repeat("Dr. Jones said [pause 1s]你好！ Let's go.\n\n", 1200), Options{Mode: Chapters, MaxChars: 120}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			for b.Loop() {
+				Chunks(tc.src, tc.opt)
+			}
+		})
+	}
+}
+
+func TestChunksCrossParagraphOffsets(t *testing.T) {
+	s := "\n　\n甲。\r\n\r\n乙。\r\n\r\n丙。\n\n# Title\n\n丁。"
+	cs := Chunks(s, Options{Mode: Chapters, MaxChars: 8})
+	if !slices.Equal(texts(cs), []string{"甲。\r\n\r\n乙。", "丙。", "# Title", "丁。"}) {
+		t.Fatalf("chunks: %+v", cs)
+	}
+	for i, p := range []int{0, 2, 3, 4} {
+		if cs[i].Paragraph != p || cs[i].Of(s) != cs[i].Text {
+			t.Errorf("offsets for chunk %d: %+v", i, cs[i])
+		}
+	}
+}

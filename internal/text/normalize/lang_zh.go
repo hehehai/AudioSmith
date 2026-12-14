@@ -8,17 +8,44 @@ import (
 
 var zhDigits = [10]string{"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"}
 
+// All three CJK readers count in groups of 10,000.
+func tenThousands(n uint64) [4]uint64 {
+	var groups [4]uint64
+	for i := range groups {
+		groups[i] = n % 10000
+		n /= 10000
+	}
+	return groups
+}
+
+// Japanese and Sino-Korean omit the leading one before tens, hundreds
+// and thousands (千二百三十四, 천이백삼십사).
+func shortSection(n uint64, digits [10]string, units [4]string) string {
+	var b strings.Builder
+	div := uint64(1000)
+	for pos := 3; pos >= 0; pos-- {
+		d := n / div % 10
+		div /= 10
+		if d == 0 {
+			continue
+		}
+		if d != 1 || pos == 0 {
+			b.WriteString(digits[d])
+		}
+		b.WriteString(units[pos])
+	}
+	return b.String()
+}
+
 // zhSection reads 0 < n < 10000 with 千百十 and inner 零 ("一千零五").
 func zhSection(n uint64) string {
 	units := [4]string{"", "十", "百", "千"}
 	var b strings.Builder
 	zero, started := false, false
+	div := uint64(1000)
 	for pos := 3; pos >= 0; pos-- {
-		div := uint64(1)
-		for i := 0; i < pos; i++ {
-			div *= 10
-		}
 		d := n / div % 10
+		div /= 10
 		if d == 0 {
 			if started {
 				zero = true
@@ -43,13 +70,9 @@ func zhCardinal(n uint64) string {
 		return "零"
 	}
 	units := [4]string{"", "万", "亿", "万亿"}
-	var groups [4]uint64
-	for i := 0; i < 4; i++ {
-		groups[i] = n % 10000
-		n /= 10000
-	}
 	var b strings.Builder
 	pendingZero := false
+	groups := tenThousands(n)
 	for i := 3; i >= 0; i-- {
 		g := groups[i]
 		if g == 0 {
@@ -148,6 +171,7 @@ func init() {
 		}
 		return "两" + group(s, m, 1), true
 	}})
+	l.NumericExtras = true
 	Register(l)
 }
 

@@ -263,3 +263,66 @@ func TestBilingualAndJoin(t *testing.T) {
 		t.Errorf("JoinWords = %q", j)
 	}
 }
+
+func BenchmarkSplit(b *testing.B) {
+	for _, tc := range []struct{ lang, line string }{
+		{"zh", "我们今天讨论的是字幕的切分规则，以及如何让观众读得舒服，同时还要照顾到不同语言的阅读速度和习惯。"},
+		{"en", "It is followed by a second sentence that is rather long and keeps going for a while, with a clause here and more words after it until the end. "},
+	} {
+		b.Run(tc.lang, func(b *testing.B) {
+			segs := []Segment{{End: 100 * time.Second, Text: strings.Repeat(tc.line, 10)}}
+			opt := Defaults(tc.lang)
+			for b.Loop() {
+				Split(segs, opt)
+			}
+		})
+	}
+}
+
+func BenchmarkBilingual(b *testing.B) {
+	var cues []Cue
+	for i := 0; i < 2000; i++ {
+		cues = append(cues, Cue{Text: "你好，世界。", Start: ms(i * 2500), End: ms(i*2500 + 2000)})
+	}
+	for b.Loop() {
+		Bilingual(cues, cues)
+	}
+}
+
+func TestBreakLinesMultiline(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		width int
+		want  []string
+	}{
+		{"\t　 ", 1, []string{""}},
+		{"one　 two\nthree", 5, []string{"one", "two", "three"}},
+		{"你好，明天见", 2, nil},
+		{"今日晴。明日雨。", 3, []string{"今日", "晴。明", "日雨。"}},
+		{"甲乙丙丁戊己", 2, []string{"甲乙", "丙丁", "戊己"}},
+	} {
+		got, ok := BreakLines(tc.input, tc.width, 3)
+		if ok != (tc.want != nil) || !slices.Equal(got, tc.want) {
+			t.Errorf("BreakLines(%q): %q, %v", tc.input, got, ok)
+		}
+	}
+}
+
+func TestBilingualOrder(t *testing.T) {
+	p := []Cue{{Start: ms(1), End: ms(4), Text: "a"}, {Start: ms(6), End: ms(9), Text: "b"}}
+	s := []Cue{{Start: ms(0), End: ms(8), Text: "long"}, {Start: ms(1), End: ms(4), Text: "tie"}, {Start: ms(6), End: ms(9), Text: "late"}}
+	for _, tc := range []struct {
+		primary, secondary []Cue
+		want               []string
+	}{
+		{p, s, []string{"a\nlong", "b\nlate"}},
+		{[]Cue{p[1], p[0]}, s, []string{"b\nlate", "a\nlong"}},
+		{p, []Cue{s[2], s[1], s[0]}, []string{"a\ntie", "b\nlate"}},
+	} {
+		for i, c := range Bilingual(tc.primary, tc.secondary) {
+			if c.Text != tc.want[i] {
+				t.Errorf("cue %d: got %q want %q", i, c.Text, tc.want[i])
+			}
+		}
+	}
+}

@@ -91,10 +91,11 @@ type Diagnostic struct {
 func Tags(s string) []Span {
 	var out []Span
 	for i := 0; i < len(s); {
-		if s[i] != '[' {
-			i++
-			continue
+		next := strings.IndexByte(s[i:], '[')
+		if next < 0 {
+			break
 		}
+		i += next
 		if strings.HasPrefix(s[i:], "[[") {
 			if end := closeOverride(s, i); end > 0 {
 				out = append(out, Span{i, end})

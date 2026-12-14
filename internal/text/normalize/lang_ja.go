@@ -6,25 +6,6 @@ import (
 
 var jaDigits = [10]string{"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"}
 
-// jaSection reads 0 < n < 10000 without 一 before 十百千 (千二百三十四).
-func jaSection(n uint64) string {
-	units := [4]string{"", "十", "百", "千"}
-	var b strings.Builder
-	div := uint64(1000)
-	for pos := 3; pos >= 0; pos-- {
-		d := n / div % 10
-		div /= 10
-		if d == 0 {
-			continue
-		}
-		if d != 1 || pos == 0 {
-			b.WriteString(jaDigits[d])
-		}
-		b.WriteString(units[pos])
-	}
-	return b.String()
-}
-
 // jaCardinal reads n < 10^16 in kanji with 万/億/兆 grouping
 // (12345 → 一万二千三百四十五, 1000 → 千, 0 → 零).
 func jaCardinal(n uint64) string {
@@ -32,18 +13,14 @@ func jaCardinal(n uint64) string {
 		return "零"
 	}
 	units := [4]string{"", "万", "億", "兆"}
-	var groups [4]uint64
-	for i := 0; i < 4; i++ {
-		groups[i] = n % 10000
-		n /= 10000
-	}
 	var b strings.Builder
+	groups := tenThousands(n)
 	for i := 3; i >= 0; i-- {
 		g := groups[i]
 		if g == 0 {
 			continue
 		}
-		sec := jaSection(g)
+		sec := shortSection(g, jaDigits, [4]string{"", "十", "百", "千"})
 		if i > 0 && g == 1 {
 			sec = "一" // 一万, 一億
 		} else if i > 0 && g >= 1000 && g/1000 == 1 {
@@ -99,5 +76,6 @@ func init() {
 	}
 	l.Extra = cjkExtra(l, nil, nil, func(num, den string) string { return den + "分の" + num },
 		func(w string) string { return w + "パーミル" })
+	l.NumericExtras = true
 	Register(l)
 }
