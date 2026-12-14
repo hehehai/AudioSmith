@@ -144,8 +144,7 @@ func (a *app) quickSwitchDialog() {
 			})
 		}
 		sectionTitle(i18n.T("Speech model"))
-		winH := c.Size().Peek().Height
-		ui.ScrollView().Key("switch-models").Style(s.MaxHeight(max(winH*0.4, px(t, 120)))).Children(func() {
+		ui.ScrollView().Key("switch-models").Style(s.MaxHeight(func() float32 { return max(c.Size().Get().Height*0.4, px(t, 120)) })).Children(func() {
 			for _, e := range catalog.Builtin().ForTask(catalog.TaskTTS) {
 				m := a.models[modelKey(e)]
 				chosen := a.preset().Repo == e.Repo
@@ -237,7 +236,7 @@ func (a *app) notify(sev core.Severity, title, body, link string) {
 // noticeCentreIn lists the notifications, newest first, under their
 // heading (Mark all read, Clear): the bell's popover (shell_bell.go),
 // at most maxH tall.
-func (a *app) noticeCentreIn(maxH float32) {
+func (a *app) noticeCentreIn(maxH func() float32) {
 	c := ui.Current()
 	t := curTheme(c)
 	ui.Column().Style(s.Gap(px(t, sp2)), s.Padding(0, px(t, 4))).Children(func() {

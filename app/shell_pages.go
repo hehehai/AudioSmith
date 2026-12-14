@@ -192,47 +192,69 @@ func (a *app) pages() {
 	a.router.View(func(r *ui.Route) {
 		path := r.Path()
 		a.activeRoute = r
-		ui.Dynamic(func() {
-			_ = a.rev.Get()
-			_ = c.Size().Get()
-			_ = c.Theme()
-			if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
-				return
-			}
-			if a.onPageBuild != nil {
-				a.onPageBuild()
-			}
-			switch {
-			case r.Match("/home"):
+		// The route is fixed for this page's lifetime. Select it once;
+		// only the active page's content follows app and window changes.
+		render := func(page func()) {
+			ui.Dynamic(func() {
+				_ = a.rev.Get()
+				_ = c.Size().Get()
+				_ = c.Theme()
+				if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
+					return
+				}
+				if a.onPageBuild != nil {
+					a.onPageBuild()
+				}
+				page()
+			})
+		}
+		switch {
+		case r.Match("/home"):
+			render(func() {
 				r.Title(i18n.T("Home"))
 				a.homePage() // home_view.go (F1)
-			case r.Match("/studio"):
+			})
+		case r.Match("/studio"):
+			render(func() {
 				r.Title(i18n.T("Text to speech"))
 				a.studioPage()
-			case r.Match("/assets"):
+			})
+		case r.Match("/assets"):
+			render(func() {
 				r.Title(i18n.T("Assets"))
 				a.historyPage()
-			case r.Match("/tasks"):
+			})
+		case r.Match("/tasks"):
+			render(func() {
 				r.Title(i18n.T("Tasks"))
 				a.tasksPage() // shell_tasks.go
-			case a.voicesRoute(r): // /voices/…, /voices/new/… (voices_pages.go)
-			case r.Match("/transcripts"): // M2: transcribe_view.go
+			})
+		case r.Match("/transcripts"): // M2: transcribe_view.go
+			render(func() {
 				r.Title(i18n.T("Speech to text"))
 				a.transcribePage()
-			case r.Match("/transcripts/{id}"): // 0.5 F2: a transcript
+			})
+		case r.Match("/transcripts/{id}"): // 0.5 F2: a transcript
+			render(func() {
 				r.Title(i18n.T("Speech to text") + " · " + a.transcriptTitleOf(r.Param("id")))
 				a.transcriptPage(r.Param("id"))
-			case a.toolRoute(r): // /isolate, /dictation, /developers (tool_pages.go, F1)
-			case a.longformRoute(r): // M3: /stories, /audiobook, /projects (longform_pages.go, thread #18)
-			case a.dubRoute(r): // M4: /dub, /batch (dub_pages.go, thread #19)
-			case a.callsRoute(r): // M6b: /calls, /calls/setup, /integrations/twilio (calls_pages.go, thread #23)
-			case a.m5Route(r): // M5: /api-reference (api_pages.go, thread #20)
-			case a.wfRoute(r): // M6: /workflows (workflow_pages.go, thread #21)
-			default:
-				r.Title(i18n.T("Not found"))
-				a.notFoundPage(r.Path())
-			}
-		})
+			})
+		default:
+			render(func() {
+				switch {
+				case a.voicesRoute(r): // /voices/…, /voices/new/… (voices_pages.go)
+				case a.toolRoute(r): // /isolate, /dictation, /developers (tool_pages.go, F1)
+				case a.longformRoute(r): // M3: /stories, /audiobook, /projects (longform_pages.go, thread #18)
+				case a.dubRoute(r): // M4: /dub, /batch (dub_pages.go, thread #19)
+				case a.callsRoute(r): // M6b: /calls, /calls/setup, /integrations/twilio (calls_pages.go, thread #23)
+				case a.m5Route(r): // M5: /api-reference (api_pages.go, thread #20)
+				case a.wfRoute(r): // M6: /workflows (workflow_pages.go, thread #21)
+				default:
+					r.Title(i18n.T("Not found"))
+					a.notFoundPage(r.Path())
+				}
+			})
+		}
 	}).Style(style.Grow(1), style.MinHeight(0))
 }
 

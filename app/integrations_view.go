@@ -162,8 +162,7 @@ func (a *app) agentPromptCard(in integration) {
 				a.saveBlock(integBlock{Code: text, File: agentPromptFile(in.Slug)})
 			})
 		})
-		h := c.Size().Peek().Height
-		ui.ScrollView().Key("integ-prompt-text").Style(style.MaxHeight(max(px(t, 120), min(px(t, 240), h*0.35))), style.Radius(px(t, radiusControl)), style.Background(k.Subtle)).Children(func() {
+		ui.ScrollView().Key("integ-prompt-text").Style(style.MaxHeight(func() float32 { return max(px(t, 120), min(px(t, 240), c.Size().Get().Height*0.35)) }), style.Radius(px(t, radiusControl)), style.Background(k.Subtle)).Children(func() {
 			ui.Text(text).Style(style.Font(monoFont), style.FontSize(px(t, fsCaption)), style.Padding(px(t, sp3))).Selectable()
 		})
 	})

@@ -21,16 +21,6 @@ func (a *app) wfCanvasView() {
 	t := curTheme(c)
 	w := a.wf
 	rep := a.wfReport()
-	if b := a.wfCanvasH.Bounds(); b.W > 0 {
-		a.wfCanvas.w, a.wfCanvas.h = b.W, b.H
-		if a.wfCanvas.fit {
-			a.wfCanvas.fit = false
-			if !a.wfAllShown() {
-				a.wfFit()
-			}
-		}
-	}
-	_ = w.View
 	canvas := ui.Box().Key("wf-canvas").Style(
 		style.Grow(1),
 		style.MinWidth(0),
@@ -45,6 +35,23 @@ func (a *app) wfCanvasView() {
 			return style.Attr{}
 		}),
 	).Focusable().Ref(&a.wfCanvasH).Label(i18n.T("Workflow canvas"))
+	ui.Watch(canvas.Size().Get, func(size, _ ui.Size) {
+		if size.Width <= 0 || size.Height <= 0 || a.wf != w {
+			return
+		}
+		changed := a.wfCanvas.w != size.Width || a.wfCanvas.h != size.Height
+		a.wfCanvas.w, a.wfCanvas.h = size.Width, size.Height
+		if a.wfCanvas.fit {
+			a.wfCanvas.fit = false
+			if !a.wfAllShown() {
+				a.wfFit()
+				changed = true
+			}
+		}
+		if changed {
+			a.bumpLater() // refresh the minimap viewport and any initial fit
+		}
+	})
 	dragOver := ui.NewSignal(false)
 	canvas.Style(style.Dynamic(func() style.Attr {
 		if dragOver.Get() {

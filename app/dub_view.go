@@ -71,22 +71,20 @@ func (a *app) dubPage() {
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		// The workspace fills the page; when the window is too short for
 		// its notices, player, timeline and some lines, it scrolls.
-		winH := c.Size().Peek().Height
-		avail := winH - pageTop - 4
-		// With lines, exactly the scroll's height once it was laid out, so
-		// the list of lines (which scrolls itself, dub_editor.go) reaches
-		// its foot; one more frame after the window's height changes.
-		if b := a.dubWork.Bounds(); b.H > 0 && len(a.dub.Segments) > 0 && !embed {
-			avail = b.H
+		work := ui.ScrollView().Key("dub-work").Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX))
+		size := work.Size()
+		lines := len(a.dub.Segments) > 0 && !embed
+		avail := func() float32 {
+			// With lines the list scrolls itself; fill the actual viewport
+			// as soon as layout reports it, including after a resize.
+			if lines {
+				if h := size.Get().Height; h > 0 {
+					return h
+				}
+			}
+			return c.Size().Get().Height - pageTop - 4
 		}
-		if winH != a.dubWorkWin {
-			a.dubWorkWin = winH
-			a.refreshAfter(10 * time.Millisecond)
-		}
-		// As 0.5.0-beta.6 has it (thread #205): Overflow(ClipX) stops it
-		// scrolling in MyGo 1.0, while scrolling, it moved by a few pixels
-		// as the list (which scrolls itself) showed its line (TestPageGutter).
-		ui.ScrollView().Key("dub-work").Ref(&a.dubWork).Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
+		work.Children(func() {
 			ui.Column().Style(s.MinHeight(avail), s.Padding(bodyTop(t), gutterRBeside(t, width, inline && shown), px(t, sp2), gutterL(t)), s.Gap(px(t, sp2))).Children(func() {
 				a.dubBanners()
 				if embed {

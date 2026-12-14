@@ -77,7 +77,7 @@ func (a *app) homePage() {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	h := c.Size().Peek().Height
+	h := c.Size().Get().Height
 	a.homeReadRecent()
 	if a.homeUI.stale() {
 		a.refreshAfter(homeReadGap) // the change waits for the gap since the last read
