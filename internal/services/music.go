@@ -160,10 +160,19 @@ func (s *Music) resolveModel(ctx context.Context, name string) (MusicModelInfo, 
 		}
 		return models[0], nil
 	}
-	for _, m := range models {
-		if strings.EqualFold(m.ID, name) || strings.EqualFold(m.Repo, name) || strings.EqualFold(m.Label, name) {
+	// Exact IDs and labels select a variant. For legacy repo-only requests,
+	// preserve the original backend even after adding an on-device download.
+	var repo *MusicModelInfo
+	for i, m := range models {
+		if strings.EqualFold(m.ID, name) || strings.EqualFold(m.Label, name) {
 			return m, nil
 		}
+		if strings.EqualFold(m.Repo, name) && (repo == nil || m.Recommended || m.External) {
+			repo = &models[i]
+		}
+	}
+	if repo != nil {
+		return *repo, nil
 	}
 	return MusicModelInfo{}, fmt.Errorf("music: unknown model %q: %w", name, core.ErrNotFound)
 }

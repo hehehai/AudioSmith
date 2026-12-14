@@ -224,3 +224,14 @@ func TestMusicConcurrentGenerationCancellation(t *testing.T) {
 		t.Errorf("active: %v", err)
 	}
 }
+
+func TestMusicVariantsPreserveLegacyRepo(t *testing.T) {
+	models := []MusicModelInfo{{ID: music.FlashModelID, Repo: "ace/flash"}, {ID: "http", Repo: "ace/flash", External: true}, {ID: "sft", Repo: "ace/step"}, {ID: "turbo", Repo: "ace/step", Recommended: true}}
+	s := &Music{musicModels: func(context.Context) ([]MusicModelInfo, error) { return models, nil }}
+	for name, want := range map[string]string{"ace/flash": "http", music.FlashModelID: music.FlashModelID, "ace/step": "turbo", "sft": "sft"} {
+		m, err := s.resolveModel(context.Background(), name)
+		if err != nil || m.ID != want {
+			t.Errorf("%q got %q (%v), want %q", name, m.ID, err, want)
+		}
+	}
+}
