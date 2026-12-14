@@ -32,6 +32,8 @@ import (
 type voicesState struct {
 	voices       []core.Voice // the library, by name
 	voicesLoaded bool
+	voiceRev     uint64 // invalidates both editors on a library change
+	voiceIdx     voiceIndex
 	// portraits are decoded portraits by voice id; portraitFor the
 	// portrait file + update time each was decoded from.
 	portraits   map[string]*ui.Bitmap
@@ -122,7 +124,7 @@ func (a *app) loadVoices() {
 					vs = slices.Insert(vs, i, v)
 				}
 			}
-			a.mine.usesFor = ""
+			a.resetVoiceIndex()
 			a.voices, a.voicesLoaded = vs, true
 			a.autoStudioModel() // a new user with saved voices
 			a.autoLfModels()
@@ -141,7 +143,7 @@ func sortVoices(vs []core.Voice) { slices.SortStableFunc(vs, compareVoices) }
 
 // voiceChanged applies a VoiceChanged event to the snapshot.
 func (a *app) voiceChanged(ev core.VoiceChanged) {
-	a.mine.usesFor = ""
+	a.resetVoiceIndex()
 	i := slices.IndexFunc(a.voices, func(v core.Voice) bool { return v.ID == ev.Voice.ID })
 	// A mounted row may hold a pointer: never shift a snapshot in place.
 	if i >= 0 {
@@ -178,17 +180,42 @@ func (a *app) voiceChanged(ev core.VoiceChanged) {
 	a.autoLfModels()
 }
 
+// Voice snapshots are copy-on-write (voiceChanged): a deferred compile can
+// keep its old maps, even across a rename, deletion or Undo. Never clear or
+// refill a published map in place.
+type voiceIndex struct {
+	byID, byName map[string]*core.Voice
+}
+
+func (a *app) resetVoiceIndex() {
+	a.mine.usesFor = ""
+	a.voiceIdx = voiceIndex{}
+	a.voiceRev++
+}
+
+func indexVoices(vs []core.Voice) voiceIndex {
+	idx := voiceIndex{byID: make(map[string]*core.Voice, len(vs)), byName: make(map[string]*core.Voice, len(vs))}
+	for i := len(vs) - 1; i >= 0; i-- {
+		v := &vs[i]
+		idx.byID[v.ID] = v
+		idx.byName[strings.ToLower(v.Name)] = v // first in library order wins
+	}
+	return idx
+}
+
+func (a *app) voiceIndex() voiceIndex {
+	if len(a.voiceIdx.byID) != len(a.voices) {
+		a.voiceIdx = indexVoices(a.voices)
+	}
+	return a.voiceIdx
+}
+
 // findVoice is the snapshot's voice with id, or nil.
 func (a *app) findVoice(id string) *core.Voice {
 	if id == "" {
 		return nil
 	}
-	for i := range a.voices {
-		if a.voices[i].ID == id {
-			return &a.voices[i]
-		}
-	}
-	return nil
+	return a.voiceIndex().byID[id]
 }
 
 // voicePath is the absolute path of a voice's file ("" for none).

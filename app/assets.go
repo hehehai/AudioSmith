@@ -180,8 +180,9 @@ func (a *app) otherAssets() []asset {
 			path: r.body.Output.Book, dur: rec.AudioSeconds, at: rec.UpdatedAt, tool: tool, render: rec.ID,
 			open: func() { a.openRenderAsset(rec) }, del: func() { a.deleteRenderAsset(rec.ID) }})
 	}
+	sources := a.exportSources()
 	for _, e := range a.history.exports {
-		if as, ok := a.exportAsset(e); ok {
+		if as, ok := a.exportAsset(e, sources); ok {
 			out = append(out, as)
 		}
 	}
@@ -222,10 +223,37 @@ func (a *app) otherAssets() []asset {
 	return out
 }
 
+// Index only the IDs the exports need (at most one page, even for a
+// library of years of takes). Rebuilt locally so inserts, deletes and
+// replacements never leave an export pointing at the wrong script.
+func (a *app) exportSources() map[string]*core.Take {
+	var sources map[string]*core.Take
+	for _, e := range a.history.exports {
+		if e.Kind == "take" {
+			if sources == nil {
+				sources = make(map[string]*core.Take, len(a.history.exports))
+			}
+			sources[e.SourceID] = nil
+		}
+	}
+	left := len(sources)
+	for i := range a.takes {
+		if left == 0 {
+			break
+		}
+		t := &a.takes[i]
+		if prev, want := sources[t.ID]; want && prev == nil {
+			sources[t.ID] = t
+			left--
+		}
+	}
+	return sources
+}
+
 // exportAsset is an export record as an asset: its file, filed under
 // what it was exported from; false for what is not audio or video (a
 // voice, captions, a transcript's text).
-func (a *app) exportAsset(e core.Export) (asset, bool) {
+func (a *app) exportAsset(e core.Export, sources map[string]*core.Take) (asset, bool) {
 	kind, tool := assetSpeech, "/studio"
 	switch e.Kind {
 	case "take":
@@ -249,7 +277,7 @@ func (a *app) exportAsset(e core.Export) (asset, bool) {
 		src := e.SourceID
 		as.open = func() { a.openDub(src) }
 	case assetSpeech:
-		if tk := a.findTake(e.SourceID); tk != nil {
+		if tk := sources[e.SourceID]; tk != nil {
 			as.open, as.text = func() { a.reuse(tk) }, tk.Text
 		}
 	default:

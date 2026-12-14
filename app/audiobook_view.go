@@ -274,14 +274,21 @@ func (a *app) bookCastCard(p *lfPage, locked bool) {
 		p.doc.VoiceCast = map[string]string{}
 	}
 	e := entryFor(p.doc.Model)
-	inPassage := services.DialogueNames(p.doc.Script)
+	inPassage := map[string]bool{}
+	for _, n := range services.DialogueNames(p.doc.Script) {
+		inPassage[n] = true
+	}
+	menus := map[string]lfVoiceMenu{} // one per default label
 	for _, n := range names {
 		label, none := n, i18n.T("Narrator voice")
-		if slices.Contains(inPassage, n) { // a speaker of a dialogue passage
+		if inPassage[n] { // a speaker of a dialogue passage
 			label, none = n+" · "+i18n.X("cast mark", "dialogue"), i18n.T("Its own voice, given at generation")
 		}
+		if _, ok := menus[none]; !ok {
+			menus[none] = a.lfVoiceMenu(e, none)
+		}
 		ui.Field(label, func() {
-			a.lfVoicePicker("ab-cast-"+n, p.doc.VoiceCast[n], e, none, locked, func(ref string) {
+			a.lfVoicePicker("ab-cast-"+n, p.doc.VoiceCast[n], menus[none], locked, func(ref string) {
 				p.doc.VoiceCast[n] = ref
 			})
 		})

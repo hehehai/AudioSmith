@@ -210,9 +210,7 @@ func (a *app) lfFingerprint(p *lfPage) string {
 		f.linesRev++
 	}
 	h.Write([]byte(strconv.FormatUint(f.linesRev, 36) + "|" + strconv.Itoa(p.scriptRev) + "|" + p.project + "|" + p.render))
-	for _, v := range a.voices {
-		h.Write([]byte(v.ID + v.UpdatedAt.String()))
-	}
+	h.Write([]byte("|" + strconv.FormatUint(a.voiceRev, 36)))
 	return strconv.FormatUint(h.Sum64(), 36)
 }
 

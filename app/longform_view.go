@@ -251,15 +251,24 @@ func (a *app) lfFormat(p *lfPage, locked bool) {
 // picker (voice_picker.go): none is the label of "" (the default voice);
 // key must be unique in the app (the picker's state is kept by it).
 func (a *app) lfVoiceSelect(key string, ref *string, e catalog.Entry, none string, locked bool) {
-	a.lfVoicePicker(key, *ref, e, none, locked, func(v string) { *ref = v })
+	a.lfVoicePicker(key, *ref, a.lfVoiceMenu(e, none), locked, func(v string) { *ref = v })
 }
 
-// lfVoicePicker also binds to map entries, which need a setter instead
-// of a pointer to a temporary copy of the value.
-func (a *app) lfVoicePicker(key, ref string, e catalog.Entry, none string, locked bool, set func(string)) {
-	opts := []voiceOption{{value: "", label: none}}
-	seen := map[string]int{}
-	for _, v := range a.lfVoices(e) {
+// A cast shares the model's choices and previews. Local to the panel build:
+// a new library, locale or character engine is reflected at the next build.
+type lfVoiceMenu struct {
+	opts []voiceOption
+	row  map[string]int
+}
+
+func (a *app) lfVoiceMenu(e catalog.Entry, none string) lfVoiceMenu {
+	voices := a.lfVoices(e)
+	opts := make([]voiceOption, 1, len(voices)+1)
+	opts[0].label = none
+	row := make(map[string]int, len(voices)+1)
+	row[""] = 0
+	seen := make(map[string]int, len(voices))
+	for _, v := range voices {
 		l := v.label
 		if n := seen[l]; n > 0 {
 			l += " (" + strconv.Itoa(n+1) + ")"
@@ -273,12 +282,23 @@ func (a *app) lfVoicePicker(key, ref string, e catalog.Entry, none string, locke
 		} else if sv := a.findVoice(v.ref); sv != nil {
 			op.group, op.voice, op.sub, op.preview = i18n.T("My voices"), sv, voiceKindLabel(sv), a.savedVoicePreview(sv)
 		}
+		row[v.ref] = len(opts)
 		opts = append(opts, op)
 	}
-	if ref != "" && !slices.ContainsFunc(opts, func(o voiceOption) bool { return o.value == ref }) {
-		opts = append(opts, voiceOption{value: ref, label: a.lfVoiceLabel(ref) + " ⚠", warn: true})
+	return lfVoiceMenu{opts: opts, row: row}
+}
+
+// lfVoicePicker also binds to map entries, which need a setter instead
+// of a pointer to a temporary copy of the value.
+func (a *app) lfVoicePicker(key, ref string, menu lfVoiceMenu, locked bool, set func(string)) {
+	opts := menu.opts
+	chosen, ok := menu.row[ref]
+	if !ok {
+		// A missing voice belongs to this picker only, never to the shared rows.
+		chosen = len(opts)
+		opts = append(slices.Clip(opts), voiceOption{value: ref, label: a.lfVoiceLabel(ref) + " ⚠", warn: true})
 	}
-	a.voicePicker(key, ref, opts, voicePickerOpts{label: none, locked: locked, onPick: set})
+	a.voicePickerAt(key, ref, opts, chosen, voicePickerOpts{label: opts[0].label, locked: locked, onPick: set})
 }
 
 // lfLanguage is a select of the model's languages (codes), Auto first.

@@ -82,16 +82,21 @@ func (a *app) voicePickerOpen(key string, open bool) {
 // voicePicker picks one of opts; cur is the chosen value. Picking a row
 // calls o.onPick (an action row too). key must be unique in its scope.
 func (a *app) voicePicker(key, cur string, opts []voiceOption, o voicePickerOpts) {
-	vp := &a.voicePickers
-	if vp.open == nil {
-		a.voicePickerOpen(key, false)
-	}
 	chosen := -1
 	for i := len(opts) - 1; i >= 0; i-- {
 		if opts[i].value == cur && !opts[i].action {
 			chosen = i
 			break
 		}
+	}
+	a.voicePickerAt(key, cur, opts, chosen, o)
+}
+
+// voicePickerAt also takes the chosen row from a shared cast menu's index.
+func (a *app) voicePickerAt(key, cur string, opts []voiceOption, chosen int, o voicePickerOpts) {
+	vp := &a.voicePickers
+	if vp.open == nil {
+		a.voicePickerOpen(key, false)
 	}
 	label, voice, warn := o.text, o.voice, false
 	if chosen >= 0 {

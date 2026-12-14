@@ -351,6 +351,10 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 		counts[l.Character]++
 		hasEmotions = hasEmotions || l.Emotion != ""
 	}
+	var menu lfVoiceMenu
+	if len(p.doc.Cast) > 0 {
+		menu = a.lfVoiceMenu(e, i18n.T("Default voice"))
+	}
 	for i := range p.doc.Cast {
 		m := &p.doc.Cast[i]
 		fillCard().Style(s.Padding(px(t, sp2)), s.Gap(px(t, 6))).Children(func() {
@@ -363,7 +367,7 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 					a.removeCast(p, m.ID)
 				})
 			})
-			a.lfVoiceSelect("cast-voice-"+m.ID, &m.Voice, e, i18n.T("Default voice"), locked)
+			a.lfVoicePicker("cast-voice-"+m.ID, m.Voice, menu, locked, func(ref string) { m.Voice = ref })
 			if level != services.ContinuityLines && (m.Baseline != "" || hasEmotions) {
 				baselineSelect(m, locked) // stories_perf_view.go
 			}
