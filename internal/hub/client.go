@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -160,10 +159,6 @@ func revisionOf(e catalog.Entry) string {
 	}
 	return e.Revision
 }
-
-var commitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
-
-func isCommit(rev string) bool { return commitRE.MatchString(rev) }
 
 func (c *Client) official(ep string) bool { return ep == c.opts.Official }
 

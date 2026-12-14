@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ import (
 // its ref (refs/main) points at; "" when unknown.
 func commitOf(repoDir string, e catalog.Entry) string {
 	rev := revisionOf(e)
-	if isCommit(rev) {
+	if models.IsCommit(rev) {
 		return rev
 	}
 	data, err := os.ReadFile(filepath.Join(repoDir, "refs", filepath.FromSlash(rev)))
@@ -46,30 +47,104 @@ func Status(cacheDir string, e catalog.Entry) (Local, error) {
 // (#101 M2). Each repo counts from the first folder that has it
 // downloaded, else from the first folder.
 func StatusIn(dirs []string, e catalog.Entry) (Local, error) {
-	one := func(e catalog.Entry, weights bool) (Local, error) {
-		var first Local
-		for i, d := range dirs {
-			l, err := statusOne(d, e, weights)
-			if err != nil {
-				return l, err
-			}
-			if l.State == Downloaded {
-				return l, nil
-			}
-			if i == 0 {
-				first = l
-			}
-		}
-		return first, nil
+	return statusScan{dirs: dirs}.entry(e), nil
+}
+
+// Statuses reports Status for each entry in order, sharing disk reads only
+// during this call. Like Status it may block on I/O.
+func (c *Client) Statuses(entries []catalog.Entry) []Local {
+	return StatusesIn(append([]string{c.opts.CacheDir}, c.opts.AlsoIn...), entries)
+}
+
+// StatusesIn is StatusIn for a whole catalogue, in input order.
+func StatusesIn(dirs []string, entries []catalog.Entry) []Local {
+	s := statusScan{dirs: dirs, aux: make(map[string]auxStatus)}
+	for _, dir := range dirs {
+		s.roots = append(s.roots, readNames(dir, len(entries)))
 	}
-	l, err := one(e, true)
+	out := make([]Local, len(entries))
+	for i := range entries {
+		out[i] = s.entry(entries[i])
+	}
+	return out
+}
+
+// A nil index means to check individual paths. Only rule out absent names
+// after a complete listing, and allow for case-insensitive volumes. Don't
+// walk an arbitrarily large shared cache to check a few models.
+type dirNames map[string]bool
+
+func readNames(dir string, count int) dirNames {
+	if count < 8 || dir == "" {
+		return nil
+	}
+	// Require a directory even if a configured path points to a FIFO.
+	f, err := os.Open(filepath.Clean(dir) + string(filepath.Separator))
+	if os.IsNotExist(err) {
+		return dirNames{}
+	}
 	if err != nil {
-		return l, err
+		return nil
 	}
+	defer f.Close()
+	names, err := f.Readdirnames(64)
+	if err == nil {
+		_, err = f.Readdirnames(1)
+	}
+	if err != io.EOF {
+		return nil
+	}
+	out := make(dirNames, len(names))
+	for _, n := range names {
+		out[strings.ToLower(n)] = true
+	}
+	return out
+}
+
+func (names dirNames) possible(name string) bool {
+	return names == nil || len(names) > 0 && names[strings.ToLower(name)]
+}
+
+type statusScan struct {
+	dirs  []string
+	roots []dirNames
+	aux   map[string]auxStatus
+}
+
+// Only auxiliaries repeat in the catalogue. Main repos get their own
+// checks, so each result owns its Missing slice.
+type auxStatus struct {
+	repo  catalog.Aux
+	local Local
+}
+
+func (s statusScan) one(e catalog.Entry, weights bool) Local {
+	var first Local
+	for i, d := range s.dirs {
+		l := Local{State: Missing}
+		if s.roots == nil || s.roots[i].possible(models.RepoFolder(e.Repo)) {
+			l = statusOne(d, e, weights)
+		}
+		if l.State == Downloaded {
+			return l
+		}
+		if i == 0 {
+			first = l
+		}
+	}
+	return first
+}
+
+func (s statusScan) entry(e catalog.Entry) Local {
+	l := s.one(e, true)
 	for _, a := range e.Aux {
-		al, err := one(auxEntry(e, a), false)
-		if err != nil {
-			return l, err
+		prev, ok := s.aux[a.Repo]
+		al := prev.local
+		if !ok || prev.repo.Revision != a.Revision || !slices.Equal(prev.repo.Files, a.Files) {
+			al = s.one(auxEntry(e, a), false)
+			if s.aux != nil {
+				s.aux[a.Repo] = auxStatus{a, al}
+			}
 		}
 		l.Bytes += al.Bytes
 		if al.State != Downloaded {
@@ -79,7 +154,7 @@ func StatusIn(dirs []string, e catalog.Entry) (Local, error) {
 			}
 		}
 	}
-	return l, nil
+	return l
 }
 
 // AuxSnapshots are the snapshot directories of e's auxiliary repos in
@@ -95,9 +170,10 @@ func AuxSnapshotsIn(dirs []string, e catalog.Entry) map[string]string {
 	out := map[string]string{}
 	for _, a := range e.Aux {
 		for _, d := range dirs {
-			rev := commitOf(RepoDir(d, a.Repo), auxEntry(e, a))
-			if hasSnapshot(d, a.Repo, rev) {
-				out[a.Repo] = filepath.Join(RepoDir(d, a.Repo), "snapshots", rev)
+			repoDir := RepoDir(d, a.Repo)
+			rev := commitOf(repoDir, auxEntry(e, a))
+			if path := filepath.Join(repoDir, "snapshots", rev); rev != "" && isDir(path) {
+				out[a.Repo] = path
 				break
 			}
 		}
@@ -113,27 +189,26 @@ func AuxSnapshotsIn(dirs []string, e catalog.Entry) map[string]string {
 // there, a main repo has a weights file. Partial
 // downloads in blobs/ (another commit's, a tool's) do not make an
 // installed snapshot partial (family audit C4).
-func statusOne(cacheDir string, e catalog.Entry, weights bool) (Local, error) {
+func statusOne(cacheDir string, e catalog.Entry, weights bool) Local {
 	var l Local
-	commit := commitOf(RepoDir(cacheDir, e.Repo), e)
-	if !models.ValidRepo(e.Repo) {
-		l.State = Missing
-		return l, nil
+	commit := e.Revision
+	if !models.IsCommit(commit) {
+		if !models.ValidRepo(e.Repo) {
+			return Local{State: Missing}
+		}
+		commit = commitOf(RepoDir(cacheDir, e.Repo), e)
 	}
 	if commit == "" {
 		// A branch never resolved here: something in the repo's folder is
 		// a download under way.
-		st := models.Check(cacheDir, models.Claim{Repo: e.Repo, Revision: strings.Repeat("0", 40), Aux: !weights})
+		st := models.Check(cacheDir, models.Claim{Repo: e.Repo, Revision: noSnapshot, Aux: !weights})
 		l.State, l.Bytes = Missing, st.Incomplete
 		if st.State != models.Missing {
 			l.State = Partial
 		}
-		return l, nil
+		return l
 	}
-	c := models.Claim{Repo: e.Repo, Revision: commit, Aux: !weights}
-	for _, f := range e.Files {
-		c.Files = append(c.Files, f.Path)
-	}
+	c := models.Claim{Repo: e.Repo, Revision: commit, Aux: !weights, Files: filePaths(e.Files)}
 	st := models.Check(cacheDir, c)
 	l.Snapshot, l.Bytes = st.Snapshot, st.Bytes
 	l.Missing = append(st.Missing, st.Damaged...) // a truncated file is fetched again
@@ -146,7 +221,7 @@ func statusOne(cacheDir string, e catalog.Entry, weights bool) (Local, error) {
 	default:
 		l.State = Missing
 	}
-	return l, nil
+	return l
 }
 
 func isDir(p string) bool {
@@ -256,13 +331,13 @@ func (c *Client) verifyOne(ctx context.Context, e catalog.Entry) ([]string, erro
 
 // EngineCopiesDir is where mlx-audio-swift keeps its own copies of the
 // snapshots it loads: <cache>/mlx-audio/<owner>_<name>/.
-func EngineCopiesDir(cacheDir string) string { return filepath.Join(cacheDir, "mlx-audio") }
+func EngineCopiesDir(cacheDir string) string { return models.EngineCopiesDir(cacheDir) }
 
 // EngineCopy is mlx-audio-swift's copy of one repo, made when the engine
 // resolves the repo by id (auxiliary repos, families it cannot load from a
 // directory).
 func EngineCopy(cacheDir, repo string) string {
-	return filepath.Join(EngineCopiesDir(cacheDir), strings.ReplaceAll(repo, "/", "_"))
+	return models.EngineCopy(cacheDir, repo)
 }
 
 // CleanEngineCopies removes the empty directories mlx-audio-swift leaves

@@ -3,9 +3,11 @@ package hub
 // The local cache: status of other tools' downloads, engine copies.
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -127,4 +129,55 @@ func TestHTTPClientIdleTimeout(t *testing.T) {
 	if !ok || tr.IdleConnTimeout <= 0 {
 		t.Fatalf("transport %+v", tr)
 	}
+}
+
+// A partial move: different folders can win for the main and auxiliary
+// repos. A repeated tokenizer may have a different revision or file list.
+func TestStatusesIn(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	dirs := []string{from, to}
+	c := New(Options{CacheDir: from, AlsoIn: dirs[1:]})
+	e := catalog.Entry{Repo: "a/Model", Revision: testCommit, Aux: []catalog.Aux{{Repo: "a/tokenizer", Revision: testCommit}}}
+	putSnapshot(t, to, e.Repo, testCommit, nil)
+	putSnapshot(t, from, e.Repo, testCommit, []catalog.File{{Path: "config.json"}})
+	putSnapshot(t, from, "a/tokenizer", testCommit, []catalog.File{{Path: "token.json"}})
+	missingFile, otherRev := e, e
+	missingFile.Aux = []catalog.Aux{{Repo: "a/tokenizer", Revision: testCommit, Files: []catalog.File{{Path: "missing.json"}}}}
+	otherRev.Aux = []catalog.Aux{{Repo: "a/tokenizer", Revision: strings.Repeat("e", 40)}}
+	entries := []catalog.Entry{e, e, missingFile, missingFile, otherRev, e, {Repo: "a/tokenizer", Revision: testCommit}, {Repo: "a/absent"}, {Repo: "../invalid"}}
+	check := func() []Local {
+		t.Helper()
+		got := c.Statuses(entries)
+		if len(got) != len(entries) {
+			t.Fatal(len(got))
+		}
+		for i, e := range entries {
+			want, err := StatusIn(dirs, e)
+			if err != nil || !reflect.DeepEqual(got[i], want) {
+				t.Fatalf("entry %d: got %+v, want %+v (%v)", i, got[i], want, err)
+			}
+		}
+		return got
+	}
+	got := check()
+	if got[0].State != Downloaded || got[0].Bytes != 8 || got[2].State != Partial || got[6].State != Partial {
+		t.Fatalf("statuses: %+v", got)
+	}
+	got[2].Missing[0] = "changed"
+	if got[3].Missing[0] != "a/tokenizer:" {
+		t.Fatal("shared missing lists")
+	}
+	if err := os.RemoveAll(RepoDir(to, e.Repo)); err != nil {
+		t.Fatal(err)
+	}
+	if l := check()[0]; l.State != Partial || !strings.HasPrefix(l.Snapshot, from) {
+		t.Fatalf("stale: %+v", l)
+	}
+	// Large shared caches must fall back to ordinary per-path checks.
+	for i := range 70 {
+		if err := os.Mkdir(filepath.Join(from, fmt.Sprint(i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check()
 }
