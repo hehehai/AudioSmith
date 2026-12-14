@@ -49,8 +49,13 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 			m := a.model(entry(t, id))
 			m.known, m.local.State = true, hub.Missing
 		}
-		shoot := func(name string, fn func()) {
-			fn()
+		// Direct fixture edits do not notify a retained MyGo page. Publish
+		// them before measuring or scrolling, never after a scroll.
+		shoot := func(name string, setup func()) {
+			if setup != nil {
+				setup()
+				a.bump()
+			}
 			a.toasts = nil
 			tt.Frame()
 			tt.Frame()
@@ -66,6 +71,7 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 		}
 		// scrollEnd scrolls the open picker's list to its end.
 		scrollEnd := func() {
+			t.Helper()
 			tt.Frame()
 			tt.Frame()
 			r, ok := tt.Find(i18n.T("Search models"))
@@ -81,7 +87,8 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 		p.panel.set, p.panel.open = true, true // the inspector, a drawer at the minimum size
 		shoot("q01-story-picker", func() { a.pickerOpen = map[string]bool{"lf-model": true} })
 		shoot("q02-story-picker-all", func() { a.pickerAll = map[string]bool{"lf-model": true} })
-		shoot("q03-story-picker-all-end", scrollEnd)
+		scrollEnd()
+		shoot("q03-story-picker-all-end", nil)
 		a.pickerOpen = map[string]bool{}
 		shoot("q04-story-dialogue-on", func() { // the button, and Performance's switch in step
 			p.doc.Production.Dialogue, p.doc.Production.DialogueModel = true, entry(t, "soulx-podcast-1.7b-8bit").Repo
@@ -97,11 +104,11 @@ func snapshotsModelPickerFit(t *testing.T, out string) {
 		a.sys = &sysInfo{Memory: 24 << 30}
 		a.navigate("/studio")
 		a.composer.panel, a.composer.panelSet = true, true
-		shoot("q07-studio-picker-all-end", func() {
-			a.pickerOpen = map[string]bool{"model": true}
-			a.pickerAll = map[string]bool{"model": true}
-			scrollEnd()
-		})
+		a.pickerOpen = map[string]bool{"model": true}
+		a.pickerAll = map[string]bool{"model": true}
+		a.bump()
+		scrollEnd()
+		shoot("q07-studio-picker-all-end", nil)
 		a.pickerOpen, a.pickerAll = map[string]bool{}, map[string]bool{}
 		// A voice picker low in the inspector: it fits too.
 		a.navigate("/stories")
