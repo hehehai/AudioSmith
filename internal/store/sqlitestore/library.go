@@ -19,21 +19,20 @@ func (r *projectRepo) Put(ctx context.Context, p core.Project) error {
 	if err := validID(p.ID); err != nil {
 		return err
 	}
-	body := string(p.Body)
 	if len(p.Body) == 0 {
-		body = "{}"
+		p.Body = []byte("{}")
 	} else if !json.Valid(p.Body) {
 		return fmt.Errorf("project %s: body is not JSON: %w", p.ID, core.ErrInvalid)
 	}
 	_, err := r.db.Execute(ctx, `INSERT INTO projects (id, kind, title, created_at, updated_at, body)
-VALUES (?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, CAST(? AS TEXT))
 ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, title = excluded.title,
   created_at = excluded.created_at, updated_at = excluded.updated_at, body = excluded.body`,
-		p.ID, string(p.Kind), p.Title, p.CreatedAt.UnixMilli(), p.UpdatedAt.UnixMilli(), body)
+		p.ID, string(p.Kind), p.Title, p.CreatedAt.UnixMilli(), p.UpdatedAt.UnixMilli(), []byte(p.Body))
 	return wrap("project "+p.ID, err)
 }
 
-const projectColumns = `id, kind, title, created_at, updated_at, body`
+const projectColumns = `id, kind, title, created_at, updated_at`
 
 func scanProject(row []any) core.Project {
 	return core.Project{
@@ -46,9 +45,14 @@ func scanProject(row []any) core.Project {
 	}
 }
 
+func (r *projectRepo) Header(ctx context.Context, id string) (core.Project, error) {
+	return queryOne(ctx, r.db, "project "+id, scanProject,
+		`SELECT `+projectColumns+`, NULL FROM projects WHERE id = ?`, id)
+}
+
 func (r *projectRepo) Get(ctx context.Context, id string) (core.Project, error) {
 	return queryOne(ctx, r.db, "project "+id, scanProject,
-		`SELECT `+projectColumns+` FROM projects WHERE id = ?`, id)
+		`SELECT `+projectColumns+`, CAST(body AS BLOB) FROM projects WHERE id = ?`, id)
 }
 
 // List returns projects of kind ("" = all) whose title matches search,
@@ -66,7 +70,7 @@ func (r *projectRepo) List(ctx context.Context, kind core.ProjectKind, search st
 	if kind != "" {
 		where, args = append(where, `kind = ?`), append(args, string(kind))
 	}
-	sql := `SELECT ` + projectColumns + ` FROM projects`
+	sql := `SELECT ` + projectColumns + `, CAST(body AS BLOB) FROM projects`
 	if len(where) > 0 {
 		sql += ` WHERE ` + strings.Join(where, ` AND `)
 	}
@@ -113,7 +117,7 @@ func (r *licenceRepo) List(ctx context.Context) ([]core.LicenceAcceptance, error
 type documentRepo struct{ db *sqlite.DB }
 
 func (r *documentRepo) Get(ctx context.Context, key string) ([]byte, bool, error) {
-	rows, err := r.db.Query(ctx, `SELECT doc FROM documents WHERE key = ?`, key)
+	rows, err := r.db.Query(ctx, `SELECT CAST(doc AS BLOB) FROM documents WHERE key = ?`, key)
 	if err != nil {
 		return nil, false, wrap("document "+key, err)
 	}
@@ -124,8 +128,8 @@ func (r *documentRepo) Get(ctx context.Context, key string) ([]byte, bool, error
 }
 
 func documentStatement(key string, doc []byte, now time.Time) sqlite.Statement {
-	return sqlite.Statement{SQL: `INSERT INTO documents (key, doc, updated_at) VALUES (?, ?, ?)
-ON CONFLICT(key) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at`, Args: []any{key, string(doc), now.UnixMilli()}}
+	return sqlite.Statement{SQL: `INSERT INTO documents (key, doc, updated_at) VALUES (?, CAST(? AS TEXT), ?)
+ON CONFLICT(key) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at`, Args: []any{key, doc, now.UnixMilli()}}
 }
 
 // Put stores a JSON document under key.

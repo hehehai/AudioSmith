@@ -40,7 +40,7 @@ func (s *Store) Dubs() store.Dubs {
 func (r *dubRepo) Dir() string { return r.dir }
 
 const dubUpsert = `INSERT INTO dubs (id, created_at, updated_at, batch, title, source, languages, phase, duration, doc)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS TEXT))
 ON CONFLICT(id) DO UPDATE SET
   created_at = excluded.created_at, updated_at = excluded.updated_at, batch = excluded.batch,
   title = excluded.title, source = excluded.source, languages = excluded.languages,
@@ -54,7 +54,7 @@ func (r *dubRepo) Put(ctx context.Context, d store.DubRecord) error {
 		return fmt.Errorf("dub %s: document is not JSON: %w", d.ID, core.ErrInvalid)
 	}
 	_, err := r.db.Execute(ctx, dubUpsert, d.ID, d.CreatedAt.UnixMilli(), d.UpdatedAt.UnixMilli(), d.Batch, d.Title, d.Source,
-		strings.Join(d.Languages, ","), d.Phase, d.Duration, string(d.Doc))
+		strings.Join(d.Languages, ","), d.Phase, d.Duration, []byte(d.Doc))
 	return wrap("dub "+d.ID, err)
 }
 
@@ -76,7 +76,7 @@ func scanDub(row []any) store.DubRecord {
 
 func (r *dubRepo) Get(ctx context.Context, id string) (store.DubRecord, error) {
 	return queryOne(ctx, r.db, "dub "+id, scanDub,
-		`SELECT `+dubColumns+`, doc FROM dubs WHERE id = ?`, id)
+		`SELECT `+dubColumns+`, CAST(doc AS BLOB) FROM dubs WHERE id = ?`, id)
 }
 
 func (r *dubRepo) List(ctx context.Context, q store.DubQuery) ([]store.DubRecord, error) {

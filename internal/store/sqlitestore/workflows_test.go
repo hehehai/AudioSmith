@@ -35,8 +35,17 @@ func TestWorkflows(t *testing.T) {
 	if err != nil || string(w.Run) != `{"id":"r1"}` || w.State != "done" || w.Done != 2 || w.Name != "Narration" || string(w.Doc) != `{"id":"a"}` {
 		t.Fatalf("%+v %v", w, err)
 	}
+	if h, err := r.Header(ctx, "a"); err != nil || h.Name != "Narration" || h.Items != 3 || h.Done != 2 || h.Doc != nil || h.Run != nil {
+		t.Fatalf("header: %+v %v", h, err)
+	}
 	if w, _ := r.Get(ctx, "b"); w.Run != nil {
 		t.Errorf("no run yet: %s", w.Run)
+	}
+	if err := r.PutRun(ctx, store.WorkflowRecord{ID: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := s.db.Query(ctx, `SELECT id FROM workflows WHERE typeof(doc)!='text' OR typeof(run)!='text' OR (id='b' AND run!='')`); err != nil || len(rows.Values) != 0 {
+		t.Fatalf("JSON not stored as text: %+v %v", rows, err)
 	}
 	l, err := r.List(ctx)
 	if err != nil || len(l) != 2 || l[0].ID != "a" || l[0].Doc != nil || l[0].Items != 3 {

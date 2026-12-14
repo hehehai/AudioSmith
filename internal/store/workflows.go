@@ -38,6 +38,7 @@ type Workflows interface {
 	// saved workflow (core.ErrNotFound if there is none).
 	PutRun(ctx context.Context, r WorkflowRecord) error
 	Get(ctx context.Context, id string) (WorkflowRecord, error)
+	Header(ctx context.Context, id string) (WorkflowRecord, error) // without Doc or Run
 	// List returns every workflow, most recently changed first, without
 	// documents.
 	List(ctx context.Context) ([]WorkflowRecord, error)

@@ -36,19 +36,10 @@ func (s *Projects) Get(ctx context.Context, id string) (core.Project, error) {
 }
 
 // Save creates (empty ID) or updates a project, keeping its creation time.
-func (s *Projects) Save(ctx context.Context, p core.Project) (core.Project, error) {
+func (s *Projects) Save(ctx context.Context, p core.Project) (saved core.Project, err error) {
+	created := p.ID == ""
 	var oldTitle string
-	if p.ID != "" {
-		if old, err := s.store.Get(ctx, p.ID); err == nil {
-			oldTitle = old.Title
-		}
-	}
-	saved, err := s.save(ctx, p)
-	logSave(ctx, string(p.Kind), p.ID == "", oldTitle, saved.ID, saved.Title, err)
-	return saved, err
-}
-
-func (s *Projects) save(ctx context.Context, p core.Project) (core.Project, error) {
+	defer func() { logSave(ctx, string(p.Kind), created, oldTitle, saved.ID, saved.Title, err) }()
 	p.Title = strings.TrimSpace(p.Title)
 	if p.Title == "" {
 		return p, fmt.Errorf("project: no title: %w", core.ErrInvalid)
@@ -58,21 +49,21 @@ func (s *Projects) save(ctx context.Context, p core.Project) (core.Project, erro
 	}
 	s.mu.Lock()
 	now := s.now()
-	if p.ID == "" {
+	if created {
 		p.ID, p.CreatedAt = core.NewID(now), now
 	} else {
-		old, err := s.store.Get(ctx, p.ID)
+		old, err := s.store.Header(ctx, p.ID)
 		if err != nil {
 			s.mu.Unlock()
 			return p, err
 		}
-		p.CreatedAt = old.CreatedAt
+		p.CreatedAt, oldTitle = old.CreatedAt, old.Title
 	}
 	p.UpdatedAt = now
 	if len(p.Body) == 0 {
 		p.Body = []byte("{}")
 	}
-	err := s.store.Put(ctx, p)
+	err = s.store.Put(ctx, p)
 	s.mu.Unlock()
 	if err != nil {
 		return p, err
@@ -85,7 +76,7 @@ func (s *Projects) Delete(ctx context.Context, id string) error {
 	if s.dropped != nil {
 		// First: the renders lose their project when it goes (ON DELETE
 		// SET NULL), and could not be found by it after.
-		if _, err := s.store.Get(ctx, id); err == nil {
+		if _, err := s.store.Header(ctx, id); err == nil {
 			s.dropped(ctx, id)
 		}
 	}

@@ -37,7 +37,7 @@ func (s *Store) Workflows() store.Workflows {
 func (r *workflowRepo) Dir() string { return r.dir }
 
 const workflowUpsert = `INSERT INTO workflows (id, created_at, updated_at, name, summary, doc)
-VALUES (?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, CAST(? AS TEXT))
 ON CONFLICT(id) DO UPDATE SET
   created_at = excluded.created_at, updated_at = excluded.updated_at, name = excluded.name,
   summary = excluded.summary, doc = excluded.doc`
@@ -49,20 +49,16 @@ func (r *workflowRepo) PutDoc(ctx context.Context, w store.WorkflowRecord) error
 	if len(w.Doc) == 0 || !json.Valid(w.Doc) {
 		return fmt.Errorf("workflow %s: document is not JSON: %w", w.ID, core.ErrInvalid)
 	}
-	_, err := r.db.Execute(ctx, workflowUpsert, w.ID, w.CreatedAt.UnixMilli(), w.UpdatedAt.UnixMilli(), w.Name, w.Summary, string(w.Doc))
+	_, err := r.db.Execute(ctx, workflowUpsert, w.ID, w.CreatedAt.UnixMilli(), w.UpdatedAt.UnixMilli(), w.Name, w.Summary, []byte(w.Doc))
 	return wrap("workflow "+w.ID, err)
 }
 
 func (r *workflowRepo) PutRun(ctx context.Context, w store.WorkflowRecord) error {
-	run := ""
-	if len(w.Run) > 0 {
-		if !json.Valid(w.Run) {
-			return fmt.Errorf("workflow %s: run is not JSON: %w", w.ID, core.ErrInvalid)
-		}
-		run = string(w.Run)
+	if len(w.Run) > 0 && !json.Valid(w.Run) {
+		return fmt.Errorf("workflow %s: run is not JSON: %w", w.ID, core.ErrInvalid)
 	}
 	return execOne(ctx, r.db, "workflow "+w.ID,
-		`UPDATE workflows SET state = ?, items = ?, done = ?, run = ? WHERE id = ?`, w.State, w.Items, w.Done, run, w.ID)
+		`UPDATE workflows SET state = ?, items = ?, done = ?, run = CAST(? AS TEXT) WHERE id = ?`, w.State, w.Items, w.Done, []byte(w.Run), w.ID)
 }
 
 const workflowColumns = `id, created_at, updated_at, name, summary, state, items, done`
@@ -79,9 +75,14 @@ func scanWorkflow(row []any) store.WorkflowRecord {
 	return w
 }
 
+func (r *workflowRepo) Header(ctx context.Context, id string) (store.WorkflowRecord, error) {
+	return queryOne(ctx, r.db, "workflow "+id, scanWorkflow,
+		`SELECT `+workflowColumns+` FROM workflows WHERE id = ?`, id)
+}
+
 func (r *workflowRepo) Get(ctx context.Context, id string) (store.WorkflowRecord, error) {
 	return queryOne(ctx, r.db, "workflow "+id, scanWorkflow,
-		`SELECT `+workflowColumns+`, doc, run FROM workflows WHERE id = ?`, id)
+		`SELECT `+workflowColumns+`, CAST(doc AS BLOB), CAST(run AS BLOB) FROM workflows WHERE id = ?`, id)
 }
 
 func (r *workflowRepo) List(ctx context.Context) ([]store.WorkflowRecord, error) {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/plugins/sqlite"
@@ -32,18 +33,23 @@ func (r *projectRepo) PutSummary(ctx context.Context, id string, summary []byte,
 		{SQL: `UPDATE projects SET summary = ? WHERE id = ?`, Args: []any{string(summary), id}},
 		{SQL: `DELETE FROM segments WHERE project_id = ?`, Args: []any{id}},
 	}
-	for i, sg := range segs {
-		sid := sg.ID
-		if sid == "" {
-			sid = fmt.Sprintf("%s.%d", id, i)
-		} else {
-			sid = id + "." + sid // segment ids are unique across projects
+	// One VALUES table and voice lookup per batch, not a prepared INSERT
+	// per line. Stay below even SQLite's old 999-parameter limit.
+	const batch = 128
+	for start := 0; start < len(segs); start += batch {
+		lines := segs[start:min(start+batch, len(segs))]
+		args := make([]any, 0, 5*len(lines)+1)
+		for i, sg := range lines {
+			sid := sg.ID
+			if sid == "" {
+				sid = strconv.Itoa(start + i)
+			}
+			args = append(args, id+"."+sid, sg.Ord, sg.Text, nullable(sg.Speaker), sg.VoiceID)
 		}
-		stmts = append(stmts, sqlite.Statement{
-			SQL: `INSERT INTO segments (id, project_id, ord, text, speaker, voice_id)
-VALUES (?, ?, ?, ?, ?, (SELECT id FROM voices WHERE id = ?))`,
-			Args: []any{sid, id, sg.Ord, sg.Text, nullable(sg.Speaker), sg.VoiceID},
-		})
+		sql := `WITH lines(id, ord, text, speaker, voice) AS (VALUES ` + strings.Repeat(`(?,?,?,?,?),`, len(lines)-1) + `(?,?,?,?,?))
+INSERT INTO segments (id, project_id, ord, text, speaker, voice_id)
+SELECT l.id, ?, l.ord, l.text, l.speaker, v.id FROM lines l LEFT JOIN voices v ON v.id = l.voice`
+		stmts = append(stmts, sqlite.Statement{SQL: sql, Args: append(args, id)})
 	}
 	res, err := r.db.Transaction(ctx, stmts)
 	if err != nil {
@@ -63,19 +69,18 @@ func (r *renderRepo) Put(ctx context.Context, x core.Render) error {
 	if err := validID(x.ID); err != nil {
 		return err
 	}
-	body := string(x.Body)
 	if len(x.Body) == 0 {
-		body = "{}"
+		x.Body = []byte("{}")
 	} else if !json.Valid(x.Body) {
 		return fmt.Errorf("render %s: body is not JSON: %w", x.ID, core.ErrInvalid)
 	}
 	_, err := r.db.Execute(ctx, `INSERT INTO renders (id, project_id, kind, title, state, audition, audio_seconds, created_at, updated_at, body)
-VALUES (?, (SELECT id FROM projects WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, (SELECT id FROM projects WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, CAST(? AS TEXT))
 ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, kind = excluded.kind, title = excluded.title,
   state = excluded.state, audition = excluded.audition, audio_seconds = excluded.audio_seconds,
   created_at = excluded.created_at, updated_at = excluded.updated_at, body = excluded.body`,
 		x.ID, x.ProjectID, string(x.Kind), x.Title, string(x.State), x.Audition, x.AudioSeconds,
-		x.CreatedAt.UnixMilli(), x.UpdatedAt.UnixMilli(), body)
+		x.CreatedAt.UnixMilli(), x.UpdatedAt.UnixMilli(), []byte(x.Body))
 	return wrap("render "+x.ID, err)
 }
 
@@ -127,7 +132,9 @@ func (r *renderRepo) List(ctx context.Context, q store.RenderQuery) ([]core.Rend
 		where = append(where, `audition = 0`)
 	}
 	body := `body`
-	if q.Light {
+	if q.Headers {
+		body = `NULL`
+	} else if q.Light {
 		body = renderLightBody
 	}
 	const order = ` ORDER BY created_at DESC, id DESC`

@@ -38,7 +38,7 @@ func (r *transcriptRepo) AudioPath(t core.Transcript) string {
 }
 
 const transcriptUpsert = `INSERT INTO transcripts (id, created_at, updated_at, source, title, language, duration, audio, text, brief, doc)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS TEXT), CAST(? AS TEXT))
 ON CONFLICT(id) DO UPDATE SET
   created_at = excluded.created_at, updated_at = excluded.updated_at, source = excluded.source,
   title = excluded.title, language = excluded.language, duration = excluded.duration, audio = excluded.audio,
@@ -77,12 +77,12 @@ func (r *transcriptRepo) Put(ctx context.Context, t core.Transcript) error {
 		}
 	}
 	_, err = r.db.Execute(ctx, transcriptUpsert, t.ID, t.CreatedAt.UnixMilli(), t.UpdatedAt.UnixMilli(), string(t.Source),
-		t.Title, t.Language, t.Duration, t.Audio, search, string(short), string(doc))
+		t.Title, t.Language, t.Duration, t.Audio, search, short, doc)
 	return wrap("transcript "+t.ID, err)
 }
 
 func (r *transcriptRepo) Get(ctx context.Context, id string) (core.Transcript, error) {
-	rows, err := r.db.Query(ctx, `SELECT doc FROM transcripts WHERE id = ?`, id)
+	rows, err := r.db.Query(ctx, `SELECT CAST(doc AS BLOB) FROM transcripts WHERE id = ?`, id)
 	if err != nil {
 		return core.Transcript{}, wrap("transcript "+id, err)
 	}
@@ -110,7 +110,7 @@ func (r *transcriptRepo) List(ctx context.Context, q core.TranscriptQuery) ([]co
 	if q.Source != "" {
 		where, args = append(where, `t.source = ?`), append(args, string(q.Source))
 	}
-	sql := `SELECT t.brief FROM transcripts t`
+	sql := `SELECT CAST(t.brief AS BLOB) FROM transcripts t`
 	if len(where) > 0 {
 		sql += ` WHERE ` + strings.Join(where, ` AND `)
 	}

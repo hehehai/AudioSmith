@@ -42,13 +42,13 @@ func (s *Longform) DropProject(ctx context.Context, project string) (int, error)
 	if project == "" {
 		return 0, nil
 	}
-	l, err := s.renders.List(ctx, store.RenderQuery{ProjectID: project, States: unfinished, Auditions: true})
+	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: project, States: unfinished, Auditions: true})
 	if err != nil {
 		return 0, err
 	}
 	n, err := s.deleteAll(ctx, l)
 	if n > 0 {
-		if _, busy, rerr := s.rendering(ctx); rerr == nil && !busy {
+		if _, busy, rerr := s.rendering(ctx, "", true); rerr == nil && !busy {
 			s.render.pruneLongformChunks()
 		}
 	}
@@ -75,7 +75,7 @@ func (s *Longform) dropSuperseded(ctx context.Context, done core.Render) {
 	if done.ProjectID == "" || done.Audition {
 		return
 	}
-	l, err := s.renders.List(ctx, store.RenderQuery{ProjectID: done.ProjectID, States: unfinished})
+	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: done.ProjectID, States: unfinished})
 	if err != nil {
 		return
 	}
@@ -97,7 +97,7 @@ func (s *Longform) dropSuperseded(ctx context.Context, done core.Render) {
 // how many renders and folders went. Call it once the renders are
 // reconciled (after Reconcile), at startup and daily.
 func (s *Longform) Sweep(ctx context.Context) (int, error) {
-	all, err := s.renders.List(ctx, store.RenderQuery{Auditions: true})
+	all, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: true})
 	if err != nil {
 		return 0, err
 	}
@@ -116,8 +116,13 @@ func (s *Longform) Sweep(ctx context.Context) (int, error) {
 			running = true
 		}
 		if r.ProjectID == "" && !r.Audition && (state == core.RenderFailed || state == core.RenderStopped) &&
-			s.now().Sub(r.UpdatedAt) > orphanRenderAge && orphanOf(r) {
-			orphans = append(orphans, r)
+			s.now().Sub(r.UpdatedAt) > orphanRenderAge {
+			// Only these candidates need their manifests. Leave a changed
+			// record for the next sweep.
+			cur, err := s.renders.Get(ctx, r.ID)
+			if err == nil && cur.ProjectID == "" && !cur.Audition && cur.State == r.State && cur.UpdatedAt.Equal(r.UpdatedAt) && orphanOf(cur) {
+				orphans = append(orphans, r)
+			}
 		}
 	}
 	n, err := s.deleteAll(ctx, orphans)
@@ -157,23 +162,23 @@ func orphanOf(r core.Render) bool {
 	return json.Unmarshal(r.Body, &body) == nil && body.Spec.Project != ""
 }
 
-// rendering reports whether a render runs (in memory, else as stored),
-// with its title.
-func (s *Longform) rendering(ctx context.Context) (string, bool, error) {
-	running, err := s.renders.List(ctx, store.RenderQuery{Auditions: true, States: []core.RenderState{core.RenderRunning}})
+// rendering checks both jobs already running after restart (only in
+// storage) and ones starting now (only in memory). Live state wins.
+func (s *Longform) rendering(ctx context.Context, except string, auditions bool) (string, bool, error) {
+	running, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: auditions, States: []core.RenderState{core.RenderRunning}})
 	if err != nil {
 		return "", false, err
 	}
 	s.mu.Lock()
-	for _, l := range s.live {
-		if l.rec.State == core.RenderRunning {
-			running = append(running, l.rec)
+	defer s.mu.Unlock()
+	for _, r := range running {
+		if r.ID != except && s.live[r.ID] == nil {
+			return r.Title, true, nil
 		}
 	}
-	s.mu.Unlock()
-	for _, r := range running {
-		if title, busy := s.busyRender(r.ID); busy {
-			return title, true, nil
+	for id, lr := range s.live {
+		if id != except && (auditions || !lr.rec.Audition) && lr.rec.State == core.RenderRunning {
+			return lr.rec.Title, true, nil
 		}
 	}
 	return "", false, nil
@@ -183,7 +188,7 @@ func (s *Longform) rendering(ctx context.Context) (string, bool, error) {
 // freed; it refuses (core.ErrBusy) while a render runs: its chapters
 // read and write chunks.
 func (s *Longform) ClearChunks(ctx context.Context) (int64, error) {
-	title, busy, err := s.rendering(ctx)
+	title, busy, err := s.rendering(ctx, "", true)
 	if err != nil {
 		return 0, err
 	}
@@ -210,17 +215,4 @@ func (s *Longform) ClearChunks(ctx context.Context) (int64, error) {
 		}
 	}
 	return freed, nil
-}
-
-// busyRender reports whether render id runs now (in memory, else as
-// stored), with its title.
-func (s *Longform) busyRender(id string) (string, bool) {
-	s.mu.Lock()
-	lr := s.live[id]
-	s.mu.Unlock()
-	if lr != nil {
-		return lr.rec.Title, lr.rec.State == core.RenderRunning
-	}
-	r, err := s.renders.Get(context.Background(), id)
-	return r.Title, err == nil && r.State == core.RenderRunning
 }

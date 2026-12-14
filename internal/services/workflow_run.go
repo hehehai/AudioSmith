@@ -271,9 +271,8 @@ func (s *Workflows) writeRun(ctx context.Context, id string, run *workflow.Run) 
 	if err := s.cfg.Store.PutRun(ctx, rec); err != nil {
 		return rec, err
 	}
-	if cur, err := s.cfg.Store.Get(ctx, id); err == nil {
-		cur.Doc, cur.Run = nil, nil
-		rec = cur
+	if cur, err := s.cfg.Store.Header(ctx, id); err == nil {
+		return cur, nil
 	}
 	rec.Run = nil
 	return rec, nil

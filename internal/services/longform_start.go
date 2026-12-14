@@ -18,7 +18,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/jobs"
-	"github.com/hehehai/AudioSmith/internal/store"
 	"github.com/hehehai/AudioSmith/internal/text"
 )
 
@@ -46,7 +45,7 @@ func (s *Longform) Start(ctx context.Context, spec LongformSpec) (core.Render, e
 		body.Chapters = append(body.Chapters, RenderChapter{Title: ch.Title, Chars: chapterChars(ch), Lines: len(ch.Lines), State: ChapterPending})
 	}
 	if !spec.Audition {
-		if title, busy := s.busy(ctx, ""); busy {
+		if title, busy, _ := s.rendering(ctx, "", false); busy {
 			return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", title, core.ErrBusy)
 		}
 	}
@@ -88,32 +87,6 @@ func (s *Longform) Start(ctx context.Context, spec LongformSpec) (core.Render, e
 	}
 	out, _ := s.snapshot(id)
 	return out, nil
-}
-
-// busy finds a full render other than except recorded as running: one
-// the scheduler resumes after a restart is in the store before its first
-// update brings it into memory.
-func (s *Longform) busy(ctx context.Context, except string) (string, bool) {
-	running, err := s.renders.List(ctx, store.RenderQuery{States: []core.RenderState{core.RenderRunning}})
-	if err != nil {
-		return "", false
-	}
-	for _, r := range running {
-		if r.ID == except {
-			continue
-		}
-		s.mu.Lock()
-		lr := s.live[r.ID]
-		state := r.State
-		if lr != nil {
-			state = lr.rec.State
-		}
-		s.mu.Unlock()
-		if state == core.RenderRunning {
-			return r.Title, true
-		}
-	}
-	return "", false
 }
 
 // checkSpec validates a manifest.
@@ -304,7 +277,7 @@ func (s *Longform) Resume(ctx context.Context, id string) (core.Render, error) {
 		return rec, fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
 	}
 	if !rec.Audition {
-		if title, busy := s.busy(ctx, id); busy {
+		if title, busy, _ := s.rendering(ctx, id, false); busy {
 			return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", title, core.ErrBusy)
 		}
 	}
