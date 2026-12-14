@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 )
@@ -233,9 +234,7 @@ func (s *Sched) Start(ctx context.Context) error {
 		}
 		s.jobs[j.ID] = e
 		if e.job.State == StateWaiting {
-			for _, d := range j.After {
-				s.dependents[d] = append(s.dependents[d], j.ID)
-			}
+			s.link(e)
 			waiting = append(waiting, e)
 		}
 		s.out(e, nil, changed)
@@ -243,23 +242,25 @@ func (s *Sched) Start(ctx context.Context) error {
 			s.retire(e) // kept for Retry, dropped from memory like finished jobs
 		}
 	}
-	unknown := s.unknownDeps(waiting)
-	s.mu.Unlock()
-
-	if len(unknown) > 0 {
+	if unknown := s.unknownDeps(waiting); len(unknown) > 0 {
+		s.mu.Unlock()
 		if err := s.lookupDone(ctx, unknown); err != nil {
 			s.opts.Logf("jobs: dependencies: %v", err)
 		}
+		s.mu.Lock()
 	}
-
-	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed { // Close may have run during dependency lookup
+		return ErrClosed
+	}
 	for _, e := range waiting {
-		s.evaluate(e, true)
+		s.evaluate(e)
 	}
-	s.started = true
-	s.mu.Unlock()
-	s.poke()
-	go s.loop()
+	if !s.started {
+		s.started = true
+		s.poke()
+		go s.loop()
+	}
 	return nil
 }
 
@@ -269,13 +270,9 @@ func (s *Sched) unknownDeps(es []*entry) []string {
 	var out []string
 	for _, e := range es {
 		for _, d := range e.job.After {
-			if _, ok := s.jobs[d]; ok {
-				continue
+			if _, ok := s.depState(d); !ok {
+				out = append(out, d)
 			}
-			if _, ok := s.done[d]; ok {
-				continue
-			}
-			out = append(out, d)
 		}
 	}
 	return out
@@ -285,15 +282,19 @@ func (s *Sched) unknownDeps(es []*entry) []string {
 // of jobs from an earlier run) from the store into s.done: one by one
 // when the store can (JobLoader), else every finished job. Slow path.
 func (s *Sched) lookupDone(ctx context.Context, ids []string) error {
-	var old []Job
+	old := map[string]State{} // keep only states, not the jobs' params/results
 	if l, ok := s.opts.Store.(JobLoader); ok {
 		for _, id := range ids {
+			if _, seen := old[id]; seen {
+				continue
+			}
 			j, found, err := l.LoadJob(ctx, id)
 			if err != nil {
 				return err
 			}
-			if found && ended(j.State) {
-				old = append(old, j)
+			old[id] = "" // also remember misses shared by waiting jobs
+			if found {
+				old[id] = j.State
 			}
 		}
 	} else {
@@ -301,12 +302,14 @@ func (s *Sched) lookupDone(ctx context.Context, ids []string) error {
 		if err != nil {
 			return err
 		}
-		old = all
+		for _, j := range all {
+			old[j.ID] = j.State
+		}
 	}
 	s.mu.Lock()
-	for _, j := range old {
-		if _, ok := s.jobs[j.ID]; !ok {
-			s.done[j.ID] = j.State
+	for id, st := range old {
+		if s.jobs[id] == nil && ended(st) {
+			s.done[id] = st
 		}
 	}
 	s.mu.Unlock()
@@ -396,12 +399,10 @@ func waitFor(wait func(), d time.Duration) bool {
 		wait()
 		close(done)
 	}()
-	t := time.NewTimer(d)
-	defer t.Stop()
 	select {
 	case <-done:
 		return true
-	case <-t.C:
+	case <-time.After(d):
 		return false
 	}
 }
@@ -409,24 +410,27 @@ func waitFor(wait func(), d time.Duration) bool {
 // Flush waits until every change so far is saved and published.
 func (s *Sched) Flush() {
 	ch := make(chan struct{})
-	s.outMu.Lock()
-	if s.outStop {
-		s.outMu.Unlock()
-		return
+	if s.enqueue(outItem{flush: ch}) {
+		<-ch
 	}
-	s.outQ = append(s.outQ, outItem{flush: ch})
-	s.outCond.Signal()
-	s.outMu.Unlock()
-	<-ch
 }
 
 // out queues e's current state for saving (save) and publishing. Caller holds mu.
 func (s *Sched) out(e *entry, chunk json.RawMessage, save bool) {
-	it := outItem{job: cloneJob(e.job), chunk: chunk, save: save}
+	if save || s.opts.Publish != nil {
+		s.enqueue(outItem{job: cloneJob(e.job), chunk: slices.Clone(chunk), save: save})
+	}
+}
+
+func (s *Sched) enqueue(it outItem) bool {
 	s.outMu.Lock()
+	defer s.outMu.Unlock()
+	if s.outStop {
+		return false
+	}
 	s.outQ = append(s.outQ, it)
 	s.outCond.Signal()
-	s.outMu.Unlock()
+	return true
 }
 
 // outbox saves and publishes queued updates in order, holding no lock of
@@ -445,6 +449,9 @@ func (s *Sched) outbox() {
 		it := s.outQ[0]
 		s.outQ[0] = outItem{}
 		s.outQ = s.outQ[1:]
+		if len(s.outQ) == 0 {
+			s.outQ = nil // release a burst's backing array while idle
+		}
 		s.outMu.Unlock()
 
 		if it.flush != nil {
