@@ -111,3 +111,26 @@ func TestNoPanicsAndTagsKept(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkText(b *testing.B) {
+	for _, tc := range []struct{ lang, name, line string }{
+		{"zh", "Prose", "他问：今天要去哪里？我们一起去公园散步吧。"},
+		{"en", "Titles", "Dr. Smith and Mr. Jones agreed to meet again. "},
+		{"zh", "Numbers", "联系电话：138-0013-8000，费用为３５元。"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			s := strings.Repeat(tc.line, 100)
+			for b.Loop() {
+				Text(s, tc.lang, Options{})
+			}
+		})
+	}
+}
+
+func TestPrepareNumericSeparators(t *testing.T) {
+	run(t, "unsupported", []tc{
+		{"：１．２ ３：４ ５：６．", "：1.2 3:4 5:6．"},
+		{"雪：１\u200b：５＄％ [２：３]", "雪：1：5$% [２：３]"},
+		{"\x00\u200b", ""},
+	})
+}

@@ -255,5 +255,6 @@ func init() {
 			return prefix(s, m) + deDate(d, mo, y, m[2] >= 0), true
 		}},
 	}
+	l.NumericExtras = true
 	Register(l)
 }

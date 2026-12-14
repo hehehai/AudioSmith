@@ -8,25 +8,6 @@ import (
 
 var koDigits = [10]string{"영", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"}
 
-// koSection reads 0 < n < 10000 in Sino-Korean without 일 before 십백천.
-func koSection(n uint64) string {
-	units := [4]string{"", "십", "백", "천"}
-	var b strings.Builder
-	div := uint64(1000)
-	for pos := 3; pos >= 0; pos-- {
-		d := n / div % 10
-		div /= 10
-		if d == 0 {
-			continue
-		}
-		if d != 1 || pos == 0 {
-			b.WriteString(koDigits[d])
-		}
-		b.WriteString(units[pos])
-	}
-	return b.String()
-}
-
 // koCardinal reads n < 10^16 in Sino-Korean, spacing after 만/억/조
 // groups (12345 → 만 이천삼백사십오, 10000 → 만, 100000000 → 일억).
 func koCardinal(n uint64) string {
@@ -34,18 +15,14 @@ func koCardinal(n uint64) string {
 		return "영"
 	}
 	units := [4]string{"", "만", "억", "조"}
-	var groups [4]uint64
-	for i := 0; i < 4; i++ {
-		groups[i] = n % 10000
-		n /= 10000
-	}
 	var parts []string
+	groups := tenThousands(n)
 	for i := 3; i >= 0; i-- {
 		g := groups[i]
 		if g == 0 {
 			continue
 		}
-		sec := koSection(g)
+		sec := shortSection(g, koDigits, [4]string{"", "십", "백", "천"})
 		if g == 1 && i >= 2 {
 			sec = "일"
 		}
@@ -150,5 +127,6 @@ func init() {
 			return koMonth(n), true
 		}},
 	}
+	l.NumericExtras = true
 	Register(l)
 }

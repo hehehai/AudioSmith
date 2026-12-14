@@ -94,7 +94,12 @@ type Language struct {
 	Pre   []Rule
 	Extra []Rule
 
-	rules []Rule
+	// NumericExtras permits skipping Pre and Extra along with the shared
+	// numeric rules on runs without ASCII digits (after width folding).
+	NumericExtras bool
+
+	rules         []Rule
+	abbrev, plain Rule
 }
 
 // Number reads a parsed number: digit by digit when it has leading zeros
@@ -144,13 +149,11 @@ func (l *Language) Join(parts ...string) string {
 	if l.Spaced {
 		sep = " "
 	}
-	out := parts[:0:0]
-	for _, p := range parts {
-		if p != "" {
-			out = append(out, p)
-		}
+	if !slices.Contains(parts, "") {
+		return strings.Join(parts, sep)
 	}
-	return strings.Join(out, sep)
+	nonempty := slices.DeleteFunc(slices.Clone(parts), func(s string) bool { return s == "" })
+	return strings.Join(nonempty, sep)
 }
 
 // ParseNum parses a number as matched by the language's number pattern.
@@ -326,17 +329,17 @@ func (l *Language) compile() {
 			return l.Ordinal(n, group(s, m, 2))
 		})
 	}
-	rules = append(rules, l.Extra...)
+	l.rules = append(rules, l.Extra...)
+	l.abbrev = Rule{}
 	if len(l.Abbrevs) > 0 {
-		rules = append(rules, l.abbrevRule())
+		l.abbrev = l.abbrevRule()
 	}
-	add(num, func(s string, m []int) (string, bool) {
+	l.plain = Rule{Re: regexp.MustCompile(num), Fn: func(s string, m []int) (string, bool) {
 		if glued(s, m[0], m[1]) {
 			return "", false
 		}
 		return l.Number(l.ParseNum(group(s, m, 1))), true
-	})
-	l.rules = rules
+	}}
 }
 
 func lastRune(s string) rune {
@@ -415,8 +418,21 @@ func (l *Language) abbrevRule() Rule {
 }
 
 func (l *Language) apply(s string) string {
-	for _, r := range l.rules {
-		s = r.apply(s)
+	const digits = "0123456789"
+	numeric := !l.NumericExtras || strings.ContainsAny(s, digits)
+	if numeric {
+		for _, r := range l.rules {
+			s = r.apply(s)
+		}
+	}
+	if l.abbrev.Re != nil {
+		s = l.abbrev.apply(s)
+	} else if !numeric {
+		return s
+	}
+	// Custom rules and abbreviations may introduce new numbers.
+	if strings.ContainsAny(s, digits) {
+		s = l.plain.apply(s)
 	}
 	return s
 }

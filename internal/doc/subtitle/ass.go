@@ -89,11 +89,9 @@ func assTime(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d:%02d.%02d", cs/360000, cs/6000%60, cs/100%60, cs%100)
 }
 
-// assEscape makes s safe in a Dialogue text field: override braces and
+// assEscaper makes text safe in a Dialogue text field: override braces and
 // backslashes become full-width look-alikes, line breaks become \N.
-func assEscape(s string) string {
-	return strings.NewReplacer("\\", "＼", "{", "｛", "}", "｝", "\r", "", "\n", `\N`).Replace(s)
-}
+var assEscaper = strings.NewReplacer("\\", "＼", "{", "｛", "}", "｝", "\r", "", "\n", `\N`)
 
 // WriteASS writes cues as an Advanced SubStation Alpha script. With
 // Karaoke, every cue that has Words gets one {\k} tag per word, timed from
@@ -118,9 +116,11 @@ func WriteASS(w io.Writer, cues []Cue, opt ASSOptions) error {
 	b.WriteString("[Events]\n")
 	b.WriteString("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 	for _, c := range cues {
-		body := assEscape(cleanText(c.Text))
+		var body string
 		if o.Karaoke && len(c.Words) > 0 {
 			body = karaoke(c, o.KaraokeTag)
+		} else {
+			body = assEscaper.Replace(cleanText(c.Text))
 		}
 		if body == "" {
 			continue
@@ -136,8 +136,8 @@ func karaoke(c Cue, tag string) string {
 	cs := func(d time.Duration) int64 { return ((d - c.Start).Milliseconds() + 5) / 10 }
 	// The line break of a two-line cue, as a count of non-space runes.
 	breakAt := -1
-	if i := strings.IndexByte(cleanText(c.Text), '\n'); i >= 0 {
-		breakAt = nonSpaceLen(cleanText(c.Text)[:i])
+	if top, _, ok := strings.Cut(cleanText(c.Text), "\n"); ok {
+		breakAt = nonSpaceLen(top)
 	}
 	var b strings.Builder
 	if lead := cs(c.Words[0].Start); lead > 0 {
@@ -154,7 +154,7 @@ func karaoke(c Cue, tag string) string {
 		if d < 0 {
 			d = 0
 		}
-		fmt.Fprintf(&b, `{\%s%d}%s`, tag, d, assEscape(w.Text))
+		fmt.Fprintf(&b, `{\%s%d}%s`, tag, d, assEscaper.Replace(w.Text))
 		seen += nonSpaceLen(w.Text)
 		if i+1 < len(c.Words) {
 			switch {
@@ -203,22 +203,15 @@ func needsSpace(a, b string) bool {
 // JoinWords joins word texts with spaces where the language uses them.
 func JoinWords(ws []Word) string {
 	var b strings.Builder
-	for i, w := range ws {
+	for _, w := range ws {
 		t := strings.TrimSpace(w.Text)
 		if t == "" {
 			continue
 		}
-		if i > 0 && b.Len() > 0 && needsSpace(lastWord(b.String()), t) {
+		if b.Len() > 0 && needsSpace(b.String(), t) {
 			b.WriteByte(' ')
 		}
 		b.WriteString(t)
 	}
 	return b.String()
-}
-
-func lastWord(s string) string {
-	if i := strings.LastIndexByte(s, ' '); i >= 0 {
-		return s[i+1:]
-	}
-	return s
 }

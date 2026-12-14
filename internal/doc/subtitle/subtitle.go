@@ -7,10 +7,13 @@
 package subtitle
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	"io"
+	"iter"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,30 +64,38 @@ func Parse(s string) (Format, []Cue, []text.Diagnostic) {
 
 // block is a run of non-blank lines.
 type block struct {
-	start int
+	span  text.Span
+	line  int
 	lines []string
-	offs  []int
 }
 
-func blocks(s string) []block {
-	var out []block
-	var cur *block
-	off := 0
-	for _, line := range strings.SplitAfter(s, "\n") {
-		l := strings.TrimRight(line, "\r\n")
-		if strings.TrimSpace(l) == "" {
-			cur = nil
-		} else {
-			if cur == nil {
-				out = append(out, block{start: off})
-				cur = &out[len(out)-1]
+// blocks yields one block at a time, reusing its line buffer.
+func blocks(s string) iter.Seq2[int, block] {
+	return func(yield func(int, block) bool) {
+		var b block
+		off, lineNo, n := 0, 0, 0
+		for line := range strings.Lines(s) {
+			lineNo++
+			l := strings.TrimRight(line, "\r\n")
+			if strings.TrimSpace(l) != "" {
+				if len(b.lines) == 0 {
+					b.span.Start, b.line = off, lineNo
+				}
+				b.span.End = off + len(l)
+				b.lines = append(b.lines, l)
+			} else if len(b.lines) > 0 {
+				if !yield(n, b) {
+					return
+				}
+				n++
+				b.lines = b.lines[:0]
 			}
-			cur.lines = append(cur.lines, l)
-			cur.offs = append(cur.offs, off)
+			off += len(line)
 		}
-		off += len(line)
+		if len(b.lines) > 0 {
+			yield(n, b)
+		}
 	}
-	return out
 }
 
 var timingRe = regexp.MustCompile(`^\s*((?:\d+:)?\d{1,2}:\d{1,2}[,.]\d{1,3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{1,2}[,.]\d{1,3})(.*)$`)
@@ -142,14 +153,12 @@ func (p *parseState) timing(b block, i int) (time.Duration, time.Duration, strin
 }
 
 type parseState struct {
-	src   string
 	diags []text.Diagnostic
 }
 
 func (p *parseState) diag(code string, b block) {
-	end := b.offs[len(b.offs)-1] + len(b.lines[len(b.lines)-1])
-	p.diags = append(p.diags, text.Diagnostic{Code: code, Severity: text.Warning, Span: text.Span{Start: b.start, End: end},
-		Params: map[string]string{"line": strconv.Itoa(1 + strings.Count(p.src[:b.start], "\n"))}})
+	p.diags = append(p.diags, text.Diagnostic{Code: code, Severity: text.Warning, Span: b.span,
+		Params: map[string]string{"line": strconv.Itoa(b.line)}})
 }
 
 var (
@@ -161,7 +170,7 @@ var (
 // like {\an8}) is removed from Text.
 func ParseSRT(s string) ([]Cue, []text.Diagnostic) {
 	s = strings.TrimPrefix(s, "\ufeff")
-	p := &parseState{src: s}
+	var p parseState
 	var out []Cue
 	for _, b := range blocks(s) {
 		ti := 0
@@ -198,7 +207,7 @@ var (
 // per timed segment); ruby annotations (<rt>) are dropped.
 func ParseVTT(s string) ([]Cue, []text.Diagnostic) {
 	s = strings.TrimPrefix(s, "\ufeff")
-	p := &parseState{src: s}
+	var p parseState
 	var out []Cue
 	for n, b := range blocks(s) {
 		first := b.lines[0]
@@ -212,7 +221,7 @@ func ParseVTT(s string) ([]Cue, []text.Diagnostic) {
 			if rest >= len(b.lines) {
 				continue
 			}
-			b.lines, b.offs = b.lines[rest:], b.offs[rest:]
+			b.lines = b.lines[rest:]
 			first = b.lines[0]
 		}
 		if strings.HasPrefix(first, "NOTE") || first == "STYLE" || first == "REGION" {
@@ -243,13 +252,7 @@ func ParseVTT(s string) ([]Cue, []text.Diagnostic) {
 		}
 		payload = vttTS.ReplaceAllString(payload, "")
 		payload = html.UnescapeString(tagRe.ReplaceAllString(payload, ""))
-		var lines []string
-		for _, l := range strings.Split(payload, "\n") {
-			if t := strings.TrimSpace(l); t != "" {
-				lines = append(lines, t)
-			}
-		}
-		c.Text = strings.Join(lines, "\n")
+		c.Text = cleanText(payload)
 		out = append(out, c)
 	}
 	return out, p.diags
@@ -329,7 +332,7 @@ func WriteVTT(w io.Writer, cues []Cue, opt VTTOptions) error {
 			b.WriteString(oneLine(id) + "\n")
 		}
 		fmt.Fprintf(&b, "%s --> %s\n", FormatTimestamp(c.Start, '.'), FormatTimestamp(c.End, '.'))
-		body := vttEscape(t)
+		var body string
 		if opt.Karaoke && len(c.Words) > 0 {
 			var kb strings.Builder
 			for i, wd := range c.Words {
@@ -341,12 +344,14 @@ func WriteVTT(w io.Writer, cues []Cue, opt VTTOptions) error {
 						kb.WriteByte(' ')
 					}
 				}
-				kb.WriteString(vttEscape(wd.Text))
+				kb.WriteString(vttEscaper.Replace(wd.Text))
 			}
 			body = kb.String()
+		} else {
+			body = vttEscaper.Replace(t)
 		}
 		if opt.Speakers && c.Speaker != "" {
-			body = "<v " + vttEscape(oneLine(c.Speaker)) + ">" + body
+			body = "<v " + vttEscaper.Replace(oneLine(c.Speaker)) + ">" + body
 		}
 		b.WriteString(body)
 		b.WriteString("\n\n")
@@ -355,15 +360,16 @@ func WriteVTT(w io.Writer, cues []Cue, opt VTTOptions) error {
 	return err
 }
 
-func vttEscape(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
-}
+var vttEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // cleanText trims lines and drops empty ones (a blank line would end the
 // cue in SRT and VTT).
 func cleanText(s string) string {
+	if !strings.Contains(s, "\n") {
+		return strings.TrimSpace(s)
+	}
 	var lines []string
-	for _, l := range strings.Split(s, "\n") {
+	for l := range strings.SplitSeq(s, "\n") {
 		if t := strings.TrimSpace(l); t != "" {
 			lines = append(lines, t)
 		}
@@ -377,10 +383,22 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // secondary: cue i of primary takes the secondary cue that overlaps it
 // most (by time).
 func Bilingual(primary, secondary []Cue) []Cue {
+	byStart := func(a, b Cue) int { return cmp.Compare(a.Start, b.Start) }
+	ordered := slices.IsSortedFunc(primary, byStart) && slices.IsSortedFunc(secondary, byStart)
 	out := make([]Cue, len(primary))
 	for i, p := range primary {
+		// Discard only expired prefixes. Nested cues can end out of order,
+		// and unsorted imports still need the original full overlap search.
+		if ordered {
+			for len(secondary) > 0 && secondary[0].End <= p.Start {
+				secondary = secondary[1:]
+			}
+		}
 		best, bestOv := -1, time.Duration(0)
 		for j, s := range secondary {
+			if ordered && s.Start >= p.End {
+				break
+			}
 			ov := min(p.End, s.End) - max(p.Start, s.Start)
 			if ov > bestOv {
 				best, bestOv = j, ov

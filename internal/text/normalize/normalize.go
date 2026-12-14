@@ -123,38 +123,33 @@ func Guess(s string) string {
 // prepare strips control characters (keeping tab and newlines) and folds
 // full-width digits and the symbols the rules look for to ASCII.
 func prepare(s string) string {
-	clean := true
+	// A full-width colon or period folds only between digits. Inspect
+	// neighbours in the source, before stripping any control characters.
 	for _, r := range s {
 		if isControl(r) || (r >= '０' && r <= '９') || r == '％' || r == '＄' || r == '：' || r == '．' {
-			clean = false
-			break
+			return fold(s)
 		}
 	}
-	if clean {
-		return s
-	}
+	return s
+}
+
+func fold(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
-	rs := []rune(s)
-	for i, r := range rs {
+	for i, r := range s {
 		switch {
 		case isControl(r):
 			continue
-		case r >= '０' && r <= '９':
-			b.WriteRune('0' + r - '０')
-		case r == '％':
-			b.WriteByte('%')
-		case r == '＄':
-			b.WriteByte('$')
-		case (r == '：' || r == '．') && i > 0 && i+1 < len(rs) && isDigitish(rs[i-1]) && isDigitish(rs[i+1]):
-			if r == '：' {
-				b.WriteByte(':')
-			} else {
-				b.WriteByte('.')
+		case (r >= '０' && r <= '９') || r == '％' || r == '＄':
+			r = '0' + r - '０'
+		case r == '：' || r == '．':
+			prev, _ := utf8.DecodeLastRuneInString(s[:i])
+			next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):])
+			if isDigitish(prev) && isDigitish(next) {
+				r = '0' + r - '０'
 			}
-		default:
-			b.WriteRune(r)
 		}
+		b.WriteRune(r)
 	}
 	return b.String()
 }
@@ -194,6 +189,9 @@ func (r Rule) apply(s string) string {
 		out, ok := r.Fn(s, m)
 		if !ok {
 			continue
+		}
+		if b.Cap() == 0 {
+			b.Grow(len(s))
 		}
 		b.WriteString(s[last:m[0]])
 		b.WriteString(out)

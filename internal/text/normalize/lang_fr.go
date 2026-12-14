@@ -254,5 +254,6 @@ func init() {
 		}
 		return frTime(h, mi), true
 	}}}
+	l.NumericExtras = true
 	Register(l)
 }

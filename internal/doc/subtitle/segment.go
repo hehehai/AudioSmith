@@ -114,33 +114,31 @@ func segmentWords(words []Word, speaker string, o SegmentOptions) []Cue {
 			Words: append([]Word(nil), ws...), Speaker: speaker})
 	}
 	fits := func(ws []Word) bool {
-		_, ok := BreakLines(JoinWords(ws), o.MaxCharsPerLine, o.MaxLines)
-		return ok && ws[len(ws)-1].End-ws[0].Start <= o.MaxDuration
+		return ws[len(ws)-1].End-ws[0].Start <= o.MaxDuration &&
+			linesFit([]rune(oneLine(JoinWords(ws))), o.MaxCharsPerLine, o.MaxLines)
 	}
 	for _, w := range words {
 		if strings.TrimSpace(w.Text) == "" {
 			continue
 		}
-		if len(cur) > 0 {
-			pause := w.Start - cur[len(cur)-1].End
-			if pause >= o.MaxPause {
-				emit(cur)
-				cur = nil
-			} else if !fits(append(cur[:len(cur):len(cur)], w)) {
-				k := splitPoint(cur)
-				emit(cur[:k])
-				cur = append([]Word(nil), cur[k:]...)
-				if len(cur) > 0 && !fits(append(cur[:len(cur):len(cur)], w)) {
-					emit(cur)
-					cur = nil
-				}
-			}
+		if len(cur) > 0 && w.Start-cur[len(cur)-1].End >= o.MaxPause {
+			emit(cur)
+			cur = cur[:0]
 		}
 		cur = append(cur, w)
+		if len(cur) > 1 && !fits(cur) {
+			k := splitPoint(cur[:len(cur)-1])
+			emit(cur[:k])
+			cur = cur[k:]
+			if len(cur) > 1 && !fits(cur) {
+				emit(cur[:len(cur)-1])
+				cur = cur[len(cur)-1:]
+			}
+		}
 		// End the cue at a sentence end once it holds a line's worth.
 		if endsSentence(w.Text) && utf8.RuneCountInString(JoinWords(cur)) >= o.MaxCharsPerLine/2 {
 			emit(cur)
-			cur = nil
+			cur = cur[:0]
 		}
 	}
 	emit(cur)
@@ -175,53 +173,35 @@ func endsClause(s string) bool {
 // estimateWords splits a segment's text into words (characters in CJK)
 // and spreads its duration over them by length.
 func estimateWords(s Segment) []Word {
-	var toks []string
-	for _, f := range strings.Fields(s.Text) {
-		var cur strings.Builder
-		for _, r := range f {
-			if text.IsUnspaced(r) && !isPunct(r) {
-				if cur.Len() > 0 {
-					toks = append(toks, cur.String())
-					cur.Reset()
-				}
-				cur.WriteRune(r)
-				continue
-			}
-			if isPunct(r) && cur.Len() > 0 {
-				lr, _ := utf8.DecodeLastRuneInString(cur.String())
-				if text.IsUnspaced(lr) {
-					cur.WriteRune(r) // attach CJK punctuation to its character
-					continue
-				}
-			}
-			if cur.Len() > 0 {
-				lr, _ := utf8.DecodeLastRuneInString(cur.String())
-				if text.IsUnspaced(lr) && !isPunct(lr) {
-					toks = append(toks, cur.String())
-					cur.Reset()
-				}
-			}
-			cur.WriteRune(r)
-		}
-		if cur.Len() > 0 {
-			toks = append(toks, cur.String())
-		}
+	if !utf8.ValidString(s.Text) {
+		s.Text = string([]rune(s.Text))
 	}
+	var out []Word
 	total := 0
-	for _, t := range toks {
-		total += utf8.RuneCountInString(t)
+	for f := range strings.FieldsSeq(s.Text) {
+		start := 0
+		prevUnspaced := false
+		for i, r := range f {
+			// Punctuation attaches to the previous token. Unspaced
+			// letters start a token and also end one before Latin text.
+			punct := isPunct(r)
+			unspaced := !punct && text.IsUnspaced(r)
+			if i > 0 && (unspaced || prevUnspaced && !punct) {
+				out = append(out, Word{Text: f[start:i]})
+				start = i
+			}
+			prevUnspaced = unspaced
+			total++
+		}
+		out = append(out, Word{Text: f[start:]})
 	}
-	if total == 0 {
-		return nil
-	}
-	span := s.End - s.Start
-	out := make([]Word, len(toks))
+	at := s.Start
 	acc := 0
-	for i, t := range toks {
-		a := s.Start + time.Duration(int64(span)*int64(acc)/int64(total))
-		acc += utf8.RuneCountInString(t)
-		z := s.Start + time.Duration(int64(span)*int64(acc)/int64(total))
-		out[i] = Word{Text: t, Start: a, End: z}
+	for i := range out {
+		out[i].Start = at
+		acc += utf8.RuneCountInString(out[i].Text)
+		at = s.Start + time.Duration(int64(s.End-s.Start)*int64(acc)/int64(total))
+		out[i].End = at
 	}
 	return out
 }
@@ -238,7 +218,7 @@ func fixTiming(cues []Cue, o SegmentOptions) []text.Diagnostic {
 		if i+1 < len(cues) {
 			limit = cues[i+1].Start - o.MinGap
 		}
-		chars := utf8.RuneCountInString(strings.ReplaceAll(c.Text, "\n", ""))
+		chars := utf8.RuneCountInString(c.Text) - strings.Count(c.Text, "\n")
 		need := max(o.MinDuration, time.Duration(float64(chars)/o.MaxCPS*float64(time.Second)))
 		need = min(need, o.MaxDuration)
 		if c.End-c.Start < need {
@@ -263,63 +243,84 @@ func fixTiming(cues []Cue, o SegmentOptions) []text.Diagnostic {
 // avoids leaving a function word at a line end. ok is false when s cannot
 // fit.
 func BreakLines(s string, maxChars, maxLines int) ([]string, bool) {
-	s = strings.Join(strings.Fields(s), " ")
-	n := utf8.RuneCountInString(s)
-	if n <= maxChars {
+	s = oneLine(s)
+	if utf8.RuneCountInString(s) <= maxChars {
 		return []string{s}, true
 	}
-	if maxLines < 2 {
+	if maxLines < 2 || maxChars < 1 {
 		return nil, false
 	}
-	best, bestScore := -1, 1<<30
-	runes := []rune(s)
-	for p := 1; p < len(runes); p++ {
-		if !canBreak(runes, p) {
-			continue
-		}
-		l1 := strings.TrimSpace(string(runes[:p]))
-		l2 := strings.TrimSpace(string(runes[p:]))
-		n1, n2 := utf8.RuneCountInString(l1), utf8.RuneCountInString(l2)
-		if n1 == 0 || n2 == 0 || n1 > maxChars {
-			continue
-		}
-		if n2 > maxChars {
-			if maxLines == 2 {
+	var lines []string
+	r := []rune(s)
+	for len(r) > maxChars {
+		best, bestScore := -1, 1<<30
+		for p := 1; p <= maxChars; p++ {
+			rest := afterBreak(r, p)
+			if !canBreak(r, p) || !linesFit(rest, maxChars, maxLines-1) {
 				continue
 			}
-			if _, ok := BreakLines(l2, maxChars, maxLines-1); !ok {
-				continue
+			n2 := len(rest)
+			score := abs(p - n2)
+			if p > n2 {
+				score += 2 // prefer a bottom-heavy pair
+			}
+			if n2 > maxChars {
+				score += 20 // needs a third line
+			}
+			l1 := string(r[:p])
+			switch {
+			case endsSentence(l1):
+				score -= 12
+			case endsClause(l1):
+				score -= 8
+			}
+			if i := strings.LastIndexByte(l1, ' '); i >= 0 && weakWords[strings.ToLower(l1[i+1:])] {
+				score += 10
+			}
+			first, _, _ := strings.Cut(string(rest), " ")
+			if conjunctions[strings.ToLower(first)] {
+				score -= 6 // "…store / and bought…"
+			}
+			if score < bestScore {
+				best, bestScore = p, score
 			}
 		}
-		score := abs(n1 - n2)
-		if n1 > n2 {
-			score += 2 // prefer a bottom-heavy pair
+		if best < 0 {
+			return nil, false
 		}
-		switch {
-		case endsSentence(l1):
-			score -= 12
-		case endsClause(l1):
-			score -= 8
-		}
-		if weakEnd(l1) {
-			score += 10
-		}
-		if f := strings.Fields(l2); len(f) > 0 && conjunctions[strings.ToLower(f[0])] {
-			score -= 6 // "…store / and bought…"
-		}
-		if n2 > maxChars {
-			score += 20 // needs a third line
-		}
-		if score < bestScore {
-			best, bestScore = p, score
-		}
+		lines = append(lines, string(r[:best]))
+		r = afterBreak(r, best)
+		maxLines--
 	}
-	if best < 0 {
-		return nil, false
+	return append(lines, string(r)), true
+}
+
+// linesFit needs no scoring: taking the last legal break leaves the shortest
+// possible suffix. Test growing cues and candidate suffixes without rendering
+// every possible arrangement of their lines. Input has single spaces only.
+func linesFit(r []rune, width, lines int) bool {
+	for len(r) > width {
+		if lines <= 1 {
+			return false
+		}
+		p := width
+		for p > 0 && !canBreak(r, p) {
+			p--
+		}
+		if p == 0 {
+			return false
+		}
+		r = afterBreak(r, p)
+		lines--
 	}
-	first := strings.TrimSpace(string(runes[:best]))
-	rest, _ := BreakLines(strings.TrimSpace(string(runes[best:])), maxChars, maxLines-1)
-	return append([]string{first}, rest...), true
+	return true
+}
+
+func afterBreak(r []rune, p int) []rune {
+	if r[p] == ' ' {
+		p++
+	}
+	return r[p:]
 }
 
 // canBreak: at a space, or between two characters of an unspaced script
@@ -352,11 +353,6 @@ var conjunctions = map[string]bool{
 	"and": true, "but": true, "or": true, "so": true, "because": true, "that": true, "which": true, "who": true,
 	"when": true, "where": true, "if": true, "while": true, "than": true, "y": true, "pero": true, "que": true,
 	"et": true, "mais": true, "qui": true, "und": true, "aber": true, "dass": true, "weil": true,
-}
-
-func weakEnd(line string) bool {
-	f := strings.Fields(line)
-	return len(f) > 1 && weakWords[strings.ToLower(f[len(f)-1])]
 }
 
 func hardWrap(s string, maxChars int) []string {

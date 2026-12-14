@@ -207,6 +207,7 @@ func init() {
 		}
 		return s[m[0]:m[4]] + w, true
 	}}}
+	l.NumericExtras = true
 	Register(l)
 }
 

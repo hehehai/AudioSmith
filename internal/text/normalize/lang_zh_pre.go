@@ -52,9 +52,10 @@ func zhUnitPattern() string {
 // zhPre are the rules above, for l (zh).
 func zhPre(l *Language) []Rule {
 	num := `(` + l.NumPattern() + `)`
+	groups := regexp.MustCompile(`\d+`)
 	digits := func(s string) string {
 		var parts []string
-		for _, g := range regexp.MustCompile(`\d+`).FindAllString(s, -1) {
+		for _, g := range groups.FindAllString(s, -1) {
 			parts = append(parts, l.DigitsOf(g))
 		}
 		return strings.Join(parts, " ")

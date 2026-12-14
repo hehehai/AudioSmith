@@ -216,5 +216,6 @@ func init() {
 			{"pág.", "página", 'D'},
 		},
 	}
+	l.NumericExtras = true
 	Register(l)
 }
