@@ -52,6 +52,7 @@ func musicDefaultStepsFor(modelID string) int {
 type musicState struct {
 	musicStyles    musicStyleBook
 	musicWriter    musicWriter
+	flashAvailable bool   // runtime is part of the app bundle, not a downloaded asset
 	musicModel     string // catalogue ID
 	musicMode      int    // 0 Vocal song, 1 Instrumental
 	musicPrompt    string
@@ -91,6 +92,7 @@ type musicState struct {
 
 // openMusic initialises the /music page state and subscribes to music progress events.
 func (a *app) openMusic(lib *library) {
+	a.flashAvailable = music.FlashAvailable()
 	a.musicModel = a.prefs.Music.Model
 	if a.musicModel == "" {
 		a.musicModel = catalog.DefaultMusic
@@ -150,9 +152,13 @@ func (a *app) reuseMusic(tk *core.Take) {
 	if tk == nil {
 		return
 	}
-	if e, ok := musicTakeEntry(tk); ok {
-		a.musicModel = e.ID
+	e, ok := musicTakeEntry(tk)
+	if !ok {
+		a.toastWarn(i18n.T("This music model is no longer available."))
+		return
 	}
+	a.musicModel = e.ID
+	a.musicErr, a.musicNeedDL, a.musicNeedLic = "", nil, nil
 	if tk.Music != nil {
 		a.musicPrompt = tk.Music.Prompt
 		a.musicLyrics = tk.Music.Lyrics
@@ -171,40 +177,27 @@ func (a *app) reuseMusic(tk *core.Take) {
 	} else {
 		a.musicPrompt = tk.Text
 	}
-	if tk.Duration >= musicDurationMin(a.musicEntry()) && tk.Duration <= musicMaxDuration {
-		a.musicDuration = min(tk.Duration, musicDurationLimit(a.musicEntry()))
+	a.musicDuration = musicDefaultDuration
+	if tk.Duration > 0 {
+		a.musicDuration = musicDurationFor(e, tk.Duration)
 	}
 	a.musicLang = tk.Language
-	if tk.Steps > 0 {
-		a.musicSteps = tk.Steps
-	} else {
-		a.musicSteps = 0
-	}
-	if tk.Seed > 0 {
+	a.musicSteps = max(0, tk.Steps)
+	if tk.Seed > 0 || e.ID == music.FlashModelID {
 		a.musicSeed = strconv.FormatInt(tk.Seed, 10)
 	} else {
 		a.musicSeed = ""
 	}
+	// A polished copy records its mix, not the original generation master.
+	source := tk
+	if tk.Music != nil && tk.Music.Polish != nil {
+		source = a.findTake(tk.Music.Polish.SourceID)
+	}
+	if source != nil && source.Render != nil && (source.Music == nil || source.Music.Polish == nil) {
+		a.musicNormalize = source.Render.Master == "loudnorm-16"
+	}
 	a.musicLastID = tk.ID
 	a.navigate("/music")
-}
-
-// musicAttribution returns the attribution text and URL to display in the
-// compliance bar when the selected model OR currently playing music take
-// carries one (e.g. ACE-Music-V1-Flash Community License Sec 3).
-func (a *app) musicAttribution() (text, url string) {
-	e := a.musicEntry()
-	if e.Licence.AttributionText != "" && e.Licence.AttributionURL != "" {
-		return e.Licence.AttributionText, e.Licence.AttributionURL
-	}
-	if cur := a.pl.Current(); cur != "" {
-		if tk := a.findTake(cur); tk != nil && (tk.Origin == core.TakeMusic || tk.Music != nil) {
-			if te, ok := catalog.Builtin().ByRepo(tk.Model); ok && te.Licence.AttributionText != "" && te.Licence.AttributionURL != "" {
-				return te.Licence.AttributionText, te.Licence.AttributionURL
-			}
-		}
-	}
-	return "", ""
 }
 
 // musicPage renders /music.
@@ -346,7 +339,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 }
 
 // musicAttributionBar renders the clickable compliance attribution link ONLY
-// when the selected model or currently playing music take specifies one.
+// when the selected model, latest or currently playing take specifies one.
 func (a *app) musicAttributionBar() {
 	text, url := a.musicAttribution()
 	if text == "" || url == "" {
@@ -401,11 +394,11 @@ func (a *app) musicErrorView() {
 		if e := a.musicNeedLic; e != nil {
 			ui.Button(i18n.T("Review licence")).Key("music-review-lic").OnClick(func() {
 				defer a.bump()
-				a.askLicence(*e, func() { a.generateMusic() })
+				a.askMusicLicence(*e)
 			})
 			return
 		}
-		if e := a.musicNeedDL; e != nil {
+		if e := a.musicNeedDL; e != nil && !a.flashUnavailable(*e) {
 			m := a.model(*e)
 			if m.downloading {
 				caption(i18n.T("Downloading %s", modelRef(*e)))
@@ -433,8 +426,22 @@ func (a *app) musicBottomBar(panelShown bool) {
 	if !panelShown && entry.ID != "" {
 		modeLabel += " · " + entry.DisplayName()
 	}
+	prompt, lyrics := bindPtr(a, &a.musicPrompt), bindPtr(a, &a.musicLyrics)
+	instrumental := a.musicMode == musicModeInstrumental
+	length := func() int { return flashTextLength(prompt.Get(), lyrics.Get(), instrumental) }
+	unavailable := a.flashUnavailable(entry)
+	overLimit := func() bool { return entry.ID == music.FlashModelID && length() > flashTextLimit }
+	if unavailable {
+		caption(flashUnavailableHint()).Style(style.TextColor(style.Palette.Warning))
+	} else if entry.ID == music.FlashModelID {
+		ui.Show(overLimit, func() { caption(flashTextHint()).Style(style.TextColor(style.Palette.Danger)) })
+	}
 	summary := func() string {
-		return formatMusicDuration(min(duration.Get(), musicDurationLimit(entry))) + " · " + modeLabel
+		text := formatMusicDuration(musicDurationFor(entry, duration.Get())) + " · " + modeLabel
+		if entry.ID == music.FlashModelID {
+			return fmt.Sprintf("%d/%d · %s", length(), flashTextLimit, text)
+		}
+		return text
 	}
 	ui.Row().Key("music-bar").Style(
 		style.Gap(px(t, sp2)),
@@ -451,10 +458,9 @@ func (a *app) musicBottomBar(panelShown bool) {
 			})
 			return
 		}
-		prompt := bindPtr(a, &a.musicPrompt)
 		primaryButton(i18n.T("Generate")).
 			Key("music-generate").
-			Disabled(func() bool { return strings.TrimSpace(prompt.Get()) == "" }).
+			Disabled(func() bool { return unavailable || strings.TrimSpace(prompt.Get()) == "" || overLimit() }).
 			OnClick(func() {
 				defer a.bump()
 				a.generateMusic()
@@ -480,8 +486,17 @@ func (a *app) generateMusic() {
 		return
 	}
 	e := a.musicEntry()
+	a.musicErr, a.musicNeedDL, a.musicNeedLic = "", nil, nil
+	if a.flashUnavailable(e) {
+		a.musicErr = flashUnavailableHint()
+		return
+	}
+	if e.ID == music.FlashModelID && flashTextLength(prompt, a.musicLyrics, a.musicMode == musicModeInstrumental) > flashTextLimit {
+		a.musicErr = flashTextHint()
+		return
+	}
 	if licence.Required(e) != nil && !licence.Covers(a.accepted, e) {
-		a.askLicence(e, func() { a.generateMusic() })
+		a.askMusicLicence(e)
 		return
 	}
 
@@ -521,7 +536,6 @@ func (a *app) generateMusic() {
 	a.musicFrac = 0
 	a.musicMsg = ""
 	a.musicStarted = a.now()
-	a.musicErr, a.musicNeedDL, a.musicNeedLic = "", nil, nil
 
 	svc := a.lib.svc.Music
 	a.async(func() {
@@ -535,12 +549,14 @@ func (a *app) generateMusic() {
 					a.toast(i18n.T("Music generation cancelled"))
 					return
 				}
-				a.musicErr = err.Error()
+				a.musicErr = musicErrorText(err)
 				if errors.Is(err, core.ErrLicenceRequired) {
 					ec := e
+					a.musicErr = i18n.T("Licence acceptance required before generating")
 					a.musicNeedLic = &ec
 				} else if errors.Is(err, core.ErrNotDownloaded) {
 					ec := e
+					a.musicErr = i18n.T("Not downloaded · %s", catalog.HumanSize(e.Size))
 					a.musicNeedDL = &ec
 				}
 				return

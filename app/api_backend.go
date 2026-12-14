@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,6 +28,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/licence"
 	"github.com/hehehai/AudioSmith/internal/llm"
+	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/translate"
@@ -133,9 +135,21 @@ func (b *apiBackend) DownloadModel(ctx context.Context, id string) (string, erro
 	if !ok {
 		return "", fmt.Errorf("model %s: %w", id, core.ErrNotFound)
 	}
-	// One download per model: an unfinished one is the answer.
-	if js, err := b.lib.sched.List(ctx, jobs.Filter{Owner: "model:" + e.Repo}); err == nil && len(js) > 0 {
-		return js[0].ID, nil
+	if e.IsExternal() {
+		return "", core.ErrUnsupported
+	}
+	if e.ID == music.FlashModelID && !music.FlashAvailable() {
+		return "", music.ErrFlashUnavailable
+	}
+	// Shared repositories can have different pinned manifests. Only reuse a
+	// job for this exact variant, not another variant's download.
+	if js, err := b.lib.sched.List(ctx, jobs.Filter{Owner: hub.OwnerPrefix + e.Repo}); err == nil {
+		for _, j := range js {
+			var p hub.DownloadParams
+			if json.Unmarshal(j.Params, &p) == nil && p.ID == e.ID {
+				return j.ID, nil
+			}
+		}
 	}
 	return b.lib.sched.Submit(ctx, hub.DownloadSpec(e, i18n.T("Download %s", modelRef(e))))
 }

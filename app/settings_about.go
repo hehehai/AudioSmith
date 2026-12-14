@@ -426,7 +426,7 @@ func (a *app) aboutBlocks() {
 				continue
 			}
 			ui.Row().Key("about-music-"+e.ID).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Wrap(true)).Children(func() {
-				caption(i18n.T("Music generation (%s): powered by", e.Label))
+				caption(i18n.T("Music generation (%s): powered by", modelDetailLabel(e)))
 				ui.Link(e.Licence.AttributionText, e.Licence.AttributionURL).Key("about-music-link-" + e.ID).Style(style.FontSize(px(t, fsCaption)))
 				if e.Licence.URL != "" {
 					ui.Link(i18n.T("Licence"), e.Licence.URL).Style(style.FontSize(px(t, fsCaption)))

@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/voicevox"
@@ -350,13 +351,18 @@ func (a *app) charactersSettings() {
 
 // creditLine is a take's credit under it: the attribution its audio
 // must carry when published, and Copy.
-func (a *app) creditLine(credit string) {
+func (a *app) creditLine(tk *core.Take) {
+	credit := tk.Credit
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Key("credit").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("Credit: %s", credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2)).
-			Tooltip(i18n.T("Name this credit wherever you publish the audio."))
+		if text, url := musicTakeAttribution(tk); text != "" {
+			ui.Link(text, url).Style(style.FontSize(px(t, fsCaption)), style.Grow(1)).Tooltip(credit)
+		} else {
+			ui.Text(i18n.T("Credit: %s", credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2)).
+				Tooltip(i18n.T("Name this credit wherever you publish the audio."))
+		}
 		linkButton(i18n.T("Copy")).OnClick(func() {
 			defer a.bump()
 			c.WriteClipboard(credit)

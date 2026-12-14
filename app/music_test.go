@@ -441,7 +441,7 @@ func TestMusicVariantAndControls(t *testing.T) {
 	}
 	seed := int64(0)
 	r := services.MusicRequest{Duration: 90, Language: "zh", Steps: 32, BPM: 96, Key: "C", TimeSignature: "4", Seed: &seed}
-	applyMusicLimits(catalog.Entry{ID: "ace-music-v1-flash-mlx"}, &r)
+	applyMusicLimits(catalog.Entry{ID: music.FlashModelID}, &r)
 	if r.Duration != 30 || r.Steps != 0 || r.BPM != 0 || r.Key != "" || r.TimeSignature != "" || r.Language != "" || r.Seed != &seed {
 		t.Fatalf("hidden Flash settings: %+v", r)
 	}

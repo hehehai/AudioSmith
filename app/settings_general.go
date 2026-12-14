@@ -133,6 +133,10 @@ func (a *app) licenceSettings() {
 			who := i18n.T("every model under it")
 			if acc.Model != "" {
 				who = catalog.Builtin().DisplayName(acc.Model)
+				// Both Flash variants share a single repo-scoped licence.
+				if ext := aceMusicEntry(); ext.Repo == acc.Model {
+					who += " / " + ext.DisplayName()
+				}
 			}
 			settingRowNote("acc-"+acc.Licence+"-"+acc.Model, licenceName(acc.Licence), i18n.T("Accepted for %s on %s", who, i18n.Date(acc.AcceptedAt)), func() {
 				ui.Button(i18n.T("Withdraw")).Key("revoke").OnClick(func() {

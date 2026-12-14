@@ -9,6 +9,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/licence"
+	"github.com/hehehai/AudioSmith/internal/music"
 	"github.com/hehehai/AudioSmith/internal/services"
 )
 
@@ -148,7 +149,7 @@ func (b *apiBackend) MusicModels(ctx context.Context) ([]api.MusicModelJSON, err
 			item.Reachable = st.Reachable
 			item.Ready = st.Ready
 		} else {
-			item.Ready = m.Downloaded
+			item.Ready = m.Downloaded && (m.ID != music.FlashModelID || music.FlashAvailable())
 		}
 		out = append(out, item)
 	}

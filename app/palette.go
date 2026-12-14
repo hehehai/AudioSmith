@@ -235,7 +235,7 @@ func (a *app) paletteTakes(q string) []paletteRow {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
-			sub: modelName(tk.Model) + " · " + ago(tk.CreatedAt), run: func() {
+			sub: takeModelName(tk) + " · " + ago(tk.CreatedAt), run: func() {
 				a.history.selected = tk.ID
 				a.navigate("/assets")
 			}})

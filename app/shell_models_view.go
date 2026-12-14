@@ -78,10 +78,11 @@ func (a *app) modelsList() {
 			if (a.modelsKind == 0 || a.modelsKind == 1) && (find == "" || charactersEntry().Matches(find)) {
 				a.charactersSettings() // voicevox_view.go: VOICEVOX / AivisSpeech
 			}
+			n := 0
 			if (a.modelsKind == 0 || a.modelsKind == modelKindMusic) && (find == "" || aceMusicEntry().Matches(find)) {
 				a.aceMusicSettings() // music_settings.go: ACE-Music-V1-Flash local HTTP connector
+				n++
 			}
-			n := 0
 			for _, e := range entries {
 				if (a.modelsKind == 0 || modelKindOf(e) == a.modelsKind) && e.Matches(find) {
 					a.modelCard(e)
@@ -235,13 +236,16 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 	if n := len(e.VoiceIDs()); n > 0 {
 		facts = append(facts, i18n.N(n, "%d voice", "%d voices", n))
 	}
-	if s := catalog.HumanSize(e.Size); s != "" {
+	if s := catalog.HumanSize(e.Size); s != "" && !a.flashUnavailable(e) {
 		facts = append(facts, i18n.T("%s download", s))
 	}
 	if e.MinMemoryGB > 0 {
 		facts = append(facts, i18n.T("needs %g GB of memory", e.MinMemoryGB))
 	}
 	truncText(strings.Join(facts, " · ")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+	if a.flashUnavailable(e) {
+		caption(flashUnavailableHint()).Style(style.TextColor(style.Palette.Warning))
+	}
 	if line := a.familyLine(e, m); line != "" {
 		truncText(line).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)) // family_reuse.go
 	}
@@ -251,7 +255,9 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 		lic := e.Licence
 		use := i18n.T("commercial use allowed")
 		color := style.Palette.Success
-		if !lic.Commercial {
+		if e.Family == "acemusic" {
+			use, color = i18n.T("Community licence"), k.Text2
+		} else if !lic.Commercial {
 			use, color = i18n.T("non-commercial use only"), style.Palette.Warning
 		}
 		statusDot(color)
@@ -306,7 +312,7 @@ func (a *app) modelDetails(e catalog.Entry) {
 		lic += " · " + i18n.T("non-commercial use only")
 	}
 	rows := [][2]string{
-		{i18n.T("Technical name"), e.Label},
+		{i18n.T("Technical name"), modelDetailLabel(e)},
 		{i18n.T("Family"), e.Family},
 		{i18n.T("Model ID"), e.ID},
 	}
@@ -340,6 +346,7 @@ func (a *app) modelActions(e catalog.Entry, m *modelState, loaded bool) {
 			defer a.bump()
 			a.cancelDownload(e)
 		})
+	case a.flashUnavailable(e): // No download, resume or use. Keep the file menu below.
 	case st == hub.Partial:
 		secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Resume")).Label(i18n.T("Resume")).OnClick(func() {
 			defer a.bump()
@@ -405,7 +412,7 @@ func (a *app) modelStateText(e catalog.Entry, m *modelState) string {
 	case m.local.State == hub.Partial:
 		return i18n.T("Incomplete · %s on disk", mb(m.local.Bytes))
 	}
-	if name := a.famDeleted[strings.ToLower(e.Repo)]; name != "" {
+	if name := a.famDeleted[strings.ToLower(e.Repo)]; name != "" && !a.flashUnavailable(e) {
 		return i18n.T("Deleted in %s · Download again", name) // family_app.go
 	}
 	return i18n.T("Not downloaded")
