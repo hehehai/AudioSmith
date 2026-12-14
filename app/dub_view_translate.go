@@ -39,33 +39,19 @@ func (a *app) dubTranslatePanel() {
 
 // dubPrimaryPick is the primary target's select.
 func (a *app) dubPrimaryPick(p *dub.Project, locked bool) {
-	names := make([]string, 0, len(dubTargetLangs)+1)
-	ids := slices.Clone(dubTargetLangs)
-	cur := p.Primary()
-	if cur != "" && !slices.Contains(ids, cur) {
-		ids = append(ids, cur)
-	}
-	for _, l := range ids {
-		names = append(names, dubLangName(l))
-	}
-	v := names[max(slices.Index(ids, cur), 0)]
-	label := i18n.T("Dub into")
-	ui.Field(label, func() {
-		ui.Select(usePtr(a, &v), names).Key("tl-primary").Label(label).Disabled(locked).OnChange(func() {
-			a.pullPtr(&v)
-			defer a.bump()
-			l := ids[slices.Index(names, v)]
-			a.dubSet(func(p *dub.Project) {
-				if len(p.Targets) == 0 {
-					p.Targets = []string{l}
-				} else {
-					p.Targets[0] = l
-					p.Targets = slices.Compact(p.Targets)
-				}
-				p.ChooseTargets(p.Targets)
-			})
-			a.dubLang = l
+	ids, names := dubLanguageOptions(p.Primary(), "")
+	selectField("tl-primary", i18n.T("Dub into"), locked, p.Primary(), ids, names, func(l string) {
+		defer a.bump()
+		a.dubSet(func(p *dub.Project) {
+			if len(p.Targets) == 0 {
+				p.Targets = []string{l}
+			} else {
+				p.Targets[0] = l
+				p.Targets = slices.Compact(p.Targets)
+			}
+			p.ChooseTargets(p.Targets)
 		})
+		a.dubLang = l
 	})
 }
 
@@ -78,22 +64,11 @@ func (a *app) dubDialectPick(p *dub.Project, locked bool) {
 		return
 	}
 	opts := append([]string{base}, ds...)
-	labels := make([]string, len(opts))
-	for i, d := range opts {
-		labels[i] = i18n.T("Default")
-		if d != base {
-			labels[i] = d
-		}
-	}
-	cur := labels[max(slices.Index(opts, p.Primary()), 0)]
-	ui.Field(i18n.T("Dialect"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("tl-dialect").Label(i18n.T("Dialect")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			dd := opts[slices.Index(labels, cur)]
-			a.dubSet(func(p *dub.Project) { p.Targets[0] = dd; p.ChooseTargets(p.Targets) })
-			a.dubLang = dd
-		})
+	labels := append([]string{i18n.T("Default")}, ds...)
+	selectField("tl-dialect", i18n.T("Dialect"), locked, p.Primary(), opts, labels, func(dd string) {
+		a.dubSet(func(p *dub.Project) { p.Targets[0] = dd; p.ChooseTargets(p.Targets) })
+		a.dubLang = dd
+		a.bump()
 	})
 }
 
@@ -162,14 +137,8 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	t := curTheme(c)
 	engines := []string{"llm", "deepl", "google", "microsoft"}
 	names := []string{i18n.T("Language model"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
-	cur := names[max(slices.Index(engines, p.Settings.Translator), 0)]
-	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("tl-engine").Label(i18n.T("Translator")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			e := engines[slices.Index(names, cur)]
-			a.dubSettings(func(s *dub.Settings) { s.Translator = e })
-		})
+	selectField("tl-engine", i18n.T("Translator"), locked, p.Settings.Translator, engines, names, func(e string) {
+		a.dubSettings(func(s *dub.Settings) { s.Translator = e })
 	})
 	if ok && name != "" {
 		caption(i18n.T("Uses %s", name))
@@ -200,14 +169,8 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	})
 	forms := []translate.Formality{translate.FormalityAuto, translate.FormalityFormal, translate.FormalityInformal}
 	fnames := []string{i18n.T("Automatic"), i18n.T("Formal"), i18n.T("Informal")}
-	fcur := fnames[max(slices.Index(forms, p.Settings.Formality), 0)]
-	ui.Field(i18n.T("Register"), func() {
-		ui.Select(usePtr(a, &fcur), fnames).Key("tl-formality").Label(i18n.T("Register")).Disabled(locked).OnChange(func() {
-			a.pullPtr(&fcur)
-			defer a.bump()
-			f := forms[slices.Index(fnames, fcur)]
-			a.dubSettings(func(s *dub.Settings) { s.Formality = f })
-		})
+	selectField("tl-formality", i18n.T("Register"), locked, p.Settings.Formality, forms, fnames, func(f translate.Formality) {
+		a.dubSettings(func(s *dub.Settings) { s.Formality = f })
 	})
 	style := p.Settings.Style
 	ui.Field(i18n.T("Style notes"), func() {

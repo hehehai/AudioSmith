@@ -50,27 +50,19 @@ func (a *app) appearanceSettings() {
 	a.revealAnchor("appearance")
 	settingGroup(i18n.T("Appearance"), func() {
 		settingRow("theme", i18n.T("Theme"), "", func() {
-			ui.Segmented(usePtr(a, &a.theme), i18n.T("System"), i18n.T("Light"), i18n.T("Dark")).Key("theme-seg").Label(i18n.T("Theme")).OnChange(func() {
-				a.pullPtr(&a.theme)
-				defer a.bump()
-				theme := settings.Themes[a.theme]
+			labels := []string{i18n.T("System"), i18n.T("Light"), i18n.T("Dark")}
+			segmentedValue("theme-seg", i18n.T("Theme"), a.prefs.Appearance.Theme, settings.Themes, labels, func(theme string) {
 				a.updateSettings(func(s *settings.Settings) { s.Appearance.Theme = theme })
 			})
 		})
 		settingRow("scale", i18n.T("Interface size"), i18n.T("Scales text and spacing."), func() {
-			ui.Segmented(usePtr(a, &a.scale), scaleLabels...).Key("scale-seg").Label(i18n.T("Interface size")).OnChange(func() {
-				a.pullPtr(&a.scale)
-				defer a.bump()
-				scale := settings.Scales[a.scale]
+			segmentedValue("scale-seg", i18n.T("Interface size"), a.prefs.Appearance.Scale, settings.Scales, scaleLabels, func(scale float64) {
 				a.updateSettings(func(s *settings.Settings) { s.Appearance.Scale = scale })
 			})
 		})
 		a.sidebarRow()
 		settingRow("motion", i18n.T("Reduce motion"), i18n.T("Pages and panels change without animating. The system's setting is followed too."), func() {
-			ui.Switch(usePtr(a, &a.reduceMotion), "").Key("motion-switch").Label(i18n.T("Reduce motion")).OnChange(func() {
-				a.pullPtr(&a.reduceMotion)
-				defer a.bump()
-				on := a.reduceMotion
+			switchValue("motion-switch", i18n.T("Reduce motion"), a.prefs.Appearance.ReduceMotion, func(on bool) {
 				a.updateSettings(func(s *settings.Settings) { s.Appearance.ReduceMotion = on })
 			})
 		})
@@ -167,15 +159,9 @@ func (a *app) engineSettings() {
 		})
 		settingRow("unload", i18n.T("Unload idle models"), i18n.T("Frees memory; a model loads again when next used (the first dictation may take about a second longer)."), func() {
 			labels, mins := unloadChoices(a.prefs.Models.AutoUnload)
-			cur := labels[slices.Index(mins, a.prefs.Models.AutoUnload)]
-			ui.Select(usePtr(a, &cur), labels).Key("unload-select").Label(i18n.T("Unload idle models")).Style(style.Width(px(t, 160))).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
-				if i := slices.Index(labels, cur); i >= 0 {
-					m := mins[i]
-					a.updateSettings(func(s *settings.Settings) { s.Models.AutoUnload = m })
-				}
-			})
+			selectValue("unload-select", i18n.T("Unload idle models"), a.prefs.Models.AutoUnload, mins, labels, func(m int) {
+				a.updateSettings(func(s *settings.Settings) { s.Models.AutoUnload = m })
+			}).Style(style.Width(px(t, 160)))
 		})
 	})
 }
@@ -215,10 +201,7 @@ func (a *app) studioSettings() {
 			})
 		})
 		settingRow("autoplay", i18n.T("Play each take when it is ready"), "", func() {
-			ui.Switch(usePtr(a, &a.autoplaySetting), "").Key("autoplay-switch").Label(i18n.T("Play each take when it is ready")).OnChange(func() {
-				a.pullPtr(&a.autoplaySetting)
-				defer a.bump()
-				on := a.autoplaySetting
+			switchValue("autoplay-switch", i18n.T("Play each take when it is ready"), a.prefs.Studio.Autoplay, func(on bool) {
 				a.updateSettings(func(s *settings.Settings) { s.Studio.Autoplay = on })
 			})
 		})

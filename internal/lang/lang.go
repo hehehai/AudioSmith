@@ -14,6 +14,7 @@
 package lang
 
 import (
+	"cmp"
 	_ "embed"
 	"slices"
 	"strings"
@@ -84,6 +85,7 @@ var namesEsTSV string
 type table struct {
 	all     []Language // sorted by English name
 	byCode  map[string]int
+	related [][]int // direct macro relationships, both ways
 	aliases map[string]string
 	folded  [][]string // per row: code, iso3, aliases, names (folded)
 }
@@ -107,6 +109,13 @@ var load = sync.OnceValue(func() *table {
 	slices.SortStableFunc(t.all, func(a, b Language) int { return strings.Compare(Fold(a.Name), Fold(b.Name)) })
 	for i, l := range t.all {
 		t.byCode[l.Code] = i
+	}
+	t.related = make([][]int, len(t.all))
+	for i, l := range t.all {
+		if j, ok := t.byCode[l.Macro]; ok {
+			t.related[i] = append(t.related[i], j)
+			t.related[j] = append(t.related[j], i)
+		}
 	}
 	for _, line := range strings.Split(namesJaTSV, "\n") {
 		code, name, ok := strings.Cut(line, "\t")
@@ -329,12 +338,72 @@ type Option struct {
 // Annotate marks each of langs as supported or not by a model, for a
 // picker that shows unsupported languages disabled.
 func Annotate(langs []Language, supported []string) []Option {
+	match := modelMatch(supported)
 	out := make([]Option, len(langs))
 	for i, l := range langs {
-		mc, ok := Match(supported, l.Code)
-		out[i] = Option{Language: l, Supported: ok, ModelCode: mc}
+		mc := match(l.Code)
+		out[i] = Option{Language: l, Supported: mc != "", ModelCode: mc}
 	}
 	return out
+}
+
+// Picker binds a model's language support once for a sequence of searches.
+// It keeps Search's ranking within both groups, supported first. With all,
+// any language is available in its standard spelling (e.g. custom models).
+func Picker(supported []string, all bool) func(query string) []Option {
+	match := func(code string) string { return code }
+	if !all {
+		match = modelMatch(supported)
+	}
+	return func(query string) []Option {
+		langs := load().all
+		if strings.TrimSpace(query) != "" {
+			langs = Search(query)
+		}
+		out := make([]Option, len(langs))
+		front, back := 0, len(out)
+		for _, l := range langs {
+			if mc := match(l.Code); mc != "" {
+				out[front] = Option{Language: l, Supported: true, ModelCode: mc}
+				front++
+			} else {
+				back--
+				out[back].Language = l
+			}
+		}
+		slices.Reverse(out[back:])
+		return out
+	}
+}
+
+func modelMatch(supported []string) func(string) string {
+	// Index each model spelling once, not once per language. Walk backwards
+	// so the first spelling wins at each priority (exact > alias > macro).
+	t := load()
+	type hit struct{ exact, alias, macro string }
+	index := make([]hit, len(t.all))
+	for _, s := range slices.Backward(supported) {
+		c := Canonical(s)
+		if c == "" {
+			continue
+		}
+		i := t.byCode[c]
+		if strings.EqualFold(s, c) {
+			index[i].exact = s
+		}
+		index[i].alias = s
+		for _, j := range t.related[i] {
+			index[j].macro = s
+		}
+	}
+	return func(code string) string {
+		if i, ok := t.byCode[code]; ok {
+			h := index[i]
+			return cmp.Or(h.exact, h.alias, h.macro)
+		}
+		mc, _ := Match(supported, code)
+		return mc
+	}
 }
 
 // ForModel lists the languages a model supports, one per supported code,

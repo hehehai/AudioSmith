@@ -201,28 +201,11 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 			labels[i] = ch.group + " · " + ch.label
 		}
 	}
-	cur := labels[max(slices.Index(refs, s.Voice), 0)]
-	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
-			a.pullPtr(&cur)
-			defer a.bump()
-			ref := refs[slices.Index(labels, cur)]
-			a.batchSetSettings(func(s *services.BatchSettings) { s.Voice = ref })
-		})
+	selectField("batch-voice", i18n.T("Voice"), false, s.Voice, refs, labels, func(ref string) {
+		a.batchSetSettings(func(s *services.BatchSettings) { s.Voice = ref })
 	})
-	models := dubTTSModels()
-	mnames := []string{i18n.T("Automatic")}
-	mrepos := []string{""}
-	for _, e := range models {
-		mnames = append(mnames, e.DisplayName())
-		mrepos = append(mrepos, e.Repo)
-	}
-	mcur := mnames[max(slices.Index(mrepos, s.Model), 0)]
 	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(usePtr(a, &mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
-			a.pullPtr(&mcur)
-			defer a.bump()
-			repo := mrepos[slices.Index(mnames, mcur)]
+		dubModelSelect("batch-model", s.Model, func(repo string) {
 			a.batchSetSettings(func(s *services.BatchSettings) { s.Model = repo })
 		})
 	})

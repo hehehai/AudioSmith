@@ -30,18 +30,14 @@ type settingsForm struct {
 	appLocale    string // the language last given to mygo.App.SetLocale ("" follows the system)
 	appLocaleSet bool
 
-	language        string // label
-	theme           int
-	scale           int
-	reduceMotion    bool
-	source          string // label
-	endpoint        string // custom endpoint
-	proxyMode       string // label
-	proxy           string // custom proxy
-	cacheDir        string
-	memoryGB        float64
-	defaultModel    string // label
-	autoplaySetting bool
+	language     string // label
+	source       string // label
+	endpoint     string // custom endpoint
+	proxyMode    string // label
+	proxy        string // custom proxy
+	cacheDir     string
+	memoryGB     float64
+	defaultModel string // label
 
 	token     string // typed, not yet saved
 	tokenInfo string // where the token in use comes from
@@ -263,9 +259,6 @@ func (a *app) loadSettingsForm() {
 			f.language = languageOptions()[i+1]
 		}
 	}
-	f.theme = max(0, slices.Index(settings.Themes, s.Appearance.Theme))
-	f.scale = max(0, slices.Index(settings.Scales, s.Appearance.Scale))
-	f.reduceMotion = s.Appearance.ReduceMotion
 	src := sourceOptions()
 	switch {
 	case len(s.Models.Endpoints) == 0:
@@ -291,7 +284,6 @@ func (a *app) loadSettingsForm() {
 	if e, ok := catalog.Builtin().ByID(s.Studio.Model); ok {
 		f.defaultModel = e.Label
 	}
-	f.autoplaySetting = s.Studio.Autoplay
 	f.memoryGB = s.Engine.MemoryBudgetGB
 }
 

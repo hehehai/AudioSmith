@@ -5,8 +5,6 @@ package main
 // dialogue model can run here, and the download row.
 
 import (
-	"slices"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
@@ -44,19 +42,14 @@ func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogu
 	if on && len(choices) > 1 {
 		// By their friendly names, as the model picker (thread #84).
 		fieldInfo(txt.pick, txt.pickAbout(choices[0], choices[1]), func() {
-			names := make([]string, len(choices))
+			names, repos := make([]string, len(choices)), make([]string, len(choices))
 			for i, x := range choices {
-				names[i] = x.DisplayName()
+				names[i], repos[i] = x.DisplayName(), x.Repo
 			}
-			cur := e.DisplayName()
-			ui.Select(usePtr(a, &cur), names).Key(key + "-dialogue-model").Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).OnChange(func() {
-				a.pullPtr(&cur)
-				defer a.bump()
-				if i := slices.Index(names, cur); i >= 0 {
-					e = choices[i]
-					d.Production.DialogueModel = e.Repo
-				}
-			})
+			selectValue(key+"-dialogue-model", txt.pick, e.Repo, repos, names, func(repo string) {
+				d.Production.DialogueModel = repo
+				a.bump()
+			}).Tooltip(modelTip(e)).Disabled(locked)
 		})
 	}
 	return e, on, blocked

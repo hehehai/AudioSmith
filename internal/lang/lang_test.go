@@ -221,3 +221,49 @@ func TestSpanish(t *testing.T) {
 		t.Errorf("Search(Aleman) = %v", r)
 	}
 }
+
+func TestAnnotateMatchesIndividual(t *testing.T) {
+	langs := append(All(), Language{Code: "unknown"}, Language{Code: "en-GB"})
+	for _, codes := range [][]string{nil, OmniVoiceCodes(), WhisperCodes(),
+		{"en_US", "en-GB", "EN", "en", "iw", "jw", "cmn", "zh", "arb", "ar", "unknown"}} {
+		for i, o := range Annotate(langs, codes) {
+			mc, ok := Match(codes, langs[i].Code)
+			if o.Language != langs[i] || o.Supported != ok || o.ModelCode != mc {
+				t.Fatalf("%s: got %q,%t; want %q,%t", langs[i].Code, o.ModelCode, o.Supported, mc, ok)
+			}
+		}
+	}
+}
+
+func BenchmarkPickerOpen(b *testing.B) {
+	for _, model := range []struct {
+		name  string
+		codes []string
+	}{{"OmniVoice", OmniVoiceCodes()}, {"Whisper", WhisperCodes()}} {
+		b.Run(model.name, func(b *testing.B) {
+			for b.Loop() {
+				Picker(model.codes, false)("")
+			}
+		})
+	}
+}
+
+func TestPickerOrder(t *testing.T) {
+	codes := []string{"en-US", "jw", "ar", "es"}
+	search := Picker(codes, false)
+	for _, q := range []string{"", "arabic", "francais", "zzzzz", " "} {
+		want := Annotate(Search(q), codes)
+		slices.SortStableFunc(want, func(a, b Option) int {
+			if a.Supported == b.Supported {
+				return 0
+			}
+			if a.Supported {
+				return -1
+			}
+			return 1
+		})
+		if !slices.Equal(search(q), want) {
+			t.Fatalf("picker order or support for %q", q)
+		}
+	}
+}

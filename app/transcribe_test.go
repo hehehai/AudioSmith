@@ -35,6 +35,38 @@ func transcribeReq(t *testing.T, eng *fakeEngine) (sentReq, services.TranscribeR
 	return r, req
 }
 
+func TestTranscribeLanguageSearch(t *testing.T) {
+	m := newM2Test(t)
+	a, tt := m.a, m.tt
+	a.navigate("/transcripts")
+	tt.Frame()
+	tt.Click("Auto-detect")
+	tt.Frame()
+	if err := tt.Focus("Search languages"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("fran")
+	tt.Frame()
+	tt.Type("cais")
+	tt.Frame()
+	tt.Frame()
+	if a.trLang.query != "francais" || !tt.HasText("French") || tt.HasExactText("English") {
+		t.Fatalf("search: %q", tt.Texts())
+	}
+	tt.Click("French")
+	tt.Frame()
+	if a.prefs.Transcribe.Language != "fr" || a.trLang.open {
+		t.Fatalf("selected %q, open=%t", a.prefs.Transcribe.Language, a.trLang.open)
+	}
+	tt.Click("🇫🇷 French")
+	tt.Frame()
+	tt.Click("Auto-detect")
+	tt.Frame()
+	if a.prefs.Transcribe.Language != "" || a.trLang.open {
+		t.Fatal("auto-detect did not clear the language")
+	}
+}
+
 func TestTranscribeFileAccurate(t *testing.T) {
 	m := newM2Test(t)
 	a, eng, tt := m.a, m.eng, m.tt

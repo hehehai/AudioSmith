@@ -40,8 +40,14 @@ func TestSettingsDubTargetDefault(t *testing.T) {
 	}
 	a.updateSettings(func(s *settings.Settings) { s.Dubbing.Targets = []string{"fr"} })
 	tt.Frame()
-	if !tt.HasText("🇫🇷 French") {
-		t.Errorf("chosen language not shown: %q", tt.Texts())
+	if err := tt.Click("🇫🇷 French"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Click("🇪🇸 Spanish")
+	tt.Frame()
+	if !slices.Equal(a.prefs.Dubbing.Targets, []string{"es"}) {
+		t.Fatalf("target not saved by ID: %v", a.prefs.Dubbing.Targets)
 	}
 }
 

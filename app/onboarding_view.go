@@ -431,16 +431,8 @@ func (a *app) obPrivacy() {
 
 // obDictation is step 4.
 func (a *app) obDictation() {
-	f := &a.dictSet
-	f.enabled = a.prefs.Dictation.Enabled
 	settingRowNote("ob-dict", i18n.T("Dictation shortcut"), i18n.T("Works in every app while AudioSmith runs."), func() {
-		ui.Switch(usePtr(a, &f.enabled), "").Key("ob-dict-switch").Label(i18n.T("Dictation shortcut")).OnChange(func() {
-			a.pullPtr(&f.enabled)
-			defer a.bump()
-			on := f.enabled
-			a.updateSettings(func(s *settings.Settings) { s.Dictation.Enabled = on })
-			a.applyDictShortcut()
-		})
+		a.dictEnabledSwitch("ob-dict-switch")
 	})
 	if a.prefs.Dictation.Enabled {
 		a.shortcutRow() // dictation_settings.go
