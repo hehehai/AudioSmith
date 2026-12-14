@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/hehehai/AudioSmith/internal/core"
-	"github.com/hehehai/AudioSmith/internal/dsp/resample"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -249,21 +248,10 @@ func writeReaderAtomic(path string, r io.Reader) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.part")
-	if err != nil {
+	return wav.WriteFileAtomic(path, 0o600, func(f *os.File) error {
+		_, err := io.Copy(f, r)
 		return err
-	}
-	_, err = io.Copy(f, r)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
+	})
 }
 
 // Delete removes a transcript and its audio.
@@ -310,11 +298,6 @@ func (s *Transcripts) run(ctx context.Context, job jobs.Job, req TranscribeReque
 	if err != nil {
 		return res, err
 	}
-	keep := func(ok bool) {
-		if !ok {
-			os.Remove(audio)
-		}
-	}
 
 	// Speech to text.
 	tp := proto.TranscribeParams{Model: req.Model, Audio: audio, Language: req.Language, Words: req.Words, Prompt: ASRPrompt(req.Model, req.Prompt, seconds)}
@@ -335,7 +318,7 @@ func (s *Transcripts) run(ctx context.Context, job jobs.Job, req TranscribeReque
 		err = transcribe(0, 1, &tp, &tr)
 	}
 	if err != nil {
-		keep(false)
+		os.Remove(audio)
 		return res, err
 	}
 	lang := tr.Language
@@ -360,7 +343,7 @@ func (s *Transcripts) run(ctx context.Context, job jobs.Job, req TranscribeReque
 		}, ap, tr.Segments, seconds)
 		switch {
 		case ctx.Err() != nil:
-			keep(false)
+			os.Remove(audio)
 			return res, ctx.Err()
 		case err != nil:
 			// The text is good without timings: keep it, and say why.
@@ -390,7 +373,7 @@ func (s *Transcripts) run(ctx context.Context, job jobs.Job, req TranscribeReque
 		t.CreatedAt = old.CreatedAt
 	}
 	if err := s.store.Put(ctx, t); err != nil {
-		keep(false)
+		os.Remove(audio)
 		return res, err
 	}
 	if req.RemoveInput && req.Input != audio {
@@ -424,9 +407,17 @@ func segmentWords(segs []proto.Segment) []proto.Word {
 func (s *Transcripts) decode(ctx context.Context, job jobs.Job, in, out string, report func(jobs.Progress)) (float64, error) {
 	if strings.EqualFold(filepath.Ext(in), ".wav") {
 		// Streamed: a long WAV is never held whole (thread #150).
-		secs, err := resample.ConvertFile(in, out, TranscriptRate, 1, resample.Good, wav.PCM16, wav.Options{})
+		rd, f, err := openWAVStream(in, true)
 		if err == nil {
-			return secs, nil
+			var frames int64
+			frames, err = streamWAV(ctx, rd, out, wav.Format{Rate: TranscriptRate, Channels: 1, Encoding: wav.PCM16}, wav.Options{})
+			f.Close()
+			if err == nil {
+				return float64(frames) / TranscriptRate, nil
+			}
+		}
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
 		}
 		if os.IsNotExist(err) {
 			data, _ := json.Marshal(map[string]string{"path": in})

@@ -293,10 +293,5 @@ func cutClip(src, dst string, start, end float64) error {
 	b := dsp.Buffer{Rate: rate, Channels: 1, Samples: buf[:got]}
 	dsp.FadeIn(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
 	dsp.FadeOut(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
-	tmp := dst + ".tmp"
-	if err := wav.WriteFile(tmp, b, wav.PCM24, wav.Options{}); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, dst)
+	return wav.WriteFile(dst, b, wav.PCM24, wav.Options{})
 }

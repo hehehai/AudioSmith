@@ -8,7 +8,6 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,10 +38,7 @@ func (e *WorkflowInvalidError) Unwrap() error { return core.ErrInvalid }
 // Interrupted ones are not: they do not run again without a Retry, and a
 // run should not stay "running" because of them (#101 H2).
 func (s *Workflows) Active(ctx context.Context, id string) ([]jobs.Job, error) {
-	if s.cfg.Scheduler == nil {
-		return nil, nil
-	}
-	return s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: WorkflowOwner + id, States: activeStates})
+	return activeJobs(ctx, s.cfg.Scheduler, WorkflowOwner+id)
 }
 
 // RunOptions tune a run.
@@ -232,18 +228,9 @@ func (s *Workflows) prune(id string, items []workflow.Item) {
 // Cancel stops a workflow's run: its jobs are cancelled, the steps they
 // were on go back to waiting, and the run can resume later.
 func (s *Workflows) Cancel(ctx context.Context, id string) error {
-	var active []jobs.Job
-	if s.cfg.Scheduler != nil {
-		var err error
-		if active, err = s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: WorkflowOwner + id}); err != nil { // interrupted ones too
-			return err
-		}
-	}
-	var errs []error
-	for _, j := range active {
-		if err := s.cfg.Scheduler.Cancel(ctx, j.ID); err != nil && !errors.Is(err, jobs.ErrNotFound) {
-			errs = append(errs, err)
-		}
+	cancelErr, err := cancelJobs(ctx, s.cfg.Scheduler, WorkflowOwner+id)
+	if err != nil {
+		return err
 	}
 	s.update(ctx, id, "", func(r *workflow.Run) {
 		if r.State != workflow.RunRunning {
@@ -258,7 +245,7 @@ func (s *Workflows) Cancel(ctx context.Context, id string) error {
 			}
 		}
 	})
-	return errors.Join(errs...)
+	return cancelErr
 }
 
 // putRun saves a run and publishes it.
@@ -356,5 +343,5 @@ func wfWriteFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return writeFileAtomic(path, data)
+	return writeAtomic(path, data)
 }

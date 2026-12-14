@@ -18,7 +18,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/hehehai/AudioSmith/internal/core"
-	"github.com/hehehai/AudioSmith/internal/dsp/resample"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/jobs"
@@ -236,16 +235,16 @@ func wfErr(code, format string, args ...any) error {
 
 // readText reads a text value, or a transcript's text.
 func (st *wfStep) readText(v *workflow.Value) (string, error) {
+	if v.Type == workflow.TypeTranscript {
+		t, err := st.readTranscript(v)
+		if err != nil {
+			return "", err
+		}
+		return t.Preferred(), nil
+	}
 	data, err := os.ReadFile(st.path(v.File))
 	if err != nil {
 		return "", wfErr(WorkflowCodeFile, "%v", err)
-	}
-	if v.Type == workflow.TypeTranscript {
-		var t core.Transcript
-		if err := json.Unmarshal(data, &t); err != nil {
-			return "", wfErr(WorkflowCodeFile, "transcript: %v", err)
-		}
-		return t.Preferred(), nil
 	}
 	return string(data), nil
 }
@@ -288,20 +287,12 @@ func (st *wfStep) transcriptValue(item string, t core.Transcript) (*workflow.Val
 
 // audioValue describes an audio result.
 func (st *wfStep) audioValue(name string) (*workflow.Value, error) {
-	f, err := os.Open(st.path(name))
+	f, err := wav.Open(st.path(name))
 	if err != nil {
 		return nil, wfErr(WorkflowCodeFile, "%v", err)
 	}
 	defer f.Close()
-	rd, err := wav.NewReader(f)
-	if err != nil {
-		return nil, wfErr(WorkflowCodeFile, "%v", err)
-	}
-	fm := rd.Format()
-	secs := 0.0
-	if fm.Rate > 0 {
-		secs = float64(rd.Frames()) / float64(fm.Rate)
-	}
+	secs := f.Seconds()
 	if secs <= 0 {
 		return nil, wfErr(WorkflowCodeEmpty, "The audio is empty.")
 	}
@@ -321,29 +312,21 @@ func (st *wfStep) decode(ctx context.Context, src, dst string, rate, ch int) err
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	if strings.EqualFold(filepath.Ext(src), ".wav") {
-		b, _, err := wav.ReadFile(src)
-		if err == nil {
-			if rate > 0 || ch > 0 {
-				b = resample.Convert(b, dubFirstInt(rate, b.Rate), dubFirstInt(ch, b.Channels), resample.Good)
-			}
-			return writeWAVFloat(dst, b)
-		}
-		if os.IsNotExist(err) {
-			return wfErr(proto.CodeFileNotFound, "%v", err)
-		}
-	}
-	if _, err := os.Stat(src); err != nil {
+	fi, err := os.Stat(src)
+	if err != nil {
 		return wfErr(proto.CodeFileNotFound, "%v", err)
+	}
+	if strings.EqualFold(filepath.Ext(src), ".wav") {
+		// Keep the source step and the recognizer's 16 kHz copy in float,
+		// but never buffer a whole recording. A pipe cannot seek.
+		fm := wav.Format{Rate: rate, Channels: ch, Encoding: wav.Float32}
+		if rd, f, err := openWAVStream(src, fi.Mode().IsRegular()); err == nil {
+			defer f.Close()
+			_, err = streamWAV(ctx, rd, dst, fm, wav.Options{})
+			return err
+		}
 	}
 	p := proto.DecodeParams{Input: src, Output: proto.Output{Path: dst, Format: "wav", Bits: 16}, SampleRate: rate, Channels: ch}
 	var dr proto.DecodeResult
 	return st.call(ctx, proto.MethodMediaDecode, "", &p, nil, &dr, nil)
-}
-
-func dubFirstInt(a, b int) int {
-	if a > 0 {
-		return a
-	}
-	return b
 }

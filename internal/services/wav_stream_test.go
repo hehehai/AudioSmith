@@ -1,6 +1,8 @@
 package services
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -115,5 +117,60 @@ func TestExportStreamedSame(t *testing.T) {
 	s, e := edit.TrimRange(b, exportTrim)
 	if info.Seconds != 3 || info.Trimmed != dsp.SecondsAt(e-s, b.Rate) || info.Integrated != st.Integrated || info.TruePeak != st.TruePeak {
 		t.Errorf("AnalyzeAudio %+v, want trimmed %v, %v LUFS, %v dBTP", info, dsp.SecondsAt(e-s, b.Rate), st.Integrated, st.TruePeak)
+	}
+}
+
+// Workflow stores float audio both at the source rate and at 16 kHz.
+// Check more than one stream block plus a partial block at the end.
+func TestWorkflowWAV(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "in.WAV"), filepath.Join(dir, "out.wav")
+	in := dsp.Buffer{Rate: 44100, Channels: 2, Samples: make([]float32, 2*44101)}
+	for i := range in.Samples {
+		in.Samples[i] = float32(i%31-15) / 16
+	}
+	if err := wav.WriteFile(src, in, wav.Float32, wav.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	st := &wfStep{}
+	for _, rate := range []int{0, TranscriptRate} {
+		want := in
+		if rate != 0 {
+			want = resample.Convert(in, rate, 1, resample.Good)
+		}
+		if err := st.decode(ctx, src, dst, rate, want.Channels); err != nil {
+			t.Fatal(err)
+		}
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+		if err := st.decode(cancelled, src, dst, rate, want.Channels); !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancel: %v", err)
+		}
+		got, fm, err := wav.ReadFile(dst)
+		if err != nil || fm.Encoding != wav.Float32 || fm.Rate != want.Rate || fm.Channels != want.Channels || !slices.Equal(got.Samples, want.Samples) {
+			t.Errorf("%d Hz: wrong audio after cancellation (%v, %v)", rate, fm, err)
+		}
+	}
+}
+
+func BenchmarkWorkflowWAV(b *testing.B) {
+	dir := b.TempDir()
+	src, dst := filepath.Join(dir, "in.wav"), filepath.Join(dir, "out.wav")
+	in := dsp.Buffer{Rate: 48000, Channels: 2, Samples: make([]float32, 48000*2*15)}
+	if err := wav.WriteFile(src, in, wav.PCM16, wav.Options{}); err != nil {
+		b.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		rate, ch int
+	}{{"source", 0, 0}, {"speech", TranscriptRate, 1}} {
+		b.Run(tc.name, func(b *testing.B) {
+			st := &wfStep{}
+			for b.Loop() {
+				if err := st.decode(ctx, src, dst, tc.rate, tc.ch); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

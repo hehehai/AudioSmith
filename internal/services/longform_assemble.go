@@ -225,11 +225,11 @@ func (a assembler) Run(ctx context.Context, job jobs.Job, report func(jobs.Progr
 	}
 	res.Loudness = v.Report(loudnessTarget(spec.Book.Loudness))
 	cues := doc.CueSheet(doc.MarksFromDurations(rendered), Untitled)
-	if err := writeFileAtomic(res.Cues, []byte(cues)); err != nil {
+	if err := writeAtomic(res.Cues, []byte(cues)); err != nil {
 		return nil, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
 	}
 	rep, _ := json.MarshalIndent(BookReport{Title: rec.Title, Target: spec.Book.Loudness, Book: res.Loudness, Chapters: res.Chapters, Made: time.Now()}, "", "  ")
-	if err := writeFileAtomic(res.Report, rep); err != nil {
+	if err := writeAtomic(res.Report, rep); err != nil {
 		return nil, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
 	}
 

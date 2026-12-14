@@ -86,7 +86,7 @@ func (s *Voices) trash(ctx context.Context, id string) (core.Voice, store.VoiceL
 	if err := os.MkdirAll(entry, 0o755); err != nil {
 		return v, links, err
 	}
-	if err := writeFileAtomic(filepath.Join(entry, "voice.json"), data); err != nil {
+	if err := writeAtomic(filepath.Join(entry, "voice.json"), data); err != nil {
 		os.RemoveAll(entry)
 		return v, links, err
 	}

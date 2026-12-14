@@ -96,7 +96,7 @@ func (s *Voices) importFile(ctx context.Context, path string) (core.VoiceImport,
 			return err
 		}
 		write := func(name string, data []byte) error {
-			return writeFileAtomic(s.FilePath(v, name), data)
+			return writeAtomic(s.FilePath(v, name), data)
 		}
 		if b.Reference != nil {
 			v.RefAudio = "reference." + b.ReferenceExt

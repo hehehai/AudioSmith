@@ -23,13 +23,9 @@ type engineCaller struct {
 // into out (nil: dropped). method may name its role ("listen:stt.transcribe").
 func (e engineCaller) call(ctx context.Context, job jobs.Job, method, model string, params any, modelPath *string, out any, report func(jobs.Progress)) error {
 	if model != "" && modelPath != nil && e.modelPath != nil {
-		dir, err := e.modelPath(ctx, model)
+		dir, err := modelSnapshot(ctx, model, e.modelPath)
 		if err != nil {
-			if errors.Is(err, core.ErrNotDownloaded) {
-				data, _ := json.Marshal(map[string]string{"model": model})
-				return &jobs.Error{Code: proto.CodeModelNotDownloaded, Message: err.Error(), Data: data}
-			}
-			return &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
+			return err
 		}
 		*modelPath = dir
 	}
@@ -40,6 +36,12 @@ func (e engineCaller) call(ctx context.Context, job jobs.Job, method, model stri
 	if ex == nil {
 		return &jobs.Error{Code: CodeEngineUnavailable, Message: "The engine is not connected.", Retryable: true}
 	}
+	return runEngine(ctx, ex, job, method, params, out, report)
+}
+
+// runEngine invokes the method on its worker without acquiring a second
+// scheduler slot. The child shares its parent's owner and cancellation.
+func runEngine(ctx context.Context, ex jobs.Executor, job jobs.Job, method string, params, out any, report func(jobs.Progress)) error {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return err
@@ -63,4 +65,35 @@ func (e engineCaller) call(ctx context.Context, job jobs.Job, method, model stri
 		return nil
 	}
 	return json.Unmarshal(res, out)
+}
+
+// modelReady checks a model's licence and finds its local snapshot.
+func (r *renderer) modelReady(ctx context.Context, model string) (string, error) {
+	if r.licences != nil {
+		if err := r.licences.Check(ctx, model); err != nil {
+			if errors.Is(err, core.ErrLicenceRequired) {
+				data, _ := json.Marshal(map[string]string{"model": model})
+				return "", &jobs.Error{Code: proto.CodeLicenceRequired, Message: err.Error(), Data: data}
+			}
+			return "", &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
+		}
+	}
+	return modelSnapshot(ctx, model, r.modelPath)
+}
+
+// modelSnapshot reports missing models with the repository attached, so
+// any job can offer to download it without parsing the error text.
+func modelSnapshot(ctx context.Context, model string, lookup func(context.Context, string) (string, error)) (string, error) {
+	if lookup == nil {
+		return "", nil
+	}
+	dir, err := lookup(ctx, model)
+	if err != nil {
+		if errors.Is(err, core.ErrNotDownloaded) {
+			data, _ := json.Marshal(map[string]string{"model": model})
+			return "", &jobs.Error{Code: proto.CodeModelNotDownloaded, Message: err.Error(), Data: data}
+		}
+		return "", &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
+	}
+	return dir, nil
 }

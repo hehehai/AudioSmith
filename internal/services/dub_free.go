@@ -28,7 +28,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/dub"
-	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/store"
 )
 
@@ -117,11 +116,8 @@ func (s *Dubs) Rebuild(ctx context.Context, id string) (map[string]string, error
 // busyWith reports whether a job of dub id (its pipeline or an export)
 // is waiting, queued or running.
 func (s *Dubs) busyWith(ctx context.Context, id string) (bool, error) {
-	if s.cfg.Scheduler == nil {
-		return false, nil
-	}
 	for _, owner := range []string{DubOwner + id, DubExportOwner + id} {
-		l, err := s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: owner, States: activeStates})
+		l, err := activeJobs(ctx, s.cfg.Scheduler, owner)
 		if err != nil {
 			return false, err
 		}
@@ -172,7 +168,7 @@ func (s *Dubs) freeWork(ctx context.Context, id string, idle func(p *dub.Project
 	}
 	freed += s.pruneStale(p, true)
 	freed += removeSized(s.Path(id, filepath.Join("renders", "tmp")))
-	freed += s.compactLines(p)
+	freed += s.compactLines(ctx, p)
 	var gone []string // the tracks of languages removed
 	for l, t := range p.Tracks {
 		if !speaks(p, l) {
@@ -303,14 +299,17 @@ func (s *Dubs) pruneStale(p *dub.Project, lines bool) int64 {
 
 // compactLines rewrites p's float line renders at 16 bits (the mix is
 // 24-bit, under a limiter) and returns the bytes saved.
-func (s *Dubs) compactLines(p *dub.Project) int64 {
+func (s *Dubs) compactLines(ctx context.Context, p *dub.Project) int64 {
 	var saved int64
 	for _, t := range p.Tracks {
 		for _, r := range t.Lines {
 			if r.File == "" {
 				continue
 			}
-			saved += compactWAV(s.Path(p.ID, r.File))
+			if ctx.Err() != nil {
+				return saved
+			}
+			saved += compactWAV(ctx, s.Path(p.ID, r.File))
 		}
 	}
 	return saved
@@ -318,35 +317,20 @@ func (s *Dubs) compactLines(p *dub.Project) int64 {
 
 // compactWAV rewrites a 32-bit float WAV at 16 bits (atomically), and
 // returns the bytes saved.
-func compactWAV(path string) int64 {
+func compactWAV(ctx context.Context, path string) int64 {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return 0
 	}
-	f, err := os.Open(path)
+	rd, f, err := openWAVStream(path, true)
 	if err != nil {
 		return 0
 	}
-	rd, err := wav.NewReader(f)
-	enc := wav.Encoding(0)
-	if err == nil {
-		enc = rd.Format().Encoding
-	}
-	f.Close()
-	if enc != wav.Float32 {
+	if rd.Format().Encoding != wav.Float32 {
+		f.Close()
 		return 0
 	}
-	b, _, err := wav.ReadFile(path)
-	if err != nil {
-		return 0
-	}
-	tmp := path + ".tmp"
-	if err := wav.WriteFile(tmp, b, wav.PCM16, wav.Options{Dither: true}); err != nil {
-		os.Remove(tmp)
-		return 0
-	}
-	if os.Rename(tmp, path) != nil {
-		os.Remove(tmp)
+	if err := reencodeWAV(ctx, rd, f, path, wav.PCM16); err != nil {
 		return 0
 	}
 	if nfi, err := os.Stat(path); err == nil {

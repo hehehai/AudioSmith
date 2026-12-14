@@ -214,7 +214,7 @@ func CheckAudio(ctx context.Context, path string) ([]core.TakeNotice, error) {
 
 // copyRaw copies an engine file the pipeline could not read to the take.
 func copyRaw(ctx context.Context, src, dst string) (finalAudio, error) {
-	if err := copyFile(ctx, src, dst); err != nil {
+	if err := CopyFile(ctx, src, dst); err != nil {
 		return finalAudio{}, err
 	}
 	fa := finalAudio{}

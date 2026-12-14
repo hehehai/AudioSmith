@@ -200,31 +200,6 @@ func (cr chapterRenderer) Run(ctx context.Context, job jobs.Job, report func(job
 	}
 }
 
-// modelReady checks a model's licence and finds its local snapshot.
-func (r *renderer) modelReady(ctx context.Context, model string) (string, error) {
-	if r.licences != nil {
-		if err := r.licences.Check(ctx, model); err != nil {
-			if errors.Is(err, core.ErrLicenceRequired) {
-				data, _ := json.Marshal(map[string]string{"model": model})
-				return "", &jobs.Error{Code: proto.CodeLicenceRequired, Message: err.Error(), Data: data}
-			}
-			return "", &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
-		}
-	}
-	if r.modelPath == nil {
-		return "", nil
-	}
-	dir, err := r.modelPath(ctx, model)
-	if err != nil {
-		if errors.Is(err, core.ErrNotDownloaded) {
-			data, _ := json.Marshal(map[string]string{"model": model})
-			return "", &jobs.Error{Code: proto.CodeModelNotDownloaded, Message: err.Error(), Data: data}
-		}
-		return "", &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
-	}
-	return dir, nil
-}
-
 // longformChunkDir holds the chunks of longform renders: kept apart from
 // the Studio's cache, whose size cap would evict a long book's chunks,
 // and out of ~/Library/Caches altogether (in the data folder): Resume

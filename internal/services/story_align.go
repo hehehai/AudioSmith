@@ -8,10 +8,8 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
-	"path/filepath"
 	"strings"
 	"unicode"
 
@@ -102,35 +100,31 @@ func (r *renderer) callProgress(ctx context.Context, job jobs.Job, method, model
 	if ex == nil {
 		return &jobs.Error{Code: CodeEngineUnavailable, Message: "The engine is not connected.", Retryable: true}
 	}
-	dir := ""
-	if p, ok := params.(*proto.DialogueParams); ok && p.ModelPath != "" {
-		dir = p.ModelPath
-	} else if r.modelPath != nil {
-		d, err := r.modelPath(ctx, model)
+	if mp := dialogueModelPath(params, model); mp != nil && r.modelPath != nil {
+		dir, err := r.modelPath(ctx, model)
 		if err != nil {
 			return err
 		}
-		dir = d
+		*mp = dir
 	}
+	return runEngine(ctx, ex, job, method, params, out, report)
+}
+
+// dialogueModelPath sets the model and returns the snapshot field to
+// fill. Keep an already resolved dialogue path across lines and retries.
+func dialogueModelPath(params any, model string) *string {
 	switch p := params.(type) {
-	case *proto.AlignParams:
-		p.Model, p.ModelPath = model, dir
-	case *proto.TranscribeParams:
-		p.Model, p.ModelPath = model, dir
 	case *proto.DialogueParams:
-		p.Model, p.ModelPath = model, dir
+		p.Model = model
+		if p.ModelPath == "" {
+			return &p.ModelPath
+		}
+	case *proto.AlignParams:
+		p.Model = model
+		return &p.ModelPath
+	case *proto.TranscribeParams:
+		p.Model = model
+		return &p.ModelPath
 	}
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return err
-	}
-	sub := jobs.Job{ID: job.ID + "." + filepath.Base(method), Spec: jobs.Spec{Kind: method, Lane: jobs.LaneGPU, Params: raw, Owner: job.Owner}}
-	if report == nil {
-		report = func(jobs.Progress) {}
-	}
-	res, err := ex.Run(ctx, sub, report, nil)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(res, out)
+	return nil
 }

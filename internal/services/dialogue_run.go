@@ -246,7 +246,7 @@ func (dr dialogueRunner) keep(j *dialogueJob, k int, file string, codes []int, f
 	os.Remove(p + ".fail")
 	if len(codes) > 0 {
 		if b, err := json.Marshal(codes); err == nil {
-			writeFileAtomic(p+".codes", b)
+			writeAtomic(p+".codes", b)
 		}
 	}
 	return nil
@@ -458,11 +458,7 @@ func tidyReference(src, dst string) error {
 		return err
 	}
 	out, _ := refcheck.Tidy(b, nil)
-	tmp := dst + ".tmp.wav"
-	if err := wav.WriteFile(tmp, out, wav.Float32, wav.Options{}); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
+	return wav.WriteFile(dst, out, wav.Float32, wav.Options{})
 }
 
 // moveFile renames src to dst, copying across file systems.
@@ -470,11 +466,7 @@ func moveFile(src, dst string) error {
 	if err := os.Rename(src, dst); err == nil {
 		return nil
 	}
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	if err := writeFileAtomic(dst, data); err != nil {
+	if err := CopyFile(context.Background(), src, dst); err != nil {
 		return err
 	}
 	return os.Remove(src)

@@ -200,7 +200,7 @@ func (x *dubExport) audio() error {
 		if bits == 0 {
 			bits = 24
 		}
-		return convertWAV(x.ctx, in, req.Output, bits)
+		return ConvertWAV(x.ctx, in, req.Output, bits)
 	case dub.ExportM4A:
 		ep := dub.EncodeParams{Input: in, Output: proto.Output{Path: req.Output, Format: "m4a"}, Codec: "aac", Bitrate: 192000}
 		if err := s.exportCtx(p, "encode").call(x.ctx, dub.MethodEncode, "", ep, nil, &er, nil); err != nil {
