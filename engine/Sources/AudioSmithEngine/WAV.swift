@@ -1,14 +1,5 @@
+import AudioSmithStream
 import Foundation
-
-/// Little-endian 16-bit PCM of samples in [-1, 1] (tts.chunk's "pcm16le").
-func pcm16(_ samples: ArraySlice<Float>) -> Data {
-    var data = Data(capacity: samples.count * 2)
-    for s in samples {
-        let v = Int16(max(-1, min(1, s)) * 32767)
-        withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) }
-    }
-    return data
-}
 
 /// Writes a WAV file of 16- or 24-bit PCM, or 32-bit float, while samples
 /// arrive (recordings), into a temporary file beside the target that
@@ -22,6 +13,7 @@ final class WAVWriter {
     private let handle: FileHandle
     private(set) var frames: Int64 = 0
     private var done = false
+    private var pcm = PCMWriter()
 
     init(url: URL, sampleRate: Int, channels: Int, bits: Int) throws {
         guard [16, 24, 32].contains(bits) else { throw EngineError.badRequest("Unsupported bits \(bits)") }
@@ -45,21 +37,7 @@ final class WAVWriter {
 
     /// Appends interleaved samples in [-1, 1].
     func append(_ samples: ArraySlice<Float>) throws {
-        var d = Data(capacity: samples.count * bits / 8)
-        switch bits {
-        case 32:
-            for s in samples { withUnsafeBytes(of: s.bitPattern.littleEndian) { d.append(contentsOf: $0) } }
-        case 24:
-            for s in samples {
-                let v = Int32(max(-1, min(1, s)) * 8_388_607)
-                d.append(UInt8(truncatingIfNeeded: v))
-                d.append(UInt8(truncatingIfNeeded: v >> 8))
-                d.append(UInt8(truncatingIfNeeded: v >> 16))
-            }
-        default:
-            d.append(pcm16(samples))
-        }
-        try handle.write(contentsOf: d)
+        try pcm.write(samples, bits: bits, to: handle)
         frames += Int64(samples.count / channels)
     }
 

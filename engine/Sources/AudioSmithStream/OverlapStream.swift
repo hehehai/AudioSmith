@@ -39,13 +39,20 @@ public struct OverlapStream {
     /// holds are known, so that a window is known not to be the last;
     /// emit gets its finished samples.
     public mutating func push(_ samples: [Float], process: ([Float]) throws -> [Float], emit: ([Float]) throws -> Void) rethrows {
-        buffer.append(contentsOf: samples)
-        while buffer.count > piece {
-            let window = Array(buffer[0 ..< piece])
-            let out = try run(window, process: process)
-            try emit(Array(out[0 ..< piece - overlap]))
-            emitted += piece - overlap
-            tail = Array(out[(piece - overlap)...])
+        // Fill the window in place. Do not copy a minute of audio into
+        // a second input array or copy the finished prefix to emit it.
+        var rest = samples[...]
+        while !rest.isEmpty {
+            let next = rest.prefix(piece - buffer.count)
+            buffer.append(contentsOf: next)
+            rest = rest.dropFirst(next.count)
+            if rest.isEmpty { break } // A full window could still be the last.
+            var out = try run(buffer, process: process)
+            let nextTail = Array(out.suffix(overlap))
+            out.removeLast(overlap)
+            try emit(out)
+            emitted += out.count
+            tail = nextTail
             buffer.removeFirst(piece - overlap)
         }
     }
