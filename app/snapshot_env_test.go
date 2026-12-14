@@ -41,6 +41,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/translate"
 )
@@ -91,6 +92,16 @@ func pinSnapshots(t *testing.T, bubble bool, body func(t *testing.T, out string)
 	settingsH = settingsHMax // as tall as in the app (TestMain raises it)
 	t.Cleanup(func() { settingsH = old })
 	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// On a cold machine MyGo downloads and verifies SQLite at first open.
+	// Do that on the real clock: inside synctest the pinned date may be
+	// earlier than the release server's current TLS certificate.
+	db, err := sqlite.Open(t.Context(), ":memory:", sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatalf("load SQLite before pinning the snapshot clock: %v", err)
+	}
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 	root := lockSnapRoot(t)
