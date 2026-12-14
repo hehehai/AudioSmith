@@ -8,6 +8,7 @@
 package gallery
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -80,7 +81,7 @@ func readJSON(name string, v any) error {
 	if err != nil {
 		return err
 	}
-	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		return fmt.Errorf("gallery: %s: %w", name, err)
@@ -99,6 +100,9 @@ var legacy = sync.OnceValues(func() (*Gallery, error) {
 // LegacyByID finds a voice of the earlier gallery (built on first use, a
 // few milliseconds), hidden ones too.
 func LegacyByID(id string) (Archetype, bool) {
+	if !strings.HasPrefix(id, "f-") && !strings.HasPrefix(id, "g-") {
+		return Archetype{}, false
+	}
 	g, err := legacy()
 	if err != nil {
 		panic("gallery: " + err.Error()) // caught by TestLegacy

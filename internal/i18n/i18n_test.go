@@ -157,3 +157,11 @@ func TestDates(t *testing.T) {
 		t.Errorf("es date: %q", got)
 	}
 }
+
+func BenchmarkReapplyLocale(b *testing.B) {
+	defer SetLocale("en")
+	SetLocale("zh-Hans")
+	for b.Loop() {
+		SetLocale("zh-Hans")
+	}
+}

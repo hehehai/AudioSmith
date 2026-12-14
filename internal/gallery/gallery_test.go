@@ -321,3 +321,22 @@ func BenchmarkSearch(b *testing.B) {
 		g.Search(Query{Text: "warm", Gender: "female"})
 	}
 }
+
+// A caller may modify its facet lists without affecting other searches.
+func TestFacetCopies(t *testing.T) {
+	for _, f := range Facets {
+		values := FacetValues(f)
+		first := values[0]
+		values[0].Value = "changed"
+		if got := FacetValues(f)[0]; got != first {
+			t.Fatalf("%s: modified shared options: %+v", f, got)
+		}
+	}
+}
+
+func BenchmarkBrowse(b *testing.B) {
+	g := Default()
+	for b.Loop() {
+		g.Search(Query{})
+	}
+}

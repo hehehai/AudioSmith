@@ -71,7 +71,12 @@ func Locale() string { return current.Load().tag }
 // SetLocale activates the catalog for tag (Match(tag) when tag is not
 // supported exactly) and returns the tag in use.
 func SetLocale(tag string) string {
+	// Settings and window initialization may both apply the same locale.
+	// Keep only the current immutable table; aliases share it as well.
 	tag = Match(tag)
+	if active := current.Load(); active != nil && active.tag == tag {
+		return tag
+	}
 	c := &catalog{tag: tag, messages: map[string]string{}}
 	if data, err := localeFS.ReadFile("locales/" + tag + ".json"); err == nil {
 		if err := json.Unmarshal(data, &c.messages); err != nil {
@@ -85,6 +90,10 @@ func SetLocale(tag string) string {
 // Match maps a system or user locale ("zh-CN", "zh_Hans_CN", "ja-JP", "es-MX", "en-GB") to
 // the closest supported tag, English when none is close.
 func Match(tag string) string {
+	switch tag {
+	case "en", "zh-Hans", "ja", "es":
+		return tag
+	}
 	t := strings.ToLower(strings.ReplaceAll(tag, "_", "-"))
 	switch {
 	case t == "zh" || strings.HasPrefix(t, "zh-hans") || t == "zh-cn" || t == "zh-sg" || strings.HasPrefix(t, "zh-cn-"):
@@ -93,12 +102,6 @@ func Match(tag string) string {
 		return "ja"
 	case t == "es" || strings.HasPrefix(t, "es-"):
 		return "es"
-	}
-	// Exact matches of other supported tags (en).
-	for _, s := range Supported() {
-		if strings.EqualFold(s, tag) {
-			return s
-		}
 	}
 	return "en"
 }
