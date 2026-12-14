@@ -154,12 +154,3 @@ func (a *app) saveRenderEncoded(r *lfRender, kind string, o ffmpeg.EncodeOptions
 		return err
 	})
 }
-
-// firstWords is the start of a text, for a title tag.
-func firstWords(s string, n int) string {
-	f := strings.Fields(s)
-	if len(f) > n {
-		return strings.Join(f[:n], " ") + "…"
-	}
-	return strings.Join(f, " ")
-}

@@ -150,7 +150,7 @@ func (b *apiBackend) Assets(ctx context.Context, q api.AssetQuery) ([]api.AssetJ
 			return nil, err
 		}
 		for _, t := range takes {
-			add(api.AssetJSON{ID: "take:" + t.ID, Kind: "speech", Title: firstWords(oneLine(t.Text), 12), Detail: modelName(t.Model),
+			add(api.AssetJSON{ID: "take:" + t.ID, Kind: "speech", Title: firstWords(t.Text, 12), Detail: modelName(t.Model),
 				File: b.TakeAudio(t), Seconds: round2(t.AudioSeconds), At: t.CreatedAt, Page: "/studio", Tool: "list_takes", Source: t.ID})
 		}
 	}
@@ -172,8 +172,11 @@ func (b *apiBackend) Assets(ctx context.Context, q api.AssetQuery) ([]api.AssetJ
 			} else {
 				storyRender[r.ID] = true
 			}
+			if !wants(kind) {
+				continue // exports still need the story IDs, not the full render
+			}
 			body, err := services.DecodeRender(r)
-			if err != nil || body.Output == nil || !wants(kind) {
+			if err != nil || body.Output == nil {
 				continue
 			}
 			add(api.AssetJSON{ID: "render:" + r.ID, Kind: kind, Title: firstOf(renderName(r, &body.Spec), "Untitled"), File: body.Output.Book,
@@ -330,4 +333,21 @@ func pageAssets(l []api.AssetJSON, q api.AssetQuery) []api.AssetJSON {
 		l = l[:q.Limit]
 	}
 	return l
+}
+
+// firstWords formats API titles without splitting the rest of a long script.
+func firstWords(s string, n int) string {
+	var title strings.Builder
+	for word := range strings.FieldsSeq(s) {
+		if n == 0 {
+			title.WriteRune('…')
+			break
+		}
+		if title.Len() != 0 {
+			title.WriteByte(' ')
+		}
+		title.WriteString(word)
+		n--
+	}
+	return title.String()
 }
