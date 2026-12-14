@@ -66,21 +66,18 @@ func (a *app) lfVoiceLabel(ref string) string {
 // model: saved voices (by id or name) through the voice library's
 // fillVoice, the model's own speakers.
 func (a *app) lfResolver(d *services.LongformDoc) services.VoiceResolver {
-	return lfResolverOf(d, a.voices, a.fillVoice, a.lib.svc.Voices.FilePath)
+	return a.voiceIndex().resolver(d, a.fillVoice, a.lib.svc.Voices.FilePath)
 }
 
 // lfResolverOf is lfResolver over a list of voices, on any goroutine
 // (fill and path read only the library).
 func lfResolverOf(d *services.LongformDoc, all []core.Voice, fill func(*core.Take, *core.Voice, catalog.Entry), path func(core.Voice, string) string) services.VoiceResolver {
+	return indexVoices(slices.Clone(all)).resolver(d, fill, path)
+}
+
+func (idx voiceIndex) resolver(d *services.LongformDoc, fill func(*core.Take, *core.Voice, catalog.Entry), path func(core.Voice, string) string) services.VoiceResolver {
 	e := entryFor(d.Model)
 	lang := modelLanguage(e, d.Language)
-	voices := slices.Clone(all)
-	byName := map[string]int{}
-	for i, v := range voices {
-		if _, dup := byName[strings.ToLower(v.Name)]; !dup {
-			byName[strings.ToLower(v.Name)] = i
-		}
-	}
 	speakers := e.AllVoiceIDs() // hidden ones too: a book may name one
 	return func(ref string) (string, core.Take, bool) {
 		t := core.Take{Language: lang}
@@ -91,16 +88,9 @@ func lfResolverOf(d *services.LongformDoc, all []core.Voice, fill func(*core.Tak
 			t.Voice = id
 			return ref, t, true
 		}
-		var v *core.Voice
-		for i := range voices {
-			if voices[i].ID == ref {
-				v = &voices[i]
-			}
-		}
+		v := idx.byID[ref]
 		if v == nil {
-			if i, ok := byName[strings.ToLower(ref)]; ok {
-				v = &voices[i]
-			}
+			v = idx.byName[strings.ToLower(ref)]
 		}
 		if v == nil {
 			if slices.Contains(speakers, ref) {
