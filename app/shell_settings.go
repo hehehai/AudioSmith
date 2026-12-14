@@ -148,7 +148,7 @@ func (a *app) applyEngineSettings(old, new settings.Settings) {
 	}
 	if dir := modelCache(new); dir != modelCache(old) {
 		sup.SetCacheDir(dir)
-		if a.job == nil && len(a.activeJobs()) == 0 && a.engState == engineReady {
+		if a.job == nil && len(a.jobList) == 0 && a.engState == engineReady {
 			a.restartEngine()
 		} else {
 			a.toast(i18n.T("The engine uses the new model folder after its next restart."))

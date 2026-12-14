@@ -257,7 +257,7 @@ func (a *app) keychainAccounts() []string {
 // asked) now, then restarts: the start erases the data, the caches and
 // the logs (storage_move.go).
 func (a *app) eraseAll() {
-	if len(a.activeJobs()) > 0 {
+	if len(a.jobList) > 0 {
 		a.toast(i18n.T("Wait for the jobs in progress to finish, or cancel them, first."))
 		return
 	}

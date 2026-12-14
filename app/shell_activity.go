@@ -30,6 +30,7 @@ import (
 
 // activityState is the cards' view state.
 type activityState struct {
+	jobOrder   []jobs.Job // activeJobs: sorted snapshot maintained by jobsChanged
 	actTracker activity.Tracker
 	actCards   []actCard // this frame's (buildActivity)
 	actTick    bool      // a card counts time or goes soon: build again
@@ -166,6 +167,7 @@ func (a *app) jobEnded(j jobs.Job) {
 
 // buildActivity makes this frame's cards.
 func (a *app) buildActivity() {
+	clear(a.actCards) // release callbacks for finished cards even as the list shrinks
 	a.actCards, a.actTick = a.actCards[:0], false
 	add := func(c actCard) { a.actCards = append(a.actCards, c) }
 	if a.engState == engineFailed {
@@ -196,7 +198,7 @@ func (a *app) buildActivity() {
 			open:   func() { a.navigate("/calls") },
 			action: &actAction{icons.EndCallRounded, i18n.T("Hang up"), func() { a.hangupCall(id) }}})
 	}
-	var active []activity.Job
+	active := make([]activity.Job, 0, len(a.jobList))
 	running := map[string]jobs.Job{} // each kind's first running job
 	for _, j := range a.activeJobs() {
 		kind := a.activityKind(j)

@@ -10,7 +10,6 @@ package main
 
 import (
 	"context"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -32,16 +31,23 @@ import (
 // downloads are the models downloading, catalogue first, in its order.
 func (a *app) downloads() []*modelState {
 	var out []*modelState
-	for _, e := range catalog.Builtin().Entries {
-		if m := a.models[e.ID]; m != nil && m.downloading {
+	entries := catalog.Builtin().Entries
+	for i := range entries {
+		if m := a.models[entries[i].ID]; m != nil && m.downloading {
 			out = append(out, m)
 		}
 	}
-	keys := slices.Sorted(maps.Keys(a.models))
-	for _, k := range keys {
-		if m := a.models[k]; strings.HasPrefix(k, "repo:") && m.downloading {
-			out = append(out, m)
+	// Only downloading custom repositories need sorting. In particular,
+	// an idle bell need not allocate keys for every installed model.
+	var custom []string
+	for k, m := range a.models {
+		if m != nil && m.downloading && strings.HasPrefix(k, "repo:") {
+			custom = append(custom, k)
 		}
+	}
+	slices.Sort(custom)
+	for _, k := range custom {
+		out = append(out, a.models[k])
 	}
 	return out
 }
@@ -51,8 +57,16 @@ func (a *app) downloads() []*modelState {
 func (a *app) jobsChanged(j jobs.Job) {
 	if prev, ok := a.jobList[j.ID]; ok && progressOnly(prev, j) {
 		a.jobList[j.ID] = j // its progress: live parts (live.go), the caller's post
+		if a.jobOrder != nil {
+			if i, found := slices.BinarySearchFunc(a.jobOrder, j, compareJobs); found {
+				a.jobOrder[i] = j
+			} else {
+				a.jobOrder = nil
+			}
+		}
 		return
 	}
+	a.jobOrder = nil // a structural change also releases old job payloads
 	defer a.bumpLater()
 	defer a.updateTray() // the dot: red while a job generates
 	if j.State.Terminal() || j.State == jobs.StateInterrupted {
@@ -65,22 +79,30 @@ func (a *app) jobsChanged(j jobs.Job) {
 	a.jobList[j.ID] = j
 }
 
-// activeJobs are the unfinished jobs: running first, then by age.
+// activeJobs is a read-only view until the next update on the UI thread.
+// Running jobs come first, then the oldest. Progress does not change order.
 func (a *app) activeJobs() []jobs.Job {
-	list := slices.Collect(maps.Values(a.jobList))
-	slices.SortFunc(list, func(x, y jobs.Job) int {
-		if rx, ry := x.State == jobs.StateRunning, y.State == jobs.StateRunning; rx != ry {
-			if rx {
-				return -1
-			}
-			return 1
+	if len(a.jobOrder) != len(a.jobList) {
+		a.jobOrder = make([]jobs.Job, 0, len(a.jobList))
+		for _, j := range a.jobList {
+			a.jobOrder = append(a.jobOrder, j)
 		}
-		if c := x.Created.Compare(y.Created); c != 0 {
-			return c
+		slices.SortFunc(a.jobOrder, compareJobs)
+	}
+	return a.jobOrder
+}
+
+func compareJobs(x, y jobs.Job) int {
+	if rx, ry := x.State == jobs.StateRunning, y.State == jobs.StateRunning; rx != ry {
+		if rx {
+			return -1
 		}
-		return strings.Compare(x.ID, y.ID)
-	})
-	return list
+		return 1
+	}
+	if c := x.Created.Compare(y.Created); c != 0 {
+		return c
+	}
+	return strings.Compare(x.ID, y.ID)
 }
 
 // cancelJobByID cancels any job by its id, as the Studio's Cancel does for

@@ -21,7 +21,7 @@ func (a *app) startMove(dir string) {
 	if a.moving {
 		return
 	}
-	if len(a.activeJobs()) > 0 {
+	if len(a.jobList) > 0 {
 		a.toast(i18n.T("Wait for the jobs in progress to finish, or cancel them, before moving the data."))
 		return
 	}
