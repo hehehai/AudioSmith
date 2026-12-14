@@ -37,6 +37,9 @@ func TestRendersAndExports(t *testing.T) {
 	if len(l) != 1 || l[0].ID != "r2" {
 		t.Fatalf("by state: %+v", l)
 	}
+	if h, err := s.Renders().List(ctx, store.RenderQuery{Auditions: true, Headers: true}); err != nil || len(h) != 2 || h[0].ID != "r2" || h[1].ProjectID != "p1" || h[0].Body != nil || h[1].Body != nil {
+		t.Fatalf("render headers: %+v %v", h, err)
+	}
 	// Deleting the project keeps its renders.
 	if err := s.Projects().Delete(ctx, "p1"); err != nil {
 		t.Fatal(err)
@@ -86,6 +89,20 @@ func TestSegmentsCountAsVoiceUsage(t *testing.T) {
 	s.Projects().PutSummary(ctx, "p1", nil, segs[:1])
 	if u, _ := s.Voices().Usage(ctx, "v1"); u.Segments != 1 {
 		t.Fatalf("%+v", u)
+	}
+	// Generated IDs span batches. A duplicate in the final batch must
+	// roll back the replacement, including the deletion of the old lines.
+	many := make([]store.Segment, 257)
+	many[256] = store.Segment{Text: "最后一行", VoiceID: "v1"}
+	if err := s.Projects().PutSummary(ctx, "p1", nil, many); err != nil {
+		t.Fatal(err)
+	}
+	many[256].ID = "0"
+	if err := s.Projects().PutSummary(ctx, "p1", nil, many); !errors.Is(err, core.ErrExists) {
+		t.Fatalf("duplicate: %v", err)
+	}
+	if links, err := s.Voices().Links(ctx, "v1"); err != nil || len(links.Segments) != 1 || links.Segments[0] != "p1.256" {
+		t.Fatalf("after rollback: %+v %v", links, err)
 	}
 	if err := s.Projects().PutSummary(ctx, "nope", nil, nil); !errors.Is(err, core.ErrNotFound) {
 		t.Fatal(err)

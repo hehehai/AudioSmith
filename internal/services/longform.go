@@ -283,7 +283,7 @@ func (s *Longform) removeDir(dir string) {
 
 // pruneAuditions deletes auditions older than an hour.
 func (s *Longform) pruneAuditions(ctx context.Context) {
-	old, err := s.renders.List(ctx, store.RenderQuery{Auditions: true, States: []core.RenderState{core.RenderDone, core.RenderFailed, core.RenderStopped}})
+	old, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: true, States: []core.RenderState{core.RenderDone, core.RenderFailed, core.RenderStopped}})
 	if err != nil {
 		return
 	}
@@ -298,7 +298,7 @@ func (s *Longform) pruneAuditions(ctx context.Context) {
 // or finished (the app stopped between two of their updates): they
 // become failed, for Resume. Call it once the scheduler has started.
 func (s *Longform) Reconcile(ctx context.Context) error {
-	running, err := s.renders.List(ctx, store.RenderQuery{Auditions: true, States: []core.RenderState{core.RenderRunning}})
+	running, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: true, States: []core.RenderState{core.RenderRunning}})
 	if err != nil {
 		return err
 	}

@@ -340,6 +340,9 @@ func asString(v any) string {
 	return ""
 }
 
+// For large JSON documents bind []byte with CAST(? AS TEXT) and select
+// CAST(column AS BLOB): the schema stays TEXT, and the plugin exchanges
+// owned byte slices without an extra document-sized Go string conversion.
 func asBytes(v any) []byte {
 	switch x := v.(type) {
 	case string:

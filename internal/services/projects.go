@@ -17,6 +17,7 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/store"
+	"github.com/hehehai/AudioSmith/internal/text/markup"
 )
 
 // Library is the project library beyond core.ProjectService.
@@ -151,9 +152,10 @@ func summarizeDoc(d *LongformDoc) (ProjectSummary, []store.Segment) {
 		}
 		return ref
 	}
-	script := d.Script
+	var script *markup.Document
 	if d.Kind == core.ProjectStory {
-		script = StoryScript(d.Lines)
+		script = markup.Parse(StoryScript(d.Lines), nil)
+		segs = make([]store.Segment, 0, len(d.Lines))
 		cast := map[string]CastMember{}
 		for _, m := range d.Cast {
 			cast[m.ID] = m
@@ -176,13 +178,15 @@ func summarizeDoc(d *LongformDoc) (ProjectSummary, []store.Segment) {
 			segs = append(segs, store.Segment{ID: ln.ID, Ord: float64(i), Text: ln.Text, Speaker: who, VoiceID: voiceID(ref)})
 		}
 	} else {
-		sum.Cast = len(VoiceNames(d.Script))
+		script = markup.Parse(d.Script, nil)
+		names := voiceNames(script)
+		sum.Cast = len(names)
 		segs = append(segs, store.Segment{ID: "narrator", Ord: 0, Text: d.Title, VoiceID: voiceID(d.Voice)})
-		for i, n := range VoiceNames(d.Script) {
+		for i, n := range names {
 			segs = append(segs, store.Segment{ID: "cast" + fmt.Sprint(i), Ord: float64(i + 1), Text: n, Speaker: n, VoiceID: voiceID(d.VoiceCast[n])})
 		}
 	}
-	st := StatsOf(script, d.Speed)
+	st := scriptStats(script, d.Speed)
 	sum.Chapters, sum.Words, sum.Chars, sum.Seconds = st.Chapters, st.Words, st.Chars, st.Seconds
 	return sum, segs
 }
@@ -212,21 +216,20 @@ func (l *Library) Rename(ctx context.Context, id, title string) (core.Project, e
 	if title == "" {
 		return core.Project{}, fmt.Errorf("rename: no title: %w", core.ErrInvalid)
 	}
+	l.docMu.Lock()
+	defer l.docMu.Unlock()
 	p, err := l.projects.Get(ctx, id)
 	if err != nil {
 		return p, err
 	}
+	p.Title = title
 	if p.Kind == core.ProjectStory || p.Kind == core.ProjectAudiobook {
 		var d LongformDoc
 		if json.Unmarshal(p.Body, &d) == nil {
-			saved, _, err := l.UpdateDoc(ctx, id, func(p *core.Project, d *LongformDoc) error {
-				p.Title, d.Title = title, title
-				return nil
-			})
-			return saved, err
+			d.Title = title
+			return l.saveDoc(ctx, p, d)
 		}
 	}
-	p.Title = title
 	return l.projects.Save(ctx, p)
 }
 

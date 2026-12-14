@@ -201,30 +201,9 @@ func WorkflowSummary(w *workflow.Workflow) string {
 	return strings.Join(parts, " → ")
 }
 
-func (s *Workflows) record(w *workflow.Workflow) store.WorkflowRecord {
-	return store.WorkflowRecord{ID: w.ID, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt, Name: w.Name, Summary: WorkflowSummary(w)}
-}
-
 // Save creates or updates a workflow (the editor's autosave), normalised.
-func (s *Workflows) Save(ctx context.Context, w *workflow.Workflow) (*workflow.Workflow, error) {
-	var oldName string
-	created := true
-	if w.ID != "" {
-		if old, err := s.cfg.Store.Get(ctx, w.ID); err == nil {
-			oldName, created = old.Name, false
-		}
-	}
-	saved, err := s.save(ctx, w)
-	name, id := w.Name, w.ID
-	if saved != nil {
-		name, id = saved.Name, saved.ID
-	}
-	logSave(ctx, "workflow", created, oldName, id, name, err)
-	return saved, err
-}
-
-func (s *Workflows) save(ctx context.Context, w *workflow.Workflow) (*workflow.Workflow, error) {
-	w = w.Clone()
+func (s *Workflows) Save(ctx context.Context, input *workflow.Workflow) (*workflow.Workflow, error) {
+	w := input.Clone()
 	if w.ID == "" {
 		w.ID = core.NewID(s.cfg.Now())
 	}
@@ -234,23 +213,25 @@ func (s *Workflows) save(ctx context.Context, w *workflow.Workflow) (*workflow.W
 	w.UpdatedAt = s.cfg.Now()
 	w.Normalize()
 	doc, err := json.Marshal(w)
-	if err != nil {
-		return nil, err
-	}
-	rec := s.record(w)
-	rec.Doc = doc
+	rec := store.WorkflowRecord{ID: w.ID, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt, Name: w.Name, Summary: WorkflowSummary(w), Doc: doc}
+	// PutDoc keeps the run. Read just its counters and the old name,
+	// under the same lock as the write, not both documents twice.
 	s.mu.Lock()
-	err = s.cfg.Store.PutDoc(ctx, rec)
+	var old store.WorkflowRecord
+	if input.ID != "" {
+		old, _ = s.cfg.Store.Header(ctx, w.ID)
+	}
 	if err == nil {
-		if old, gerr := s.cfg.Store.Get(ctx, w.ID); gerr == nil {
-			rec.State, rec.Items, rec.Done = old.State, old.Items, old.Done
-		}
+		err = s.cfg.Store.PutDoc(ctx, rec)
 	}
 	s.mu.Unlock()
 	if err != nil {
+		logSave(ctx, "workflow", old.ID == "", old.Name, input.ID, input.Name, err)
 		return nil, err
 	}
+	logSave(ctx, "workflow", old.ID == "", old.Name, w.ID, w.Name, nil)
 	rec.Doc = nil
+	rec.State, rec.Items, rec.Done = old.State, old.Items, old.Done
 	s.publish(WorkflowChanged{ID: w.ID, Record: rec, Workflow: w.Clone()})
 	return w, nil
 }

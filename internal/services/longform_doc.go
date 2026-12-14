@@ -252,9 +252,11 @@ func DuplicateWords(l []LexiconEntry) []string {
 
 // VoiceNames are the [voice:NAME] names of a manuscript, in order of first
 // appearance ("default" left out).
-func VoiceNames(script string) []string {
+func VoiceNames(script string) []string { return voiceNames(markup.Parse(script, nil)) }
+
+func voiceNames(doc *markup.Document) []string {
 	var out []string
-	for _, n := range markup.Parse(script, nil).VoiceNames() {
+	for _, n := range doc.VoiceNames() {
 		if !strings.EqualFold(n, "default") {
 			out = append(out, n)
 		}
@@ -273,7 +275,11 @@ type ScriptStats struct {
 
 // StatsOf counts a manuscript ("# " chapters) or a story's lines.
 func StatsOf(script string, speed float64) ScriptStats {
-	st := markup.Parse(script, nil).Stats()
+	return scriptStats(markup.Parse(script, nil), speed)
+}
+
+func scriptStats(doc *markup.Document, speed float64) ScriptStats {
+	st := doc.Stats()
 	if speed <= 0 {
 		speed = 1
 	}
