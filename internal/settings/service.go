@@ -128,6 +128,8 @@ func (s *Store) Update(ctx context.Context, fn func(*Settings)) error {
 
 func clone(s Settings) Settings {
 	s.Models.Endpoints = slices.Clone(s.Models.Endpoints)
+	s.Music.StyleStars = slices.Clone(s.Music.StyleStars)
+	s.Music.Recipes = slices.Clone(s.Music.Recipes)
 	cloneM2(&s)
 	cloneM7(&s)
 	cloneExport(&s)
