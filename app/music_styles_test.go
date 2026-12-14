@@ -148,3 +148,19 @@ func TestMusicPromptFirstGenerate(t *testing.T) {
 		t.Fatalf("failed on first click: %+v", runner.reqs)
 	}
 }
+
+func TestMusicStyleDuration(t *testing.T) {
+	a := &app{}
+	a.musicModel = "ace-music-v1-flash-mlx"
+	r := musicExamples()[2].recipe("en")
+	a.applyMusicStyle(r, "")
+	if a.musicDuration != 30 {
+		t.Fatalf("flash duration %v", a.musicDuration)
+	}
+	a.musicModel = "ace-step-1.5-turbo-gguf"
+	r.Duration = 7
+	a.applyMusicStyle(r, "")
+	if a.musicDuration != 15 {
+		t.Fatalf("standard duration %v", a.musicDuration)
+	}
+}
