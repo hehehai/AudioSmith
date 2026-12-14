@@ -76,3 +76,20 @@ func TestNoiseFloorOverlappingWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestCorrectGain(t *testing.T) {
+	target := Target{Integrated: 0}
+	for _, tc := range []struct {
+		pass  int
+		got   float64
+		retry bool
+	}{
+		{1, -0.1, false}, {1, 0.1, false}, {1, math.Nextafter(0.1, 1), true},
+		{2, -1, true}, {3, -1, false},
+	} {
+		gain, retry := target.CorrectGain(tc.pass, 2, tc.got)
+		if retry != tc.retry || (retry && gain != 2-tc.got) || (!retry && gain != 2) {
+			t.Fatalf("%+v: gain %v retry %v", tc, gain, retry)
+		}
+	}
+}

@@ -17,7 +17,6 @@ import (
 	"strings"
 
 	"github.com/hehehai/AudioSmith/internal/core"
-	"github.com/hehehai/AudioSmith/internal/dsp"
 	"github.com/hehehai/AudioSmith/internal/dsp/loudness"
 	"github.com/hehehai/AudioSmith/internal/dsp/stretch"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
@@ -334,31 +333,24 @@ const (
 
 // normalize brings the audio to the step's loudness or peak.
 func (st *wfStep) normalize(ctx context.Context, ri *workflow.RunItem, in *workflow.Value) (wfResult, error) {
-	b, _, err := wav.ReadFile(st.path(in.File))
-	if err != nil {
-		return wfResult{}, wfErr(WorkflowCodeFile, "%v", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return wfResult{}, err
-	}
-	p := st.n.P
-	var warnings []string
-	peak := float64(dsp.Peak(b.Samples))
-	switch {
-	case peak <= 1e-6:
-		warnings = append(warnings, WorkflowWarnSilent)
-	case p.Level == workflow.LevelPeak:
-		dsp.Gain(b.Samples, float32(dsp.Amp(p.Target-dsp.DB(peak))))
-	default:
-		b, _ = loudness.Normalize(b, loudness.Target{ID: "workflow", Integrated: p.Target, MinIntegrated: p.Target - 1,
-			MaxIntegrated: p.Target + 1, TruePeak: -1}, loudness.NormalizeOptions{})
-	}
+	src := st.path(in.File)
 	name := st.out(ri.Key, "wav")
 	if err := os.MkdirAll(filepath.Dir(st.path(name)), 0o755); err != nil {
 		return wfResult{}, err
 	}
-	if err := writeWAVFloat(st.path(name), b); err != nil {
+	p := st.n.P
+	n := wavNormalization{workflow: true, peakOnly: p.Level == workflow.LevelPeak,
+		target: loudness.Target{ID: "workflow", Integrated: p.Target, TruePeak: -1}}
+	out, err := n.workflowFile(ctx, src, st.path(name))
+	if err != nil {
 		return wfResult{}, err
+	}
+	if err := out.wav.Close(); err != nil {
+		return wfResult{}, err
+	}
+	var warnings []string
+	if out.silent {
+		warnings = append(warnings, WorkflowWarnSilent)
 	}
 	v, err := st.audioValue(name)
 	if err != nil {

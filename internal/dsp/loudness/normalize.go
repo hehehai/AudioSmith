@@ -89,6 +89,16 @@ func Plan(st Stats, t Target) (gainDB float64, limit bool) {
 	return gainDB, st.TruePeak+gainDB > t.TruePeak
 }
 
+// CorrectGain returns the next gain and whether to repeat a limited pass.
+// Pass 1 uses Plan's gain. Measure the output before quantization, and replay
+// the original input on a retry, at most twice (as in Normalize).
+func (t Target) CorrectGain(pass int, gain, measured float64) (float64, bool) {
+	if pass >= 3 || math.Abs(measured-t.Integrated) <= 0.1 {
+		return gain, false
+	}
+	return gain + (t.Integrated - measured), true
+}
+
 // Stream applies a planned gain and the ceiling limiter to a stream, for
 // two-pass normalisation of renders too long to hold in memory: meter the
 // first pass with a Meter, Plan, then pass the audio through a Stream.
@@ -156,7 +166,7 @@ func Normalize(b dsp.Buffer, t Target, opt NormalizeOptions) (dsp.Buffer, Report
 		// Reuse the destination on corrections. Keep the limiter FIFO and
 		// oversampling scratch bounded independently of programme length.
 		out.Samples = make([]float32, 0, len(b.Samples))
-		for range 3 {
+		for pass := 1; ; pass++ {
 			s := NewStream(b.Rate, b.Channels, gain, t.TruePeak, limit)
 			out.Samples = out.Samples[:0]
 			for block := range sampleBlocks(b) {
@@ -167,11 +177,11 @@ func Normalize(b dsp.Buffer, t Target, opt NormalizeOptions) (dsp.Buffer, Report
 			if !limit {
 				break
 			}
-			got := IntegratedWith(out, mo)
-			if math.Abs(got-t.Integrated) <= 0.1 {
+			var retry bool
+			gain, retry = t.CorrectGain(pass, gain, IntegratedWith(out, mo))
+			if !retry {
 				break
 			}
-			gain += t.Integrated - got
 		}
 	}
 	r.After = MeasureWith(out, mo)
