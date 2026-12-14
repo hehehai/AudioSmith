@@ -65,6 +65,8 @@ jobs:
       SIGN: ${{ github.event_name == 'push' || inputs.sign }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check the tag, the version and the changelog
         run: |
@@ -172,6 +174,11 @@ jobs:
             exit 1
           fi
 
+      # Compile and smoke-test the pinned music runtimes before importing
+      # any signing identity. MyGo signs nested code when it seals the app.
+      - name: Build music resources
+        run: scripts/build-music-resources.sh
+
       - name: Fetch the family's cue sounds
         # React Bits Sound Lab's audio, from the ActNow family's private
         # library (never in this repository): with ACTNOW_SOUNDS_TOKEN (a
@@ -253,7 +260,7 @@ jobs:
           if [ "$SIGN" = true ] && [ -f build/darwin-arm64/update-darwin-arm64.json ]; then
             scripts/verify-release.sh --release
           else
-            scripts/verify-release.sh
+            scripts/verify-release.sh --music
           fi
 
       - name: Publish to actnow.dev

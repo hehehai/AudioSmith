@@ -10,7 +10,7 @@
 #
 # Usage: scripts/build-music-engine.sh [Release|Debug]
 # Env overrides:
-#   MUSIC_ENGINE_SRC   Use an existing acestep.cpp checkout instead of cloning.
+#   MUSIC_ENGINE_SRC   Use an existing acestep.cpp source tree instead of cloning.
 #   MUSIC_ENGINE_JOBS  Parallel build jobs (default: 6).
 set -euo pipefail
 
@@ -22,7 +22,7 @@ JOBS="${MUSIC_ENGINE_JOBS:-6}"
 
 SRC="${MUSIC_ENGINE_SRC:-$ROOT/engine/.build/acestep.cpp}"
 BUILD_DIR="$SRC/build-metal-$CONFIG"
-STAGE="$ROOT/resources/darwin-arm64/music"
+STAGE="${2:-$ROOT/resources/darwin-arm64/music}"
 
 if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
   echo "build-music-engine.sh targets macOS on Apple silicon (Metal)." >&2
@@ -34,7 +34,9 @@ if ! command -v cmake >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -d "$SRC/.git" ]]; then
+if [[ -n "${MUSIC_ENGINE_SRC:-}" && -f "$SRC/CMakeLists.txt" ]]; then
+  echo "using supplied acestep.cpp sources"
+elif [[ ! -d "$SRC/.git" ]]; then
   mkdir -p "$(dirname "$SRC")"
   echo "cloning acestep.cpp @ $ACESTEP_COMMIT into ${SRC#$ROOT/}"
   git clone --no-checkout "$ACESTEP_REPO" "$SRC"
@@ -72,6 +74,7 @@ cmake -S "$SRC" -B "$BUILD_DIR" \
   -DGGML_METAL=ON \
   -DGGML_METAL_EMBED_LIBRARY=ON \
   -DGGML_BLAS=ON \
+  -DGGML_OPENMP=OFF \
   -DGGML_NATIVE=OFF \
   -DGGML_CCACHE=OFF
 
@@ -85,10 +88,24 @@ for bin in ace-lm ace-synth; do
   fi
 done
 
-rm -rf "$STAGE"
-mkdir -p "$STAGE"
+if [[ -n "${2:-}" ]]; then
+  mkdir "$STAGE" # private, fresh staging directory for build-music-resources.sh
+else
+  rm -rf "$STAGE"
+  mkdir -p "$STAGE"
+fi
 cp "$BUILD_DIR/ace-lm" "$BUILD_DIR/ace-synth" "$STAGE/"
 chmod +x "$STAGE/ace-lm" "$STAGE/ace-synth"
+{
+  echo 'acestep.cpp (using the fallback float parser for macOS 15):'
+  cat "$SRC/LICENSE"
+  echo 'ggml (including RoPE code, Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng):'
+  cat "$SRC/ggml/LICENSE"
+  echo 'yyjson:'
+  sed -n '1,/\*\//p' "$SRC/vendor/yyjson/yyjson.h"
+  echo 'minimp3:'
+  sed -n '/^\/\*/,/\*\//p; /\*\//q' "$SRC/vendor/minimp3/minimp3.h"
+} > "$STAGE/NOTICES.txt"
 
 echo "staged $(du -sh "$STAGE" | cut -f1) into ${STAGE#$ROOT/}:"
 ls -lh "$STAGE"
