@@ -33,7 +33,7 @@ const (
 // ForUse are the models presets recommend for use u in workflow w, best
 // first (hidden ones left out).
 func (c *Catalog) ForUse(u Use, w Workflow) []Entry {
-	return c.entries(builtinPresets.RecommendByUse[string(u)][string(w)])
+	return c.entries(BuiltinPresets().RecommendByUse[string(u)][string(w)])
 }
 
 // RecommendedFor are workflow w's recommended models for the interface's
