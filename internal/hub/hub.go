@@ -34,8 +34,6 @@ import (
 	"context"
 
 	"net/http"
-	"path/filepath"
-	"strings"
 
 	"github.com/hehehai/actnowkit/models"
 
@@ -52,7 +50,7 @@ func CacheDir() string { return models.DefaultHub() }
 
 // RepoDir is the cache directory of a repo id ("owner/name").
 func RepoDir(cacheDir, repo string) string {
-	return filepath.Join(cacheDir, "models--"+strings.ReplaceAll(repo, "/", "--"))
+	return models.RepoDir(cacheDir, repo)
 }
 
 // LocalState is how much of an entry is on disk.

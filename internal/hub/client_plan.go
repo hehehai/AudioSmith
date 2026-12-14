@@ -131,9 +131,12 @@ func (c *Client) planAll(ctx context.Context, e catalog.Entry) ([]*plan, Plan, e
 
 // filePaths are the paths of files; nil for none.
 func filePaths(files []catalog.File) []string {
-	var out []string
-	for _, f := range files {
-		out = append(out, f.Path)
+	if len(files) == 0 {
+		return nil
+	}
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = f.Path
 	}
 	return out
 }
@@ -146,9 +149,10 @@ func safeRel(p string) bool {
 // have is how many bytes of f are on disk already.
 func (c *Client) have(repo string, f remoteFile) int64 {
 	blobs := filepath.Join(RepoDir(c.opts.CacheDir, repo), "blobs")
-	if st, err := os.Stat(filepath.Join(blobs, f.blob)); err == nil && st.Size() == f.Size {
+	blob := filepath.Join(blobs, f.blob)
+	if st, err := os.Stat(blob); err == nil && st.Size() == f.Size {
 		return f.Size
 	}
-	done, _ := partialDone(filepath.Join(blobs, f.blob), f.Size, c.chunks(f.Size))
+	done, _ := partialDone(blob, f.Size, c.chunks(f.Size))
 	return done
 }

@@ -144,13 +144,17 @@ func (l *Leftover) addUsers(d models.Decision) {
 // nothing there are left out.
 func Leftovers(cacheDir string, repos []string, fam Family) ([]Leftover, error) {
 	var out []Leftover
+	roots := [...]dirNames{readNames(cacheDir, len(repos)), readNames(EngineCopiesDir(cacheDir), len(repos))}
 	for _, repo := range repos {
 		dirs, err := leftoverDirs(cacheDir, repo)
 		if err != nil {
 			return out, err
 		}
 		l := Leftover{Repo: repo}
-		for _, d := range dirs {
+		for i, d := range dirs {
+			if !roots[i].possible(filepath.Base(d)) {
+				continue
+			}
 			if st, err := os.Lstat(d); err != nil || !st.IsDir() {
 				continue
 			}
