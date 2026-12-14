@@ -81,6 +81,7 @@ type musicState struct {
 	musicNeedDL  *catalog.Entry
 	musicNeedLic *catalog.Entry
 	musicLastID  string
+	musicPolish  *musicPolishDialog
 
 	aceMusicStatus   music.ACEMusicStatus
 	aceMusicProbing  bool
@@ -364,8 +365,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 				a.musicExampleChips()
 			}
 		})
-
-		// Footer: latest take, progress/error, conditional attribution, bottom bar.
+		a.musicPolishView()
 		ui.Column().Key("music-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
 			if tk := a.musicLastTake(); tk != nil {
 				a.takePanel(tk, true, false)

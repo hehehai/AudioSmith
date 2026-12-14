@@ -38,7 +38,7 @@ func (a *app) syncTextInputFocus(c *ui.Context) {
 // playbackModalOpen reports whether a modal overlay is currently open and
 // should keep global playback shortcuts from firing behind it.
 func (a *app) playbackModalOpen() bool {
-	return a.settingsOpen || a.paletteOpen || a.sheetOpen || a.switchOpen ||
+	return a.musicPolish != nil || a.settingsOpen || a.paletteOpen || a.sheetOpen || a.switchOpen ||
 		a.licenceOpen || a.obOpen || a.exp != nil || a.updates.panelOpen || a.updates.historyOpen
 }
 
