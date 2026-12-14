@@ -79,7 +79,7 @@ func (a *app) warmLocalLLM(s llm.Skill) {
 	a.warmRepo, a.warmAt = repo, time.Now()
 	params, _ := json.Marshal(proto.LoadParams{Model: repo, Task: "llm"})
 	sched := a.lib.sched
-	a.async(func() {
+	a.background(func() {
 		sched.Submit(context.Background(), jobs.Spec{Kind: proto.MethodModelsLoad, Lane: jobs.LaneGPU, Priority: jobs.PriorityInteractive,
 			Params: params, Title: i18n.T("Load model"), Owner: llmWarmOwner})
 	})

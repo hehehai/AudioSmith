@@ -342,7 +342,7 @@ func (a *app) dubAutoStep() int {
 func (a *app) newDub(src dub.Source) {
 	p := newDubProject(src, a.prefs.Dubbing, a.dubDefaultModel())
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		created, err := svc.Create(context.Background(), p)
 		a.post(func() {
 			if err != nil {
@@ -503,7 +503,7 @@ func (a *app) dubSet(fn func(*dub.Project)) {
 // deleteDub deletes a project and its files.
 func (a *app) deleteDub(id string) {
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		err := svc.Delete(context.Background(), id)
 		a.post(func() {
 			if err != nil {

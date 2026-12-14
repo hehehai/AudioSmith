@@ -82,7 +82,7 @@ func (a *app) permissionsSettings() {
 				ghostButton(i18n.T("Ask")).OnClick(func() {
 					defer a.bump()
 					sys := a.dictSys
-					a.async(func() {
+					a.background(func() {
 						sys.RequestMicrophone(func(bool) { a.post(a.recheckPermissions) })
 					})
 				})

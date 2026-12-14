@@ -394,7 +394,7 @@ func (a *app) cleanTranscript() {
 	a.trClean = &trCleaning{id: id, cancel: cancel}
 	cleaner := &translate.Cleaner{Router: a.llmRouter, Budget: 45 * time.Second}
 	language, vocab := tr.Language, vocabulary(a.prefs.Dictation.Vocabulary)
-	a.async(func() {
+	a.background(func() {
 		var out []core.TranscriptSegment
 		fallbacks := 0
 		for _, p := range parts {

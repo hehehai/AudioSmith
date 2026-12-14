@@ -73,7 +73,7 @@ func (a *app) dubProbe(id string) {
 	}
 	a.dubProbes[id] = true
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		svc.Probe(context.Background(), id)
 		a.post(func() { delete(a.dubProbes, id) })
 	})

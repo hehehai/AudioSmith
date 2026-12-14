@@ -394,7 +394,7 @@ func (a *app) dubRetake(l, first string) {
 	}
 	inc(p)
 	svc, id := a.dubSvc, p.ID
-	a.async(func() {
+	a.background(func() {
 		_, err := svc.Update(context.Background(), id, func(q *dub.Project) error { inc(q); return nil })
 		a.post(func() {
 			if err != nil {

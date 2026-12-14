@@ -345,7 +345,7 @@ func removedRepos() []string {
 // background.
 func (a *app) refreshRemoved() {
 	opts := a.hubClient().Options()
-	a.async(func() {
+	a.background(func() {
 		ls, _ := hub.Leftovers(opts.CacheDir, removedRepos(), opts.Family)
 		a.post(func() { a.removedLeft, a.removedKnown = ls, true })
 	})
@@ -479,7 +479,7 @@ func (a *app) cleanRemoved() {
 	a.cleaning = true
 	opts := a.hubClient().Options()
 	repos := removedRepos()
-	a.async(func() {
+	a.background(func() {
 		freed, kept, err := hub.RemoveLeftovers(context.Background(), opts.CacheDir, repos, opts.Family)
 		ls, _ := hub.Leftovers(opts.CacheDir, repos, opts.Family)
 		a.post(func() {

@@ -238,7 +238,7 @@ func (a *app) toolPreview(run *toolRun, recipe core.Take) {
 	a.tSeq++
 	run.key = "tool:" + itoa(a.tSeq)
 	svc := a.lib.svc.Render
-	a.async(func() {
+	a.background(func() {
 		jobID, out, err := svc.Preview(context.Background(), recipe)
 		a.post(func() {
 			if err != nil {

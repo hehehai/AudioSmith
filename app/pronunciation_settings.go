@@ -144,7 +144,7 @@ func (a *app) previewPronunciation() {
 	r.Text = text
 	svc := a.lib.svc.Render
 	a.pron.previewJob, a.pron.previewOutput = "pending", ""
-	a.async(func() {
+	a.background(func() {
 		job, out, err := svc.Preview(context.Background(), r)
 		a.post(func() {
 			if err != nil {

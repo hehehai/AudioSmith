@@ -141,19 +141,6 @@ func (a *app) post(fn func()) {
 	})
 }
 
-// async runs fn on a goroutine; in tests (no window) at once, so that
-// views see its results without waiting.
-func (a *app) async(fn func()) {
-	if a.win == nil {
-		fn()
-		return
-	}
-	go func() {
-		defer recoverLog("background work") // quit.go: a panic is logged, not a crash
-		fn()
-	}()
-}
-
 // background runs fn on a goroutine; in tests (no window) it runs fn at
 // once, so views see its results without waiting.
 func (a *app) background(fn func()) {

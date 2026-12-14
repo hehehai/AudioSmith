@@ -96,7 +96,7 @@ func (a *app) updateSettings(fn func(*settings.Settings)) {
 		a.fbWin.Invalidate()
 	}
 	st := a.settings
-	a.async(func() {
+	a.background(func() {
 		if err := st.Update(context.Background(), fn); err != nil {
 			a.post(func() { a.toastWarn(i18n.T("Could not save the settings: %v", err)) })
 		}
@@ -291,7 +291,7 @@ func (a *app) loadSettingsForm() {
 // (the Keychain blocks).
 func (a *app) loadTokenInfo() {
 	shared := a.lib.sharedHFToken() // family_keys.go: the family's, when used
-	a.async(func() {
+	a.background(func() {
 		tok, src := hub.TokenFrom(shared, hub.DefaultKeychain)
 		info := i18n.T("No token: gated models cannot download.")
 		switch src {
@@ -309,7 +309,7 @@ func (a *app) loadTokenInfo() {
 // loadProxyInfo finds the proxy downloads use, in the background.
 func (a *app) loadProxyInfo() {
 	mode := a.prefs.Models.Proxy
-	a.async(func() {
+	a.background(func() {
 		p := hub.DescribeProxy(mode)
 		info := i18n.T("Downloads connect directly.")
 		if p != "" {
@@ -340,7 +340,7 @@ func (a *app) saveToken(tok string) {
 		}
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		err := hub.DefaultKeychain.Set(tok)
 		a.post(func() {
 			switch {
@@ -361,7 +361,7 @@ func (a *app) saveToken(tok string) {
 // loadAcceptances refreshes the snapshot of accepted licences.
 func (a *app) loadAcceptances() {
 	gate := a.licences
-	a.async(func() {
+	a.background(func() {
 		list, err := gate.List(context.Background())
 		a.post(func() {
 			if err != nil {
@@ -375,7 +375,7 @@ func (a *app) loadAcceptances() {
 
 func (a *app) revokeLicence(acc core.LicenceAcceptance) {
 	gate := a.licences
-	a.async(func() {
+	a.background(func() {
 		if err := gate.Revoke(context.Background(), acc.Licence, acc.Model); err != nil {
 			a.post(func() { a.toastWarn(fmt.Sprint(err)) })
 		}

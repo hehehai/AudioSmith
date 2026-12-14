@@ -184,7 +184,7 @@ func (a *app) saveBlock(blk integBlock) {
 		return
 	}
 	a.saveFile(mygo.SaveDialogOptions{Title: i18n.T("Save"), DefaultPath: blk.File}, func(path string) {
-		a.async(func() {
+		a.background(func() {
 			err := saveSnippet(path, blk.Code)
 			a.post(func() {
 				if err != nil {

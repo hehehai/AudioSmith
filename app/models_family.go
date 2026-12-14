@@ -66,7 +66,7 @@ func auxRepos(e catalog.Entry) []string {
 func (a *app) eraseKeeps() {
 	opts := a.hubClient().Options()
 	a.resetKeeps = ""
-	a.async(func() {
+	a.background(func() {
 		ls, _ := hub.Leftovers(opts.CacheDir, catalogRepos(), opts.Family)
 		a.post(func() { a.resetKeeps = a.keepsText(ls) })
 	})

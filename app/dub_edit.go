@@ -318,7 +318,7 @@ func (a *app) dubApplyPaste() {
 func (a *app) dubPasteFile() {
 	a.openFile(mygo.OpenDialogOptions{Title: i18n.T("Load a translation"),
 		Filters: fileTypes(i18n.T("Subtitles or text"), "srt", "vtt", "txt")}, func(path string) {
-		a.async(func() {
+		a.background(func() {
 			data, err := os.ReadFile(path)
 			a.post(func() {
 				if err != nil {
@@ -337,7 +337,7 @@ func (a *app) dubPasteFile() {
 func (a *app) dubImportSubtitles() {
 	a.openFile(mygo.OpenDialogOptions{Title: i18n.T("Import subtitles"),
 		Filters: fileTypes(i18n.T("Subtitles"), "srt", "vtt")}, func(path string) {
-		a.async(func() {
+		a.background(func() {
 			data, err := os.ReadFile(path)
 			a.post(func() {
 				if err != nil {

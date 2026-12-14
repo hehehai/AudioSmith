@@ -348,7 +348,7 @@ func (a *app) chooseAPIDir() {
 // revealAPIDir shows the agents' folder (made if needed).
 func (a *app) revealAPIDir() {
 	dir := a.apiSandbox()
-	a.async(func() {
+	a.background(func() {
 		mkdirAll(dir)
 		mygo.Shell.OpenPath(dir)
 	})

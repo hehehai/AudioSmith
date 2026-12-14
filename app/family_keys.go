@@ -233,7 +233,7 @@ func (a *app) loadKey(ks keySlot, then func(family.KeyInfo)) {
 	if keys == nil {
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		info, err := keys.Info(ks.slot)
 		a.post(func() {
 			if err != nil {
@@ -319,7 +319,7 @@ func (a *app) saveFamilyKey(ks keySlot, secret string) {
 	// The checkbox is on by default, and when it is not shown.
 	share := v.share || !v.shareSet || len(a.familyUI()) == 0 || v.info.Shared
 	v.busy, v.another = true, false
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		ref, err := keys.Save(ctx, ks.slot, secret, share)
@@ -343,7 +343,7 @@ func savedText(ks keySlot) string {
 func (a *app) useFamilyKey(ks keySlot) {
 	keys, v := a.lib.keys, a.keyView(ks.id)
 	v.busy = true
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		ref, err := keys.Use(ctx, ks.slot)
@@ -361,7 +361,7 @@ func (a *app) useFamilyKey(ks keySlot) {
 func (a *app) shareFamilyKey(ks keySlot) {
 	keys, v := a.lib.keys, a.keyView(ks.id)
 	v.busy = true
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		ref, err := keys.Share(ctx, ks.slot)
@@ -390,7 +390,7 @@ func (a *app) removeFamilyKey(ks keySlot) {
 func (a *app) removeFamilyKeyNow(ks keySlot, forAll bool) {
 	keys, v := a.lib.keys, a.keyView(ks.id)
 	v.busy = true
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		err := keys.Remove(ctx, ks.slot, forAll)

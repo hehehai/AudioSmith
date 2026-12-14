@@ -270,13 +270,13 @@ func (a *app) noticeCentreIn(maxH func() float32) {
 					a.notices[i].Read = true
 				}
 				notes := a.notes
-				a.async(func() { oplog.Err("notifications.read", notes.MarkRead(context.Background(), "")) })
+				a.background(func() { oplog.Err("notifications.read", notes.MarkRead(context.Background(), "")) })
 			})
 			ghostButton(i18n.T("Clear")).Disabled(len(a.notices) == 0).OnClick(func() {
 				defer a.bump()
 				a.notices = nil
 				notes := a.notes
-				a.async(func() { oplog.Err("notifications.clear", notes.Clear(context.Background())) })
+				a.background(func() { oplog.Err("notifications.clear", notes.Clear(context.Background())) })
 			})
 		})
 		if len(a.notices) == 0 {

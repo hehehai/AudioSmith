@@ -268,7 +268,7 @@ func (a *app) checkForUpdates() {
 	}
 	u.userCheck, u.panelOpen = true, true
 	mgr := u.mgr
-	a.async(func() { mgr.Check(context.Background()) })
+	a.background(func() { mgr.Check(context.Background()) })
 }
 
 // installUpdate downloads and installs the available update.
@@ -278,7 +278,7 @@ func (a *app) installUpdate() {
 		return
 	}
 	mgr := u.mgr
-	a.async(func() { mgr.Install(context.Background(), false) })
+	a.background(func() { mgr.Install(context.Background(), false) })
 }
 
 // restartForUpdate relaunches into the installed update.
@@ -309,7 +309,7 @@ func (a *app) openHistory() {
 	}
 	u.histLoading, u.histErr = true, ""
 	mgr := u.mgr
-	a.async(func() {
+	a.background(func() {
 		h, err := mgr.History(context.Background())
 		a.post(func() {
 			u.histLoading = false

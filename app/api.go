@@ -99,7 +99,7 @@ func (a *app) startAPI(dataDir string) {
 	srv.MountMCP(m.Handler())
 	a.apiSrv, a.apiMCP, a.apiBackend = srv, m, b
 	a.syncAPIForm()
-	a.async(func() {
+	a.background(func() {
 		key, _ := apiKeyStore.Get()
 		srv.SetKey(key)
 		a.post(func() { a.apiHasKey = key != "" })
@@ -130,7 +130,7 @@ func (a *app) applyAPI() {
 		}
 		a.apiPort, a.apiErr = 0, ""
 		pf := a.apiPortFile()
-		a.async(func() {
+		a.background(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			srv.Stop(ctx)
@@ -142,7 +142,7 @@ func (a *app) applyAPI() {
 		return
 	}
 	pf, version := a.apiPortFile(), a.version
-	a.async(func() {
+	a.background(func() {
 		err := srv.Start(port)
 		if err == nil {
 			err = api.WritePortFile(pf, api.PortFile{URL: "http://127.0.0.1:" + strconv.Itoa(port), Port: port,
@@ -204,7 +204,7 @@ func (a *app) apiBaseURL() string {
 func (a *app) generateAPIKey() {
 	key := api.NewKey()
 	srv := a.apiSrv
-	a.async(func() {
+	a.background(func() {
 		err := apiKeyStore.Set(key)
 		a.post(func() {
 			if err != nil {
@@ -224,7 +224,7 @@ func (a *app) generateAPIKey() {
 // a key" is turned off (no key could satisfy it).
 func (a *app) revokeAPIKey() {
 	srv := a.apiSrv
-	a.async(func() {
+	a.background(func() {
 		err := apiKeyStore.Delete()
 		a.post(func() {
 			if err != nil && !errors.Is(err, hub.ErrNoKeychain) {
@@ -251,7 +251,7 @@ func (a *app) startSharing() {
 	}
 	port := a.prefs.API.LANPort()
 	a.apiShareE = ""
-	a.async(func() {
+	a.background(func() {
 		share, err := srv.StartLAN(port)
 		a.post(func() {
 			if err != nil {
@@ -298,7 +298,7 @@ func (a *app) renewPIN() {
 	if srv == nil || a.apiShare == nil {
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		sh, ok := srv.RenewPIN()
 		a.post(func() {
 			if ok && a.apiShare != nil {
@@ -316,7 +316,7 @@ func (a *app) stopSharing() {
 	if srv == nil {
 		return
 	}
-	a.async(srv.StopLAN)
+	a.background(srv.StopLAN)
 }
 
 // syncAPIForm sets the form from the settings.

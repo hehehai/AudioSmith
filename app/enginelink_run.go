@@ -35,7 +35,7 @@ func (a *app) startTake(t core.Take) {
 	a.awaitTake = t.ID
 	a.job = &job{owner: owner, kind: "synthesize", model: t.Model, started: time.Now(), status: status, fraction: -1, takeID: t.ID}
 	takes, post := a.lib.svc.Takes, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		id, err := takes.Generate(context.Background(), core.TakeRequest{Recipe: t})
 		post(func() {
 			j := a.job
@@ -99,7 +99,7 @@ func (a *app) preload() {
 // id arrives with the result or with its first update, whichever is first.
 func (a *app) submit(spec jobs.Spec) {
 	sched, owner, post := a.eng.sched, spec.Owner, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		id, err := sched.Submit(context.Background(), spec)
 		post(func() {
 			j := a.job
@@ -131,7 +131,7 @@ func (a *app) cancel() {
 
 func (a *app) cancelJob(id string) {
 	sched := a.eng.sched
-	a.async(func() { oplog.Err("job.cancel.ask", sched.Cancel(context.Background(), id), "id", id) })
+	a.background(func() { oplog.Err("job.cancel.ask", sched.Cancel(context.Background(), id), "id", id) })
 }
 
 // jobUpdated applies an update of the Studio's job; it runs on the main thread.

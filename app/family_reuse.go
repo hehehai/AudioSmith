@@ -94,7 +94,7 @@ func (a *app) refreshFamily() {
 	if fam == nil {
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		v := readFamilyView(fam, rt, hub)
 		a.post(func() { a.showFamily(v) })
 	})
@@ -140,7 +140,7 @@ func (a *app) useModel(e catalog.Entry) {
 	if fam == nil {
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		_, err := fam.Reuse(context.Background(), hub, family.EntryClaims(hub, e))
 		a.post(func() {
 			if err != nil {
@@ -200,7 +200,7 @@ func (a *app) surveyPack(id string) {
 		return
 	}
 	entries := packEntries(id)
-	a.async(func() {
+	a.background(func() {
 		s := fam.Survey(hub, entries)
 		a.post(func() {
 			if a.obSurveyFor == id {
@@ -222,7 +222,7 @@ func (a *app) reusePack(id string, then func()) {
 		return
 	}
 	entries := packEntries(id)
-	a.async(func() {
+	a.background(func() {
 		n := 0
 		var errs []string
 		for _, e := range entries {
@@ -315,7 +315,7 @@ func (a *app) licenceFromFamily(e catalog.Entry, open func()) {
 		return
 	}
 	repo, id := e.Repo, e.Licence.ID
-	a.async(func() {
+	a.background(func() {
 		name, at := fam.LicenceAcceptedIn(repo, id)
 		a.post(func() {
 			a.licenceFrom, a.licenceAt = name, at

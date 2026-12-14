@@ -96,7 +96,7 @@ func (a *app) storyWrite(p *lfPage, desc string) {
 	p.writing, p.writeStop = true, cancel
 	router := a.llmRouter
 	oplog.Info("story.write", "chars", len([]rune(desc)))
-	a.async(func() {
+	a.background(func() {
 		resp, err := router.Chat(ctx, storyWriteSkill, llm.Request{
 			Messages:    []llm.Message{{Role: llm.System, Content: storyWritePrompt}, {Role: llm.User, Content: desc}},
 			Temperature: llm.F64(0.7), MaxTokens: 1200,

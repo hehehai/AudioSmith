@@ -67,7 +67,7 @@ func (a *app) engineJob(kind string, params any, then func(json.RawMessage, erro
 	spec := jobs.Spec{Kind: kind, Lane: jobs.Lane(proto.RoleOf(kind)), Priority: jobs.PriorityInteractive,
 		Params: raw, Title: workTitle(kind), Owner: owner}
 	sched := a.lib.sched
-	a.async(func() {
+	a.background(func() {
 		_, err := sched.Submit(context.Background(), spec)
 		if err != nil {
 			a.post(func() {

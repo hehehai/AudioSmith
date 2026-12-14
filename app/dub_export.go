@@ -353,7 +353,7 @@ func (a *app) dubDoExport() {
 	start := func(dst string) {
 		req.Output = dst
 		svc := a.dubSvc
-		a.async(func() {
+		a.background(func() {
 			id, err := svc.ExportJob(context.Background(), req)
 			a.post(func() {
 				if err != nil {

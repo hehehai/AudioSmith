@@ -154,7 +154,7 @@ func (a *app) saveTwilioAccount() {
 	w.checking, w.accountErr = true, ""
 	a.updateSettings(func(s *settings.Settings) { s.Calls.AccountSID = sid })
 	tok, proxy := a.callToken, a.prefs.Models.Proxy
-	a.async(func() {
+	a.background(func() {
 		// Check first: a token Twilio refuses is not kept.
 		try := token
 		if try == "" {
@@ -191,7 +191,7 @@ func (a *app) checkTwilioAccount() {
 	}
 	w.checking, w.accountErr = true, ""
 	tok, proxy := a.callToken.get(), a.prefs.Models.Proxy
-	a.async(func() {
+	a.background(func() {
 		acc, err := a.twilioClient(sid, tok, proxy).Account(context.Background())
 		a.post(func() {
 			w.checking = false
@@ -211,7 +211,7 @@ func (a *app) removeTwilioAccount() {
 	a.updateSettings(func(s *settings.Settings) { s.Calls.AccountSID, s.Calls.Enabled = "", false })
 	a.applyCalls()
 	w.sid, w.token, w.account, w.accountErr, w.numbers = "", "", nil, "", nil
-	a.async(func() {
+	a.background(func() {
 		err := twilioTokenStore.Delete()
 		tok.set("")
 		a.post(func() {
@@ -307,7 +307,7 @@ func (a *app) checkTunnel() {
 	w.tunnel, w.tunnelMsg = "checking", ""
 	client := twilioHTTP(a.prefs.Models.Proxy)
 	addr := a.callGWAddr
-	a.async(func() {
+	a.background(func() {
 		nonce := gw.ExpectPing()
 		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 		defer cancel()
@@ -353,7 +353,7 @@ func (a *app) loadTwilioNumbers() {
 	}
 	w.listing, w.numbersErr = true, ""
 	tok, proxy := a.callToken.get(), a.prefs.Models.Proxy
-	a.async(func() {
+	a.background(func() {
 		nums, err := a.twilioClient(sid, tok, proxy).Numbers(context.Background())
 		a.post(func() {
 			w.listing = false
@@ -407,7 +407,7 @@ func (a *app) useTwilioNumber() {
 	}
 	w.hooking, w.hookMsg = true, ""
 	sid, tok, proxy := a.prefs.Calls.AccountSID, a.callToken.get(), a.prefs.Models.Proxy
-	a.async(func() {
+	a.background(func() {
 		_, err := a.twilioClient(sid, tok, proxy).SetVoiceWebhook(context.Background(), num.SID, telephony.VoiceURL(pub), telephony.StatusURL(pub))
 		a.post(func() {
 			w.hooking = false

@@ -218,7 +218,7 @@ func (a *app) isoSubmit() {
 func (a *app) isoStart(path string) {
 	a.isoErr = ""
 	svc := a.isoSvc
-	a.async(func() {
+	a.background(func() {
 		_, err := svc.Start(context.Background(), path)
 		a.post(func() {
 			switch {
@@ -245,7 +245,7 @@ func (a *app) isoRetry(x services.Isolation) {
 func (a *app) isoDelete(id string, say bool) {
 	a.pl.Stop()
 	svc := a.isoSvc
-	a.async(func() {
+	a.background(func() {
 		err := svc.Delete(context.Background(), id)
 		a.post(func() {
 			switch {

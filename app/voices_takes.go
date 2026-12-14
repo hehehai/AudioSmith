@@ -74,7 +74,7 @@ func (a *app) voiceGenerate(purpose, voiceID string, t core.Take, retry func()) 
 		status: i18n.T("Starting…"), started: now}
 	a.voiceJobs[t.ID] = j
 	takes := a.lib.svc.Takes
-	a.async(func() {
+	a.background(func() {
 		id, err := takes.Generate(context.Background(), core.TakeRequest{Recipe: t})
 		a.post(func() {
 			if err == nil {

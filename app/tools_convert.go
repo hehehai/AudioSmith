@@ -72,7 +72,7 @@ func (a *app) runConvert() {
 	req := services.TranscribeRequest{Input: cv.file, Source: core.SourceFile, Title: i18n.T("Convert: %s", cv.name), Mode: "fast", Model: stt.Repo}
 	cv.stage, cv.err, cv.note, cv.heard, cv.take = i18n.T("Listening…"), "", "", "", nil
 	svc, file := a.trSvc, cv.file
-	a.async(func() {
+	a.background(func() {
 		_, jobID, err := svc.Transcribe(context.Background(), req)
 		a.post(func() {
 			if a.cv.file != file {
@@ -120,7 +120,7 @@ func (a *app) convertSpeak(ch toolChoice) {
 	cv.stage = i18n.T("Speaking…")
 	svc := a.lib.svc.Takes
 	file := cv.file
-	a.async(func() {
+	a.background(func() {
 		jobID, err := svc.Generate(context.Background(), core.TakeRequest{Recipe: t})
 		a.post(func() {
 			if a.cv.file != file {
@@ -167,7 +167,7 @@ func (a *app) convertStretch(take core.Take, path string, target float64) {
 	file := a.cv.file
 	a.cv.stage = i18n.T("Matching the length…")
 	svc := a.lib.svc.Takes
-	a.async(func() {
+	a.background(func() {
 		matched, note, err := stretchTake(context.Background(), svc, take, path, target)
 		a.post(func() {
 			if a.cv.file != file {

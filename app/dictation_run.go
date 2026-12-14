@@ -95,7 +95,7 @@ func (a *app) dictPreload() {
 	}
 	params, _ := json.Marshal(proto.LoadParams{Model: e.Repo, Task: "stt"})
 	sched := a.lib.sched
-	a.async(func() {
+	a.background(func() {
 		sched.Submit(context.Background(), jobs.Spec{Kind: proto.KindFor(proto.RoleListen, proto.MethodModelsLoad), Lane: jobs.LaneListen, Priority: jobs.PriorityInteractive,
 			Params: params, Title: i18n.T("Load model"), Owner: dictLoadOwner})
 	})
@@ -191,7 +191,7 @@ func (a *app) dictTranscribe(s *dictSession, path string) {
 		Mode: settings.TranscribeFast, Model: e.Repo, Language: d.Language, Prompt: d.Vocabulary, App: s.target.Name,
 		Role: proto.RoleListen} // the listen worker's own model: not behind renders
 	svc := a.trSvc
-	a.async(func() {
+	a.background(func() {
 		_, id, err := svc.Transcribe(context.Background(), req)
 		a.post(func() {
 			if a.dict != s {
@@ -265,7 +265,7 @@ func (a *app) dictDeliver(s *dictSession, t core.Transcript) {
 	raw := strings.TrimSpace(t.Text())
 	if raw == "" {
 		svc := a.trSvc
-		a.async(func() { svc.Delete(context.Background(), t.ID) })
+		a.background(func() { svc.Delete(context.Background(), t.ID) })
 		a.dictEnd(s, dictNoSpeech, i18n.T("Nothing was heard. Check the microphone in Settings → Dictation."))
 		return
 	}
@@ -296,7 +296,7 @@ func (a *app) dictDeliver(s *dictSession, t core.Transcript) {
 		Pasting: a.familyPasting} // family_coord.go
 	target := s.target
 	svc := a.trSvc
-	a.async(func() {
+	a.background(func() {
 		cctx, ccancel := context.WithTimeout(ctx, wall)
 		res := cleaner.Clean(cctx, req)
 		ccancel()

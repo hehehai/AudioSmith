@@ -227,7 +227,7 @@ func (a *app) batchEnqueue() {
 	files := slices.Clone(b.files)
 	svc := a.dubSvc
 	b.errs = nil
-	a.async(func() {
+	a.background(func() {
 		ids, errs := svc.Enqueue(context.Background(), files, bs)
 		a.post(func() {
 			b.files = slices.DeleteFunc(b.files, func(f string) bool { _, failed := errs[f]; return !failed })
@@ -245,13 +245,13 @@ func (a *app) batchEnqueue() {
 // batchCancel cancels a queued project.
 func (a *app) batchCancel(id string) {
 	svc := a.dubSvc
-	a.async(func() { oplog.Err("batch.cancel", svc.Cancel(context.Background(), id), "id", id) })
+	a.background(func() { oplog.Err("batch.cancel", svc.Cancel(context.Background(), id), "id", id) })
 }
 
 // batchRetry runs a project again from where it stopped.
 func (a *app) batchRetry(id string) {
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		if err := svc.Retry(context.Background(), id); err != nil {
 			a.post(func() { a.toastWarn(err.Error()) })
 		}
@@ -274,7 +274,7 @@ func (a *app) batchExport(id, lang string) {
 	start := func(dst string) {
 		req.Output = dst
 		svc := a.dubSvc
-		a.async(func() {
+		a.background(func() {
 			jid, err := svc.ExportJob(context.Background(), req)
 			a.post(func() {
 				if err != nil {
@@ -302,7 +302,7 @@ func (a *app) batchWatchChoose() {
 // batchWatch starts watching dir.
 func (a *app) batchWatch(dir string) {
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		err := svc.StartWatch(context.Background(), dir)
 		w := svc.Watch()
 		a.post(func() {
@@ -319,11 +319,11 @@ func (a *app) batchWatch(dir string) {
 func (a *app) batchWatchPause(paused bool) {
 	svc := a.dubSvc
 	a.batch.watch.Paused = paused
-	a.async(func() { svc.PauseWatch(context.Background(), paused) })
+	a.background(func() { svc.PauseWatch(context.Background(), paused) })
 }
 
 func (a *app) batchWatchStop() {
 	svc := a.dubSvc
 	a.batch.watch = services.WatchState{}
-	a.async(func() { svc.StopWatch(context.Background()) })
+	a.background(func() { svc.StopWatch(context.Background()) })
 }

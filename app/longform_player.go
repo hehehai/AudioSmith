@@ -356,7 +356,7 @@ func (a *app) alignChapter(p *lfPage, r *lfRender, i int) {
 	sched := a.lib.sched
 	spec := jobs.Spec{Kind: proto.MethodSTTAlign, Lane: jobs.Lane(proto.RoleOf(proto.MethodSTTAlign)), Priority: jobs.PriorityNormal,
 		Params: params, Title: i18n.T("Align words · %s", ch.Title), Owner: owner}
-	a.async(func() {
+	a.background(func() {
 		if _, err := sched.Submit(context.Background(), spec); err != nil {
 			a.post(func() {
 				delete(p.ra.aligning, i)

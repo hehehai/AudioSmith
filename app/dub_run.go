@@ -129,7 +129,7 @@ func (a *app) dubRun(req services.RunRequest) {
 	}
 	svc, sched := a.dubSvc, a.lib.sched
 	id := p.ID
-	a.async(func() {
+	a.background(func() {
 		ids, err := svc.Run(context.Background(), id, req)
 		active := dubUnfinished(sched, ids)
 		a.post(func() {
@@ -206,7 +206,7 @@ func (a *app) dubCancel() {
 		j.State = jobs.StateCancelled
 		a.dubJobs[k] = j
 	}
-	a.async(func() {
+	a.background(func() {
 		svc.Cancel(context.Background(), id)
 		a.post(func() {
 			for k, j := range a.dubJobs {
@@ -224,7 +224,7 @@ func (a *app) dubResume() {
 		return
 	}
 	svc, id := a.dubSvc, a.dub.ID
-	a.async(func() {
+	a.background(func() {
 		ids, err := svc.Resume(context.Background(), id)
 		active := dubUnfinished(a.lib.sched, ids)
 		a.post(func() {

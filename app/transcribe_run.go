@@ -82,7 +82,7 @@ func (a *app) queueTranscription(req services.TranscribeRequest, retry bool) {
 	a.trJob = &trJob{owner: owner, trID: req.ID, title: title, stage: i18n.T("Starting…"), fraction: -1, started: time.Now()}
 	a.selectTranscript("")
 	svc := a.trSvc
-	a.async(func() {
+	a.background(func() {
 		_, id, err := svc.Transcribe(context.Background(), req)
 		a.post(func() {
 			j := a.trJob

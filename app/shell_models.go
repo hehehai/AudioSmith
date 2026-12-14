@@ -101,7 +101,7 @@ func (a *app) model(e catalog.Entry) *modelState {
 func (a *app) refreshModels() {
 	client := a.hubClient()
 	entries := catalog.Builtin().Entries
-	a.async(func() {
+	a.background(func() {
 		for _, e := range entries {
 			l, err := client.Status(context.Background(), e)
 			a.post(func() { a.setLocal(e, l, err) })
@@ -116,7 +116,7 @@ func (a *app) refreshModel(e catalog.Entry) {
 		return // nothing on disk: an engine the user runs (thread #171)
 	}
 	client := a.hubClient()
-	a.async(func() {
+	a.background(func() {
 		l, err := client.Status(context.Background(), e)
 		a.post(func() { a.setLocal(e, l, err) })
 	})
@@ -148,7 +148,7 @@ func (a *app) download(e catalog.Entry) {
 	sched := a.lib.sched
 	spec := hub.DownloadSpec(e, i18n.T("Download %s", modelRef(e)))
 	a.logs.Append(core.LogEntry{Source: "hub", Message: "downloading " + e.Repo})
-	a.async(func() {
+	a.background(func() {
 		id, err := sched.Submit(context.Background(), spec)
 		a.post(func() {
 			m := a.model(e)
@@ -243,7 +243,7 @@ func (a *app) cancelDownload(e catalog.Entry) {
 		return // cancelled when Submit returns the id
 	}
 	sched, id := a.lib.sched, m.jobID
-	a.async(func() { oplog.Err("job.cancel.ask", sched.Cancel(context.Background(), id), "id", id) })
+	a.background(func() { oplog.Err("job.cancel.ask", sched.Cancel(context.Background(), id), "id", id) })
 }
 
 func (a *app) verifyModel(e catalog.Entry) {
@@ -253,7 +253,7 @@ func (a *app) verifyModel(e catalog.Entry) {
 	}
 	m.verifying = true
 	client := a.hubClient()
-	a.async(func() {
+	a.background(func() {
 		bad, err := client.Verify(context.Background(), e)
 		l, _ := client.Status(context.Background(), e)
 		a.post(func() {
@@ -276,7 +276,7 @@ func (a *app) verifyModel(e catalog.Entry) {
 // the background) whether other ActNow apps use it.
 func (a *app) askDelete(e catalog.Entry) {
 	client := a.hubClient()
-	a.async(func() {
+	a.background(func() {
 		d, ok, err := client.Decide(e)
 		if err != nil {
 			log.Printf("models: who uses %s: %v", e.Repo, err)
@@ -296,7 +296,7 @@ func (a *app) askDelete(e catalog.Entry) {
 func (a *app) deleteModel(e catalog.Entry, scope models.Scope) {
 	client := a.hubClient()
 	m := a.model(e)
-	a.async(func() {
+	a.background(func() {
 		r, err := client.Remove(context.Background(), e, scope)
 		l, _ := client.Status(context.Background(), e)
 		a.post(func() {
@@ -401,7 +401,7 @@ func (a *app) acceptLicence(e catalog.Entry, then func()) { a.acceptLicenceAs(e,
 func (a *app) acceptLicenceAs(e catalog.Entry, then func(), forFamily bool) {
 	gate := a.licences
 	acc := core.LicenceAcceptance{Licence: e.Licence.ID, Model: e.Repo}
-	a.async(func() {
+	a.background(func() {
 		err := gate.Accept(context.Background(), acc)
 		if err == nil && forFamily {
 			a.recordLicence(e) // family_reuse.go

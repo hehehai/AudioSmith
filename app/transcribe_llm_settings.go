@@ -120,7 +120,7 @@ func (a *app) loadKeyInfo(id string, p llm.Preset) {
 		pr = p
 	}
 	secret := pr.SecretName()
-	a.async(func() {
+	a.background(func() {
 		_, err := llmSecrets.Secret(context.Background(), secret)
 		a.post(func() { a.llmForm.hasKey[id] = err == nil })
 	})
@@ -149,7 +149,7 @@ func (a *app) saveKey(id, key string) {
 		}
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		err := item.Set(key)
 		a.post(func() {
 			switch {
@@ -186,7 +186,7 @@ func (a *app) testProvider(id string) {
 	a.llmForm.testing[id] = true
 	a.llmForm.test[id] = ""
 	model := a.providerConfig(id).Model
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		start := time.Now()

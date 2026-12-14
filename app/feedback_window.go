@@ -74,7 +74,7 @@ func (a *app) fbUse(m *feedback.Manager) {
 		o.Post = a.post
 	}
 	if o.Async == nil {
-		o.Async = a.async
+		o.Async = a.background
 	}
 	if o.OpenURL == nil {
 		o.OpenURL = func(u string) { openExternal(u) }

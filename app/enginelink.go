@@ -242,7 +242,7 @@ func (a *app) startEngine() {
 	a.engState, a.engError, a.engTail = engineStarting, "", ""
 	sup, sched, post := a.eng.sup, a.eng.sched, a.enginePost
 	tools := a.ytdlpDir()
-	a.async(func() {
+	a.background(func() {
 		// Before the jobs left from the last run start: a yt-dlp a crash
 		// left running would write the same files (#101 L4).
 		if _, err := os.Stat(tools); err == nil {
@@ -285,7 +285,7 @@ func (a *app) unload() {
 		return
 	}
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_, err := sup.Call(ctx, proto.RoleGPU, "", proto.MethodModelsUnload, proto.UnloadParams{}, nil)
@@ -303,7 +303,7 @@ func (a *app) unload() {
 // flushEngine drops MLX's buffer cache in the gpu worker (⌘E).
 func (a *app) flushEngine() {
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_, err := sup.Call(ctx, proto.RoleGPU, "", proto.MethodFlush, proto.Empty{}, nil)
@@ -323,7 +323,7 @@ func (a *app) restartEngine() {
 	a.loaded, a.loadedModel = nil, ""
 	a.engState, a.engError, a.engTail = engineStarting, "", ""
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		if err := sup.Restart(proto.RoleGPU); err != nil {
 			post(func() { a.engState, a.engError = engineFailed, err.Error() })
 		}
@@ -380,7 +380,7 @@ func (a *app) workerChanged(st engine.WorkerStatus) {
 // probeMedia describes a media file (media.probe on the media worker).
 func (a *app) probeMedia(path string, then func(proto.ProbeResult, error)) {
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		info, err := engine.Probe(ctx, sup, path)
@@ -391,7 +391,7 @@ func (a *app) probeMedia(path string, then func(proto.ProbeResult, error)) {
 // captureDevices lists the audio inputs, the system default first.
 func (a *app) captureDevices(then func([]proto.CaptureDevice, error)) {
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		devs, err := engine.Devices(ctx, sup)
@@ -406,7 +406,7 @@ func (a *app) captureDevices(then func([]proto.CaptureDevice, error)) {
 // away): watch Recording.Done, or call stopRecording, which is safe then.
 func (a *app) startRecording(p proto.CaptureParams, level func(proto.LevelParams), then func(*engine.Recording, error)) {
 	sup, post := a.eng.sup, a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // the permission prompt waits for the user
 		defer cancel()
 		rec, err := engine.StartCapture(ctx, sup, "", p, func(l proto.LevelParams) {
@@ -421,7 +421,7 @@ func (a *app) startRecording(p proto.CaptureParams, level func(proto.LevelParams
 // stopRecording ends rec and calls then with the file.
 func (a *app) stopRecording(rec *engine.Recording, then func(proto.CaptureResult, error)) {
 	post := a.enginePost
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		res, err := rec.Stop(ctx)

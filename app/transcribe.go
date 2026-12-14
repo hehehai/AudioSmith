@@ -275,7 +275,7 @@ func (a *app) updateTranscript(fn func(*core.Transcript)) {
 	fn(t)
 	id := t.ID
 	svc := a.trSvc
-	a.async(func() {
+	a.background(func() {
 		if _, err := svc.Update(context.Background(), id, fn); err != nil {
 			a.post(func() { a.toastWarn(i18n.T("Could not save the transcript: %v", err)) })
 		}
@@ -344,7 +344,7 @@ func (a *app) deleteTranscript(id string) {
 		a.stopTranscriptPlayback()
 	}
 	svc := a.trSvc
-	a.async(func() {
+	a.background(func() {
 		err := svc.Delete(context.Background(), id)
 		a.post(func() {
 			if err != nil {

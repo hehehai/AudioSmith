@@ -45,7 +45,7 @@ func (a *app) runRateFit() {
 	req := translate.FitRequest{Text: rf.text, Lang: code, Slot: rf.slot, Speed: rf.speed, Rewrite: rf.rewrite}
 	router := a.llmRouter
 	rf.busy, rf.err = true, ""
-	a.async(func() {
+	a.background(func() {
 		res, err := (&translate.Fitter{Router: router}).Check(context.Background(), req)
 		a.post(func() {
 			a.rf.busy = false
@@ -79,7 +79,7 @@ func (a *app) runDirection() {
 	d.run++
 	run := d.run
 	post := a.post
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithCancelCause(context.Background())
 		defer cancel(nil)
 		ctx = llm.OnWait(ctx, coachWaitWatch(cancel, func(waiting bool) {

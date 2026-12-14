@@ -222,7 +222,7 @@ func (a *app) applyCalls() {
 	if !cfg.Enabled {
 		if a.callGWAddr != "" || a.callGWErr != "" {
 			a.callGWAddr, a.callGWErr = "", ""
-			a.async(func() { gw.Stop(context.Background()) })
+			a.background(func() { gw.Stop(context.Background()) })
 		}
 		return
 	}
@@ -230,7 +230,7 @@ func (a *app) applyCalls() {
 	if a.callGWAddr == addr && a.callGWErr == "" {
 		return
 	}
-	a.async(func() {
+	a.background(func() {
 		err := gw.Start(addr)
 		a.post(func() {
 			if !a.prefs.Calls.Enabled || a.prefs.Calls.GatewayAddr() != addr {

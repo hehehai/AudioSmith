@@ -275,7 +275,7 @@ func (a *app) planModelsMove() {
 	}
 	from, lib := modelCache(a.prefs), a.lib
 	a.modelsMoveLoading = true
-	a.async(func() {
+	a.background(func() {
 		p := modelsMove{From: from, To: to, Value: value}
 		for _, c := range lib.modelsIn(from) {
 			p.Bytes += models.Check(from, c).Bytes
@@ -298,7 +298,7 @@ func (a *app) startModelsMove(p modelsMove) {
 	spec := jobs.Spec{Kind: kindMoveModels, Lane: jobs.LaneNet, Priority: jobs.PriorityInteractive, Params: params,
 		Title: i18n.T("Move models"), Owner: "family:models", Idempotent: true}
 	sched := a.lib.sched
-	a.async(func() {
+	a.background(func() {
 		if _, err := sched.Submit(context.Background(), spec); err != nil {
 			a.post(func() { a.toastWarn(i18n.T("Could not move the models: %v", err)) })
 		}
@@ -360,7 +360,7 @@ func (a *app) followFamily(key string) {
 	}
 	value, set := a.famShared.Values[key]
 	cur, lib := modelCache(a.prefs), a.lib
-	a.async(func() {
+	a.background(func() {
 		has := set && lib.hasModels(cur) && !models.SameHub(cur, cmp.Or(value, hub.CacheDir()))
 		a.post(func() {
 			if has {

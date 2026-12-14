@@ -179,7 +179,7 @@ func (a *app) homeSmartRoute(text string) {
 	h := &a.homeUI
 	h.routing = true
 	router := a.llmRouter
-	a.async(func() {
+	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		resp, err := router.Chat(ctx, homeSkill, llm.Request{

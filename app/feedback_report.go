@@ -78,7 +78,7 @@ func (a *app) fbReport(f failure) *feedback.Report {
 	if seen {
 		return rep
 	}
-	a.async(func() {
+	a.background(func() {
 		rep := captureReport(m, f)
 		if rep == nil {
 			return // no link for this failure

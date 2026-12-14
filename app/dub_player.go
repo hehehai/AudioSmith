@@ -237,7 +237,7 @@ func (a *app) dubAuditionLine(id string) {
 	}
 	svc, render := a.dubSvc, a.lib.svc.Render
 	a.dubAudition = dubAuditionState{seg: id, busy: true}
-	a.async(func() {
+	a.background(func() {
 		take, warn, err := svc.LineRecipe(context.Background(), q, id, l)
 		var job, out string
 		if err == nil {

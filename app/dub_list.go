@@ -199,7 +199,7 @@ func (a *app) dubCreate(src dub.Source) {
 	}
 	a.dubErr, a.dubErrCode, a.dubNeed = "", "", nil
 	svc := a.dubSvc
-	a.async(func() {
+	a.background(func() {
 		created, err := svc.Create(context.Background(), p)
 		a.post(func() {
 			if err != nil {
