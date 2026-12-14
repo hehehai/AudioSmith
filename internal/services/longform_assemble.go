@@ -25,52 +25,16 @@ import (
 	"github.com/hehehai/AudioSmith/internal/jobs"
 )
 
-// KindEncode is the engine's media.encode (proposed for the engine
-// thread; see EncodeParams). The app offers M4B only when the engine has
-// it (Config.Encode returns an executor).
-const KindEncode = "media.encode"
+// Use the engine's wire types directly. Keep these names for callers
+// building longform jobs; there is only one media.encode schema.
+const KindEncode = proto.MethodMediaEncode
 
-// EncodeParams are media.encode's params (media worker, a job): one audio
-// file (WAV) encoded into Output, with chapters, metadata and a cover.
-type EncodeParams struct {
-	Input  string       `json:"input"`  // WAV (any bit depth, RF64 allowed)
-	Output proto.Output `json:"output"` // path + format: "m4b", "m4a" (AAC); later "mp3"
-	Codec  string       `json:"codec,omitempty"`
-	// Bitrate in bits per second; 0 = the encoder's choice for speech
-	// (64 kb/s mono, 96 kb/s stereo AAC).
-	Bitrate    int             `json:"bitrate,omitempty"`
-	SampleRate int             `json:"sampleRate,omitempty"` // 0 = the input's
-	Chapters   []EncodeChapter `json:"chapters,omitempty"`
-	Metadata   EncodeMetadata  `json:"metadata"`
-	Cover      string          `json:"cover,omitempty"` // PNG or JPEG
-}
-
-// EncodeChapter is a chapter mark (seconds into the input).
-type EncodeChapter struct {
-	Title string  `json:"title"`
-	Start float64 `json:"start"`
-	End   float64 `json:"end"`
-}
-
-// EncodeMetadata are the file's tags (iTunes atoms in M4B: ©nam, ©ART,
-// aART, ©alb, ©wrt for the narrator, ©day, ©gen, desc/©cmt).
-type EncodeMetadata struct {
-	Title       string `json:"title,omitempty"`
-	Author      string `json:"author,omitempty"`
-	Narrator    string `json:"narrator,omitempty"`
-	Year        string `json:"year,omitempty"`
-	Genre       string `json:"genre,omitempty"`
-	Description string `json:"description,omitempty"`
-}
-
-// EncodeResult is media.encode's result.
-type EncodeResult struct {
-	Output   string  `json:"output"`
-	Format   string  `json:"format"`
-	Bytes    int64   `json:"bytes"`
-	Duration float64 `json:"duration"`
-	Bitrate  int     `json:"bitrate,omitempty"`
-}
+type (
+	EncodeParams   = proto.EncodeParams
+	EncodeChapter  = proto.EncodeChapter
+	EncodeMetadata = proto.EncodeMetadata
+	EncodeResult   = proto.EncodeResult
+)
 
 // AssembleParams are a longform.assemble job's params.
 type AssembleParams struct {
