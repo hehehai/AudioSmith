@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -298,32 +297,17 @@ func convertStream(ctx context.Context, src, dst string, rate, ch int, enc wav.E
 	if err != nil {
 		return 0, err
 	}
-	buf := make([]float32, 16384*ch)
-	for {
-		if err := ctx.Err(); err != nil {
-			out.Abort()
-			return 0, err
+	defer out.Abort()
+	err = readBlocks(ctx, ch, in.Read, func(s []float32) error {
+		if also != nil {
+			also(s)
 		}
-		n, rerr := in.Read(buf)
-		if n > 0 {
-			if also != nil {
-				also(buf[:n])
-			}
-			if err := out.Write(buf[:n]); err != nil {
-				out.Abort()
-				return 0, err
-			}
-		}
-		if rerr == io.EOF || n == 0 {
-			break
-		}
-		if rerr != nil {
-			out.Abort()
-			return 0, rerr
-		}
+		return out.Write(s)
+	})
+	if err != nil {
+		return 0, err
 	}
-	frames := out.Frames()
-	return frames, out.Close()
+	return out.Frames(), out.Close()
 }
 
 // speechOnsets finds speech onsets in a 16 kHz mono WAV, a minute at a time.

@@ -35,7 +35,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -453,7 +452,9 @@ func (s *Dubs) delete(ctx context.Context, id string) error {
 		case <-time.After(5 * time.Second):
 		}
 	}
-	if err := s.awaitStopped(ctx, id); err != nil {
+	if err := awaitStopped(ctx, s.cfg.Scheduler, DubOwner+id, s.deleteWait, func(title string) error {
+		return fmt.Errorf("dub %s: %s is still stopping, try again in a moment: %w", id, title, core.ErrBusy)
+	}); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -472,62 +473,20 @@ func (s *Dubs) delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// awaitStopped waits, at most deleteWait, until none of a project's jobs
-// is waiting, queued or running.
-func (s *Dubs) awaitStopped(ctx context.Context, id string) error {
-	limit := s.deleteWait
-	if limit == 0 {
-		limit = 15 * time.Second
-	}
-	deadline := time.Now().Add(limit)
-	for {
-		active, err := s.Active(ctx, id)
-		if err != nil {
-			return err
-		}
-		if len(active) == 0 {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("dub %s: %s is still stopping, try again in a moment: %w", id, active[0].Title, core.ErrBusy)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
-}
-
-// activeStates are the states of jobs that still run, or will.
-var activeStates = []jobs.State{jobs.StateWaiting, jobs.StateQueued, jobs.StateRunning}
-
 // Active lists a project's unfinished jobs: waiting, queued or running.
 // Interrupted ones are not: they do not run again without a Retry, and a
 // project should not look busy because of them (#101 H2).
 func (s *Dubs) Active(ctx context.Context, id string) ([]jobs.Job, error) {
-	if s.cfg.Scheduler == nil {
-		return nil, nil
-	}
-	return s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: DubOwner + id, States: activeStates})
+	return activeJobs(ctx, s.cfg.Scheduler, DubOwner+id)
 }
 
 // Cancel cancels a project's unfinished jobs (interrupted ones too) and
 // its probe, and forgets its run.
 func (s *Dubs) Cancel(ctx context.Context, id string) error {
 	s.cancelProbe(id)
-	var active []jobs.Job
-	if s.cfg.Scheduler != nil {
-		var err error
-		if active, err = s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: DubOwner + id}); err != nil {
-			return err
-		}
-	}
-	var errs []error
-	for _, j := range active {
-		if err := s.cfg.Scheduler.Cancel(ctx, j.ID); err != nil && !errors.Is(err, jobs.ErrNotFound) {
-			errs = append(errs, err)
-		}
+	cancelErr, err := cancelJobs(ctx, s.cfg.Scheduler, DubOwner+id)
+	if err != nil {
+		return err
 	}
 	s.Update(ctx, id, func(p *dub.Project) error {
 		p.Run = nil
@@ -539,5 +498,5 @@ func (s *Dubs) Cancel(ctx context.Context, id string) error {
 		}
 		return nil
 	})
-	return errors.Join(errs...)
+	return cancelErr
 }

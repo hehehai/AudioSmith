@@ -333,18 +333,7 @@ func (dd *dubDialogue) groups(ids []string) (segs [][]int, which []int) {
 func (s *Dubs) dialogueRunner(sc *stageCtx, recognizer, aligner string) dialogueRunner {
 	return dialogueRunner{
 		call: func(ctx context.Context, method, model string, params, out any, report func(jobs.Progress)) error {
-			var mp *string
-			switch q := params.(type) {
-			case *proto.DialogueParams:
-				q.Model = model
-				if q.ModelPath == "" {
-					mp = &q.ModelPath
-				}
-			case *proto.TranscribeParams:
-				q.Model, mp = model, &q.ModelPath
-			case *proto.AlignParams:
-				q.Model, mp = model, &q.ModelPath
-			}
+			mp := dialogueModelPath(params, model)
 			return sc.call(ctx, method, model, params, mp, out, report)
 		},
 		aligner: aligner, recognizer: recognizer, tmp: sc.path(filepath.Join("renders", "tmp", "dlg")), logf: s.cfg.Logf,

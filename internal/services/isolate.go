@@ -275,16 +275,13 @@ func (s *Isolations) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if s.cfg.Scheduler != nil {
-		if l, err := s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: IsolateOwner + id}); err == nil {
-			for _, j := range l {
-				s.cfg.Scheduler.Cancel(ctx, j.ID)
-			}
-		}
-		if err := s.awaitStopped(ctx, id); err != nil {
-			logDelete(ctx, "isolation", id, iso.Title, err)
-			return err
-		}
+	owner := IsolateOwner + id
+	cancelJobs(ctx, s.cfg.Scheduler, owner) // best effort; check again before removing anything
+	if err := awaitStopped(ctx, s.cfg.Scheduler, owner, s.deleteWait, func(string) error {
+		return fmt.Errorf("isolation %s is still stopping, try again in a moment: %w", id, core.ErrBusy)
+	}); err != nil {
+		logDelete(ctx, "isolation", id, iso.Title, err)
+		return err
 	}
 	s.mu.Lock()
 	err = os.RemoveAll(s.Dir(id))
@@ -295,33 +292,6 @@ func (s *Isolations) Delete(ctx context.Context, id string) error {
 	}
 	s.cfg.Bus.Publish(IsolationChanged{Isolation: iso, Deleted: true})
 	return nil
-}
-
-// awaitStopped waits, at most deleteWait, until isolation id's job is
-// no longer waiting, queued or running.
-func (s *Isolations) awaitStopped(ctx context.Context, id string) error {
-	limit := s.deleteWait
-	if limit == 0 {
-		limit = 15 * time.Second
-	}
-	deadline := time.Now().Add(limit)
-	for {
-		active, err := s.cfg.Scheduler.List(ctx, jobs.Filter{Owner: IsolateOwner + id, States: activeStates})
-		if err != nil {
-			return err
-		}
-		if len(active) == 0 {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("isolation %s is still stopping, try again in a moment: %w", id, core.ErrBusy)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
 }
 
 // isolateSettled is how long ago an isolation must have ended for Sweep
@@ -413,14 +383,12 @@ func (s *Isolations) Executor() jobs.Executor {
 			// The decoded input is made again by a retry; kept, it is
 			// as big as the stems (code review 1102 M5).
 			os.Remove(s.Path(p.ID, IsolateAudio))
-			if _, gone := s.Get(context.WithoutCancel(ctx), p.ID); gone == nil {
-				msg, c := err.Error(), code(err)
-				state := IsolateFailed
-				if ctx.Err() != nil {
-					msg, c = "", jobs.CodeCancelled
-				}
-				s.update(p.ID, func(x *Isolation) { x.State, x.Error, x.ErrorCode = state, msg, c })
+			// update checks that the isolation still exists.
+			msg, c := err.Error(), code(err)
+			if ctx.Err() != nil {
+				msg, c = "", jobs.CodeCancelled
 			}
+			s.update(p.ID, func(x *Isolation) { x.State, x.Error, x.ErrorCode = IsolateFailed, msg, c })
 			return nil, err
 		}
 		return json.Marshal(iso)
@@ -429,13 +397,10 @@ func (s *Isolations) Executor() jobs.Executor {
 
 // run decodes, separates and denoises isolation id.
 func (s *Isolations) run(ctx context.Context, job jobs.Job, id string, report func(jobs.Progress)) (Isolation, error) {
-	iso, err := s.Get(ctx, id)
-	if err != nil {
-		return iso, err
-	}
-	if _, err := s.update(id, func(x *Isolation) {
+	iso, err := s.update(id, func(x *Isolation) {
 		x.State, x.Error, x.ErrorCode, x.Job = IsolateRunning, "", "", job.ID
-	}); err != nil {
+	})
+	if err != nil {
 		return iso, err
 	}
 	sep, enh := s.cfg.Models()

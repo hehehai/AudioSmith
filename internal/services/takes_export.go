@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 )
 
 // ExportAs writes a take's audio to dst as a WAV of bits (16, 24 or 32
@@ -28,7 +29,7 @@ func (s *Takes) exportAs(ctx context.Context, id, dst string, bits int) error {
 	if err != nil {
 		return err
 	}
-	return convertWAV(ctx, s.store.AudioPath(t), dst, bits)
+	return ConvertWAV(ctx, s.store.AudioPath(t), dst, bits)
 }
 
 // Export streams the take's audio into dst through a temporary file
@@ -44,38 +45,20 @@ func (s *Takes) export(ctx context.Context, id, dst string) error {
 	if err != nil {
 		return err
 	}
-	return copyFile(ctx, s.store.AudioPath(t), dst)
+	return CopyFile(ctx, s.store.AudioPath(t), dst)
 }
 
-func copyFile(ctx context.Context, src, dst string) (err error) {
+// CopyFile copies src to dst through a temporary file beside it (exports).
+func CopyFile(ctx context.Context, src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.part")
-	if err != nil {
+	return wav.WriteFileAtomic(dst, 0o644, func(out *os.File) error {
+		_, err := io.Copy(out, ctxReader{ctx, in})
 		return err
-	}
-	defer func() {
-		if err != nil {
-			out.Close()
-			os.Remove(out.Name())
-		}
-	}()
-	if _, err = io.Copy(out, ctxReader{ctx, in}); err != nil {
-		return err
-	}
-	if err = out.Sync(); err != nil {
-		return err
-	}
-	if err = out.Close(); err != nil {
-		return err
-	}
-	if err = os.Chmod(out.Name(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(out.Name(), dst)
+	})
 }
 
 // ctxReader stops a copy when its context ends.

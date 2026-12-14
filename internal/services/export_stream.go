@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"io"
 
 	"github.com/hehehai/AudioSmith/internal/dsp"
 	"github.com/hehehai/AudioSmith/internal/dsp/edit"
@@ -26,16 +25,7 @@ func exportStreamed(ctx context.Context, src, dst string, o AudioExport, enc Aud
 	if total < 0 {
 		// Not a regular file: read it whole.
 		f.Close()
-		in, _, err := wav.ReadFile(src)
-		if err != nil {
-			return res, err
-		}
-		out, offset, _ := ProcessAudio(in, o)
-		res.Seconds, res.Offset = out.Seconds(), offset
-		res.Bytes, err = writeExport(ctx, dst, o, enc, func(path string, e wav.Encoding) error {
-			return wav.WriteFile(path, out, e, wav.Options{Dither: e == wav.PCM16})
-		})
-		return res, err
+		return exportWhole(ctx, src, dst, o, enc)
 	}
 	start, end := int64(0), total
 	fadeIn, fadeOut := 0, 0
@@ -45,16 +35,11 @@ func exportStreamed(ctx context.Context, src, dst string, o AudioExport, enc Aud
 		if err != nil {
 			return res, err
 		}
-		buf := make([]float32, 16384*fm.Channels)
-		for {
-			k, err := r.Read(buf)
-			sc.Write(buf[:k])
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				return res, err
-			}
+		if err := readBlocks(ctx, fm.Channels, r.Read, func(s []float32) error {
+			sc.Write(s)
+			return nil
+		}); err != nil {
+			return res, err
 		}
 		s, e := sc.Range()
 		if e > s && (s > 0 || int64(e) < total) {
@@ -84,22 +69,13 @@ func exportStreamed(ctx context.Context, src, dst string, o AudioExport, enc Aud
 		if err != nil {
 			return err
 		}
-		src := &fadeSource{r: r, n: end - start, in: fadeIn, out: fadeOut}
-		w, err := wav.Create(path, wav.Format{Rate: rate, Channels: ch, Encoding: e}, wav.Options{Dither: e == wav.PCM16})
-		if err != nil {
-			return err
+		var src resample.Source = r
+		if fadeIn != 0 || fadeOut != 0 {
+			src = &fadeSource{r: r, n: end - start, in: fadeIn, out: fadeOut}
 		}
-		frames, err = resample.Stream(src, rate, ch, resample.Good, func(s []float32) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			return w.Write(s)
-		})
-		if err != nil {
-			w.Abort()
-			return err
-		}
-		return w.Close()
+		fm := wav.Format{Rate: rate, Channels: ch, Encoding: e}
+		frames, err = streamWAV(ctx, src, path, fm, wav.Options{Dither: e == wav.PCM16})
+		return err
 	})
 	res.Seconds = dsp.SecondsAt(int(frames), rate)
 	return res, err

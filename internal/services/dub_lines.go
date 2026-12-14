@@ -518,10 +518,5 @@ func fitLine(sc *stageCtx, p *dub.Project, i int, key, text, raw, dir string) (d
 
 // writeWAVFloat writes b as 32-bit float through a temporary file.
 func writeWAVFloat(path string, b dsp.Buffer) error {
-	tmp := path + ".tmp"
-	if err := wav.WriteFile(tmp, b, wav.Float32, wav.Options{}); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
+	return wav.WriteFile(path, b, wav.Float32, wav.Options{})
 }

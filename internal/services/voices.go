@@ -221,7 +221,7 @@ func (s *Voices) saveFiles(ctx context.Context, v core.Voice, f core.VoiceFiles)
 			if err := os.MkdirAll(s.dir(v.ID), 0o755); err != nil {
 				return err
 			}
-			if err := writeFileAtomic(s.FilePath(v, portraitName), f.Portrait); err != nil {
+			if err := writeAtomic(s.FilePath(v, portraitName), f.Portrait); err != nil {
 				return err
 			}
 			added = append(added, portraitName)
@@ -469,29 +469,5 @@ func copyInto(ctx context.Context, src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	return copyFile(ctx, src, dst)
-}
-
-func writeFileAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.part")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-	}
-	return err
+	return CopyFile(ctx, src, dst)
 }

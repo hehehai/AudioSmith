@@ -99,11 +99,11 @@ func (s *Longform) ImportRender(ctx context.Context, spec LongformSpec, chapters
 		res.Bytes = fi.Size()
 	}
 	res.Loudness = book.Report(loudnessTarget(spec.Book.Loudness))
-	if err := writeFileAtomic(res.Cues, []byte(doc.CueSheet(doc.MarksFromDurations(rendered), Untitled))); err != nil {
+	if err := writeAtomic(res.Cues, []byte(doc.CueSheet(doc.MarksFromDurations(rendered), Untitled))); err != nil {
 		return core.Render{}, err
 	}
 	rep, _ := json.MarshalIndent(BookReport{Title: spec.Title, Target: spec.Book.Loudness, Book: res.Loudness, Chapters: res.Chapters, Made: now}, "", "  ")
-	if err := writeFileAtomic(res.Report, rep); err != nil {
+	if err := writeAtomic(res.Report, rep); err != nil {
 		return core.Render{}, err
 	}
 	body.Output = &res

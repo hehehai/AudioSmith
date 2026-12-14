@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,6 +134,10 @@ func exportAudio(ctx context.Context, src, dst string, o AudioExport, enc AudioE
 	if _, ok := ExportLoudness[o.Loudness]; !ok {
 		return exportStreamed(ctx, src, dst, o, enc)
 	}
+	return exportWhole(ctx, src, dst, o, enc)
+}
+
+func exportWhole(ctx context.Context, src, dst string, o AudioExport, enc AudioEncoder) (ExportedAudio, error) {
 	var res ExportedAudio
 	in, _, err := wav.ReadFile(src)
 	if err != nil {
@@ -225,19 +228,14 @@ func AnalyzeAudio(path string) (AudioInfo, error) {
 	fm := f.Format()
 	m := loudness.NewMeter(fm.Rate, fm.Channels, loudness.Options{})
 	sc := edit.NewTrimScanner(fm.Rate, fm.Channels, exportTrim)
-	buf := make([]float32, 16384*fm.Channels)
 	frames := 0
-	for {
-		k, err := r.Read(buf)
-		m.Write(buf[:k])
-		sc.Write(buf[:k])
-		frames += k / fm.Channels
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return AudioInfo{}, err
-		}
+	if err := readBlocks(context.Background(), fm.Channels, r.Read, func(s []float32) error {
+		m.Write(s)
+		sc.Write(s)
+		frames += len(s) / fm.Channels
+		return nil
+	}); err != nil {
+		return AudioInfo{}, err
 	}
 	st := m.Stats()
 	secs := dsp.SecondsAt(frames, fm.Rate)

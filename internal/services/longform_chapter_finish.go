@@ -56,7 +56,7 @@ func (cx *chapterRun) finish(started time.Time) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := writeFileAtomic(Sidecar(p.Output), data); err != nil {
+	if err := writeAtomic(Sidecar(p.Output), data); err != nil {
 		return nil, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
 	}
 	return data, nil

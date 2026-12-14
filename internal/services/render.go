@@ -258,26 +258,9 @@ func (r *renderer) Run(ctx context.Context, job jobs.Job, report func(jobs.Progr
 	if p.Output == "" || !filepath.IsAbs(p.Output) {
 		return nil, &jobs.Error{Code: proto.CodeBadRequest, Message: "output: an absolute path is required"}
 	}
-	if r.licences != nil {
-		if err := r.licences.Check(ctx, t.Model); err != nil {
-			if errors.Is(err, core.ErrLicenceRequired) {
-				data, _ := json.Marshal(map[string]string{"model": t.Model})
-				return nil, &jobs.Error{Code: proto.CodeLicenceRequired, Message: err.Error(), Data: data}
-			}
-			return nil, &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
-		}
-	}
-	modelPath := ""
-	if r.modelPath != nil {
-		dir, err := r.modelPath(ctx, t.Model)
-		if err != nil {
-			if errors.Is(err, core.ErrNotDownloaded) {
-				data, _ := json.Marshal(map[string]string{"model": t.Model})
-				return nil, &jobs.Error{Code: proto.CodeModelNotDownloaded, Message: err.Error(), Data: data}
-			}
-			return nil, &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
-		}
-		modelPath = dir
+	modelPath, err := r.modelReady(ctx, t.Model)
+	if err != nil {
+		return nil, err
 	}
 	info := r.model(t.Model)
 	if err := checkReference(t, info); err != nil {
