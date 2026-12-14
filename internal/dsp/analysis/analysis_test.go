@@ -256,3 +256,31 @@ func BenchmarkAnalyze(b *testing.B) {
 		Analyze(x)
 	}
 }
+
+func BenchmarkFrameDB(b *testing.B) {
+	x := dsptest.Noise(48000, 1, -20, 10, 7)
+	for b.Loop() {
+		FrameDB(x.Samples, 960, 480)
+	}
+}
+
+func TestFrameDBWindows(t *testing.T) {
+	x := dsptest.Noise(16000, 1, -30, 0.37, 13).Samples
+	prefix := make([]float64, len(x)+1)
+	for i, v := range x {
+		prefix[i+1] = prefix[i] + float64(v)*float64(v)
+	}
+	for _, size := range [][2]int{{1, 1}, {63, 7}, {320, 160}, {512, 512}, {13, 128}, {8000, 100}} {
+		win, hop := min(size[0], len(x)), size[1]
+		got := FrameDB(x, size[0], hop)
+		if len(got) != 1+(len(x)-win)/hop {
+			t.Fatalf("%v: wrong window count %d", size, len(got))
+		}
+		for i, v := range got {
+			power := (prefix[i*hop+win] - prefix[i*hop]) / float64(win)
+			if want := max(10*math.Log10(max(power, 1e-12)), -120); v != want {
+				t.Fatalf("%v frame %d: %g, want %g", size, i, v, want)
+			}
+		}
+	}
+}

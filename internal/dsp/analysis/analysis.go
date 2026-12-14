@@ -47,13 +47,25 @@ func FrameDB(x []float32, win, hop int) []float64 {
 	}
 	n := (len(x)-win)/hop + 1
 	out := make([]float64, n)
-	pre := make([]float64, len(x)+1)
-	for i, v := range x {
-		pre[i+1] = pre[i] + float64(v)*float64(v)
-	}
-	for i := range out {
-		e := (pre[i*hop+win] - pre[i*hop]) / float64(win)
-		out[i] = max(10*math.Log10(max(e, 1e-12)), -120)
+	// Store each window's starting prefix in its result slot. Once the end
+	// arrives, replace it with the level. Keep the same addition order as
+	// full prefix sums, without retaining an extra float64 per sample.
+	var sum float64
+	start, end := 0, win
+	for i, v := range x[:(n-1)*hop+win] {
+		if i == start {
+			if j := i / hop; j < n {
+				out[j] = sum
+			}
+			start += hop
+		}
+		sum += float64(v) * float64(v)
+		if i+1 == end {
+			j := (end - win) / hop
+			e := (sum - out[j]) / float64(win)
+			out[j] = max(10*math.Log10(max(e, 1e-12)), -120)
+			end += hop
+		}
 	}
 	return out
 }

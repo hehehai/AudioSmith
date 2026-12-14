@@ -119,6 +119,7 @@ type Prosody struct {
 // Analyze measures b's prosody.
 func Analyze(b dsp.Buffer) Prosody {
 	p := Prosody{Seconds: b.Seconds()}
+	b = mono(b) // share one downmix across the four analyses
 	segs := VAD(b, VADOptions{})
 	p.SpeechSeconds = SpeechSeconds(segs)
 	p.Pitch = Pitch(b, PitchOptions{}).Stats()
@@ -128,11 +129,15 @@ func Analyze(b dsp.Buffer) Prosody {
 	var vals []float64
 	for i, v := range lc.Values {
 		t := lc.Time(i)
-		for _, s := range segs {
-			if t >= s.Start && t < s.End && v > -70 {
-				vals = append(vals, v)
-				break
-			}
+		// Both the VAD segments and contour times are ordered.
+		for len(segs) > 0 && t >= segs[0].End {
+			segs = segs[1:]
+		}
+		if len(segs) == 0 {
+			break
+		}
+		if t >= segs[0].Start && v > -70 {
+			vals = append(vals, v)
 		}
 	}
 	p.Loudness = loudness.Floor
