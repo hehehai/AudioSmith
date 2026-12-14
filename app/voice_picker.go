@@ -87,9 +87,10 @@ func (a *app) voicePicker(key, cur string, opts []voiceOption, o voicePickerOpts
 		a.voicePickerOpen(key, false)
 	}
 	chosen := -1
-	for i, op := range opts {
-		if op.value == cur && !op.action {
+	for i := len(opts) - 1; i >= 0; i-- {
+		if opts[i].value == cur && !opts[i].action {
 			chosen = i
+			break
 		}
 	}
 	label, voice, warn := o.text, o.voice, false
@@ -140,39 +141,28 @@ func (a *app) voicePicker(key, cur string, opts []voiceOption, o voicePickerOpts
 				}
 			}
 			switch ev.Key {
-			case ui.KeyDown:
+			case ui.KeyDown, ui.KeyUp:
 				if !isOpen {
 					vp.open[key], vp.highlight[key] = true, max(chosen, 0)
 					openSig.Set(true)
-				} else {
+				} else if ev.Key == ui.KeyDown {
 					move(max(curHL, chosen) + 1)
-				}
-				bumpList()
-				return true
-			case ui.KeyUp:
-				if !isOpen {
-					vp.open[key], vp.highlight[key] = true, max(chosen, 0)
-					openSig.Set(true)
 				} else {
 					move(min(curHL, max(chosen, 0)) - 1)
-					if vp.highlight[key] < 0 && chosen < 0 {
-						move(0)
-					}
 				}
 				bumpList()
 				return true
-			case ui.KeyHome:
-				if isOpen {
+			case ui.KeyHome, ui.KeyEnd:
+				if !isOpen {
+					return false
+				}
+				if ev.Key == ui.KeyHome {
 					move(0)
-					bumpList()
-					return true
-				}
-			case ui.KeyEnd:
-				if isOpen {
+				} else {
 					move(len(opts) - 1)
-					bumpList()
-					return true
 				}
+				bumpList()
+				return true
 			case ui.KeyEnter, ui.KeySpace:
 				if isOpen && curHL >= 0 && curHL < len(opts) {
 					pick(curHL)
@@ -263,8 +253,7 @@ func (a *app) voicePickerTrigger(key, label string, voice *core.Voice, warn, ope
 
 // voicePickerList is a picker's open list under its trigger b: the rows
 // in their groups, the actions after a divider; chosen is checked, hl
-// highlighted, and a click calls pick. It returns the row whose ▶ was
-// pressed (nil none).
+// highlighted, and a click calls pick.
 func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], listRev *ui.Signal[int], opts []voiceOption, chosen int, o voicePickerOpts, pick func(int)) {
 	c := ui.Current()
 	t := curTheme(c)
@@ -294,7 +283,6 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 					hl := a.voicePickers.highlight[key]
 					group, divided := "", false
 					for i := range opts {
-						idx := i
 						op := &opts[i]
 						if op.action && !divided {
 							divided = true
@@ -310,9 +298,7 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 						if i == hl {
 							b.ActiveDescendant(row)
 						}
-						row.OnClick(func() {
-							pick(idx)
-						})
+						row.OnClick(func() { pick(i) })
 					}
 				})
 			})
