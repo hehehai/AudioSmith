@@ -70,9 +70,8 @@ func TestMacKeychainAndProxy(t *testing.T) {
 		t.Setenv(v, "")
 		os.Unsetenv(v)
 	}
-	sp := currentSystemProxy()
 	auto := DescribeProxy("")
-	t.Logf("system proxy (scutil): https %v, http %v, exceptions %v; downloads use %q", sp.https, sp.http, sp.exceptions, auto)
+	t.Logf("system proxy (scutil): downloads use %q", auto)
 	if want := os.Getenv("AUDIOSMITH_MAC_PROXY"); want != "" && auto != want {
 		t.Errorf("automatic proxy %q, want %q", auto, want)
 	}
