@@ -32,6 +32,7 @@ import (
 
 // modelsState is the Models page's view state.
 type modelsState struct {
+	scanID    uint64                 // latest catalogue scan requested on the UI thread
 	models    map[string]*modelState // by modelKey
 	deleteAsk bool
 	deleting  catalog.Entry
@@ -51,6 +52,7 @@ type modelsState struct {
 
 // modelState is what the page knows of one entry.
 type modelState struct {
+	readID      uint64 // latest disk request for this model
 	entry       catalog.Entry
 	local       hub.Local
 	known       bool // local was read
@@ -99,13 +101,31 @@ func (a *app) model(e catalog.Entry) *modelState {
 // refreshModels reads what of every entry is on disk, and what the
 // removed models left there (models_removed.go), in the background.
 func (a *app) refreshModels() {
+	a.scanID++
+	scan := a.scanID
 	client := a.hubClient()
 	entries := catalog.Builtin().Entries
+	for i := range entries {
+		a.model(entries[i]).readID = scan
+	}
 	a.background(func() {
-		for _, e := range entries {
-			l, err := client.Status(context.Background(), e)
-			a.post(func() { a.setLocal(e, l, err) })
-		}
+		locals := client.Statuses(entries)
+		// One notification, not a page rebuild for every entry. A download
+		// or a second scan may already have superseded some of these reads.
+		a.post(func() {
+			var llmChanged bool
+			for i := range entries {
+				m := a.model(entries[i])
+				if m.readID != scan {
+					continue
+				}
+				m.local, m.known = locals[i], true
+				llmChanged = llmChanged || slices.Contains(entries[i].Tasks, catalog.TaskLLM)
+			}
+			if llmChanged && a.llmReg != nil {
+				a.applyLLM()
+			}
+		})
 	})
 	a.refreshRemoved()
 }
@@ -115,17 +135,23 @@ func (a *app) refreshModel(e catalog.Entry) {
 	if e.IsExternal() {
 		return // nothing on disk: an engine the user runs (thread #171)
 	}
+	a.scanID++
+	m, read := a.model(e), a.scanID
+	m.readID = read
 	client := a.hubClient()
 	a.background(func() {
 		l, err := client.Status(context.Background(), e)
-		a.post(func() { a.setLocal(e, l, err) })
+		a.post(func() {
+			if m.readID == read {
+				a.setLocal(e, l, err)
+			}
+		})
 	})
 }
 
 func (a *app) setLocal(e catalog.Entry, l hub.Local, err error) {
-	defer a.bump()
 	m := a.model(e)
-	m.local, m.known = l, true
+	m.local, m.known, m.readID = l, true, 0
 	if err != nil {
 		m.err = err.Error()
 	}
@@ -257,7 +283,7 @@ func (a *app) verifyModel(e catalog.Entry) {
 		bad, err := client.Verify(context.Background(), e)
 		l, _ := client.Status(context.Background(), e)
 		a.post(func() {
-			m.verifying, m.local = false, l
+			m.verifying, m.local, m.readID = false, l, 0
 			switch {
 			case err != nil:
 				msg, link := downloadError(err)
@@ -300,7 +326,7 @@ func (a *app) deleteModel(e catalog.Entry, scope models.Scope) {
 		r, err := client.Remove(context.Background(), e, scope)
 		l, _ := client.Status(context.Background(), e)
 		a.post(func() {
-			m.local, m.known = l, true
+			m.local, m.known, m.readID = l, true, 0
 			a.refreshFamily() // family_reuse.go
 			holder, busy := hub.Holder(err)
 			names := a.familyNames(append(slices.Clone(r.Decision.Users), r.Decision.LoadedBy...))
