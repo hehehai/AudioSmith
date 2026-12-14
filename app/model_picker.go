@@ -72,8 +72,7 @@ func whyNotFor(e catalog.Entry, w catalog.Workflow) string {
 
 // englishOnly reports whether e speaks only English (Kokoro without its
 // hidden Chinese voices, Chatterbox Turbo), for a hint in other languages.
-func englishOnly(e catalog.Entry) bool {
-	p, _ := catalog.PresetFor(e.ID)
+func englishOnly(e catalog.Entry, p catalog.Preset) bool {
 	langs := 0
 	for _, l := range e.Languages {
 		base := catalog.BaseLanguage(l.Code)
@@ -112,14 +111,15 @@ func languageNote(e catalog.Entry) string {
 	if base == "en" {
 		return ""
 	}
-	if p, ok := catalog.PresetFor(e.ID); ok && slices.Contains(p.HideLanguages, base) {
+	p, _ := catalog.PresetFor(e.ID)
+	if slices.Contains(p.HideLanguages, base) {
 		name := base
 		if l, ok := lang.Lookup(base); ok {
 			name = l.NameIn(i18n.Locale())
 		}
 		return i18n.T("Not for %s", name)
 	}
-	if englishOnly(e) {
+	if englishOnly(e, p) {
 		return i18n.T("English only")
 	}
 	return ""
@@ -127,12 +127,8 @@ func languageNote(e catalog.Entry) string {
 
 // ratingDots is a 1–3 hint as dots: ●●○.
 func ratingDots(n int) string {
-	n = min(max(n, 0), 3)
-	return strings.Repeat("●", n) + strings.Repeat("○", 3-n)
+	return [...]string{"○○○", "●○○", "●●○", "●●●"}[min(max(n, 0), 3)]
 }
-
-// pickerTags are the tags a picker row shows: at most two, leaving out
-// Fast and High quality where the speed and quality dots say it.
 
 // modelTip is a model's technical identity, for a tooltip: "Qwen3-TTS
 // 0.6B CustomVoice · 8bit · ≈ 2 GB · Apache 2.0".
@@ -152,23 +148,19 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 	if a.pickerOpen == nil {
 		a.pickerOpen, a.pickerAll, a.pickerFind = map[string]bool{}, map[string]bool{}, map[string]string{}
 	}
-	lang := i18n.Locale()
-	recs := catalog.Builtin().RecommendedFor(w, lang, o.Langs, o.Uses...)
+	recs := catalog.Builtin().RecommendedFor(w, i18n.Locale(), o.Langs, o.Uses...)
 	if o.Only != nil {
 		recs = slices.DeleteFunc(recs, func(e catalog.Entry) bool {
-			return !slices.ContainsFunc(o.Only, func(x catalog.Entry) bool { return x.ID == e.ID })
+			return !pickerHas(o.Only, e.ID)
 		})
 	}
-	isRec := func(e catalog.Entry) bool {
-		return slices.ContainsFunc(recs, func(x catalog.Entry) bool { return x.ID == e.ID })
-	}
-	label, about, tip, rec := cur.DisplayName(), cur.Description(), modelTip(cur), isRec(cur)
+	label, about, tip, rec := cur.DisplayName(), cur.Description(), modelTip(cur), pickerHas(recs, cur.ID)
 	if dl := o.Dialogue; dl != nil && dl.On {
 		// Whole dialogue: the dialogue model, then the story's own model,
 		// which reads the narration and the lines it does not say clearly.
 		restFor := dl.texts().restFor
-		label, about, rec = dl.Cur.DisplayName(), restFor(cur.DisplayName()), false
-		tip = modelTip(dl.Cur) + "\n" + restFor(modelTip(cur))
+		label, about, rec = dl.Cur.DisplayName(), restFor(label), false
+		tip = modelTip(dl.Cur) + "\n" + restFor(tip)
 	}
 	btn := ui.ButtonBase().Key(key).Style(s.Padding(px(t, 6), px(t, 10)), s.Gap(px(t, sp2)), s.Radius(px(t, radiusControl)), s.Background(s.Palette.
 		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
@@ -216,6 +208,11 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
+	done := func() {
+		a.pickerOpen[key] = false
+		openSig.Set(false)
+		a.bump()
+	}
 	pick := func(e catalog.Entry) {
 		a.pickerOpen[key] = false
 		openSig.Set(false)
@@ -240,19 +237,16 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 				if strings.TrimSpace(find) != "" {
 					// Searching: every match in one list, friendly or technical.
 					n := 0
-					for _, e := range append(slices.Clone(recs), others...) {
-						if !e.Matches(find) {
-							continue
+					for _, list := range [][]catalog.Entry{recs, others} {
+						for i := range list {
+							if list[i].Matches(find) {
+								n++
+								a.pickerEntryRow(list[i], cur, w, pick)
+							}
 						}
-						n++
-						a.pickerEntryRow(e, cur, w, pick)
 					}
 					if o.Dialogue != nil {
-						n += a.pickerDialogueRows(key, o.Dialogue, find, func() {
-							a.pickerOpen[key] = false
-							openSig.Set(false)
-							a.bump()
-						})
+						n += a.pickerDialogueRows(key, o.Dialogue, find, done)
 					}
 					if o.Characters {
 						n += a.characterPickerRows(cur, find, pick)
@@ -274,11 +268,7 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 				}
 				if o.Dialogue != nil {
 					ui.Divider()
-					a.pickerDialogueRows(key, o.Dialogue, "", func() {
-						a.pickerOpen[key] = false
-						openSig.Set(false)
-						a.bump()
-					})
+					a.pickerDialogueRows(key, o.Dialogue, "", done)
 				}
 				if len(others) == 0 && !o.Custom {
 					return
@@ -304,32 +294,36 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 	})
 }
 
-// pickerOthers are the picker's models besides recs (o.Only, else every
-// TTS model; Design: only those that design), those that can do w first.
-func pickerOthers(w catalog.Workflow, recs []catalog.Entry, o pickerOpts) []catalog.Entry {
-	others := o.Only
-	if others == nil {
-		others = catalog.Builtin().ForTask(catalog.TaskTTS)
-	}
-	others = slices.DeleteFunc(slices.Clone(others), func(e catalog.Entry) bool {
-		return slices.ContainsFunc(recs, func(x catalog.Entry) bool { return x.ID == e.ID })
-	})
-	if o.Only == nil && w == catalog.WorkflowDesign {
-		// Design lists only what designs.
-		others = slices.DeleteFunc(others, func(e catalog.Entry) bool { return whyNotFor(e, w) != "" })
-	}
-	// The ones that can do the job first.
-	slices.SortStableFunc(others, func(x, y catalog.Entry) int {
-		xn, yn := whyNotFor(x, w) != "", whyNotFor(y, w) != ""
-		switch {
-		case xn == yn:
-			return 0
-		case yn:
-			return -1
+func pickerHas(models []catalog.Entry, id string) bool {
+	for i := range models {
+		if models[i].ID == id {
+			return true
 		}
-		return 1
-	})
-	return others
+	}
+	return false
+}
+
+// Keep catalogue (or Only) order within both groups. ForTask already
+// returns private storage; only the caller's list needs copying.
+func pickerOthers(w catalog.Workflow, recs []catalog.Entry, o pickerOpts) []catalog.Entry {
+	models := slices.Clone(o.Only)
+	if o.Only == nil {
+		models = catalog.Builtin().ForTask(catalog.TaskTTS)
+	}
+	usable := models[:0]
+	var blocked []catalog.Entry
+	for i := range models {
+		e := &models[i]
+		if pickerHas(recs, e.ID) {
+			continue
+		}
+		if whyNotFor(*e, w) == "" {
+			usable = append(usable, *e)
+		} else if o.Only != nil || w != catalog.WorkflowDesign {
+			blocked = append(blocked, *e)
+		}
+	}
+	return append(usable, blocked...)
 }
 
 // pickerEntryRow is model e's row for workflow w: why it can't do w, or
@@ -373,8 +367,7 @@ func (a *app) pickerAllToggle(key string, n int, all *ui.Signal[bool]) {
 // right ✓ for the chosen one or the download size of one not
 // downloaded. Its tooltip names it technically.
 func (a *app) pickerRow(e, cur catalog.Entry, about, note string, usable bool, pick func(catalog.Entry)) {
-	chosen := e.ID == cur.ID && (e.ID != "custom" || cur.ID == "custom")
-	a.pickerRowX(e, chosen, about, note, "", usable, pick)
+	a.pickerRowX(e, e.ID == cur.ID, about, note, "", usable, pick)
 }
 
 // pickerRowX is pickerRow with chosen given, and facts (a dialogue
@@ -385,6 +378,7 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 	t := c.Theme()
 	k := tok(t)
 	name := e.DisplayName()
+	p, rated := catalog.PresetFor(e.ID)
 	b := ui.ButtonBase().Key("pm-"+e.ID).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(name).Tooltip(modelTip(e)).Disabled(!usable)
 	switch {
 	case chosen:
@@ -406,14 +400,12 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 			}
 			ui.Row().Style(s.Wrap(true), s.GapX(px(t, 6)), s.GapY(px(t, 2)), s.Align(s.Center)).Children(func() {
 				ui.Text(name).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
-				pickerTags(e)
+				pickerTags(e, rated)
 			})
 			line, lineCol := about, k.Text2
 			if note != "" {
 				line = note
-				if !usable {
-					lineCol = k.Text2
-				} else {
+				if usable {
 					lineCol = k.Text3
 				}
 			}
@@ -422,7 +414,7 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 			}
 			if facts != "" {
 				ui.Text(facts).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-			} else if p, ok := catalog.PresetFor(e.ID); ok && usable && note == "" {
+			} else if rated && usable && note == "" {
 				ui.Text(i18n.T("Speed %s · Quality %s", ratingDots(p.Speed), ratingDots(p.Quality))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true))
 			}
 		})
@@ -438,9 +430,9 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 	})
 }
 
-func pickerTags(e catalog.Entry) {
+func pickerTags(e catalog.Entry, rated bool) {
 	tags := e.DisplayTags(0)
-	if _, ok := catalog.PresetFor(e.ID); ok {
+	if rated {
 		tags = slices.DeleteFunc(tags, func(tg catalog.Tag) bool { return tg == catalog.TagFast || tg == catalog.TagQuality })
 	}
 	tagChips(tags[:min(len(tags), 2)])

@@ -78,3 +78,30 @@ func TestModelPickerDub(t *testing.T) {
 	}
 	_ = dub.TimingSmart
 }
+
+func BenchmarkModelPickerOptions(b *testing.B) {
+	c := catalog.Builtin()
+	for b.Loop() {
+		recs := c.RecommendedFor(catalog.WorkflowDub, "zh-Hans", []string{"ja", "vi"})
+		pickerOthers(catalog.WorkflowDub, recs, pickerOpts{})
+	}
+}
+
+func TestModelPickerOnlyOrder(t *testing.T) {
+	design := []catalog.Capability{catalog.CapDesign}
+	only := []catalog.Entry{{ID: "a"}, {ID: "b", Capabilities: design}, {ID: "rec"}, {ID: "c"}, {ID: "d", Capabilities: design}}
+	got := pickerOthers(catalog.WorkflowDesign, only[2:3], pickerOpts{Only: only})
+	ids := func(es []catalog.Entry) string {
+		var ids []string
+		for i := range es {
+			ids = append(ids, es[i].ID)
+		}
+		return strings.Join(ids, ",")
+	}
+	if ids(got) != "b,d,a,c" || ids(only) != "a,b,rec,c,d" {
+		t.Fatalf("got %s, source %s", ids(got), ids(only))
+	}
+	if len(pickerOthers(catalog.WorkflowDesign, nil, pickerOpts{Only: []catalog.Entry{}})) != 0 {
+		t.Error("ignored explicit empty list")
+	}
+}

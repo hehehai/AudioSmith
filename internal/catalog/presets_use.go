@@ -33,6 +33,10 @@ const (
 // ForUse are the models presets recommend for use u in workflow w, best
 // first (hidden ones left out).
 func (c *Catalog) ForUse(u Use, w Workflow) []Entry {
+	return c.forUse(u, w).values()
+}
+
+func (c *Catalog) forUse(u Use, w Workflow) entries {
 	return c.entries(BuiltinPresets().RecommendByUse[string(u)][string(w)])
 }
 
@@ -45,50 +49,42 @@ func (c *Catalog) RecommendedFor(w Workflow, ui string, langs []string, uses ...
 	if slices.ContainsFunc(langs, func(l string) bool { return BaseLanguage(l) == "ja" }) && !slices.Contains(uses, UseJapanese) {
 		uses = append(slices.Clone(uses), UseJapanese)
 	}
-	out := c.coverLanguages(w, c.Recommended(w, ui), langs)
-	var first []Entry
+	base := c.coverLanguages(w, c.recommended(w, ui), langs)
+	if len(uses) == 0 {
+		return base.values()
+	}
+	var first entries
 	for _, u := range uses {
-		for _, e := range c.ForUse(u, w) {
-			if speaksAll(e, langs) && !hasEntry(first, e.ID) {
-				first = append(first, e)
-			}
-		}
+		first = first.addSpeaking(c.forUse(u, w), langs)
 	}
-	out = append(first, slices.DeleteFunc(out, func(e Entry) bool { return hasEntry(first, e.ID) })...)
-	return out[:min(len(out), 3)]
+	// A covered list need not have *each* model speak all languages.
+	return first.addSpeaking(base, nil).values()
 }
 
-// coverLanguages is base when one of its models that clones or designs
-// speaks each of langs; else base's models that speak them all followed
-// by the models recommended for other languages that do.
-func (c *Catalog) coverLanguages(w Workflow, base []Entry, langs []string) []Entry {
-	covered := true
+// coverLanguages keeps base if every language has a clone or design
+// model. Otherwise keep only models speaking all languages and supplement
+// them from the other-languages list.
+func (c *Catalog) coverLanguages(w Workflow, base entries, langs []string) entries {
 	for _, l := range langs {
-		if !slices.ContainsFunc(base, func(e Entry) bool { return (e.Has(CapClone) || e.Has(CapDesign)) && e.Knows(l) }) {
-			covered = false
+		if !slices.ContainsFunc(base, func(e *Entry) bool { return (e.Has(CapClone) || e.Has(CapDesign)) && e.Knows(l) }) {
+			return entries(nil).addSpeaking(base, langs).addSpeaking(c.forUse(UseOtherLanguages, w), langs)
 		}
 	}
-	if covered {
-		return base
-	}
-	var out []Entry
-	for _, e := range append(slices.Clone(base), c.ForUse(UseOtherLanguages, w)...) {
-		if speaksAll(e, langs) && !hasEntry(out, e.ID) {
-			out = append(out, e)
-		}
-	}
-	return out[:min(len(out), 3)]
+	return base
 }
 
-func speaksAll(e Entry, langs []string) bool {
-	for _, l := range langs {
-		if !e.Knows(l) {
-			return false
+func (es entries) addSpeaking(models entries, langs []string) entries {
+	for _, e := range models {
+		if len(es) == 3 {
+			break
+		}
+		if !es.has(e.ID) && !slices.ContainsFunc(langs, func(l string) bool { return !e.Knows(l) }) {
+			es = append(es, e)
 		}
 	}
-	return true
+	return es
 }
 
-func hasEntry(es []Entry, id string) bool {
-	return slices.ContainsFunc(es, func(e Entry) bool { return e.ID == id })
+func (es entries) has(id string) bool {
+	return slices.ContainsFunc(es, func(e *Entry) bool { return e.ID == id })
 }

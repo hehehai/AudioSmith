@@ -67,3 +67,37 @@ func TestRecommendByUse(t *testing.T) {
 		}
 	}
 }
+
+func TestRecommendationsUseCurrentEntries(t *testing.T) {
+	orig := Builtin()
+	models := orig.Recommended(WorkflowStudio, "en")
+	first := models[0].ID
+	models[0].Hidden = true
+	c := *orig
+	c.Entries = models
+	defer Swap(&c)()
+	got := Builtin().RecommendedFor(WorkflowStudio, "en", nil)
+	if len(got) != 2 || got[0].ID != models[1].ID || c.IsRecommended(WorkflowStudio, "en", first) {
+		t.Fatalf("hidden candidate: %v", entryIDs(got))
+	}
+	got[0].ID = "edited"
+	if models[1].ID == "edited" || !orig.IsRecommended(WorkflowStudio, "en", first) {
+		t.Fatal("recommendations aliased the catalogue")
+	}
+	models[0].Hidden = false
+	if !c.IsRecommended(WorkflowStudio, "en", first) {
+		t.Fatal("stale hidden state in temporary catalogue")
+	}
+}
+
+func TestKnowsRegionalCodesAndValues(t *testing.T) {
+	e := Entry{Languages: []Language{{Code: "PT_br"}, {Code: "zh-Hans", Value: "Chinese"}}}
+	for _, lang := range []string{" PT-PT ", "pt", "zh_Hant", " chinese ", " AUTO ", ""} {
+		if !e.Knows(lang) {
+			t.Errorf("did not match %q", lang)
+		}
+	}
+	if e.Knows("Chinese-Hans") || e.Knows("es") {
+		t.Error("matched a partial value or unknown language")
+	}
+}

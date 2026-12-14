@@ -143,24 +143,15 @@ func PresetFor(id string) (Preset, bool) {
 
 // BaseLanguage is a content language as presets name it: "zh-Hans" → "zh".
 func BaseLanguage(tag string) string {
-	tag = strings.ToLower(strings.TrimSpace(tag))
+	// Most catalogue codes are already lowercase ISO 639-1.
+	if len(tag) == 2 && tag[0]-'a' < 26 && tag[1]-'a' < 26 {
+		return tag
+	}
+	tag = strings.TrimSpace(tag)
 	if i := strings.IndexAny(tag, "-_"); i >= 0 {
 		tag = tag[:i]
 	}
-	return tag
-}
-
-func (p *Presets) byLanguage(lang string) (rec map[string][]string, defs map[string]string) {
-	l := BaseLanguage(lang)
-	rec, ok := p.RecommendByLanguage[l]
-	if !ok {
-		rec = p.RecommendByLanguage["en"]
-	}
-	defs, ok = p.DefaultsByLanguage[l]
-	if !ok {
-		defs = p.DefaultsByLanguage["en"]
-	}
-	return rec, defs
+	return strings.ToLower(tag)
 }
 
 // Recommended are workflow w's recommended models for content language
@@ -168,19 +159,22 @@ func (p *Presets) byLanguage(lang string) (rec map[string][]string, defs map[str
 // gets the "en" list, or, when no model there clones or designs in it,
 // the models recommended for other languages (presets_use.go).
 func (c *Catalog) Recommended(w Workflow, lang string) []Entry {
-	rec, _ := BuiltinPresets().byLanguage(lang)
-	out := c.entries(rec[string(w)])
-	if _, listed := BuiltinPresets().RecommendByLanguage[BaseLanguage(lang)]; !listed {
-		out = c.coverLanguages(w, out, []string{lang})
+	return c.recommended(w, lang).values()
+}
+
+func (c *Catalog) recommended(w Workflow, lang string) entries {
+	byLang := BuiltinPresets().RecommendByLanguage
+	if rec, listed := byLang[BaseLanguage(lang)]; listed {
+		return c.entries(rec[string(w)])
 	}
-	return out
+	return c.coverLanguages(w, c.entries(byLang["en"][string(w)]), []string{lang})
 }
 
 // entries are the visible entries of ids, in order.
-func (c *Catalog) entries(ids []string) []Entry {
-	var out []Entry
+func (c *Catalog) entries(ids []string) entries {
+	out := make(entries, 0, len(ids))
 	for _, id := range ids {
-		if e, ok := c.ByID(id); ok && !e.Hidden {
+		if e := c.byID(id); e != nil && !e.Hidden {
 			out = append(out, e)
 		}
 	}
@@ -189,14 +183,18 @@ func (c *Catalog) entries(ids []string) []Entry {
 
 // IsRecommended reports whether id is among Recommended(w, lang).
 func (c *Catalog) IsRecommended(w Workflow, lang, id string) bool {
-	return slices.ContainsFunc(c.Recommended(w, lang), func(e Entry) bool { return e.ID == id })
+	return c.recommended(w, lang).has(id)
 }
 
 // DefaultModel is the model a new user gets for workflow w in content
 // language lang; haveVoice says whether they have saved voices (models
 // that need one fall back to one that does not).
 func (c *Catalog) DefaultModel(w Workflow, lang string, haveVoice bool) (Entry, bool) {
-	rec, defs := BuiltinPresets().byLanguage(lang)
+	p, base := BuiltinPresets(), BaseLanguage(lang)
+	defs, ok := p.DefaultsByLanguage[base]
+	if !ok {
+		defs = p.DefaultsByLanguage["en"]
+	}
 	id := defs[string(w)]
 	if haveVoice {
 		if v := defs[string(w)+"WithVoice"]; v != "" {
@@ -212,8 +210,14 @@ func (c *Catalog) DefaultModel(w Workflow, lang string, haveVoice bool) (Entry, 
 	}
 	// The language's own list: models recommended by use (VoxCPM2 for
 	// other languages) are never a default (thread #167).
-	if l := c.entries(rec[string(w)]); len(l) > 0 {
-		return l[0], true
+	rec, ok := p.RecommendByLanguage[base]
+	if !ok {
+		rec = p.RecommendByLanguage["en"]
+	}
+	for _, id := range rec[string(w)] {
+		if e := c.byID(id); e != nil && !e.Hidden {
+			return *e, true
+		}
 	}
 	return Entry{}, false
 }

@@ -138,17 +138,17 @@ func (e Entry) TechnicalSummary() string {
 // it must appear (ignoring case) in its friendly name (in the UI's
 // language and in English), technical name, id, repo, family or tags.
 func (e Entry) Matches(query string) bool {
-	words := strings.Fields(strings.ToLower(query))
-	if len(words) == 0 {
+	if strings.TrimSpace(query) == "" {
 		return true
 	}
-	hay := []string{e.DisplayName(), e.Name, e.Label, e.ID, e.Repo, e.Family, e.Quantization}
+	fields := make([]string, 0, 9+2*len(e.Tags))
+	fields = append(fields, e.DisplayName(), e.Name, e.Label, e.ID, e.Repo, e.Family, e.Quantization)
 	for _, t := range e.DisplayTags(0) {
-		hay = append(hay, t.Label(), string(t))
+		fields = append(fields, t.Label(), string(t))
 	}
-	all := strings.ToLower(strings.Join(hay, "\n"))
-	for _, w := range words {
-		if !strings.Contains(all, w) {
+	all := strings.ToLower(strings.Join(fields, "\n"))
+	for word := range strings.FieldsSeq(strings.ToLower(query)) {
+		if !strings.Contains(all, word) {
 			return false
 		}
 	}
@@ -158,7 +158,7 @@ func (e Entry) Matches(query string) bool {
 // ByName finds an entry by its friendly name, in the UI's language or in
 // English: what a select of display names hands back.
 func (c *Catalog) ByName(name string) (Entry, bool) {
-	return c.find(func(e *Entry) bool { return e.DisplayName() == name || e.Name == name })
+	return c.find(func(e *Entry) bool { return e.Name == name || e.DisplayName() == name }).value()
 }
 
 // Named reports whether ref names the model, ignoring case and spaces
@@ -169,10 +169,10 @@ func (e Entry) Named(ref string) bool {
 	if n == "" {
 		return false
 	}
-	for _, s := range []string{e.ID, e.Repo, ShortRepo(e.Repo), e.Label, e.Name, e.DisplayName()} {
-		if s != "" && strings.EqualFold(s, n) {
+	for _, s := range []string{e.ID, e.Repo, ShortRepo(e.Repo), e.Label, e.Name} {
+		if strings.EqualFold(s, n) {
 			return true
 		}
 	}
-	return false
+	return strings.EqualFold(e.DisplayName(), n)
 }

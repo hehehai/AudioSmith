@@ -61,38 +61,33 @@ func (a *app) pickerDialogueRows(key string, dl *pickerDialogue, find string, do
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	var shown []catalog.Entry
+	shown := 0
+	var tx pickerDialogueTexts
 	for _, e := range dl.Models {
-		if e.Matches(find) {
-			shown = append(shown, e)
+		if !e.Matches(find) {
+			continue
 		}
-	}
-	if len(shown) == 0 {
-		return 0
-	}
-	tx := dl.texts()
-	ui.Row().Key(key+"-dialogue-head").Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Padding(px(t, 4), px(t, sp2), px(t, 2))).Children(func() {
-		ui.Text(tx.head).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.Text3), s.Shrink(1), s.MinWidth(0))
-		infoTip(tx.tip)
-	})
-	var cur catalog.Entry
-	if dl.On {
-		cur = dl.Cur
-	}
-	for _, e := range shown {
+		if shown == 0 {
+			tx = dl.texts()
+			ui.Row().Key(key+"-dialogue-head").Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Padding(px(t, 4), px(t, sp2), px(t, 2))).Children(func() {
+				ui.Text(tx.head).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.Text3), s.Shrink(1), s.MinWidth(0))
+				infoTip(tx.tip)
+			})
+		}
+		shown++
 		why := dl.Why(e)
-		facts := i18n.T("Needs %g GB of memory", e.MinMemoryGB) + " · " + e.Label
-		if why != "" {
-			facts = e.Label // the reason says what it needs
+		facts := e.Label
+		if why == "" {
+			facts = i18n.T("Needs %g GB of memory", e.MinMemoryGB) + " · " + e.Label
 		}
-		a.pickerRowX(e, cur.ID != "" && e.ID == cur.ID, e.Description(), why, facts, why == "", func(e catalog.Entry) {
+		a.pickerRowX(e, dl.On && dl.Cur.ID != "" && e.ID == dl.Cur.ID, e.Description(), why, facts, why == "", func(e catalog.Entry) {
 			done()
 			if !dl.On || e.ID != dl.Cur.ID {
 				dl.Pick(e)
 			}
 		})
 	}
-	if dl.On && find == "" {
+	if shown > 0 && dl.On && find == "" {
 		label := tx.offLabel
 		b := ui.ButtonBase().Key(key+"-dialogue-off").Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(label)
 		b.Style(s.Hover(s.Background(k.Hover)))
@@ -109,5 +104,5 @@ func (a *app) pickerDialogueRows(key string, dl *pickerDialogue, find string, do
 			})
 		})
 	}
-	return len(shown)
+	return shown
 }

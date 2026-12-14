@@ -6,6 +6,7 @@ package catalog
 // split from catalog.go.
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,38 +28,62 @@ func TextLength(text string) int {
 	return n
 }
 
+// Keep candidates as references while filtering. Public results are
+// independent slices of values, even for temporary catalogues and Swap.
+type entries []*Entry
+
+func (es entries) values() []Entry {
+	if len(es) == 0 {
+		return nil
+	}
+	out := make([]Entry, len(es))
+	for i, e := range es {
+		out[i] = *e
+	}
+	return out
+}
+
+func (e *Entry) value() (Entry, bool) {
+	if e == nil {
+		return Entry{}, false
+	}
+	return *e, true
+}
+
 // ByID, ByRepo and ByLabel find an entry.
-func (c *Catalog) ByID(id string) (Entry, bool) {
+func (c *Catalog) ByID(id string) (Entry, bool) { return c.byID(id).value() }
+
+func (c *Catalog) byID(id string) *Entry {
 	return c.find(func(e *Entry) bool { return e.ID == id })
 }
 
 func (c *Catalog) ByRepo(repo string) (Entry, bool) {
-	return c.find(func(e *Entry) bool { return e.Repo == repo })
+	return c.find(func(e *Entry) bool { return e.Repo == repo }).value()
 }
 
 func (c *Catalog) ByLabel(label string) (Entry, bool) {
-	return c.find(func(e *Entry) bool { return e.Label == label })
+	return c.find(func(e *Entry) bool { return e.Label == label }).value()
 }
 
-func (c *Catalog) find(match func(*Entry) bool) (Entry, bool) {
-	for i := range c.Entries {
-		if match(&c.Entries[i]) {
-			return c.Entries[i], true
+func (c *Catalog) find(match func(*Entry) bool) *Entry {
+	for _, list := range [][]Entry{c.Entries, c.External} {
+		for i := range list {
+			if match(&list[i]) {
+				return &list[i]
+			}
 		}
 	}
-	for i := range c.External {
-		if match(&c.External[i]) {
-			return c.External[i], true
-		}
-	}
-	return Entry{}, false
+	return nil
 }
 
 // ForTask returns the entries that do task, in catalogue order, without
 // hidden ones.
-func (c *Catalog) ForTask(task Task) []Entry {
-	var out []Entry
-	for _, e := range c.Entries {
+func (c *Catalog) ForTask(task Task) []Entry { return c.forTask(task).values() }
+
+func (c *Catalog) forTask(task Task) entries {
+	var out entries
+	for i := range c.Entries {
+		e := &c.Entries[i]
 		if !e.Hidden && slices.Contains(e.Tasks, task) {
 			out = append(out, e)
 		}
@@ -69,9 +94,10 @@ func (c *Catalog) ForTask(task Task) []Entry {
 // Labels returns the labels of the entries that do task, then CustomLabel:
 // the options of a model picker.
 func (c *Catalog) Labels(task Task) []string {
-	var labels []string
-	for _, e := range c.ForTask(task) {
-		labels = append(labels, e.Label)
+	es := c.forTask(task)
+	labels := make([]string, len(es), len(es)+1)
+	for i, e := range es {
+		labels[i] = e.Label
 	}
 	return append(labels, CustomLabel)
 }
@@ -128,17 +154,10 @@ func (e Entry) VoiceIDsIn(locale string) []string {
 func (e Entry) SpeakerLanguage(id string) string {
 	for _, v := range e.Voices {
 		if v.ID == id {
-			return BaseLanguage(firstNonEmpty(v.Language, v.Native))
+			return BaseLanguage(cmp.Or(v.Language, v.Native))
 		}
 	}
 	return ""
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // AllVoiceIDs lists every built-in speaker, hidden ones too: what a
@@ -156,15 +175,14 @@ func (e Entry) AllVoiceIDs() []string {
 // else FallbackSTT; FallbackSTT too when the work translates speech into
 // English (translate), which only it does.
 func (c *Catalog) STTFor(language string, translate bool) Entry {
-	def, ok := c.ByID(DefaultSTT)
-	fb, fok := c.ByID(FallbackSTT)
-	switch {
-	case !fok:
-		return def
-	case !ok, translate, !def.Knows(language):
-		return fb
+	def := c.byID(DefaultSTT)
+	if translate || def == nil || !def.Knows(language) {
+		if fb := c.byID(FallbackSTT); fb != nil {
+			return *fb
+		}
 	}
-	return def
+	e, _ := def.value()
+	return e
 }
 
 // Knows reports whether the model takes language (BCP-47, matched by
@@ -238,16 +256,12 @@ func (c *Catalog) ReplaceTask(ref string, task Task, language string) (e Entry, 
 // first, or nil when the model takes none (CapLanguage unset: Kokoro's
 // language follows the voice).
 func (e Entry) LanguageOptions() []string {
-	if !e.Has(CapLanguage) {
+	if !e.Has(CapLanguage) || len(e.Languages) == 0 {
 		return nil
 	}
-	var out []string
-	for _, l := range e.Languages {
-		if l.Value != "" {
-			out = append(out, l.Value)
-		} else {
-			out = append(out, l.Code)
-		}
+	out := make([]string, len(e.Languages))
+	for i, l := range e.Languages {
+		out[i] = cmp.Or(l.Value, l.Code)
 	}
 	return out
 }
@@ -280,7 +294,7 @@ func (c *Catalog) DisplayName(repo string) string {
 	if e, ok := c.ByRepo(repo); ok {
 		return e.DisplayName()
 	}
-	return c.TechnicalName(repo)
+	return c.unknownName(repo)
 }
 
 // TechnicalName is the model of repo's technical name, for details,
@@ -290,6 +304,10 @@ func (c *Catalog) TechnicalName(repo string) string {
 	if e, ok := c.ByRepo(repo); ok {
 		return e.Label
 	}
+	return c.unknownName(repo)
+}
+
+func (c *Catalog) unknownName(repo string) string {
 	if r, ok := c.RemovedModel(repo); ok && strings.EqualFold(r.Repo, repo) {
 		return r.Label
 	}
@@ -306,8 +324,9 @@ func (c *Catalog) SpeakersModel() (Entry, bool) {
 // LabelsSpeakers reports whether the model of repo (a repo, id or label)
 // tells speakers apart (CapSpeakers).
 func (c *Catalog) LabelsSpeakers(repo string) bool {
-	for _, e := range c.Entries {
-		if e.Has(CapSpeakers) && (e.Repo == repo || e.ID == repo || e.Label == repo) {
+	for i := range c.Entries {
+		e := &c.Entries[i]
+		if (e.Repo == repo || e.ID == repo || e.Label == repo) && e.Has(CapSpeakers) {
 			return true
 		}
 	}
