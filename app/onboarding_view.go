@@ -82,7 +82,7 @@ func (a *app) obHeader() {
 		ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Grow(1), style.MinWidth(0), style.Wrap(true)).Children(func() {
 			for i, s := range steps {
 				if i > 0 {
-					ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
+					ui.Icon(icons.AltArrowRight.Linear()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
 				}
 				ui.Row().Key("ob-step-"+itoa(i)).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 					col := k.Text3
@@ -91,7 +91,7 @@ func (a *app) obHeader() {
 						col = k.Text
 					case i < a.obStep:
 						col = k.Text2
-						ui.Icon(icons.CheckCircle.Bold).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Accent))
+						ui.Icon(icons.CheckCircle.Bold()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Accent))
 					}
 					tx := ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true))
 					if i == a.obStep {
@@ -184,13 +184,13 @@ func obCheckRow(key, status, title, detail string, action func()) {
 		ui.Column().Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			switch status {
 			case "warn":
-				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Warning))
+				ui.Icon(icons.DangerTriangle.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Warning))
 			case "fail":
-				ui.Icon(icons.CloseCircle.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Danger))
+				ui.Icon(icons.CloseCircle.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Danger))
 			case "wait":
 				ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
 			default:
-				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Success))
+				ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(style.Palette.Success))
 			}
 		})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
@@ -359,7 +359,7 @@ func (a *app) obModels() {
 			})
 			ui.Column().Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 				if chosen {
-					ui.Icon(icons.CheckCircle.Bold).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent))
+					ui.Icon(icons.CheckCircle.Bold()).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent))
 				}
 			})
 		})
@@ -381,7 +381,7 @@ func (a *app) obModels() {
 	none.Children(func() {
 		ui.Text(i18n.T("Download models later")).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
 		if a.obPack == "" {
-			ui.Icon(icons.CheckCircle.Bold).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent))
+			ui.Icon(icons.CheckCircle.Bold()).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent))
 		}
 	})
 	none.OnClick(func() {

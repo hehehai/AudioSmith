@@ -262,7 +262,7 @@ func (a *app) reuseCard() {
 	_, missing, _ := a.packSizes(a.obPack)
 	fillCard().Style(style.Padding(px(t, sp3), px(t, sp4)), style.Gap(px(t, sp2))).Children(func() {
 		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Start)).Children(func() {
-			ui.Icon(icons.CheckCircle.Bold).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent), style.NoShrink(true))
+			ui.Icon(icons.CheckCircle.Bold()).Style(style.Width(px(t, 20)), style.Height(px(t, 20)), style.TextColor(k.Accent), style.NoShrink(true))
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp1))).Children(func() {
 				n := len(s.Models)
 				ui.Text(i18n.N(n, "%d model is already on this Mac", "%d models are already on this Mac", n)).Style(style.FontWeight(600))

@@ -102,7 +102,7 @@ func (a *app) pickerDialogueRows(key string, dl *pickerDialogue, find string, do
 			dl.Off()
 		})
 		b.Children(func() {
-			ui.Icon(icons.CloseCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+			ui.Icon(icons.CloseCircle.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 				ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 				ui.Text(tx.offNote).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))

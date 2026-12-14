@@ -416,7 +416,7 @@ func (a *app) moreMenu(open *bool) {
 			).Label(title)
 			row.Children(func() {
 				ui.Box().Style(style.Width(px(t, 30)), style.Height(px(t, 30)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-					ui.Icon(p.icon.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text))
+					ui.Icon(p.icon.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text))
 				})
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
 					ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {

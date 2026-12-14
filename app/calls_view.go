@@ -100,7 +100,7 @@ func (a *app) callsBanner() {
 	}
 	fillCard().Style(s.Gap(px(t, sp2)), s.Padding(px(t, sp3), px(t, sp4))).Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-			ui.Icon(icons.DangerTriangle.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Warning))
+			ui.Icon(icons.DangerTriangle.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Warning))
 			ui.Text(i18n.T("Finish setup to place calls")).Style(s.FontWeight(600), s.Grow(1), s.MinWidth(0))
 			caption(i18n.T("%d of %d ready", n, len(checks))).Style(s.SingleLine(true))
 			iconButton(icons.Refresh, i18n.T("Check again")).Disabled(a.tw.checking).OnClick(a.uiAction((*app).checkTwilioAccount))

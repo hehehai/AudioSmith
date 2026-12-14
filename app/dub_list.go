@@ -65,7 +65,7 @@ func (a *app) dubComposer() {
 			return // a file goes first: no link with it
 		}
 		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Width(s.Fill), s.MaxWidth(px(t, 520))).Children(func() {
-			ui.Icon(icons.Link.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text3), s.NoShrink(true))
+			ui.Icon(icons.Link.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text3), s.NoShrink(true))
 			ui.TextInput(usePtr(a, &a.dubURL)).Placeholder(i18n.T("…or paste a YouTube or video link")).OnSubmit(func() {
 				if ready {
 					a.dubSubmit()

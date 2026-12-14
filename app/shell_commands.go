@@ -229,7 +229,7 @@ func (a *app) shortcutSheet() {
 	k := tok(t)
 	ui.Dialog(usePtr(a, &a.sheetOpen), func(_ ui.Element) {
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-			ui.Icon(icons.Keyboard.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text2))
+			ui.Icon(icons.Keyboard.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text2))
 			sectionHeading(i18n.T("Keyboard shortcuts")).Style(style.Grow(1))
 		})
 		groups := []struct {

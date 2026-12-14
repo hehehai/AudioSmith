@@ -146,13 +146,13 @@ func (a *app) introDialog() {
 	dialogFrame("intro", usePtr(a, &a.introOpen), in.title, i18n.T("What's here"), 440, func() {
 		ui.Box().Key("intro-art").Style(style.Height(func() float32 { return max(px(t, 64), min(px(t, 96), c.Size().Get().Height*0.14)) }), style.Radius(px(t, radiusCard)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			ui.Box().Style(style.Width(px(t, 52)), style.Height(px(t, 52)), style.Radius(px(t, radiusControl)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				ui.Icon(in.icon.Linear).Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.TextColor(k.Text))
+				ui.Icon(in.icon.Linear()).Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.TextColor(k.Text))
 			})
 		})
 		ui.Column().Style(style.Gap(px(t, sp3)), style.Padding(px(t, sp3), 0, px(t, sp2))).Children(func() {
 			for i, pt := range in.points {
 				ui.Row().Key(fmt.Sprint("intro-pt-", i)).Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
-					ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2), style.NoShrink(true), style.Margin(px(t, 2), 0, 0, 0))
+					ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2), style.NoShrink(true), style.Margin(px(t, 2), 0, 0, 0))
 					ui.Text(pt).Style(style.Grow(1), style.MinWidth(0))
 				})
 			}

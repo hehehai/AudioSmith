@@ -378,7 +378,7 @@ func (a *app) twChecklist(checks []callCheck) {
 				ui.Row().Style(style.Gap(px(t, sp2)), style.Grow(1), style.MinWidth(0)).Children(func() {
 					ui.Column().Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 						if ck.ok {
-							ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
+							ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
 						} else {
 							statusDot(k.G[5])
 						}
@@ -481,7 +481,7 @@ func (a *app) twHow() {
 				i18n.T("Speech recognition, the voice and (with a local model) the conversation run on this Mac."),
 			} {
 				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
-					ui.Icon(icons.ShieldCheck.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(tok(t).Text2), style.NoShrink(true), style.Margin(px(t, 2), 0, 0))
+					ui.Icon(icons.ShieldCheck.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(tok(t).Text2), style.NoShrink(true), style.Margin(px(t, 2), 0, 0))
 					ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.Grow(1), style.MinWidth(0))
 				})
 			}

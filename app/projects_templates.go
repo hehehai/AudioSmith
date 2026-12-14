@@ -29,7 +29,7 @@ func (a *app) templateCards(cols int) {
 					if s.bundled != nil && strings.HasPrefix(s.bundled.Cover.Color, "#") {
 						col = style.Hex(s.bundled.Cover.Color)
 					}
-					ui.Icon(s.icon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
+					ui.Icon(s.icon.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
 					ui.Spacer()
 					if s.soon {
 						ui.Text(i18n.T("Coming soon")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Padding(px(t, 1), px(t, 6)), style.Radius(px(t, 8)), style.BorderWidth(1), style.BorderColor(k.Line), style.SingleLine(true))

@@ -192,7 +192,7 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 		if o.Row {
 			chev = icons.AltArrowRight
 		}
-		ui.Icon(chev.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+		ui.Icon(chev.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 	})
 	openSig := ui.NewSignal(a.pickerOpen[key] && !o.Locked)
 	btn.OnClick(func() {
@@ -361,7 +361,7 @@ func (a *app) pickerAllToggle(key string, n int, all *ui.Signal[bool]) {
 			if all.Get() {
 				ic = icons.AltArrowDown
 			}
-			ui.Icon(ic.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
+			ui.Icon(ic.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
 		})
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 	})

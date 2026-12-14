@@ -48,7 +48,7 @@ func (a *app) updateEntry() {
 	tip := i18n.T("AudioSmith %s is available", a.updates.st.Release.Version)
 	b := ghostBase().Style(style.Padding(px(t, 6), px(t, sp2)), style.Gap(px(t, sp2)), style.Justify(style.Start)).Label(text).Tooltip(tip)
 	b.Children(func() {
-		ui.Icon(icons.DownloadMinimalistic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.AccentInk))
+		ui.Icon(icons.DownloadMinimalistic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.AccentInk))
 		ui.Text(text).Style(style.TextColor(k.AccentInk), style.FontWeight(500), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 		ui.Box().Style(style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Accent), style.NoShrink(true))
 	})

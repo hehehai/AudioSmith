@@ -27,7 +27,7 @@ func infoTip(text string) ui.Element {
 		style.Hover(style.TextColor(k.Text2)),
 	).Label(text).Tooltip(text)
 	b.Children(func() {
-		ui.Icon(icons.InfoCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
+		ui.Icon(icons.InfoCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
 	})
 	return b
 }
@@ -118,7 +118,7 @@ func statusMark(ic icons.Icon, col style.Color, text string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	return ui.Row().Style(style.Gap(px(t, 4)), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
 		ui.Text(text).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
 }
@@ -130,7 +130,7 @@ func iconMark(ic icons.Icon, col style.Color, tip string) ui.Element {
 	t := c.Theme()
 	b := ui.Box().Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(tip).Tooltip(tip)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col))
 	})
 	return b
 }
@@ -152,7 +152,7 @@ func banner(ic icons.Icon, col style.Color, text string, trailing func()) ui.Ele
 		style.Background(k.Subtle),
 		style.Wrap(true),
 	).Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col), style.NoShrink(true))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col), style.NoShrink(true))
 		ui.Text(text).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.Basis(px(t, 160)), style.MinWidth(0))
 		if trailing != nil {
 			trailing()

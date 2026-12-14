@@ -223,7 +223,7 @@ func (a *app) audioToolsSettings() {
 						mark, col = icons.CloseCircle, style.Palette.TextMuted
 					}
 					ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
-						ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
+						ui.Icon(mark.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
 						ui.Text(cp.what).Style(style.FontSize(px(t, 12)))
 					})
 				}

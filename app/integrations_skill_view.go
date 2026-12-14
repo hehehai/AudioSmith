@@ -77,7 +77,7 @@ func (a *app) agentSkillCard(in integration) {
 			switch skillState(dir, files) {
 			case "same":
 				ui.Row().Key("integ-skill-state").Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
-					ui.Icon(icons.CheckCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Success), s.NoShrink(true))
+					ui.Icon(icons.CheckCircle.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Success), s.NoShrink(true))
 					truncText(i18n.T("Installed: %s", skillDir(in.Slug)+"/")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 				})
 			case "differs":

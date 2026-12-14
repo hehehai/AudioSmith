@@ -16,26 +16,48 @@ package icons
 
 //go:generate go run ./gen
 
-import "github.com/egoist/mygo/ui"
+import (
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // Icon is an icon in its two variants.
 type Icon struct {
 	Name         string // Solar's base name, "soundwave"; "hugeicons:play" for a Hugeicon
-	Linear, Bold *ui.SVG
+	linear, bold *variant
 }
 
 // Get is the icon's Bold variant when bold is true, its Linear one
 // otherwise.
 func (i Icon) Get(bold bool) *ui.SVG {
 	if bold {
-		return i.Bold
+		return i.Bold()
 	}
-	return i.Linear
+	return i.Linear()
 }
 
-// solar parses an icon's two bodies (24×24 SVG content).
+// Variants are shared across value copies of an Icon. Parse only when a
+// view first requests that weight, not on every launch or MCP relay.
+type variant struct {
+	body string
+	once sync.Once
+	svg  *ui.SVG
+}
+
+func (v *variant) image() *ui.SVG {
+	if v == nil {
+		return nil
+	}
+	v.once.Do(func() { v.svg = parse(v.body) })
+	return v.svg
+}
+
+func (i Icon) Linear() *ui.SVG { return i.linear.image() }
+func (i Icon) Bold() *ui.SVG   { return i.bold.image() }
+
 func solar(name, linear, bold string) Icon {
-	return Icon{Name: name, Linear: parse(linear), Bold: parse(bold)}
+	return Icon{Name: name, linear: &variant{body: linear}, bold: &variant{body: bold}}
 }
 
 func parse(body string) *ui.SVG {

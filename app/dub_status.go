@@ -143,9 +143,9 @@ func (a *app) dubHeadMark(narrow bool) {
 		case v.tone == "busy":
 			ui.Spinner().Style(style.Width(px(t, 14)), style.Height(px(t, 14)))
 		case v.tone == "ok":
-			ui.Icon(icons.CheckCircle.Linear).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Success), style.NoShrink(true))
+			ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Success), style.NoShrink(true))
 		case v.tone == "fail":
-			ui.Icon(icons.DangerCircle.Linear).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+			ui.Icon(icons.DangerCircle.Linear()).Style(style.Width(side), style.Height(side), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 		case narrow:
 			ui.Box().Style(style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Text3), style.NoShrink(true))
 		}

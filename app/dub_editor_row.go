@@ -102,7 +102,7 @@ func (a *app) dubRowHead(i int) {
 		}
 		wb.Children(func() {
 			ui.Text(who).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-			ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3), style.NoShrink(true))
+			ui.Icon(icons.AltArrowDown.Linear()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3), style.NoShrink(true))
 		})
 		wb.OnClick(func() {
 			defer a.bump()

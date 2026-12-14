@@ -232,7 +232,7 @@ func (a *app) designScript(step int) {
 		ui.TextArea(usePtr(a, &d.script)).Lines(1, 4).Placeholder(i18n.T("What should this voice say?")).Key("design-script").Label(i18n.T("Script"))
 	})
 	ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-		ui.Icon(icons.Global.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(tok(t).Text2))
+		ui.Icon(icons.Global.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(tok(t).Text2))
 		ui.Autocomplete(usePtr(a, &d.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("design-language").Label(i18n.T("Language")).
 			Tooltip(i18n.T("Language")).Style(s.Width(px(t, 140)), s.Shrink(1), s.MinWidth(px(t, 80)))
 		ui.Spacer()
@@ -278,7 +278,7 @@ func (a *app) designCandidatesView() {
 					ui.Text(name).Style(s.FontWeight(600))
 					caption(j.status).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 				case j.err != "":
-					ui.Icon(icons.DangerCircle.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Danger), s.NoShrink(true))
+					ui.Icon(icons.DangerCircle.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Danger), s.NoShrink(true))
 					ui.Text(name).Style(s.FontWeight(600))
 					ui.Text(j.err).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0), s.MaxLines(2), s.Ellipsis("…")).Tooltip(j.err)
 					if j.needDownload != nil {

@@ -147,10 +147,7 @@ func (a *app) dubSteps() {
 					})
 					return
 				}
-				ic := dubStepIcons[i].Linear
-				if cur {
-					ic = dubStepIcons[i].Bold
-				}
+				ic := dubStepIcons[i].Get(cur)
 				ui.Icon(ic).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col))
 			})
 			b.OnClick(func() {
@@ -159,7 +156,7 @@ func (a *app) dubSteps() {
 				a.dubStep = i
 			})
 			if i < len(names)-1 && !narrow {
-				ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 10)), style.Height(px(t, 10)), style.TextColor(k.Text3), style.NoShrink(true), style.Margin(0, px(t, 1)))
+				ui.Icon(icons.AltArrowRight.Linear()).Style(style.Width(px(t, 10)), style.Height(px(t, 10)), style.TextColor(k.Text3), style.NoShrink(true), style.Margin(0, px(t, 1)))
 			}
 		}
 	})

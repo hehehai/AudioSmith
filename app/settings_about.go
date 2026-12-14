@@ -479,7 +479,7 @@ func (a *app) selfCheckList() {
 			case "fail":
 				mark, col = icons.CloseCircle, style.Palette.Danger
 			}
-			ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 2), 0, 0))
+			ui.Icon(mark.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 2), 0, 0))
 			ui.Text(ch.title).Style(style.Width(px(t, 150)))
 			ui.Text(ch.detail).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 		})

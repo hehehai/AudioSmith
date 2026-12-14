@@ -207,7 +207,7 @@ func (a *app) wfEmpty() {
 	c := ui.Current()
 	t := curTheme(c)
 	ui.Column().Key("wf-empty-page").Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(px(t, sp3)), style.Padding(px(t, sp6))).Children(func() {
-		ui.Icon(workflowsIcon.Linear).Style(style.Width(px(t, 40)), style.Height(px(t, 40)), style.TextColor(tok(t).Text3))
+		ui.Icon(workflowsIcon.Linear()).Style(style.Width(px(t, 40)), style.Height(px(t, 40)), style.TextColor(tok(t).Text3))
 		ui.Text(i18n.T("Design a voice workflow")).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600))
 		ui.Text(i18n.T("Chain steps — speak, transcribe, translate, convert, normalize, export — and run up to 50 scripts or clips through them. Steps save as you go; a run you stop resumes where it stopped.")).
 			Style(style.TextColor(tok(t).Text2), style.MaxWidth(px(t, 520)), style.TextAlign(style.Center))
@@ -273,7 +273,7 @@ func (a *app) wfRail() {
 				b.Style(style.Hover(style.Background(kt.Hover))).Drag(kk)
 			}
 			b.Children(func() {
-				ui.Icon(wfKindIcons[kk].Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(kt.Text2), style.NoShrink(true))
+				ui.Icon(wfKindIcons[kk].Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(kt.Text2), style.NoShrink(true))
 				ui.Text(kk.Label()).Style(style.FontSize(px(t, 13)), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			})
 			b.OnClick(func() {
@@ -393,7 +393,7 @@ func (a *app) wfToolbar(left, right float32) {
 			label := i18n.N(n, "%d problem", "%d problems", n)
 			b := ghostBase().Style(style.Padding(px(t, 4), px(t, 8)), style.Gap(px(t, sp1)), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Label(label)
 			b.Children(func() {
-				ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger))
+				ui.Icon(icons.DangerCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger))
 				ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			})
 			b.OnClick(func() {

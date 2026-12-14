@@ -105,7 +105,7 @@ func (a *app) exampleChips() {
 				b := ui.ButtonBase().Key("example-"+ex.key).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Padding(px(t, 5), px(t, 10)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line)).Label(ex.label).Tooltip(i18n.T("Fill the script with an example"))
 				b.Style(style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
 				b.Children(func() {
-					ui.Icon(ex.icon.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
+					ui.Icon(ex.icon.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
 					ui.Text(ex.label).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true))
 				})
 				b.OnClick(func() {

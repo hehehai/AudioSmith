@@ -43,7 +43,7 @@ func (a *app) moreFold(item func(navPage, string) ui.Element) {
 	if a.moreExpanded {
 		label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
 	}
-	it := navItem("/more", ic.Linear, label, false).Style(s.TextColor(k.G[8])).Tooltip(tipText) // shell_nav.go
+	it := navItem("/more", ic.Linear(), label, false).Style(s.TextColor(k.G[8])).Tooltip(tipText) // shell_nav.go
 	if badge != "" {
 		it.Children(func() { ui.Badge(badge) })
 	}

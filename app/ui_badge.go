@@ -89,8 +89,8 @@ func metaBadge(s badgeSpec) ui.Element {
 		b.OnClick(s.onClick)
 	}
 	b.Children(func() {
-		if s.ic.Linear != nil {
-			ui.Icon(s.ic.Linear).Style(style.Width(is), style.Height(is), style.TextColor(k.Text3), style.NoShrink(true))
+		if image := s.ic.Linear(); image != nil {
+			ui.Icon(image).Style(style.Width(is), style.Height(is), style.TextColor(k.Text3), style.NoShrink(true))
 		}
 		if s.noShrink {
 			ui.Text(s.value).Style(style.FontSize(fs), style.TextColor(col), style.SingleLine(true), style.NoShrink(true))

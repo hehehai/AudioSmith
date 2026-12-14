@@ -55,7 +55,7 @@ func (a *app) integrationDetail(slug, back string) {
 		}
 		ui.Text(integAbout(in.Slug))
 		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-			ui.Icon(icons.SquareArrowRightUp.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(tok(t).Text2))
+			ui.Icon(icons.SquareArrowRightUp.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(tok(t).Text2))
 			ui.Link(in.URL, in.URL).Key("integ-site").Style(style.FontSize(px(t, fsCaption)))
 		})
 		a.apiStatusLine()
@@ -137,7 +137,7 @@ func (a *app) agentPromptCard(in integration) {
 		})
 		note := func(ic icons.Icon, col style.Color, s string) {
 			ui.Row().Key("integ-prompt-key").Style(style.Gap(px(t, 6)), style.Align(style.Start)).Children(func() {
-				ui.Icon(ic.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 1), 0, 0, 0))
+				ui.Icon(ic.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true), style.Margin(px(t, 1), 0, 0, 0))
 				ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
 			})
 		}
@@ -219,7 +219,7 @@ func (a *app) integrationList(base string) {
 						})
 						caption(integAbout(in.Slug)).Style(style.MaxLines(2), style.Ellipsis("…"))
 					})
-					ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.NoShrink(true))
+					ui.Icon(icons.AltArrowRight.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.NoShrink(true))
 				})
 				slug := in.Slug
 				b.OnClick(func() {

@@ -148,7 +148,7 @@ func (a *app) newLinesPill(o *logListView, lines []core.LogEntry) {
 				s.Hover(s.Background(k.InkHover)),
 			).Label(label).Tooltip(i18n.T("Show the newest lines"))
 			b.Children(func() {
-				ui.Icon(icons.AltArrowUp.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.OnInk))
+				ui.Icon(icons.AltArrowUp.Linear()).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.OnInk))
 				ui.Text(label).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.OnInk), s.SingleLine(true))
 			})
 			b.OnClick(func() {

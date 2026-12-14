@@ -157,7 +157,7 @@ func taskCardFace(cd actCard, compact bool) {
 	case cd.done:
 		col = s.Palette.Success
 	}
-	ui.Icon(cd.icon.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(col), s.NoShrink(true))
+	ui.Icon(cd.icon.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(col), s.NoShrink(true))
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 4))).Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 			title := ui.Text(cd.title).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))

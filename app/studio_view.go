@@ -381,7 +381,7 @@ func (a *app) jobProblem() {
 	c := ui.Current()
 	t := curTheme(c)
 	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+		ui.Icon(icons.DangerCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 		ui.Text(a.jobError).Style(style.TextColor(style.Palette.Danger), style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 		e := a.needDownload
 		if e == nil {
@@ -481,7 +481,7 @@ func (a *app) markupNotes(st scriptStats) {
 	label := i18n.N(n, "%d note about the markup", "%d notes about the markup", n)
 	b := ghostBase().Style(style.Padding(px(t, 2), px(t, 6)), style.Gap(px(t, sp1)), style.MinWidth(0), style.Shrink(1)).Label(label).Tooltip(strings.Join(msgs, "\n"))
 	b.Children(func() {
-		ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Warning))
+		ui.Icon(icons.DangerTriangle.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Warning))
 		ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
 	b.OnClick(func() {

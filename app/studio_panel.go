@@ -108,7 +108,7 @@ func (a *app) voiceHeader() {
 		b.Children(func() {
 			b.Style(style.TextColor(k.Text2), style.Hover(style.TextColor(k.Text)))
 			col := k.Text2
-			ui.Icon(icons.Stars.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(col))
+			ui.Icon(icons.Stars.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(col))
 			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true))
 		})
 		b.OnClick(a.uiAction((*app).openRecommend))

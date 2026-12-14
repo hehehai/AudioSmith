@@ -150,14 +150,14 @@ func flowCard(key string, ic icons.Icon, title, body, needs string, action func(
 	k := tok(t)
 	probeBox("card", ui.Column().Key(key)).Style(s.Padding(px(t, sp5)), s.Gap(px(t, sp3)), s.Radius(px(t, radiusCard)), s.Background(k.Subtle), s.Grow(1), s.Basis(px(t, 280)), s.MinWidth(px(t, 220))).Children(func() {
 		ui.Box().Style(s.Width(px(t, 40)), s.Height(px(t, 40)), s.Radius(px(t, radiusControl)), s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Icon(ic.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
+			ui.Icon(ic.Linear()).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
 		})
 		ui.Column().Style(s.Gap(px(t, 4)), s.Grow(1)).Children(func() {
 			ui.Text(title).Style(s.FontSize(px(t, fsSection)), s.FontWeight(600)).Role(ui.RoleHeading)
 			ui.Text(body).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 		})
 		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
-			ui.Icon(icons.CheckCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3), s.NoShrink(true))
+			ui.Icon(icons.CheckCircle.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3), s.NoShrink(true))
 			ui.Text(needs).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.MinWidth(0))
 		})
 		ui.Row().Style(s.Padding(px(t, sp1), 0, 0)).Children(action)
@@ -215,7 +215,7 @@ func (a *app) newVoiceTips() {
 	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Key("nv-discover").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp3)), s.Radius(px(t, radiusCard)), s.BorderWidth(1), s.BorderColor(k.Line)).Children(func() {
-		ui.Icon(icons.Widget.Linear).Style(s.Width(px(t, 18)), s.Height(px(t, 18)), s.TextColor(k.Text2), s.NoShrink(true))
+		ui.Icon(icons.Widget.Linear()).Style(s.Width(px(t, 18)), s.Height(px(t, 18)), s.TextColor(k.Text2), s.NoShrink(true))
 		ui.Text(i18n.T("Or start from one of the ready voices in Discover.")).Style(s.Grow(1), s.MinWidth(0))
 		ghostButton(i18n.T("Discover") + " ›").Style(s.NoShrink(true)).OnClick(a.navAction("/voices/discover"))
 	})

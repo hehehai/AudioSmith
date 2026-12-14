@@ -47,7 +47,7 @@ func primaryIconButton(ic icons.Icon, label string) ui.Element {
 		s.BorderColor(s.Transparent),
 	)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
+		ui.Icon(ic.Linear()).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
 		ui.Text(label).Style(s.SingleLine(true))
 	})
 	return headerFit(b)
@@ -78,7 +78,7 @@ func secondaryIconButton(ic icons.Icon, label string) ui.Element {
 	t := c.Theme()
 	b := ui.Button("")
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
+		ui.Icon(ic.Linear()).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
 		ui.Text(label).Style(s.SingleLine(true))
 	})
 	return headerFit(b)
@@ -106,7 +106,7 @@ func ghostIconButtonSized(ic icons.Icon, label string, size float32) ui.Element 
 	t := c.Theme()
 	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2.5)), s.Gap(t.Space(1.5)))
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(size), s.Height(size), s.TextColor(tok(t).Text2))
+		ui.Icon(ic.Linear()).Style(s.Width(size), s.Height(size), s.TextColor(tok(t).Text2))
 		ui.Text(label).Style(s.SingleLine(true))
 	})
 	return headerFit(b)
@@ -129,9 +129,9 @@ func dropButton(ic icons.Icon, label string) ui.Element {
 	k := tok(t)
 	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2)), s.Gap(t.Space(1.5)), s.MinWidth(0), s.Shrink(1)).Label(label)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)), s.TextColor(k.Text2))
+		ui.Icon(ic.Linear()).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)), s.TextColor(k.Text2))
 		ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
+		ui.Icon(icons.AltArrowDown.Linear()).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 	})
 	return headerFit(b)
 }
@@ -152,7 +152,7 @@ func dropText(label string, on bool) ui.Element {
 			col = k.Text
 		}
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
+		ui.Icon(icons.AltArrowDown.Linear()).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 	})
 	return b
 }
@@ -166,7 +166,7 @@ func quietButton(ic icons.Icon, label string) ui.Element {
 	k := tok(t)
 	b := ghostBase().Style(s.Padding(px(t, 4), px(t, 10), px(t, 4), px(t, 8)), s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Label(label)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
+		ui.Icon(ic.Linear()).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true))
 	})
 	return b
@@ -212,7 +212,7 @@ func iconButton(ic icons.Icon, tip string) ui.Element {
 		headerProbe(b)
 	}
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
+		ui.Icon(ic.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 	})
 	return b
 }
@@ -237,7 +237,7 @@ func floatIconButton(ic icons.Icon, tip string) ui.Element {
 		s.Hover(s.Background(k.Hover), s.TextColor(k.Text)),
 	).Label(tip).Tooltip(tip)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
+		ui.Icon(ic.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
 	})
 	return b
 }
@@ -319,7 +319,7 @@ func playButton(playing, stop bool, size float32) ui.Element {
 		s.Pressed(s.Background(k.InkPressed)),
 	).Label(label).Tooltip(label)
 	b.Children(func() {
-		ui.Icon(ic.Bold).Style(s.Width(px(t, size*0.44)), s.Height(px(t, size*0.44)), s.TextColor(k.OnInk))
+		ui.Icon(ic.Bold()).Style(s.Width(px(t, size*0.44)), s.Height(px(t, size*0.44)), s.TextColor(k.OnInk))
 	})
 	return b
 }
@@ -358,7 +358,7 @@ func headerSelect(label string, on bool) ui.Element {
 			col = k.Text
 		}
 		ui.Text(label).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-		ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3))
+		ui.Icon(icons.AltArrowDown.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3))
 	})
 	return headerFit(b)
 }

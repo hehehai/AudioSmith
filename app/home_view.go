@@ -213,7 +213,7 @@ func (a *app) homeFileChip() {
 	hp := &a.homeUI
 	dest := homeFileDest(hp.file)
 	ui.Row().Key("home-file").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, 4), px(t, 4), px(t, 4), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Background(k.Subtle)).Children(func() {
-		ui.Icon(icons.FileText.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+		ui.Icon(icons.FileText.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 		ui.Text(filepath.Base(hp.file)).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 		to := i18n.T("No tool takes this file")
 		switch dest {

@@ -61,7 +61,7 @@ func toolFile(key, name string, busy bool, onChoose func()) {
 	k := tok(t)
 	fillCard().Key(key).Style(s.Padding(px(t, sp2), px(t, sp2), px(t, sp2), px(t, sp3))).Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-			ui.Icon(icons.FileText.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text2), s.NoShrink(true))
+			ui.Icon(icons.FileText.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text2), s.NoShrink(true))
 			truncText(name).Style(s.Grow(1))
 			secondaryIconButton(icons.FolderOpen, i18n.T("Choose")).Label(i18n.T("Choose")).Disabled(busy).OnClick(func() {
 				if onChoose != nil {

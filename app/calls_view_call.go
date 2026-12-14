@@ -86,10 +86,10 @@ func (a *app) callTimeline(call *services.Call) {
 				switch {
 				case i < cur, i == cur && i == 3 && call.Phase != services.CallFailed:
 					col = k.Text2
-					ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Success))
+					ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Success))
 				case i == cur && i == 3:
 					col = style.Palette.Danger
-					ui.Icon(icons.CloseCircle.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Danger))
+					ui.Icon(icons.CloseCircle.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(style.Palette.Danger))
 				case i == cur:
 					col = k.Text
 					statusDot(k.Accent)

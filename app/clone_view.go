@@ -91,7 +91,7 @@ func (a *app) cloneSources() {
 		zone.OnClick(a.uiAction((*app).chooseCloneFile))
 		zone.Children(func() {
 			ui.Column().Style(mygostyle.Grow(1), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(px(t, sp2))).Children(func() {
-				ui.Icon(icons.UploadMinimalistic.Linear).Style(mygostyle.Width(px(t, 32)), mygostyle.Height(px(t, 32)), mygostyle.TextColor(k.Text3))
+				ui.Icon(icons.UploadMinimalistic.Linear()).Style(mygostyle.Width(px(t, 32)), mygostyle.Height(px(t, 32)), mygostyle.TextColor(k.Text3))
 				ui.Text(i18n.T("Drop a clip here, or click to choose")).Style(mygostyle.FontWeight(600), mygostyle.TextAlign(mygostyle.Center))
 				caption(i18n.T("WAV, MP3, M4A, FLAC, OGG, AAC — or a video")).Style(mygostyle.TextAlign(mygostyle.Center))
 			})

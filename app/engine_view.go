@@ -133,7 +133,7 @@ func (a *app) workerCard(w engine.WorkerStatus) {
 		}
 		if msg := failureText(w); msg != "" {
 			ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Start)).Children(func() {
-				ui.Icon(icons.DangerCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(s.Palette.Danger), s.NoShrink(true))
+				ui.Icon(icons.DangerCircle.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(s.Palette.Danger), s.NoShrink(true))
 				ui.Text(msg).Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0)).Selectable()
 				a.reportLink(failure{key: string(w.Role) + "@" + w.Since.UTC().Format(time.RFC3339Nano), title: i18n.T("The engine stopped"),
 					code: codeEngine, kind: "engine_" + string(w.Reason), where: "Engine › " + string(w.Role), message: w.Err, atError: true})

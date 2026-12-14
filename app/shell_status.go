@@ -163,7 +163,7 @@ func (a *app) quickSwitchDialog() {
 							ui.Text(i18n.T("Downloaded")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
 						}
 						if chosen {
-							ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.AccentInk))
+							ui.Icon(icons.Check.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.AccentInk))
 						}
 					})
 				})

@@ -82,7 +82,7 @@ func (a *app) dictationPage() {
 			caption(i18n.T("Dictate into any app: press the shortcut, speak, and the text is typed where your cursor is. Speech stays on this Mac.")).Style(s.Wrap(true))
 			card().Children(func() {
 				ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
-					ui.Icon(icons.Keyboard.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text2), s.NoShrink(true))
+					ui.Icon(icons.Keyboard.Linear()).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text2), s.NoShrink(true))
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
 						ui.Text(i18n.T("Dictation shortcut")).Style(s.FontWeight(600))
 						switch {
@@ -154,7 +154,7 @@ func (a *app) recentDictations() {
 			row := ui.ButtonBase().Key("dict-"+tr.ID).Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp2)), s.Radius(px(t, radiusControl))).Label(orDash(text))
 			row.Style(s.Hover(s.Background(k.Hover)))
 			row.Children(func() {
-				ui.Icon(micIcon.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+				ui.Icon(micIcon.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 				ui.Text(orDash(text)).Style(s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0))
 				meta := ago(tr.CreatedAt)
 				if tr.App != "" {

@@ -295,7 +295,7 @@ func (a *app) palette() {
 			}
 		}
 		ui.Row().Style(style.Padding(px(t, 10), px(t, 14)), style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-			ui.Icon(searchIcon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text3))
+			ui.Icon(searchIcon.Linear()).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text3))
 			search := ui.TextInputBase(qSig).Placeholder(i18n.T("Search pages, actions, voices, projects…"))
 			search.OnSubmit(func() {
 				if len(rows) > 0 {
@@ -361,7 +361,7 @@ func (a *app) paletteRowView(r paletteRow, chosen, jump bool) {
 	row.Children(func() {
 		ui.Row().Style(style.Grow(1), style.Gap(px(t, 10)), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(px(t, 28)), style.Height(px(t, 28)), style.Radius(px(t, radiusControl)), style.Background(k.Subtle), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-				ui.Icon(r.icon.Linear).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(k.Text2))
+				ui.Icon(r.icon.Linear()).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(k.Text2))
 			})
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
 				ui.Text(r.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))

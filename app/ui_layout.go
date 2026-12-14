@@ -62,7 +62,7 @@ func collapsible(title string, open *ui.Signal[bool], trailing, fn func()) ui.El
 			s.Hover(s.Background(k.Hover)),
 		).Label(title)
 		tr.Children(func() {
-			ui.Icon(icons.AltArrowRight.Linear).Style(
+			ui.Icon(icons.AltArrowRight.Linear()).Style(
 				s.Width(px(t, 14)),
 				s.Height(px(t, 14)),
 				s.TextColor(k.Text2),
@@ -132,7 +132,7 @@ func searchField(key string, value *ui.Signal[string], placeholder string, maxW 
 		in = ui.TextInput(value).Placeholder(placeholder)
 		in.Key(key).Label(placeholder).Style(s.Grow(1), s.MinWidth(0), s.Padding(t.Space(1.5), t.Space(2.5), t.Space(1.5), px(t, 30)))
 		ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Width(px(t, 30)), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
-			ui.Icon(icons.Magnifer.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3))
+			ui.Icon(icons.Magnifer.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3))
 		})
 	})
 	return in
@@ -145,7 +145,7 @@ func emptyState(ic icons.Icon, title, body string, actions func()) ui.Element {
 	t := c.Theme()
 	k := tok(t)
 	return ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(px(t, sp2)), s.Padding(px(t, sp6))).Children(func() {
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 36)), s.Height(px(t, 36)), s.TextColor(k.Text3))
+		ui.Icon(ic.Linear()).Style(s.Width(px(t, 36)), s.Height(px(t, 36)), s.TextColor(k.Text3))
 		ui.Text(title).Style(s.FontSize(px(t, fsSection)), s.FontWeight(600), s.TextAlign(s.Center))
 		if body != "" {
 			ui.Text(body).Style(s.TextColor(k.Text2), s.TextAlign(s.Center), s.MaxWidth(px(t, 420)))

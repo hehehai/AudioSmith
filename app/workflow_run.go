@@ -228,7 +228,7 @@ func (a *app) wfItemRow(i int, it *workflow.RunItem, outs []services.WorkflowOut
 					}
 				}
 			}
-			ui.Icon(map[bool]icons.Icon{true: icons.AltArrowDown, false: icons.AltArrowRight}[open].Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
+			ui.Icon(map[bool]icons.Icon{true: icons.AltArrowDown, false: icons.AltArrowRight}[open].Linear()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
 		})
 		head.OnClick(func() {
 			defer a.bump()

@@ -186,7 +186,7 @@ func listThumb(ic icons.Icon, bmp *ui.Bitmap) {
 			ui.Image(bmp).Fit(ui.Cover).Style(style.Width(d), style.Height(d))
 			return
 		}
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
 	})
 }
 
@@ -242,8 +242,8 @@ func metaCellExtra(ic icons.Icon, label, s string, w float32, extra func()) ui.E
 		tip = i18n.T("%s: %s", label, s)
 	}
 	return cell.Tooltip(tip).Children(func() {
-		if ic.Linear != nil {
-			ui.Icon(ic.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text3), style.NoShrink(true))
+		if ic.Linear() != nil {
+			ui.Icon(ic.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text3), style.NoShrink(true))
 		}
 		ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if extra != nil {

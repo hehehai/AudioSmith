@@ -127,7 +127,7 @@ func composerPrompt(ic icons.Icon, title, sub string, compact bool) {
 		ui.Text(title).Style(style.FontWeight(600), style.TextAlign(style.Center))
 		return
 	}
-	ui.Icon(ic.Linear).Style(style.Width(px(t, 24)), style.Height(px(t, 24)), style.TextColor(k.Text3))
+	ui.Icon(ic.Linear()).Style(style.Width(px(t, 24)), style.Height(px(t, 24)), style.TextColor(k.Text3))
 	ui.Text(title).Style(style.FontWeight(600), style.TextAlign(style.Center))
 	if sub != "" {
 		ui.Text(sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.TextAlign(style.Center))
@@ -139,7 +139,7 @@ func fileChip(key string, ic icons.Icon, path string, remove func()) {
 	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Key(key).Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Padding(px(t, 4), px(t, 4), px(t, 4), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.MaxWidth(px(t, 520))).Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2), style.NoShrink(true))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2), style.NoShrink(true))
 		ui.Text(filepath.Base(path)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(path)
 		iconButton(icons.Close, i18n.T("Remove")).Key("rm").OnClick(remove)
 	})

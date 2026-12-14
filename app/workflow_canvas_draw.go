@@ -234,7 +234,7 @@ func (a *app) wfCard(n *workflow.Node, rep *workflow.Report) {
 			switch s := a.wfStepBadge(n.ID); s {
 			case "":
 			case "✓":
-				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Success), style.NoShrink(true))
+				ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Success), style.NoShrink(true))
 			default:
 				ui.Text(s).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.NoShrink(true))
 			}
@@ -243,7 +243,7 @@ func (a *app) wfCard(n *workflow.Node, rep *workflow.Report) {
 		switch {
 		case errs > 0:
 			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(12), style.Height(12), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+				ui.Icon(icons.DangerTriangle.Linear()).Style(style.Width(12), style.Height(12), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 				ui.Text(diags[0].Text()).Style(style.FontSize(11), style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			})
 		case warns > 0:

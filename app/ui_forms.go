@@ -150,7 +150,7 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 					text.Set(format(value.Peek()))
 				})
 				b.Children(func() {
-					ui.Icon(ic.Linear).Style(
+					ui.Icon(ic.Linear()).Style(
 						style.Width(px(t, 14)),
 						style.Height(px(t, 14)),
 						style.TextColor(func() style.Color {

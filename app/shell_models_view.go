@@ -128,9 +128,9 @@ func (a *app) modelCard(e catalog.Entry) {
 			switch {
 			case m.downloading:
 			case st == hub.Downloaded:
-				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
+				ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
 			case st == hub.Partial:
-				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
+				ui.Icon(icons.DangerTriangle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
 			}
 			// Live (live.go): a download's percent follows its progress.
 			ui.Text(func() string { a.liveTick(); return a.modelStateText(e, m) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
@@ -181,7 +181,7 @@ func (a *app) modelCard(e catalog.Entry) {
 		}
 		if m.err != "" && !m.downloading {
 			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Start)).Children(func() {
-				ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
+				ui.Icon(icons.DangerCircle.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 				ui.Text(m.err).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0)).Selectable()
 				a.reportLink(failure{key: e.ID, title: i18n.T("The download failed"), code: codeModel, kind: kindModelDownload,
 					where: "Models › Model card", message: m.err})
@@ -272,7 +272,7 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 			if open {
 				ic = icons.AltArrowDown
 			}
-			ui.Icon(ic.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
+			ui.Icon(ic.Linear()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
 		})
 		b.OnClick(func() {
 			defer a.bump()

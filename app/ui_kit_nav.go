@@ -94,7 +94,7 @@ func toolTile(ic icons.Icon, label string) ui.Element {
 			s.Justify(s.Center),
 		)
 		sq.Children(func() {
-			ui.Icon(ic.Linear).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
+			ui.Icon(ic.Linear()).Style(s.Width(px(t, 20)), s.Height(px(t, 20)), s.TextColor(k.Text))
 		})
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MaxWidth(px(t, 64)))
 	})
@@ -127,7 +127,7 @@ func submitButton(tip string, ready bool) ui.Element {
 		b.Style(s.Background(face))
 	}
 	b.Children(func() {
-		ui.Icon(icons.ArrowUp.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(fg))
+		ui.Icon(icons.ArrowUp.Linear()).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(fg))
 	})
 	return b
 }
@@ -151,7 +151,7 @@ func ghostRows(rows int, ic icons.Icon, title, body string) ui.Element {
 			})
 		}
 		ui.Column().Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Padding(px(t, sp4), px(t, sp6))).Children(func() {
-			ui.Icon(ic.Linear).Style(s.Width(px(t, 22)), s.Height(px(t, 22)), s.TextColor(k.Text3))
+			ui.Icon(ic.Linear()).Style(s.Width(px(t, 22)), s.Height(px(t, 22)), s.TextColor(k.Text3))
 			ui.Text(title).Style(s.FontWeight(600), s.TextAlign(s.Center))
 			if body != "" {
 				ui.Text(body).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.TextAlign(s.Center), s.MaxWidth(px(t, 420)))
@@ -175,7 +175,7 @@ func selectorRowFace(name, sub string, img *ui.Bitmap, warn bool) {
 			ui.Text(sub).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		}
 	})
-	ui.Icon(icons.AltArrowRight.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
+	ui.Icon(icons.AltArrowRight.Linear()).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 }
 
 // stepper is a guided flow's step indicator.
@@ -206,7 +206,7 @@ func stepper(key string, labels []string, cur int, back func(i int)) {
 				dot.Children(func() {
 					switch {
 					case done:
-						ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(col))
+						ui.Icon(icons.Check.Linear()).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(col))
 					case on:
 						ui.Text(itoa(idx+1)).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.OnInk))
 					default:

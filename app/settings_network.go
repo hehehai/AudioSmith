@@ -191,7 +191,7 @@ func (a *app) netResults() {
 			if !r.ok {
 				mark, col, detail = icons.CloseCircle, style.Palette.Danger, r.err
 			}
-			ui.Icon(mark.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
+			ui.Icon(mark.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(col), style.NoShrink(true))
 			ui.Text(strings.TrimPrefix(r.host, "https://")).Style(style.Width(px(t, 160)))
 			ui.Text(detail).Style(style.TextColor(style.Palette.TextMuted), style.FontSize(px(t, 12)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 		})

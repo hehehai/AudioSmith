@@ -77,7 +77,7 @@ func wfKindTile(k workflow.Kind, size, icon float32) {
 	c := ui.Current()
 	kt := tok(curTheme(c))
 	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(size/4), s.Background(kt.Hover), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
-		ui.Icon(wfKindIcons[k].Linear).Style(s.Width(icon), s.Height(icon), s.TextColor(kt.Text))
+		ui.Icon(wfKindIcons[k].Linear()).Style(s.Width(icon), s.Height(icon), s.TextColor(kt.Text))
 	})
 }
 

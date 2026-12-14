@@ -186,7 +186,7 @@ func (a *app) callPlanCard() {
 			i18n.T("Ends politely, and hangs up after %d min at most.", a.formMinutes()))
 		for _, r := range rules {
 			ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Start)).Children(func() {
-				ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.AccentInk), s.NoShrink(true), s.Margin(px(t, 2), 0, 0))
+				ui.Icon(icons.Check.Linear()).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.AccentInk), s.NoShrink(true), s.Margin(px(t, 2), 0, 0))
 				ui.Text(r).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0))
 			})
 		}

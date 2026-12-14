@@ -68,7 +68,7 @@ func iconButtonBelow(ic icons.Icon, label string) ui.Element {
 	).Label(label)
 	tooltipBelow(b, label)
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)))
 	})
 	return b
 }

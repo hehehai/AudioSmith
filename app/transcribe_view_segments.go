@@ -159,7 +159,7 @@ func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
 	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Key("tr-speakers-bar").Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.Wrap(true)).Children(func() {
-		ui.Icon(icons.UsersGroupRounded.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.Margin(0, px(t, 2), 0, 0))
+		ui.Icon(icons.UsersGroupRounded.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.Margin(0, px(t, 2), 0, 0))
 		for _, l := range labels {
 			n := 0
 			for _, s := range tr.Segments {

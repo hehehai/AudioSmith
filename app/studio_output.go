@@ -173,7 +173,7 @@ func (a *app) checkResults(t *core.Take) {
 	case t.Render == nil || !t.Render.QCDone:
 	case len(t.Render.Issues) == 0:
 		ui.Row().Style(style.Gap(px(th, 6)), style.Align(style.Center)).Children(func() {
-			ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(th, 14)), style.Height(px(th, 14)), style.TextColor(style.Palette.Success), style.NoShrink(true))
+			ui.Icon(icons.CheckCircle.Linear()).Style(style.Width(px(th, 14)), style.Height(px(th, 14)), style.TextColor(style.Palette.Success), style.NoShrink(true))
 			ui.Text(i18n.T("No problems found: no clipping, silences or sudden jumps in loudness.")).Style(style.FontSize(px(th, fsCaption)), style.TextColor(style.Palette.Success))
 		})
 	default:
@@ -210,7 +210,7 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 				style.Pressed(style.Background(k.InkPressed)),
 			)
 			play.Children(func() {
-				ui.Icon(ic.Bold).Style(style.Width(px(th, 16)), style.Height(px(th, 16)), style.TextColor(k.OnInk))
+				ui.Icon(ic.Bold()).Style(style.Width(px(th, 16)), style.Height(px(th, 16)), style.TextColor(k.OnInk))
 			})
 			play.OnClick(func() {
 				defer a.bump()

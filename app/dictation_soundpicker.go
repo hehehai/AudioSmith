@@ -107,7 +107,7 @@ func soundPicker(sp soundPickerSpec) {
 			v.Style(style.TextColor(k.Text3))
 			mark = k.Text3
 		}
-		ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(mark))
+		ui.Icon(icons.AltArrowDown.Linear()).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(mark))
 	})
 	ui.PopoverBase(b, openSig, func(panel ui.Element) {
 		panel.Key("panel").Style(style.Width(px(t, soundPanelW)), style.Padding(px(t, 8)))
@@ -217,7 +217,7 @@ func soundTypeMenu(sp soundPickerSpec, st *soundPickerState, lang string) {
 	b := soundMenuButton("type", i18n.T("Type"), cur).Style(style.MaxWidth(px(t, 112)))
 	b.Children(func() {
 		ui.Text(cur).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-		ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
+		ui.Icon(icons.AltArrowDown.Linear()).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
 	})
 	b.Menu(func(m *ui.Menu) {
 		var views []string
@@ -259,7 +259,7 @@ func soundVolumeMenu(sp soundPickerSpec) {
 	}
 	b := soundMenuButton("volume", i18n.T("Volume"), fmt.Sprintf("%d%%", cur))
 	b.Children(func() {
-		ui.Icon(ic.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
+		ui.Icon(ic.Linear()).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text2))
 	})
 	b.Menu(func(m *ui.Menu) {
 		for i := len(sounds.VolumeSteps) - 1; i >= 0; i-- {
@@ -308,7 +308,7 @@ func soundRow(sp soundPickerSpec, st *soundPickerState, choice, name, kind strin
 				if playing {
 					ic = icons.Pause
 				}
-				ui.Icon(ic.Linear).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(col))
+				ui.Icon(ic.Linear()).Style(style.Width(px(t, 15)), style.Height(px(t, 15)), style.TextColor(col))
 			})
 			p.OnClick(func() {
 				if playing && sp.Stop != nil {
@@ -343,7 +343,7 @@ func soundRow(sp soundPickerSpec, st *soundPickerState, choice, name, kind strin
 			}
 			ui.Box().Style(style.Grow(1))
 			if chosen {
-				ui.Icon(icons.Check.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.AccentInk))
+				ui.Icon(icons.Check.Linear()).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.AccentInk))
 			}
 		})
 	})

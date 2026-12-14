@@ -150,7 +150,7 @@ func (a *app) pill(s *dictSession) {
 			closeLabel = i18n.T("Cancel (Esc)")
 		}
 		ui.ButtonBase().Key("pill-close").Style(style.Width(28), style.Height(28), style.Align(style.Center), style.Justify(style.Center), style.Radius(14)).Label(closeLabel).Children(func() {
-			ui.Icon(icons.Close.Linear).Style(style.Width(16), style.Height(16), style.TextColor(style.RGBA(235, 235, 245, 0.7)))
+			ui.Icon(icons.Close.Linear()).Style(style.Width(16), style.Height(16), style.TextColor(style.RGBA(235, 235, 245, 0.7)))
 		}).OnClick(func() {
 			defer a.bump()
 			if s.phase.live() {
@@ -175,13 +175,13 @@ func (a *app) pillIndicator(s *dictSession) {
 	case dictStarting, dictTranscribing, dictCleaning, dictInserting:
 		ui.Spinner()
 	case dictInserted:
-		ui.Icon(icons.CheckCircle.Bold).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Success))
+		ui.Icon(icons.CheckCircle.Bold()).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Success))
 	case dictCopied:
-		ui.Icon(copyIcon.Linear).Style(style.TextColor(style.RGB(245, 245, 247)))
+		ui.Icon(copyIcon.Linear()).Style(style.TextColor(style.RGB(245, 245, 247)))
 	case dictError:
-		ui.Icon(icons.DangerCircle.Bold).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Danger))
+		ui.Icon(icons.DangerCircle.Bold()).Style(style.Width(18), style.Height(18), style.TextColor(style.Palette.Danger))
 	default:
-		ui.Icon(micIcon.Linear).Style(style.TextColor(style.RGB(245, 245, 247)))
+		ui.Icon(micIcon.Linear()).Style(style.TextColor(style.RGB(245, 245, 247)))
 	}
 }
 

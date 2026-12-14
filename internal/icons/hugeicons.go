@@ -26,5 +26,5 @@ var (
 
 // hugeicon is a Hugeicons icon: its Bold variant fills the stroked shape.
 func hugeicon(name, body string) Icon {
-	return Icon{Name: "hugeicons:" + name, Linear: parse(body), Bold: parse(strings.Replace(body, `fill="none"`, `fill="currentColor"`, 1))}
+	return solar("hugeicons:"+name, body, strings.Replace(body, `fill="none"`, `fill="currentColor"`, 1))
 }

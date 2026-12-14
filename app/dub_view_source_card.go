@@ -33,7 +33,7 @@ func (a *app) dubSourceCentre(compact bool) {
 	t := curTheme(c)
 	p := a.dub
 	if p.Source.Path == "" && p.Source.URL == "" {
-		ui.Icon(icons.Subtitles.Linear).Style(style.Width(px(t, 36)), style.Height(px(t, 36)), style.TextColor(tok(t).Text3))
+		ui.Icon(icons.Subtitles.Linear()).Style(style.Width(px(t, 36)), style.Height(px(t, 36)), style.TextColor(tok(t).Text3))
 		caption(i18n.T("Choose the video or audio to dub in the Source step.")).Style(style.TextAlign(style.Center))
 		return
 	}
@@ -91,7 +91,7 @@ func (a *app) dubSourceMedia(w, h float32) {
 				if dubAudioOnly(p) {
 					ic = icons.Soundwave
 				}
-				ui.Icon(ic.Linear).Style(style.Width(px(t, 40)), style.Height(px(t, 40)), style.TextColor(k.Text3))
+				ui.Icon(ic.Linear()).Style(style.Width(px(t, 40)), style.Height(px(t, 40)), style.TextColor(k.Text3))
 			}
 		})
 	}
