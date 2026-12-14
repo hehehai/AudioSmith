@@ -11,7 +11,7 @@ import (
 
 // kitRoutes registers the routes of kit.go (routes.go calls it).
 func (s *Server) kitRoutes() {
-	s.handle("POST /api/isolations", accessAdmin, s.httpStartIsolation)
+	s.handle("POST /api/isolations", accessAdmin, jsonHandler(64<<10, http.StatusAccepted, s.StartIsolation))
 	s.handle("GET /api/isolations", accessAdmin, s.httpIsolations)
 	s.handle("GET /api/isolations/{id}", accessAdmin, s.httpIsolation)
 	s.handle("DELETE /api/isolations/{id}", accessAdmin, s.httpDelete(DeleteIsolation))
@@ -23,7 +23,7 @@ func (s *Server) kitRoutes() {
 	s.handle("PATCH /api/voices/{id}", accessAdmin, s.httpUpdateVoice)
 	s.handle("POST /api/voices/{id}/duplicate", accessAdmin, s.httpDuplicateVoice)
 	s.handle("POST /api/voices/{id}/export", accessAdmin, s.httpExportVoice)
-	s.handle("POST /api/voices/import", accessAdmin, s.httpImportVoice)
+	s.handle("POST /api/voices/import", accessAdmin, jsonHandler(64<<10, http.StatusCreated, s.ImportVoice))
 	s.handle("GET /api/gallery/{id}/preview", accessConsume, s.httpPreview(func(r *http.Request) VoicePreviewQuery {
 		return VoicePreviewQuery{Gallery: r.PathValue("id")}
 	}))
@@ -31,18 +31,8 @@ func (s *Server) kitRoutes() {
 		return VoicePreviewQuery{Model: r.PathValue("id"), Speaker: r.PathValue("speaker")}
 	}))
 
-	s.handle("POST /api/tools/reference-check", accessAdmin, s.httpCheckReference)
+	s.handle("POST /api/tools/reference-check", accessAdmin, jsonHandler(64<<10, http.StatusOK, s.CheckReference))
 	s.handle("POST /api/stories/draft", accessAdmin, s.httpWriteStory)
-}
-
-func (s *Server) httpStartIsolation(w http.ResponseWriter, r *http.Request) {
-	var req IsolateRequest
-	if err := readJSON(w, r, 64<<10, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	x, err := s.StartIsolation(r.Context(), req)
-	writeResult(w, http.StatusAccepted, x, err)
 }
 
 func (s *Server) httpIsolations(w http.ResponseWriter, r *http.Request) {
@@ -113,16 +103,6 @@ func (s *Server) httpExportVoice(w http.ResponseWriter, r *http.Request) {
 	writeResult(w, http.StatusOK, out, err)
 }
 
-func (s *Server) httpImportVoice(w http.ResponseWriter, r *http.Request) {
-	var req VoiceImportRequest
-	if err := readJSON(w, r, 64<<10, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	v, err := s.ImportVoice(r.Context(), req)
-	writeResult(w, http.StatusCreated, v, err)
-}
-
 // httpPreview serves a bundled preview clip.
 func (s *Server) httpPreview(query func(*http.Request) VoicePreviewQuery) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -137,16 +117,6 @@ func (s *Server) httpPreview(query func(*http.Request) VoicePreviewQuery) http.H
 		w.WriteHeader(http.StatusOK)
 		w.Write(p.Data)
 	}
-}
-
-func (s *Server) httpCheckReference(w http.ResponseWriter, r *http.Request) {
-	var req RefCheckRequest
-	if err := readJSON(w, r, 64<<10, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	out, err := s.CheckReference(r.Context(), req)
-	writeResult(w, http.StatusOK, out, err)
 }
 
 func (s *Server) httpWriteStory(w http.ResponseWriter, r *http.Request) {

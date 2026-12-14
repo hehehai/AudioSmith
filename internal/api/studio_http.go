@@ -26,14 +26,14 @@ func (s *Server) studioRoutes() {
 	s.handle("POST /api/longform/{id}/export", accessAdmin, s.httpExportLongform)
 	s.handle("DELETE /api/longform/{id}", accessAdmin, s.httpDelete(DeleteProject))
 
-	s.handle("POST /api/dubs", accessAdmin, s.httpCreateDub)
+	s.handle("POST /api/dubs", accessAdmin, jsonHandler(1<<20, http.StatusCreated, s.CreateDub))
 	s.handle("GET /api/dubs/{id}", accessAdmin, s.httpDub)
 	s.handle("PATCH /api/dubs/{id}", accessAdmin, s.httpEditDub)
 	s.handle("POST /api/dubs/{id}/run", accessAdmin, s.httpRunDub)
 	s.handle("POST /api/dubs/{id}/export", accessAdmin, s.httpExportDub)
 	s.handle("DELETE /api/dubs/{id}", accessAdmin, s.httpDelete(DeleteDub))
 	s.handle("GET /api/batch", accessAdmin, s.httpBatch)
-	s.handle("POST /api/batch", accessAdmin, s.httpBatchDub)
+	s.handle("POST /api/batch", accessAdmin, jsonHandler(1<<20, http.StatusAccepted, s.BatchDub))
 
 	s.handle("GET /api/gallery", accessConsume, s.httpGallery)
 	s.handle("GET /api/gallery/{id}", accessConsume, s.httpGalleryVoice)
@@ -46,6 +46,14 @@ func (s *Server) studioRoutes() {
 
 	s.handle("GET /api/workflows", accessAdmin, s.httpWorkflows)
 	s.handle("POST /api/workflows/{id}/run", accessAdmin, s.httpRunWorkflow)
+}
+
+func writeAccepted(w http.ResponseWriter, j JobJSON, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, Accepted(j))
 }
 
 // body reads an optional JSON body ("" is {}).
@@ -64,20 +72,10 @@ func (s *Server) httpProjects(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) httpCreateLongform(kind string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req LongformCreate
-		if err := readJSON(w, r, 32<<20, &req); err != nil {
-			writeError(w, err)
-			return
-		}
+	return jsonHandler(32<<20, http.StatusCreated, func(ctx context.Context, req LongformCreate) (LongformJSON, error) {
 		req.Kind = kind
-		p, err := s.CreateLongform(r.Context(), req)
-		if err != nil {
-			writeError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusCreated, p)
-	}
+		return s.CreateLongform(ctx, req)
+	})
 }
 
 func (s *Server) httpLongform(w http.ResponseWriter, r *http.Request) {
@@ -104,11 +102,7 @@ func (s *Server) httpRenderLongform(w http.ResponseWriter, r *http.Request) {
 	}
 	req.ID = r.PathValue("id")
 	j, err := s.RenderLongform(r.Context(), req)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, Accepted(j))
+	writeAccepted(w, j, err)
 }
 
 func (s *Server) httpExportLongform(w http.ResponseWriter, r *http.Request) {
@@ -140,16 +134,6 @@ func confirmed(r *http.Request) bool {
 	return v
 }
 
-func (s *Server) httpCreateDub(w http.ResponseWriter, r *http.Request) {
-	var req DubCreate
-	if err := readJSON(w, r, 1<<20, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	d, err := s.CreateDub(r.Context(), req)
-	writeResult(w, http.StatusCreated, d, err)
-}
-
 func (s *Server) httpDub(w http.ResponseWriter, r *http.Request) {
 	req := DubQuery{ID: r.PathValue("id"), Language: r.URL.Query().Get("language")}
 	if v := r.URL.Query().Get("segments"); v != "" {
@@ -179,11 +163,7 @@ func (s *Server) httpRunDub(w http.ResponseWriter, r *http.Request) {
 	}
 	req.ID = r.PathValue("id")
 	j, err := s.RunDub(r.Context(), req)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, Accepted(j))
+	writeAccepted(w, j, err)
 }
 
 func (s *Server) httpExportDub(w http.ResponseWriter, r *http.Request) {
@@ -194,26 +174,12 @@ func (s *Server) httpExportDub(w http.ResponseWriter, r *http.Request) {
 	}
 	req.ID = r.PathValue("id")
 	j, err := s.ExportDub(r.Context(), req)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, Accepted(j))
+	writeAccepted(w, j, err)
 }
 
 func (s *Server) httpBatch(w http.ResponseWriter, r *http.Request) {
 	b, err := s.Batch(r.Context())
 	writeResult(w, http.StatusOK, b, err)
-}
-
-func (s *Server) httpBatchDub(w http.ResponseWriter, r *http.Request) {
-	var req BatchRequest
-	if err := readJSON(w, r, 1<<20, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	b, err := s.BatchDub(r.Context(), req)
-	writeResult(w, http.StatusAccepted, b, err)
 }
 
 func (s *Server) httpGallery(w http.ResponseWriter, r *http.Request) {
@@ -285,11 +251,7 @@ func (s *Server) httpRunWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	req.ID = r.PathValue("id")
 	j, err := s.RunWorkflow(r.Context(), req)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, Accepted(j))
+	writeAccepted(w, j, err)
 }
 
 // waitParam is ?wait=N seconds (≤ MaxWait).

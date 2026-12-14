@@ -241,17 +241,6 @@ func (s *Server) detectWatermark(ctx context.Context, req *sdk.CallToolRequest, 
 	return result(rep)
 }
 
-func (s *Server) probeMedia(ctx context.Context, req *sdk.CallToolRequest, in api.ProbeRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	p, err := s.o.API.Probe(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(p)
-}
-
 func (s *Server) directPerformance(ctx context.Context, req *sdk.CallToolRequest, in api.DirectRequest) (*sdk.CallToolResult, any, error) {
 	s.caller(req)
 	d, err := s.o.API.Direct(ctx, in)
@@ -338,7 +327,7 @@ func (s *Server) addMoreTools() {
 	sdk.AddTool(s.srv, add("detect_watermark", "Check for the watermark",
 		"Check an audio file for a watermark in AudioSmith's format. A detection means the audio likely came from some AudioSmith (the install number is not unique to a Mac); the mark can be forged or removed, and audio without it may still be AI-made, so it is not proof either way."), s.detectWatermark)
 	sdk.AddTool(s.srv, add("probe_media", "Probe a media file",
-		"What an audio or video file holds: duration, streams, codecs, sample rate, channels."), s.probeMedia)
+		"What an audio or video file holds: duration, streams, codecs, sample rate, channels."), localTool(s, s.o.API.Probe))
 	sdk.AddTool(s.srv, add("direct_performance", "Read a performance note",
 		"Direction: turn a performance note (\"whispered, getting angry\") into emotions, an instruction for instruct models, and rate, pitch and energy hints."), s.directPerformance)
 	sdk.AddTool(s.srv, add("check_line_fit", "Will a line fit its time?",

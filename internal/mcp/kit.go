@@ -19,6 +19,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hehehai/AudioSmith/internal/api"
+	"github.com/hehehai/AudioSmith/internal/core"
 )
 
 // KitTools are the tools of kit.go and kit_more.go, in the order they are
@@ -191,50 +192,6 @@ func (s *Server) openSample(ctx context.Context, req *sdk.CallToolRequest, in ap
 	return result(o)
 }
 
-func (s *Server) updateVoice(ctx context.Context, req *sdk.CallToolRequest, in api.VoiceUpdate) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	v, err := s.o.API.UpdateVoice(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(map[string]any{"voice": voiceOut(v)})
-}
-
-func (s *Server) duplicateVoice(ctx context.Context, req *sdk.CallToolRequest, in api.VoiceDuplicate) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	v, err := s.o.API.DuplicateVoice(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(map[string]any{"voice": voiceOut(v)})
-}
-
-func (s *Server) exportVoice(ctx context.Context, req *sdk.CallToolRequest, in api.VoiceExportRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.ExportVoice(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
-}
-
-func (s *Server) importVoice(ctx context.Context, req *sdk.CallToolRequest, in api.VoiceImportRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	v, err := s.o.API.ImportVoice(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(v)
-}
-
 func (s *Server) previewVoice(ctx context.Context, req *sdk.CallToolRequest, in api.VoicePreviewQuery) (*sdk.CallToolResult, any, error) {
 	if err := s.local(req); err != nil {
 		return nil, nil, err
@@ -254,26 +211,8 @@ func (s *Server) previewVoice(ctx context.Context, req *sdk.CallToolRequest, in 
 	return result(map[string]any{"name": p.Name, "mime": p.MIME, "text": p.Text, "model": p.Model, "file": file, "note": note}, extra...)
 }
 
-func (s *Server) checkReference(ctx context.Context, req *sdk.CallToolRequest, in api.RefCheckRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.CheckReference(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
-}
-
-func (s *Server) writeStory(ctx context.Context, req *sdk.CallToolRequest, in api.StoryDraftRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.WriteStory(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
+func savedVoice(v core.Voice) map[string]any {
+	return map[string]any{"voice": voiceOut(v)}
 }
 
 func (s *Server) addKitTools() {
@@ -291,19 +230,19 @@ func (s *Server) addKitTools() {
 	sdk.AddTool(s.srv, add("open_sample", "Open a sample project",
 		"Copy a sample project into the library (a new, editable copy) and say which tool reads it (get_longform, get_dub, export_transcript, list_assets)."), s.openSample)
 	sdk.AddTool(s.srv, add("update_voice", "Rename or edit a voice",
-		"Change a saved voice's name, style, language, tags or reference text, as My voices' editor does."), s.updateVoice)
+		"Change a saved voice's name, style, language, tags or reference text, as My voices' editor does."), localToolAs(s, s.o.API.UpdateVoice, savedVoice))
 	sdk.AddTool(s.srv, add("duplicate_voice", "Duplicate a voice",
-		"Save a copy of a saved voice (its reference, sample and portrait; not its lock or consent)."), s.duplicateVoice)
+		"Save a copy of a saved voice (its reference, sample and portrait; not its lock or consent)."), localToolAs(s, s.o.API.DuplicateVoice, savedVoice))
 	sdk.AddTool(s.srv, add("export_voice", "Export a voice file",
-		"Write a saved voice as an .asvoice file (to share it or move it to another Mac); with include_reference it can be cloned elsewhere."), s.exportVoice)
+		"Write a saved voice as an .asvoice file (to share it or move it to another Mac); with include_reference it can be cloned elsewhere."), localTool(s, s.o.API.ExportVoice))
 	sdk.AddTool(s.srv, add("import_voice", "Import a voice file",
-		"Add a voice from an .asvoice (or VoiceStudio .ovsvoice) file to My voices; its reference is checked and cleaned afterwards."), s.importVoice)
+		"Add a voice from an .asvoice (or VoiceStudio .ovsvoice) file to My voices; its reference is checked and cleaned afterwards."), localTool(s, s.o.API.ImportVoice))
 	sdk.AddTool(s.srv, add("preview_voice", "Hear a voice",
 		"A short preview clip of a saved voice, a Discover voice (gallery_id) or a model's built-in speaker (model + speaker), inline and/or as a file. Nothing is generated: use it whenever the user wants to hear or audition a voice (before choosing, saving or using it), rather than generate_speech."), s.previewVoice)
 	sdk.AddTool(s.srv, add("check_reference", "Check a clone recording",
-		"Grade a recording as a voice-clone reference before clone_voice (good, fine or needs_work, with what to fix: noise, length, clipping, a text mismatch). Nothing is saved."), s.checkReference)
+		"Grade a recording as a voice-clone reference before clone_voice (good, fine or needs_work, with what to fix: noise, length, clipping, a text mismatch). Nothing is saved."), localTool(s, s.o.API.CheckReference))
 	sdk.AddTool(s.srv, add("write_story", "Write a story draft",
-		"Stories' Help me write: the writing help's language model writes a short script for two or three voices from a one-line idea; with create: true the story is made and cast. Takes up to a minute."), s.writeStory)
+		"Stories' Help me write: the writing help's language model writes a short script for two or three voices from a one-line idea; with create: true the story is made and cast. Takes up to a minute."), localTool(s, s.o.API.WriteStory))
 	s.addMoreTools() // kit_more.go
 }
 

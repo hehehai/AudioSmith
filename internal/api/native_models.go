@@ -228,26 +228,6 @@ func (s *Server) languages(w http.ResponseWriter, r *http.Request) {
 
 // --- tools -------------------------------------------------------------------
 
-func (s *Server) toolProbe(w http.ResponseWriter, r *http.Request) {
-	var b ProbeRequest
-	if err := readJSON(w, r, 64<<10, &b); err != nil {
-		writeError(w, err)
-		return
-	}
-	info, err := s.Probe(r.Context(), b)
-	writeResult(w, http.StatusOK, info, err)
-}
-
-func (s *Server) toolDirection(w http.ResponseWriter, r *http.Request) {
-	var b DirectRequest
-	if err := readJSON(w, r, 64<<10, &b); err != nil {
-		writeError(w, err)
-		return
-	}
-	d, err := s.Direct(r.Context(), b)
-	writeResult(w, http.StatusOK, d, err)
-}
-
 func (s *Server) toolRateFit(w http.ResponseWriter, r *http.Request) {
 	var b FitRequest
 	if err := readJSON(w, r, 256<<10, &b); err != nil {
