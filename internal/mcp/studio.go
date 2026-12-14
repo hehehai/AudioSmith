@@ -39,6 +39,26 @@ func (c caller) local() error {
 	return nil
 }
 
+// localTool exposes a local-only API operation directly. Its input type
+// is still the SDK's input schema, and result supplies both forms of output.
+func localTool[In, Out any](s *Server, call func(context.Context, In) (Out, error)) sdk.ToolHandlerFor[In, any] {
+	return localToolAs(s, call, func(out Out) Out { return out })
+}
+
+// localToolAs adapts the API result when a tool has its own wire format.
+func localToolAs[In, Out, View any](s *Server, call func(context.Context, In) (Out, error), view func(Out) View) sdk.ToolHandlerFor[In, any] {
+	return func(ctx context.Context, req *sdk.CallToolRequest, in In) (*sdk.CallToolResult, any, error) {
+		if err := s.local(req); err != nil {
+			return nil, nil, err
+		}
+		out, err := call(ctx, in)
+		if err != nil {
+			return nil, nil, toolError(err)
+		}
+		return result(view(out))
+	}
+}
+
 // jobOut is a job as the tools return it.
 type jobOut struct {
 	JobID    string          `json:"job_id"`
@@ -243,105 +263,6 @@ func (s *Server) getLongform(ctx context.Context, req *sdk.CallToolRequest, in p
 	return result(p)
 }
 
-func (s *Server) updateLongform(ctx context.Context, req *sdk.CallToolRequest, in api.LongformUpdate) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	p, err := s.o.API.UpdateLongform(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(p)
-}
-
-func (s *Server) renderLongform(ctx context.Context, req *sdk.CallToolRequest, in api.LongformRender) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	j, err := s.o.API.RenderLongform(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(jobOf(j))
-}
-
-func (s *Server) exportLongform(ctx context.Context, req *sdk.CallToolRequest, in api.LongformExport) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.ExportLongform(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
-}
-
-func (s *Server) createDub(ctx context.Context, req *sdk.CallToolRequest, in api.DubCreate) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	d, err := s.o.API.CreateDub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(d)
-}
-
-func (s *Server) getDub(ctx context.Context, req *sdk.CallToolRequest, in api.DubQuery) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	d, err := s.o.API.Dub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(d)
-}
-
-func (s *Server) runDub(ctx context.Context, req *sdk.CallToolRequest, in api.DubRun) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	j, err := s.o.API.RunDub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(jobOf(j))
-}
-
-func (s *Server) editDub(ctx context.Context, req *sdk.CallToolRequest, in api.DubEdit) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	d, err := s.o.API.EditDub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(d)
-}
-
-func (s *Server) exportDub(ctx context.Context, req *sdk.CallToolRequest, in api.DubExport) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	j, err := s.o.API.ExportDub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(jobOf(j))
-}
-
-func (s *Server) batchDub(ctx context.Context, req *sdk.CallToolRequest, in api.BatchRequest) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	b, err := s.o.API.BatchDub(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(b)
-}
-
 func (s *Server) listBatch(ctx context.Context, req *sdk.CallToolRequest, _ struct{}) (*sdk.CallToolResult, any, error) {
 	if err := s.local(req); err != nil {
 		return nil, nil, err
@@ -376,28 +297,6 @@ func (s *Server) useGalleryVoice(ctx context.Context, req *sdk.CallToolRequest, 
 	return result(u)
 }
 
-func (s *Server) exportAudio(ctx context.Context, req *sdk.CallToolRequest, in api.TakeExport) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.ExportTake(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
-}
-
-func (s *Server) exportTranscript(ctx context.Context, req *sdk.CallToolRequest, in api.TranscriptExport) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	out, err := s.o.API.ExportTranscript(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(out)
-}
-
 func (s *Server) listWorkflows(ctx context.Context, req *sdk.CallToolRequest, _ struct{}) (*sdk.CallToolResult, any, error) {
 	if err := s.local(req); err != nil {
 		return nil, nil, err
@@ -407,17 +306,6 @@ func (s *Server) listWorkflows(ctx context.Context, req *sdk.CallToolRequest, _ 
 		return nil, nil, toolError(err)
 	}
 	return result(map[string]any{"count": len(l), "workflows": l})
-}
-
-func (s *Server) runWorkflow(ctx context.Context, req *sdk.CallToolRequest, in api.WorkflowRun) (*sdk.CallToolResult, any, error) {
-	if err := s.local(req); err != nil {
-		return nil, nil, err
-	}
-	j, err := s.o.API.RunWorkflow(ctx, in)
-	if err != nil {
-		return nil, nil, toolError(err)
-	}
-	return result(jobOf(j))
 }
 
 func (s *Server) addStudioTools() {
@@ -438,27 +326,27 @@ func (s *Server) addStudioTools() {
 	sdk.AddTool(s.srv, add("get_longform", "Read a story or audiobook",
 		"A story or audiobook project: chapters, cast and voices, problems that stop a render, and the last render's files."), s.getLongform)
 	sdk.AddTool(s.srv, add("update_longform", "Change a story or audiobook",
-		"Set a story's or audiobook's narrator, cast voices, model, language, format (wav or m4b), loudness and book details; a story's scene, personas, line directions and pacing, or let the AI director write them (direct)."), s.updateLongform)
+		"Set a story's or audiobook's narrator, cast voices, model, language, format (wav or m4b), loudness and book details; a story's scene, personas, line directions and pacing, or let the AI director write them (direct)."), localTool(s, s.o.API.UpdateLongform))
 	sdk.AddTool(s.srv, add("render_longform", "Render a story or audiobook",
-		"Render a story or audiobook (or some chapters) in the background; returns a job_id for get_job."), s.renderLongform)
+		"Render a story or audiobook (or some chapters) in the background; returns a job_id for get_job."), localToolAs(s, s.o.API.RenderLongform, jobOf))
 	sdk.AddTool(s.srv, add("export_longform", "Export a story or audiobook",
-		"Save a finished render: M4B with chapters, WAV, MP3 or Opus, one WAV per chapter, chapter times or stems."), s.exportLongform)
+		"Save a finished render: M4B with chapters, WAV, MP3 or Opus, one WAV per chapter, chapter times or stems."), localTool(s, s.o.API.ExportLongform))
 	sdk.AddTool(s.srv, add("create_dub", "Create a dub",
-		"Dub a video or audio file into other languages (transcribe, translate, speak in each speaker's voice, mix). Returns the dub and its job_id."), s.createDub)
-	sdk.AddTool(s.srv, add("get_dub", "Read a dub", "A dub: its stages, speakers, tracks, and its lines with their translations."), s.getDub)
-	sdk.AddTool(s.srv, add("run_dub", "Run a dub", "Run a dub's pipeline again (after edits only the changed lines are made again); returns a job_id."), s.runDub)
-	sdk.AddTool(s.srv, add("edit_dub", "Edit a dub", "Change a dub's source or translated lines, a line's speaker or voice, and the speakers' voices and names."), s.editDub)
-	sdk.AddTool(s.srv, add("export_dub", "Export a dub", "Save a dub as MP4, a dubbed track (WAV, M4A, MP3), subtitles (SRT, VTT, ASS) or ZIPs; returns a job_id."), s.exportDub)
-	sdk.AddTool(s.srv, add("batch_dub", "Batch dub", "Dub several files (or a folder) with the Batch queue, one dub per file at background priority; returns their job_ids."), s.batchDub)
+		"Dub a video or audio file into other languages (transcribe, translate, speak in each speaker's voice, mix). Returns the dub and its job_id."), localTool(s, s.o.API.CreateDub))
+	sdk.AddTool(s.srv, add("get_dub", "Read a dub", "A dub: its stages, speakers, tracks, and its lines with their translations."), localTool(s, s.o.API.Dub))
+	sdk.AddTool(s.srv, add("run_dub", "Run a dub", "Run a dub's pipeline again (after edits only the changed lines are made again); returns a job_id."), localToolAs(s, s.o.API.RunDub, jobOf))
+	sdk.AddTool(s.srv, add("edit_dub", "Edit a dub", "Change a dub's source or translated lines, a line's speaker or voice, and the speakers' voices and names."), localTool(s, s.o.API.EditDub))
+	sdk.AddTool(s.srv, add("export_dub", "Export a dub", "Save a dub as MP4, a dubbed track (WAV, M4A, MP3), subtitles (SRT, VTT, ASS) or ZIPs; returns a job_id."), localToolAs(s, s.o.API.ExportDub, jobOf))
+	sdk.AddTool(s.srv, add("batch_dub", "Batch dub", "Dub several files (or a folder) with the Batch queue, one dub per file at background priority; returns their job_ids."), localTool(s, s.o.API.BatchDub))
 	sdk.AddTool(s.srv, add("list_batch", "List the batch queue", "The Batch queue's dubs, its settings and its watch folder (read only)."), s.listBatch)
 	sdk.AddTool(s.srv, add("search_voices", "Discover voices",
 		"Search Discover voices (about 35 curated voices, ready to speak) with the page's filters: use case (category), gender, age, language."), s.searchVoices)
 	sdk.AddTool(s.srv, add("use_gallery_voice", "Use a gallery voice",
 		"Save a voice from Discover voices to My voices (as its Use voice does) and say which models speak it."), s.useGalleryVoice)
 	sdk.AddTool(s.srv, add("export_audio", "Export a take",
-		"Export a take with the Export audio dialog's options: format, sample rate, channels, loudness target, trim, bit depth or bitrate, tags, script and subtitles."), s.exportAudio)
-	sdk.AddTool(s.srv, add("export_transcript", "Export a transcript", "Save a transcript as TXT, SRT, VTT or JSON."), s.exportTranscript)
+		"Export a take with the Export audio dialog's options: format, sample rate, channels, loudness target, trim, bit depth or bitrate, tags, script and subtitles."), localTool(s, s.o.API.ExportTake))
+	sdk.AddTool(s.srv, add("export_transcript", "Export a transcript", "Save a transcript as TXT, SRT, VTT or JSON."), localTool(s, s.o.API.ExportTranscript))
 	sdk.AddTool(s.srv, add("list_workflows", "List workflows", "The saved workflows (WorkflowStudio): their steps, inputs and last run."), s.listWorkflows)
 	sdk.AddTool(s.srv, add("run_workflow", "Run a workflow",
-		"Run a saved workflow, with new input scripts or files if given; returns a job_id whose result lists each item's files."), s.runWorkflow)
+		"Run a saved workflow, with new input scripts or files if given; returns a job_id whose result lists each item's files."), localToolAs(s, s.o.API.RunWorkflow, jobOf))
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 )
 
@@ -60,8 +61,8 @@ func (s *Server) routes() {
 	s.handle("POST /api/models/{id}/download", accessAdmin, s.downloadModel)
 	s.handle("GET /api/languages", accessConsume, s.languages)
 
-	s.handle("POST /api/tools/probe", accessAdmin, s.toolProbe)
-	s.handle("POST /api/tools/direction", accessConsume, s.toolDirection)
+	s.handle("POST /api/tools/probe", accessAdmin, jsonHandler(64<<10, http.StatusOK, s.Probe))
+	s.handle("POST /api/tools/direction", accessConsume, jsonHandler(64<<10, http.StatusOK, s.Direct))
 	s.handle("POST /api/tools/rate-fit", accessConsume, s.toolRateFit)
 	s.handle("POST /api/watermark/detect", accessConsume, s.watermarkDetect) // watermark.go (thread #14)
 
@@ -72,6 +73,20 @@ func (s *Server) routes() {
 
 	s.handle("/mcp", accessConsume, s.serveMCP)
 	s.handle("/mcp/", accessConsume, s.serveMCP)
+}
+
+// jsonHandler binds an operation whose input is the entire JSON body
+// and whose output needs no conversion before sending it to the client.
+func jsonHandler[In, Out any](limit int64, status int, call func(context.Context, In) (Out, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in In
+		if err := readJSON(w, r, limit, &in); err != nil {
+			writeError(w, err)
+			return
+		}
+		out, err := call(r.Context(), in)
+		writeResult(w, status, out, err)
+	}
 }
 
 // Routes lists the routes and who may call them.
