@@ -347,7 +347,7 @@ func (a *app) dubDialogueFlag(s dub.Segment) {
 }
 
 // dubDialogueMenu adds a line's conversation actions to its ⋯ menu.
-func (a *app) dubDialogueMenu(m *ui.Menu, s dub.Segment, locked bool, after *func()) {
+func (a *app) dubDialogueMenu(m *ui.Menu, s dub.Segment, locked bool) {
 	d := a.dubDlgNow
 	if !a.dubDialogueShown(d) {
 		return

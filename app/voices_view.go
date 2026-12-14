@@ -148,11 +148,7 @@ func (a *app) voicesTable(narrow bool) {
 	if a.voiceLang != "" || len(vs) == 0 {
 		head = 1
 	}
-	indices := make([]int, head+len(vs))
-	for i := range indices {
-		indices[i] = i
-	}
-	ui.List(indices, func(i int) any {
+	ui.List(listIndices(head+len(vs)), func(i int) any {
 		if i < head {
 			return toolListHead{}
 		}

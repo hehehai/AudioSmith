@@ -39,11 +39,7 @@ func textHead(s string, n int) string {
 func (a *app) toolListPage(p toolList) {
 	c := ui.Current()
 	t := c.Theme()
-	items := make([]int, p.n+1)
-	for i := range items {
-		items[i] = i
-	}
-	ui.List(items, func(idx int) any {
+	ui.List(listIndices(p.n+1), func(idx int) any {
 		if idx == 0 {
 			return toolListHead{}
 		}

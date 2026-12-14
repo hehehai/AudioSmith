@@ -215,6 +215,12 @@ func (a *app) lfFormat(p *lfPage, locked bool) {
 // picker (voice_picker.go): none is the label of "" (the default voice);
 // key must be unique in the app (the picker's state is kept by it).
 func (a *app) lfVoiceSelect(key string, ref *string, e catalog.Entry, none string, locked bool) {
+	a.lfVoicePicker(key, *ref, e, none, locked, func(v string) { *ref = v })
+}
+
+// lfVoicePicker also binds to map entries, which need a setter instead
+// of a pointer to a temporary copy of the value.
+func (a *app) lfVoicePicker(key, ref string, e catalog.Entry, none string, locked bool, set func(string)) {
 	opts := []voiceOption{{value: "", label: none}}
 	seen := map[string]int{}
 	for _, v := range a.lfVoices(e) {
@@ -233,12 +239,10 @@ func (a *app) lfVoiceSelect(key string, ref *string, e catalog.Entry, none strin
 		}
 		opts = append(opts, op)
 	}
-	if *ref != "" && !slices.ContainsFunc(opts, func(o voiceOption) bool { return o.value == *ref }) {
-		opts = append(opts, voiceOption{value: *ref, label: a.lfVoiceLabel(*ref) + " ⚠", warn: true})
+	if ref != "" && !slices.ContainsFunc(opts, func(o voiceOption) bool { return o.value == ref }) {
+		opts = append(opts, voiceOption{value: ref, label: a.lfVoiceLabel(ref) + " ⚠", warn: true})
 	}
-	a.voicePicker(key, *ref, opts, voicePickerOpts{label: none, locked: locked, onPick: func(v string) {
-		*ref = v
-	}})
+	a.voicePicker(key, ref, opts, voicePickerOpts{label: none, locked: locked, onPick: set})
 }
 
 // lfLanguage is a select of the model's languages (codes), Auto first.

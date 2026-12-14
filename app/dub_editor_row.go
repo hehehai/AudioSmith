@@ -13,10 +13,10 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// dubRow is one line; it returns a change to make after the list. A flat
+// dubRow is one line. A flat
 // row (the selected one on the subtle fill): tick, time, the speaker
 // chip, badges, then audition and ⋯; the source dimmed, the line.
-func (a *app) dubRow(i int) (after func()) {
+func (a *app) dubRow(i int) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -38,7 +38,7 @@ func (a *app) dubRow(i int) (after func()) {
 		}
 	})
 	row.Children(func() {
-		a.dubRowHead(i, &after)
+		a.dubRowHead(i)
 		// The source, dimmed, when a translation shows.
 		translated := a.dubLang != "" && strings.TrimSpace(p.TextFor(s, a.dubLang)) != ""
 		if translated && !(a.dubEdit == id && a.dubEditL == "") {
@@ -50,26 +50,25 @@ func (a *app) dubRow(i int) (after func()) {
 				})
 			}
 		}
-		a.dubLineText(s, locked, &after)
-		a.dubRowNotes(s, locked, &after)
+		a.dubLineText(s, locked)
+		a.dubRowNotes(s, locked)
 		a.dubDialogueFlag(s)
 		a.dubRowQC(s)
 		if a.dubOpen == id {
-			a.dubLineOptions(s, locked, &after)
+			a.dubLineOptions(s, locked)
 		}
 	})
 	// The ⋯'s items on a secondary click (thread #144); the line becomes
 	// the current one, as a click makes it. Its text keeps its own menu.
 	row.ContextMenu(func(m *ui.Menu) {
 		a.dubCur, a.dubTL.sel = id, id
-		a.dubLineMenu(m, i, &after)
+		a.dubLineMenu(m, i)
 	})
-	return after
 }
 
 // dubRowHead is a line's first row: tick, time, the speaker chip,
 // badges, audition and ⋯.
-func (a *app) dubRowHead(i int, after *func()) {
+func (a *app) dubRowHead(i int) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -133,13 +132,13 @@ func (a *app) dubRowHead(i int, after *func()) {
 				})
 			}
 		}
-		moreMenu(i18n.T("Line actions"), func(m *ui.Menu) { a.dubLineMenu(m, i, after) })
+		moreMenu(i18n.T("Line actions"), func(m *ui.Menu) { a.dubLineMenu(m, i) })
 	})
 }
 
 // dubLineMenu fills a line's ⋯ (and its context menu): split, merge,
-// insert, the dialogue items, delete; *after makes the change.
-func (a *app) dubLineMenu(m *ui.Menu, i int, after *func()) {
+// insert, the dialogue items, delete.
+func (a *app) dubLineMenu(m *ui.Menu, i int) {
 	p := a.dub
 	s := p.Segments[i]
 	id := s.ID
@@ -148,13 +147,13 @@ func (a *app) dubLineMenu(m *ui.Menu, i int, after *func()) {
 	menuDo(m, i18n.T("Merge with previous (⇧⌘M)"), locked || i == 0, func() { defer a.bump(); a.dubMerge(id, false) })
 	menuDo(m, i18n.T("Merge with next (⌘M)"), locked || i+1 >= len(p.Segments), func() { defer a.bump(); a.dubMerge(id, true) })
 	menuDo(m, i18n.T("Insert a line below"), locked, func() { defer a.bump(); a.dubInsert(id) })
-	a.dubDialogueMenu(m, s, locked, after)
+	a.dubDialogueMenu(m, s, locked)
 	m.Separator()
 	menuDo(m, i18n.T("Delete"), locked, func() { defer a.bump(); a.dubDelete(id) })
 }
 
 // dubRowNotes are a line's shorter rewrite and translation error.
-func (a *app) dubRowNotes(s dub.Segment, locked bool, after *func()) {
+func (a *app) dubRowNotes(s dub.Segment, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	id := s.ID

@@ -166,13 +166,8 @@ func (a *app) dubLines() {
 	c := ui.Current()
 	t := curTheme(c)
 	p := a.dub
-	var after func()
 	a.dubDlgNow = a.dubDialogue()
-	indices := make([]int, len(p.Segments))
-	for i := range indices {
-		indices[i] = i
-	}
-	a.dubListEl = ui.List(indices, func(i int) any {
+	a.dubListEl = ui.List(listIndices(len(p.Segments)), func(i int) any {
 		if a.dub != nil && i < len(a.dub.Segments) {
 			return a.dub.Segments[i].ID
 		}
@@ -181,14 +176,9 @@ func (a *app) dubLines() {
 		if a.dub == nil || i >= len(a.dub.Segments) {
 			return
 		}
-		if f := a.dubRow(i); f != nil {
-			after = f
-		}
+		a.dubRow(i)
 	})
 	a.dubListEl.Key("dub-lines").Style(style.Basis(0), style.Grow(1), style.MinHeight(px(t, 220)), style.Margin(0, 0, -px(t, sp2), 0), style.Gap(px(t, 2)))
-	if after != nil {
-		after()
-	}
 }
 
 // dubBadges are a line's badges in the language shown: label and colour.
@@ -261,7 +251,7 @@ func dubBadge(text, tone string) {
 }
 
 // dubLineText is the line's text in the language shown, or its editor.
-func (a *app) dubLineText(s dub.Segment, locked bool, after *func()) {
+func (a *app) dubLineText(s dub.Segment, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	id := s.ID
@@ -308,7 +298,7 @@ func (a *app) dubLineText(s dub.Segment, locked bool, after *func()) {
 
 // dubLineOptions are a line's voice, volume, speed, direction, timing,
 // language and speaker.
-func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
+func (a *app) dubLineOptions(s dub.Segment, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	p := a.dub
@@ -464,7 +454,5 @@ func (a *app) dubShortcuts() {
 
 // menuDo adds an item that runs fn when chosen.
 func menuDo(m *ui.Menu, label string, disabled bool, fn func()) {
-	m.Item(label).Disabled(disabled).OnClick(func() {
-		fn()
-	})
+	m.Item(label).Disabled(disabled).OnClick(fn)
 }

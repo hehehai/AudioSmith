@@ -302,17 +302,15 @@ func (a *app) bookCastCard(p *lfPage, locked bool) {
 	e := entryFor(p.doc.Model)
 	inPassage := services.DialogueNames(p.doc.Script)
 	for _, n := range names {
-		ref := p.doc.VoiceCast[n]
 		label, none := n, i18n.T("Narrator voice")
 		if slices.Contains(inPassage, n) { // a speaker of a dialogue passage
 			label, none = n+" · "+i18n.X("cast mark", "dialogue"), i18n.T("Its own voice, given at generation")
 		}
 		ui.Field(label, func() {
-			a.lfVoiceSelect("ab-cast-"+n, &ref, e, none, locked)
+			a.lfVoicePicker("ab-cast-"+n, p.doc.VoiceCast[n], e, none, locked, func(ref string) {
+				p.doc.VoiceCast[n] = ref
+			})
 		})
-		if ref != p.doc.VoiceCast[n] {
-			p.doc.VoiceCast[n] = ref
-		}
 	}
 }
 
@@ -385,7 +383,6 @@ func (a *app) lexiconCard(p *lfPage, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	dups := services.DuplicateWords(p.doc.Lexicon)
-	remove := -1
 	for i := range p.doc.Lexicon {
 		e := &p.doc.Lexicon[i]
 		ui.Row().Key("lex-"+strconv.Itoa(i)).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
@@ -394,12 +391,9 @@ func (a *app) lexiconCard(p *lfPage, locked bool) {
 			ui.TextInput(usePtr(a, &e.Say)).Placeholder(i18n.T("Say it as…")).Key("s").Label(i18n.T("Say it as…")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
 			iconButton(icons.Close, i18n.T("Remove")).Disabled(locked).OnClick(func() {
 				defer a.bump()
-				remove = i
+				p.doc.Lexicon = slices.Delete(p.doc.Lexicon, i, i+1)
 			})
 		})
-	}
-	if remove >= 0 {
-		p.doc.Lexicon = append(p.doc.Lexicon[:remove:remove], p.doc.Lexicon[remove+1:]...)
 	}
 	if len(dups) > 0 {
 		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
