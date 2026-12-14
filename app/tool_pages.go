@@ -75,10 +75,7 @@ func (a *app) dictationPage() {
 	t := c.Theme()
 	k := tok(t)
 	pageHeader(i18n.T("Dictation"), func() {
-		ghostButton(i18n.T("Settings")).Label(i18n.T("Dictation settings")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/settings/dictation")
-		})
+		ghostButton(i18n.T("Settings")).Label(i18n.T("Dictation settings")).OnClick(a.navAction("/settings/dictation"))
 	})
 	ui.ScrollView().Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {

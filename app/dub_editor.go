@@ -61,14 +61,8 @@ func (a *app) dubToolbar() {
 				a.dubPaste.parsed = ""
 			})
 		}
-		iconButton(icons.UndoLeft, i18n.T("Undo")).Tooltip(i18n.T("Undo (⌘Z)")).Disabled(locked || !a.dubHist.CanUndo()).OnClick(func() {
-			defer a.bump()
-			a.dubUndo()
-		})
-		iconButton(icons.UndoRight, i18n.T("Redo")).Tooltip(i18n.T("Redo (⇧⌘Z)")).Disabled(locked || !a.dubHist.CanRedo()).OnClick(func() {
-			defer a.bump()
-			a.dubRedo()
-		})
+		iconButton(icons.UndoLeft, i18n.T("Undo")).Tooltip(i18n.T("Undo (⌘Z)")).Disabled(locked || !a.dubHist.CanUndo()).OnClick(a.uiAction((*app).dubUndo))
+		iconButton(icons.UndoRight, i18n.T("Redo")).Tooltip(i18n.T("Redo (⇧⌘Z)")).Disabled(locked || !a.dubHist.CanRedo()).OnClick(a.uiAction((*app).dubRedo))
 		ui.Spacer()
 		if n := a.dubFailedCount(a.dubLang); n > 0 && a.dubLang != "" {
 			labelOrIcon(icons.Restart, i18n.N(n, "Retry %d failed", "Retry %d failed", n), a.dubNarrow).
@@ -88,10 +82,7 @@ func (a *app) dubToolbar() {
 			} else {
 				b = ghostIconButton(icons.Pulse2, label).Label(label).Style(style.NoShrink(true))
 			}
-			b.Tooltip(i18n.T("Listen to the dub again with speech to text, and flag lines that drift")).Disabled(a.dubBusy()).OnClick(func() {
-				defer a.bump()
-				a.dubVerify()
-			})
+			b.Tooltip(i18n.T("Listen to the dub again with speech to text, and flag lines that drift")).Disabled(a.dubBusy()).OnClick(a.uiAction((*app).dubVerify))
 		}
 		moreMenu(i18n.T("More editing tools"), func(m *ui.Menu) {
 			if a.dubLang != "" {
@@ -149,10 +140,7 @@ func (a *app) dubBulkBar(n int) {
 				menuDo(m, dubLangName(l), locked, func() { a.dubBulkLang(l) })
 			}
 		})
-		iconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			a.dubBulkDelete()
-		})
+		iconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).Disabled(locked).OnClick(a.uiAction((*app).dubBulkDelete))
 		ui.Spacer()
 		iconButton(icons.Close, i18n.T("Clear selection")).OnClick(func() {
 			defer a.bump()

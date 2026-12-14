@@ -36,14 +36,8 @@ func (a *app) callsPage() {
 				a.callHistOn = !a.callHistOn
 			})
 		}
-		labelOrIcon(icons.PhoneCallingRounded, i18n.T("Incoming calls"), pw < px(t, 640)).OnClick(func() {
-			defer a.bump()
-			a.openInbound()
-		})
-		iconButton(icons.Settings, i18n.T("Set up Twilio")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/calls/setup")
-		})
+		labelOrIcon(icons.PhoneCallingRounded, i18n.T("Incoming calls"), pw < px(t, 640)).OnClick(a.uiAction((*app).openInbound))
+		iconButton(icons.Settings, i18n.T("Set up Twilio")).OnClick(a.navAction("/calls/setup"))
 	})
 	// Beside the docked recent calls the call's column starts after a
 	// line, not on the page's edge.
@@ -109,10 +103,7 @@ func (a *app) callsBanner() {
 			ui.Icon(icons.DangerTriangle.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(s.Palette.Warning))
 			ui.Text(i18n.T("Finish setup to place calls")).Style(s.FontWeight(600), s.Grow(1), s.MinWidth(0))
 			caption(i18n.T("%d of %d ready", n, len(checks))).Style(s.SingleLine(true))
-			iconButton(icons.Refresh, i18n.T("Check again")).Disabled(a.tw.checking).OnClick(func() {
-				defer a.bump()
-				a.checkTwilioAccount()
-			})
+			iconButton(icons.Refresh, i18n.T("Check again")).Disabled(a.tw.checking).OnClick(a.uiAction((*app).checkTwilioAccount))
 		})
 		for _, ck := range checks {
 			if ck.ok {
@@ -151,10 +142,7 @@ func (a *app) callHistory(docked bool) {
 		}
 		ui.Text(i18n.T("Recent calls")).Style(s.FontSize(px(t, fsCaption)), s.FontWeight(600), s.TextColor(k.Text2), s.Grow(1), s.SingleLine(true))
 		ui.Text(i18n.T("%d of %d lines in use", live, max)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-		iconButton(icons.Refresh, i18n.T("Refresh")).OnClick(func() {
-			defer a.bump()
-			a.loadCalls()
-		})
+		iconButton(icons.Refresh, i18n.T("Refresh")).OnClick(a.uiAction((*app).loadCalls))
 	})
 	if len(a.callList) == 0 {
 		ui.Column().Style(s.Padding(px(t, sp4), px(t, sp4), px(t, sp4), lead)).Children(func() {

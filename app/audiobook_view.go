@@ -74,10 +74,7 @@ func (a *app) bookHeader(p *lfPage, locked, shown bool) {
 			p.confirm, p.confirmOpen = "clear", true
 		})
 		m.Separator()
-		m.Item(i18n.T("Go to Stories")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/stories")
-		})
+		m.Item(i18n.T("Go to Stories")).OnClick(a.navAction("/stories"))
 		a.lfDeleteItem(m, p, locked) // longform_entry.go
 	})
 }

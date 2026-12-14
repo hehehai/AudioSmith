@@ -80,10 +80,7 @@ func (a *app) cloneSources() {
 		// Upload zone.
 		zone := dropZone(t, ui.ButtonBase().Key("clone-upload").Style(mygostyle.Grow(1), mygostyle.Basis(px(t, 260)), mygostyle.MinHeight(px(t, 180)), mygostyle.Padding(px(t, sp4)), mygostyle.Radius(px(t, radiusCard))).Label(i18n.T("Choose a file")), a.cloneDropped)
 		zone.Style(mygostyle.Hover(mygostyle.Background(k.Subtle)))
-		zone.OnClick(func() {
-			defer a.bump()
-			a.chooseCloneFile()
-		})
+		zone.OnClick(a.uiAction((*app).chooseCloneFile))
 		zone.Children(func() {
 			ui.Column().Style(mygostyle.Grow(1), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(px(t, sp2))).Children(func() {
 				ui.Icon(icons.UploadMinimalistic.Linear).Style(mygostyle.Width(px(t, 32)), mygostyle.Height(px(t, 32)), mygostyle.TextColor(k.Text3))
@@ -292,25 +289,13 @@ func (a *app) cloneTranscript() {
 			caption(i18n.T("Transcribing…"))
 		case "noasr":
 			ui.Text(i18n.T("No speech-to-text model is installed: transcribing needs one.")).Style(mygostyle.FontSize(px(t, fsCaption)), mygostyle.TextColor(mygostyle.Palette.Warning), mygostyle.Grow(1), mygostyle.Basis(px(t, 200)))
-			ghostButton(i18n.T("Models")).OnClick(func() {
-				defer a.bump()
-				a.navigate("/models")
-			})
-			ghostIconButton(icons.Restart, i18n.T("Retry transcription")).Label(i18n.T("Retry transcription")).OnClick(func() {
-				defer a.bump()
-				a.cloneTranscribe()
-			})
+			ghostButton(i18n.T("Models")).OnClick(a.navAction("/models"))
+			ghostIconButton(icons.Restart, i18n.T("Retry transcription")).Label(i18n.T("Retry transcription")).OnClick(a.uiAction((*app).cloneTranscribe))
 		case "failed":
 			statusMark(icons.DangerCircle, mygostyle.Palette.Danger, i18n.T("Transcription failed")).Style(mygostyle.Grow(1)).Tooltip(s.asrErr)
-			ghostIconButton(icons.Restart, i18n.T("Retry transcription")).Label(i18n.T("Retry transcription")).OnClick(func() {
-				defer a.bump()
-				a.cloneTranscribe()
-			})
+			ghostIconButton(icons.Restart, i18n.T("Retry transcription")).Label(i18n.T("Retry transcription")).OnClick(a.uiAction((*app).cloneTranscribe))
 		default:
-			ghostIconButton(icons.Subtitles, i18n.T("Transcribe the part kept")).Label(i18n.T("Transcribe the part kept")).OnClick(func() {
-				defer a.bump()
-				a.cloneTranscribe()
-			})
+			ghostIconButton(icons.Subtitles, i18n.T("Transcribe the part kept")).Label(i18n.T("Transcribe the part kept")).OnClick(a.uiAction((*app).cloneTranscribe))
 		}
 	})
 }
@@ -382,10 +367,7 @@ func (a *app) cloneSaveForm() {
 			if problem != "" {
 				caption(problem).Style(mygostyle.Shrink(1), mygostyle.MinWidth(0))
 			}
-			primaryButton(i18n.T("Replace reference")).Disabled(problem != "" || s.saving).OnClick(func() {
-				defer a.bump()
-				a.cloneSave()
-			})
+			primaryButton(i18n.T("Replace reference")).Disabled(problem != "" || s.saving).OnClick(a.uiAction((*app).cloneSave))
 		})
 		return
 	}
@@ -403,14 +385,8 @@ func (a *app) cloneSaveForm() {
 			caption(problem).Style(mygostyle.Shrink(1), mygostyle.MinWidth(0))
 		}
 		ui.Button(i18n.T("Use without saving")).Key("clone-once").Disabled(problem != "").
-			Tooltip(i18n.T("Use the clip in the Studio once, without adding it to your voices")).OnClick(func() {
-			defer a.bump()
-			a.cloneUseOnce()
-		})
-		primaryButton(i18n.T("Save voice")).Disabled(problem != "" || s.saving || strings.TrimSpace(s.name) == "").OnClick(func() {
-			defer a.bump()
-			a.cloneSave()
-		})
+			Tooltip(i18n.T("Use the clip in the Studio once, without adding it to your voices")).OnClick(a.uiAction((*app).cloneUseOnce))
+		primaryButton(i18n.T("Save voice")).Disabled(problem != "" || s.saving || strings.TrimSpace(s.name) == "").OnClick(a.uiAction((*app).cloneSave))
 	})
 }
 

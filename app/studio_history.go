@@ -76,10 +76,7 @@ func (a *app) studioHistory() {
 		b.Children(func() {
 			ui.Text(i18n.T("All takes in Assets")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
-		b.OnClick(func() {
-			defer a.bump()
-			a.navigate("/assets")
-		})
+		b.OnClick(a.navAction("/assets"))
 	})
 }
 

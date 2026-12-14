@@ -88,10 +88,7 @@ func (a *app) transcriptDetail() {
 		} else {
 			rb = ghostIconButton(icons.Soundwave, reuse).Label(reuse).Style(s.NoShrink(true))
 		}
-		rb.Tooltip(i18n.T("Open the text in the Studio")).OnClick(func() {
-			defer a.bump()
-			a.reuseTranscript()
-		})
+		rb.Tooltip(i18n.T("Open the text in the Studio")).OnClick(a.uiAction((*app).reuseTranscript))
 		moreMenu(i18n.T("Transcript actions"), func(m *ui.Menu) {
 			m.Item(i18n.T("Delete")).OnClick(func() {
 				defer a.bump()
@@ -143,10 +140,7 @@ func (a *app) transcriptPlayer(tr *core.Transcript) {
 	id := trPlayID(tr.ID)
 	pos := max(a.trPosition(), 0)
 	card().Style(s.Direction(s.Horizontal), s.Gap(px(t, sp3)), s.Align(s.Center), s.Padding(px(t, sp2), px(t, sp3))).Children(func() {
-		playButton(a.pl.Playing(id), false, 36).OnClick(func() {
-			defer a.bump()
-			a.toggleTranscriptPlayback()
-		})
+		playButton(a.pl.Playing(id), false, 36).OnClick(a.uiAction((*app).toggleTranscriptPlayback))
 		seek := pos
 		ui.Slider(usePtr(a, &seek), 0, tr.Duration).Key("tr-seek").Style(s.Grow(1), s.MinWidth(0)).Label(i18n.T("Position")).OnChange(func() {
 			a.pullPtr(&seek)
@@ -165,10 +159,7 @@ func (a *app) transcriptCleanup(tr *core.Transcript) {
 	cleaning := a.trClean != nil && a.trClean.id == tr.ID
 	ui.Row().Key("tr-clean-bar").Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		ghostIconButton(icons.PenNewRound, i18n.T("Polish")).Label(i18n.T("Polish")).Disabled(cleaning).
-			Tooltip(i18n.T("Remove fillers, fix spacing, capitals and punctuation, without a language model")).OnClick(func() {
-			defer a.bump()
-			a.polishTranscript()
-		})
+			Tooltip(i18n.T("Remove fillers, fix spacing, capitals and punctuation, without a language model")).OnClick(a.uiAction((*app).polishTranscript))
 		avail, who := a.llmAvailable()
 		clean := ghostIconButton(icons.MagicStick3, i18n.T("Clean up")).Label(i18n.T("Clean up")).Disabled(cleaning || !avail)
 		if avail {
@@ -176,10 +167,7 @@ func (a *app) transcriptCleanup(tr *core.Transcript) {
 		} else {
 			clean.Tooltip(i18n.T("Set up a language model in Settings → Writing help"))
 		}
-		clean.OnClick(func() {
-			defer a.bump()
-			a.cleanTranscript()
-		})
+		clean.OnClick(a.uiAction((*app).cleanTranscript))
 		if cleaning {
 			ui.Spinner()
 			caption(i18n.T("Cleaning up…"))

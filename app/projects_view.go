@@ -131,18 +131,9 @@ func (a *app) newProjectMenu(m *ui.Menu) {
 		defer a.bump()
 		a.lfEntryNew("/audiobook")
 	})
-	m.Item(i18n.T("New dub")).OnClick(func() {
-		defer a.bump()
-		a.navigate("/dub")
-	})
-	m.Item(i18n.T("New transcript")).OnClick(func() {
-		defer a.bump()
-		a.navigate("/transcripts")
-	})
-	m.Item(i18n.T("New isolation")).OnClick(func() {
-		defer a.bump()
-		a.navigate("/isolate")
-	})
+	m.Item(i18n.T("New dub")).OnClick(a.navAction("/dub"))
+	m.Item(i18n.T("New transcript")).OnClick(a.navAction("/transcripts"))
+	m.Item(i18n.T("New isolation")).OnClick(a.navAction("/isolate"))
 }
 
 // projRow is a row: icon, title over its source, type, updated, length,

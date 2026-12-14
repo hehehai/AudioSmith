@@ -86,10 +86,7 @@ func (a *app) storyHeader(p *lfPage, locked, shown bool) {
 			p.confirm, p.confirmOpen = "clear", true
 		})
 		m.Separator()
-		m.Item(i18n.T("Go to Audiobook")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/audiobook")
-		})
+		m.Item(i18n.T("Go to Audiobook")).OnClick(a.navAction("/audiobook"))
 		a.lfDeleteItem(m, p, locked) // longform_entry.go
 	})
 }
@@ -421,9 +418,6 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 			defer a.bump()
 			p.doc.Cast = append(p.doc.Cast, services.CastMember{ID: core.NewID(time.Now()), Name: i18n.T("Character")})
 		})
-		ghostButton(i18n.T("Voices")).Tooltip(i18n.T("Clone, design or pick voices")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices")
-		})
+		ghostButton(i18n.T("Voices")).Tooltip(i18n.T("Clone, design or pick voices")).OnClick(a.navAction("/voices"))
 	})
 }

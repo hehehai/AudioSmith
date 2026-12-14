@@ -49,17 +49,11 @@ func (a *app) apiReferencePage() {
 			defer a.bump()
 			go mygo.Shell.OpenExternal(a.apiBaseURL() + "/docs")
 		})
-		iconButton(icons.Settings, i18n.T("Local API settings")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/developers/api")
-		})
+		iconButton(icons.Settings, i18n.T("Local API settings")).OnClick(a.navAction("/developers/api"))
 	}})
 	if a.apiPort == 0 {
 		emptyState(icons.Programming, i18n.T("The Local API is not running."), "", func() {
-			ui.Button(i18n.T("Settings")).Key("ref-settings-empty").OnClick(func() {
-				defer a.bump()
-				a.navigate("/developers/api")
-			})
+			ui.Button(i18n.T("Settings")).Key("ref-settings-empty").OnClick(a.navAction("/developers/api"))
 		})
 		return
 	}

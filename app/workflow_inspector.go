@@ -134,10 +134,7 @@ func (a *app) wfDiagnostics(ds []workflow.Diagnostic) {
 		ui.Row().Key(fmt.Sprintf("wf-diag-%d", i)).Style(style.Gap(px(t, 6)), style.Padding(px(t, 6), px(t, 8)), style.Radius(6), style.BorderWidth(1), style.BorderColor(col)).Children(func() {
 			ui.Text(d.Text()).Style(style.FontSize(px(t, 12)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
 			if d.Code == wfCodeNotDownloaded {
-				ui.Button(i18n.T("Models")).Key("wf-diag-models").OnClick(func() {
-					defer a.bump()
-					a.navigate("/models")
-				})
+				ui.Button(i18n.T("Models")).Key("wf-diag-models").OnClick(a.navAction("/models"))
 			}
 		})
 	}
@@ -452,10 +449,7 @@ func (a *app) wfTranslatorSelect(n *workflow.Node) {
 	if ok, name := a.dubTranslatorReady(dub.Settings{Translator: n.P.Translator}); ok && name != "" {
 		ui.Text(i18n.T("Translates with %s.", name)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 	} else if n.P.Translator == "" {
-		ui.Button(i18n.T("Set up a language model")).Key("wf-llm-settings").OnClick(func() {
-			defer a.bump()
-			a.navigate("/settings/writing")
-		})
+		ui.Button(i18n.T("Set up a language model")).Key("wf-llm-settings").OnClick(a.navAction("/settings/writing"))
 	}
 	if n.P.Translator != "" {
 		ui.Text(i18n.T("Text goes to this online service; its key is in Settings → Writing help.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))

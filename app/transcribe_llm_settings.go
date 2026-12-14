@@ -299,10 +299,7 @@ func (a *app) writingSettings() {
 			}
 		}
 		settingRowNote("llm-ollama", i18n.T("Ollama on this Mac"), ollama, func() {
-			ui.Button(i18n.T("Look for Ollama")).Key("llm-recheck").OnClick(func() {
-				defer a.bump()
-				a.checkOllama()
-			})
+			ui.Button(i18n.T("Look for Ollama")).Key("llm-recheck").OnClick(a.uiAction((*app).checkOllama))
 		})
 		for _, p := range a.prefs.LLM.Providers {
 			settingBlock("llm-pb-"+p.ID, func() { a.providerCard(p) })

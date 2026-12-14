@@ -108,14 +108,8 @@ func (a *app) moveModelsBanner() {
 		text = i18n.T("%s keeps models in %s. Move AudioSmith's models there to share them?", by, path)
 	}
 	notice("move-models", noticeInfo, text, "", func() {
-		ui.Button(i18n.T("Move models")).Key("move-models").Disabled(a.modelsMoveLoading).OnClick(func() {
-			defer a.bump()
-			a.planModelsMove()
-		})
-		ghostButton(i18n.T("Keep separate")).OnClick(func() {
-			defer a.bump()
-			a.keepSeparate()
-		})
+		ui.Button(i18n.T("Move models")).Key("move-models").Disabled(a.modelsMoveLoading).OnClick(a.uiAction((*app).planModelsMove))
+		ghostButton(i18n.T("Keep separate")).OnClick(a.uiAction((*app).keepSeparate))
 	}, nil)
 	a.modelsMoveDialog()
 }
@@ -154,9 +148,6 @@ func (a *app) modelsMoveProgress(j jobs.Job) {
 		if p.Fraction >= 0 {
 			ui.ProgressBar(p.Fraction).Style(s.Width(px(t, 120))).Label(i18n.T("Move models"))
 		}
-		ui.Button(i18n.T("Cancel")).Key("move-cancel").OnClick(func() {
-			defer a.bump()
-			a.cancelModelsMove()
-		})
+		ui.Button(i18n.T("Cancel")).Key("move-cancel").OnClick(a.uiAction((*app).cancelModelsMove))
 	}).Style(s.NoShrink(true))
 }

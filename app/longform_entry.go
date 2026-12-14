@@ -319,10 +319,7 @@ func (a *app) lfSaveItems(m *ui.Menu, p *lfPage) {
 			a.saveLf(p, true)
 		})
 	}
-	m.Item(i18n.T("All projects")).OnClick(func() {
-		defer a.bump()
-		a.navigate("/projects")
-	})
+	m.Item(i18n.T("All projects")).OnClick(a.navAction("/projects"))
 	m.Separator()
 }
 

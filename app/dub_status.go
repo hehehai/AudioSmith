@@ -122,10 +122,7 @@ func (a *app) dubHeadStatus(narrow bool) {
 	// Cancel; narrow, in ⋯ (dubHeaderActions).
 	if v.cancel && !narrow {
 		b := iconButton(icons.CloseCircle, i18n.T("Cancel")).Tooltip("")
-		tooltipBelow(b, i18n.T("Stop the run")).OnClick(func() {
-			defer a.bump()
-			a.dubCancel()
-		})
+		tooltipBelow(b, i18n.T("Stop the run")).OnClick(a.uiAction((*app).dubCancel))
 	}
 }
 

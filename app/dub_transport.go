@@ -57,10 +57,7 @@ func (a *app) dubPlayControls(tl *tlModel) {
 	}
 	ui.Row().Key("dub-player").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		playButton(a.dubPlaying(), false, 32).Label(i18n.T("Play or pause")).Tooltip(i18n.T("Play or pause (Space)")).
-			Disabled(pl.loading || p.Media.Audio == "").OnClick(func() {
-			defer a.bump()
-			a.dubTogglePlay()
-		})
+			Disabled(pl.loading || p.Media.Audio == "").OnClick(a.uiAction((*app).dubTogglePlay))
 		tracks := []string{dubOrig}
 		names := []string{i18n.T("Original")}
 		for _, l := range p.Targets {
@@ -233,19 +230,13 @@ func (a *app) dubPrimary() {
 		if why := firstOf(blocked, ready); why != "" {
 			b.Tooltip(why)
 		}
-		b.Style(style.Shrink(0)).OnClick(func() {
-			defer a.bump()
-			a.dubDoExport()
-		})
+		b.Style(style.Shrink(0)).OnClick(a.uiAction((*app).dubDoExport))
 		return
 	}
 	switch {
 	case len(p.Segments) == 0:
 		b = primaryButton(a.dubStartLabel()).Disabled(busy || p.Source.Path == "" && p.Source.URL == "")
-		b.OnClick(func() {
-			defer a.bump()
-			a.dubStart()
-		})
+		b.OnClick(a.uiAction((*app).dubStart))
 	case !p.AllTranslated():
 		b = primaryButton(dubTranslateLabel(p)).Disabled(busy)
 		b.OnClick(func() {
@@ -265,10 +256,7 @@ func (a *app) dubPrimary() {
 		if note := a.dubDialogueCount(); note != "" {
 			b.Tooltip(note) // the lines a conversation records together
 		}
-		b.OnClick(func() {
-			defer a.bump()
-			a.dubGenerate()
-		})
+		b.OnClick(a.uiAction((*app).dubGenerate))
 	}
 	b.Style(style.Shrink(0))
 }

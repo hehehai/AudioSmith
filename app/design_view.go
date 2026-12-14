@@ -248,10 +248,7 @@ func (a *app) designTarget() {
 	ms := designModels()
 	if len(ms) == 0 {
 		banner(icons.DangerTriangle, style.Palette.Warning, i18n.T("No model here can design voices. Download one that can, such as %s, in Settings → Models & network.", modelRefID(idVoiceDesign)), func() {
-			ui.Button(i18n.T("Models")).Key("design-models").OnClick(func() {
-				defer a.bump()
-				a.navigate("/models")
-			})
+			ui.Button(i18n.T("Models")).Key("design-models").OnClick(a.navAction("/models"))
 		})
 		return
 	}

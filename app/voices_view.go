@@ -91,10 +91,7 @@ func (a *app) voicesPage() {
 			if !hn {
 				headerFit(ui.Segmented(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
 			}
-			iconButton(icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).OnClick(func() {
-				defer a.bump()
-				a.chooseVoiceFile()
-			})
+			iconButton(icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).OnClick(a.uiAction((*app).chooseVoiceFile))
 		},
 		more: func(m *ui.Menu) {
 			m.Submenu(i18n.T("Kind"), func(m *ui.Menu) {
@@ -180,14 +177,8 @@ func (a *app) voicesEmpty() {
 		ghostRows(4, icons.UserSpeakRounded, i18n.T("No saved voices yet"),
 			i18n.T("Clone a voice from a recording, design one from a description, or save one from Discover."))
 		ui.Row().Key("voices-empty-acts").Style(style.Gap(px(t, sp2)), style.Justify(style.Center)).Children(func() {
-			ui.Button(i18n.T("New voice")).Key("empty-new").OnClick(func() {
-				defer a.bump()
-				a.navigate("/voices/new")
-			})
-			ghostButton(i18n.T("Discover voices") + " ›").OnClick(func() {
-				defer a.bump()
-				a.navigate("/voices/discover")
-			})
+			ui.Button(i18n.T("New voice")).Key("empty-new").OnClick(a.navAction("/voices/new"))
+			ghostButton(i18n.T("Discover voices") + " ›").OnClick(a.navAction("/voices/discover"))
 		})
 	}
 }

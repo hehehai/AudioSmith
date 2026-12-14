@@ -69,6 +69,24 @@ func (a *app) syncPtrs() {
 	}
 }
 
+// uiAction runs an app command on click, then publishes its field edits.
+// A method expression keeps just one closure per control, not a second
+// one capturing the same receiver as a bound method value.
+func (a *app) uiAction(run func(*app)) func() {
+	return func() {
+		defer a.bump()
+		run(a)
+	}
+}
+
+// navAction opens a fixed destination on click, not when the view is built.
+func (a *app) navAction(path string) func() {
+	return func() {
+		defer a.bump()
+		a.navigate(path)
+	}
+}
+
 // bump pushes any plain-field mutations into pointer-backed signals and
 // notifies dynamic view regions that observe a.rev. Call from handlers,
 // a.post, and state-mutating methods (never from inside a view body).

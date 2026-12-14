@@ -235,10 +235,7 @@ func (a *app) voiceEditor() {
 			a.editorFields(v)
 			ui.Row().Style(s.Justify(s.End)).Children(func() {
 				if e.dirty() {
-					primaryButton(i18n.T("Save")).Disabled(e.saving).OnClick(func() {
-						defer a.bump()
-						a.saveVoiceEdit()
-					})
+					primaryButton(i18n.T("Save")).Disabled(e.saving).OnClick(a.uiAction((*app).saveVoiceEdit))
 				} else {
 					ui.Button(i18n.T("Save")).Key("editor-save").Disabled(true)
 				}
@@ -504,10 +501,7 @@ func (a *app) editorUsage(v *core.Voice) {
 		}
 		if u.Takes > 0 {
 			ui.Row().Style(s.Gap(px(t, sp1))).Children(func() {
-				ghostIconButton(icons.History, i18n.T("Show in Assets")).Label(i18n.T("Show in Assets")).OnClick(func() {
-					defer a.bump()
-					a.navigate("/assets")
-				})
+				ghostIconButton(icons.History, i18n.T("Show in Assets")).Label(i18n.T("Show in Assets")).OnClick(a.navAction("/assets"))
 			})
 		}
 	})

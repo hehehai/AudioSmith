@@ -82,10 +82,7 @@ func (a *app) wfRunPanel() {
 	upToDate := run != nil && run.State == workflow.RunDone && !a.wfStale()
 	ui.Row().Key("wf-run-buttons").Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
 		if busy {
-			ui.Button(i18n.T("Cancel")).Key("wf-run-cancel").OnClick(func() {
-				defer a.bump()
-				a.wfCancel()
-			})
+			ui.Button(i18n.T("Cancel")).Key("wf-run-cancel").OnClick(a.uiAction((*app).wfCancel))
 			return
 		}
 		if upToDate {
@@ -146,10 +143,7 @@ func (a *app) wfRunPanel() {
 	outs := services.Outputs(w, run)
 	if len(outs) > 0 {
 		ui.Row().Children(func() {
-			secondaryIconButton(icons.Export, i18n.T("Export all")).Label(i18n.T("Export all")).Tooltip(i18n.T("Copy every result into a folder")).OnClick(func() {
-				defer a.bump()
-				a.wfExportAll()
-			})
+			secondaryIconButton(icons.Export, i18n.T("Export all")).Label(i18n.T("Export all")).Tooltip(i18n.T("Copy every result into a folder")).OnClick(a.uiAction((*app).wfExportAll))
 		})
 	}
 	ui.Box().Style(style.Height(1), style.Background(k.Line))

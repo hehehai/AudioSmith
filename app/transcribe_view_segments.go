@@ -92,10 +92,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 								a.bump()
 							})
 						ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
-							ui.Button(i18n.T("Save")).Key("edit-save").Tooltip("⌘↩").OnClick(func() {
-								defer a.bump()
-								a.saveSegmentEdit()
-							})
+							ui.Button(i18n.T("Save")).Key("edit-save").Tooltip("⌘↩").OnClick(a.uiAction((*app).saveSegmentEdit))
 							ghostButton(i18n.T("Cancel")).Tooltip("Esc").OnClick(func() {
 								defer a.bump()
 								a.trEdit = -1

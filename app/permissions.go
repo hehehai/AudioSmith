@@ -113,10 +113,7 @@ func (a *app) permissionsSettings() {
 			}
 		})
 		settingRow("perm-recheck-row", i18n.T("Changed in System Settings"), i18n.T("After you change a permission, macOS may ask to quit and reopen AudioSmith. Global shortcuts need no permission."), func() {
-			secondaryIconButton(icons.Refresh, i18n.T("Check again")).Label(i18n.T("Check again")).OnClick(func() {
-				defer a.bump()
-				a.recheckPermissions()
-			})
+			secondaryIconButton(icons.Refresh, i18n.T("Check again")).Label(i18n.T("Check again")).OnClick(a.uiAction((*app).recheckPermissions))
 		})
 	})
 }

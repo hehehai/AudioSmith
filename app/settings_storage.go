@@ -336,18 +336,12 @@ func (a *app) stDataGroup() {
 		})
 		if l := a.stLoc; l.Previous != "" {
 			settingRowNote("st-prev", i18n.T("The previous data folder is still there"), shortPath(l.Previous), func() {
-				ui.Button(i18n.T("Remove it")).Key("st-prev-rm").OnClick(func() {
-					defer a.bump()
-					a.removePrevious()
-				})
+				ui.Button(i18n.T("Remove it")).Key("st-prev-rm").OnClick(a.uiAction((*app).removePrevious))
 			})
 		}
 		if l := a.stLoc; l.Failed != "" {
 			settingRowNote("st-failed", i18n.T("The last move did not happen"), l.Failed, func() {
-				ui.Button(i18n.T("Dismiss")).Key("st-failed-ok").OnClick(func() {
-					defer a.bump()
-					a.dismissMoveFailure()
-				})
+				ui.Button(i18n.T("Dismiss")).Key("st-failed-ok").OnClick(a.uiAction((*app).dismissMoveFailure))
 			})
 		}
 		if a.moveErr != "" {
@@ -440,10 +434,7 @@ func (a *app) stModelsGroup(r *storageReport) {
 func (a *app) stResetGroup() {
 	settingGroup(i18n.T("Reset"), func() {
 		settingRow("st-reset-look", i18n.T("Reset the look"), i18n.T("Theme, colours, size, sidebar and language."), func() {
-			ui.Button(i18n.T("Reset")).Key("st-reset-look").OnClick(func() {
-				defer a.bump()
-				a.resetLook()
-			})
+			ui.Button(i18n.T("Reset")).Key("st-reset-look").OnClick(a.uiAction((*app).resetLook))
 		})
 		settingRow("st-reset-settings", i18n.T("Reset all settings"), i18n.T("Every setting goes back to its default. Your library, models and saved keys stay."), func() {
 			ui.Button(i18n.T("Reset")).Key("st-reset-settings").OnClick(func() {
@@ -502,10 +493,7 @@ func (a *app) storageDialogs() {
 				defer a.bump()
 				a.resetAsk = ""
 			})
-			ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(strings.TrimSpace(a.resetText) != "DELETE").OnClick(func() {
-				defer a.bump()
-				a.eraseAll()
-			})
+			ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(strings.TrimSpace(a.resetText) != "DELETE").OnClick(a.uiAction((*app).eraseAll))
 		})
 	})
 

@@ -108,17 +108,11 @@ func (a *app) dubbingSettings() {
 			})
 		case d.URLImport && d.YtDlp != "":
 			settingRowNote("ytdlp-on", i18n.T("Importing from links is on"), i18n.T("yt-dlp %s · %s", dub.YtDlpVersion, shortPath(d.YtDlp)), func() {
-				ui.Button(i18n.T("Turn off and remove")).Key("ytdlp-remove").OnClick(func() {
-					defer a.bump()
-					a.removeYtDlp()
-				})
+				ui.Button(i18n.T("Turn off and remove")).Key("ytdlp-remove").OnClick(a.uiAction((*app).removeYtDlp))
 			})
 		default:
 			settingRow("ytdlp-off", i18n.T("Importing from links is off"), i18n.T("Turning it on downloads yt-dlp %s.", dub.YtDlpVersion), func() {
-				primaryButton(i18n.T("Turn on")).OnClick(func() {
-					defer a.bump()
-					a.installYtDlp()
-				})
+				primaryButton(i18n.T("Turn on")).OnClick(a.uiAction((*app).installYtDlp))
 			})
 		}
 		if y.err != "" {

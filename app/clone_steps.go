@@ -75,10 +75,7 @@ func (a *app) cloneCheckFoot() {
 	s := &a.clone
 	problem := a.cloneProblem()
 	ui.Row().Key("clone-check-foot").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		ghostButton("‹ " + i18n.T("Change clip")).OnClick(func() {
-			defer a.bump()
-			a.cloneChangeClip()
-		})
+		ghostButton("‹ " + i18n.T("Change clip")).OnClick(a.uiAction((*app).cloneChangeClip))
 		ui.Spacer()
 		if problem != "" {
 			caption(problem).Style(style.Shrink(1), style.MinWidth(0))

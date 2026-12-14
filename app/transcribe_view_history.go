@@ -54,10 +54,7 @@ func (a *app) trComposer() {
 		default:
 			composerPrompt(transcribeIcon, i18n.T("Drop audio or video here"), i18n.T("WAV, MP3, M4A, FLAC, OGG, AAC — or a video"), a.toolCompact())
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true), style.Justify(style.Center)).Children(func() {
-				ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(func() {
-					defer a.bump()
-					a.chooseTranscribeFile()
-				})
+				ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(a.uiAction((*app).chooseTranscribeFile))
 				a.trRecordButtons(busy)
 			})
 			if a.toolCompact() {
@@ -113,10 +110,7 @@ func (a *app) trRecordButtons(busy bool) {
 	for _, d := range a.clone.devices {
 		labels, ids = append(labels, d.Name), append(ids, d.ID)
 	}
-	ghostIconButton(micIcon, i18n.T("Record")).Label(i18n.T("Record")).Disabled(busy).OnClick(func() {
-		defer a.bump()
-		a.trRecStart()
-	})
+	ghostIconButton(micIcon, i18n.T("Record")).Label(i18n.T("Record")).Disabled(busy).OnClick(a.uiAction((*app).trRecStart))
 	cur := max(slices.Index(ids, a.prefs.Transcribe.Device), 0)
 	dropText(labels[cur], false).Tooltip(i18n.T("Input device")).Label(i18n.T("Input device")).Style(style.MaxWidth(px(curTheme(c), 200))).Menu(func(m *ui.Menu) {
 		for i, l := range labels {
@@ -235,10 +229,7 @@ func (a *app) trJobRow(narrow bool) {
 		}
 		a.liveRegion(func() { listStatus(i18n.T("Transcribing"), true, max(cur().fraction, 0), k.Text2, 120) })
 	}, func() {
-		iconButton(icons.CloseCircle, i18n.T("Cancel")).Disabled(j.cancelling).OnClick(func() {
-			defer a.bump()
-			a.cancelTranscription()
-		})
+		iconButton(icons.CloseCircle, i18n.T("Cancel")).Disabled(j.cancelling).OnClick(a.uiAction((*app).cancelTranscription))
 	})
 }
 
@@ -380,10 +371,7 @@ func (a *app) trRecorder(busy bool) {
 		} else {
 			caption(i18n.T("No input detected")).Style(style.TextColor(k.Text3))
 		}
-		recordButton(i18n.T("Stop recording")).OnClick(func() {
-			defer a.bump()
-			a.trRecStop()
-		})
+		recordButton(i18n.T("Stop recording")).OnClick(a.uiAction((*app).trRecStop))
 	case "starting", "stopping":
 		ui.Spinner()
 		label := i18n.T("Starting…")

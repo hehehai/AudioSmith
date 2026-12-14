@@ -48,10 +48,7 @@ func (a *app) twilioPage() {
 				a.setCallsOn(true)
 			})
 		}
-		iconButton(icons.PhoneCallingRounded, i18n.T("Open Calls")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/calls")
-		})
+		iconButton(icons.PhoneCallingRounded, i18n.T("Open Calls")).OnClick(a.navAction("/calls"))
 	}})
 	wide := false
 	if b := a.twPageH.Bounds(); b.W > 0 {
@@ -142,18 +139,12 @@ func (a *app) twStepAccount() {
 				if w.checking {
 					ui.Spinner()
 				}
-				iconButton(icons.Refresh, i18n.T("Check")).Disabled(w.checking).OnClick(func() {
-					defer a.bump()
-					a.checkTwilioAccount()
-				})
+				iconButton(icons.Refresh, i18n.T("Check")).Disabled(w.checking).OnClick(a.uiAction((*app).checkTwilioAccount))
 				ghostButton(i18n.T("Replace")).OnClick(func() {
 					defer a.bump()
 					w.replacing, w.sid, w.token = true, cfg.AccountSID, ""
 				})
-				iconButton(icons.TrashBinMinimalistic, i18n.T("Remove")).OnClick(func() {
-					defer a.bump()
-					a.removeTwilioAccount()
-				})
+				iconButton(icons.TrashBinMinimalistic, i18n.T("Remove")).OnClick(a.uiAction((*app).removeTwilioAccount))
 			})
 			if w.account != nil && w.account.Type == "Trial" {
 				banner(icons.DangerTriangle, style.Palette.Warning, i18n.T("Trial accounts can only call numbers verified in the Twilio Console, and callers first hear Twilio's trial message (press a key to continue)."), nil)
@@ -168,10 +159,7 @@ func (a *app) twStepAccount() {
 			})
 			ui.Text(i18n.T("The token is kept in your Mac's Keychain. It is never shown again or exported.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-				ui.Button(i18n.T("Save and check")).Key("tw-save").Disabled(w.checking || strings.TrimSpace(w.sid) == "").OnClick(func() {
-					defer a.bump()
-					a.saveTwilioAccount()
-				})
+				ui.Button(i18n.T("Save and check")).Key("tw-save").Disabled(w.checking || strings.TrimSpace(w.sid) == "").OnClick(a.uiAction((*app).saveTwilioAccount))
 				if w.replacing {
 					ghostButton(i18n.T("Cancel")).OnClick(func() {
 						w.replacing, w.accountErr = false, ""
@@ -222,14 +210,8 @@ func (a *app) twStepTunnel() {
 			})
 		})
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
-			ui.Button(i18n.T("Save")).Key("tw-url-save").OnClick(func() {
-				defer a.bump()
-				a.saveTunnel()
-			})
-			ghostButton(i18n.T("Check")).Disabled(w.tunnel == "checking").OnClick(func() {
-				defer a.bump()
-				a.checkTunnel()
-			})
+			ui.Button(i18n.T("Save")).Key("tw-url-save").OnClick(a.uiAction((*app).saveTunnel))
+			ghostButton(i18n.T("Check")).Disabled(w.tunnel == "checking").OnClick(a.uiAction((*app).checkTunnel))
 			switch {
 			case w.tunnel == "checking":
 				ui.Spinner()
@@ -284,15 +266,9 @@ func (a *app) twStepNumber() {
 					}
 				}
 				ui.Select(usePtr(a, &w.numberSel), labels).Key("tw-numbers").Label(i18n.T("Your Twilio number")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(px(t, 160)))
-				ui.Button(i18n.T("Use this number")).Key("tw-use").Disabled(w.hooking).OnClick(func() {
-					defer a.bump()
-					a.useTwilioNumber()
-				})
+				ui.Button(i18n.T("Use this number")).Key("tw-use").Disabled(w.hooking).OnClick(a.uiAction((*app).useTwilioNumber))
 			}
-			ghostIconButton(icons.Refresh, i18n.T("Load my numbers")).Label(i18n.T("Load my numbers")).Disabled(w.listing || !a.callHasTok).OnClick(func() {
-				defer a.bump()
-				a.loadTwilioNumbers()
-			})
+			ghostIconButton(icons.Refresh, i18n.T("Load my numbers")).Label(i18n.T("Load my numbers")).Disabled(w.listing || !a.callHasTok).OnClick(a.uiAction((*app).loadTwilioNumbers))
 			if w.listing || w.hooking {
 				ui.Spinner()
 			}
@@ -379,10 +355,7 @@ func (a *app) twStepBehaviour() {
 		ui.Text(i18n.T("You are responsible for following the laws on automated calls, AI disclosure and recording where you and the people you call are.")).
 			Style(style.FontSize(px(t, 11)), style.TextColor(style.Palette.TextMuted))
 		ui.Row().Children(func() {
-			ui.Button(i18n.T("Save")).Key("tw-behaviour-save").OnClick(func() {
-				defer a.bump()
-				a.saveTwilioBehaviour()
-			})
+			ui.Button(i18n.T("Save")).Key("tw-behaviour-save").OnClick(a.uiAction((*app).saveTwilioBehaviour))
 		})
 	})
 }

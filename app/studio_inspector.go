@@ -271,10 +271,7 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 	if a.seedPinned {
 		ui.Row().Style(mygostyle.Gap(px(t, sp2)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			numberInput(usePtr(a, &a.seed), 1, 1<<31-1, 1, numOpts{Label: i18n.T("Seed"), Grow: true})
-			iconButton(icons.Refresh, i18n.T("New seed")).OnClick(func() {
-				defer a.bump()
-				a.newSeed()
-			})
+			iconButton(icons.Refresh, i18n.T("New seed")).OnClick(a.uiAction((*app).newSeed))
 		})
 	}
 	formRow("normalize-row", i18n.T("Read numbers as words"), i18n.T("Numbers, times, dates, money and abbreviations, before the model reads them."), func() {

@@ -88,10 +88,7 @@ func (a *app) modelSettings() {
 			shown = hub.CacheDir()
 		}
 		settingRowNote("cache-dir", i18n.T("Model folder"), shown, func() {
-			ui.Button(i18n.T("Choose")).Key("cache-choose").OnClick(func() {
-				defer a.bump()
-				a.chooseCacheDir()
-			})
+			ui.Button(i18n.T("Choose")).Key("cache-choose").OnClick(a.uiAction((*app).chooseCacheDir))
 			ui.Button(i18n.T("Use the default")).Key("cache-default").Disabled(dir == "").
 				Tooltip(i18n.T("The ActNow model folder in Application Support")).OnClick(func() {
 				defer a.bump()

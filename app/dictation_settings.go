@@ -242,10 +242,7 @@ func (a *app) dictTextSettings() {
 				}
 			})
 			if !ok {
-				ui.Button(i18n.T("Writing help")).Key("dict-writing").OnClick(func() {
-					defer a.bump()
-					a.navigate("/settings/writing")
-				})
+				ui.Button(i18n.T("Writing help")).Key("dict-writing").OnClick(a.navAction("/settings/writing"))
 			}
 		})
 		outDesc := i18n.T("Typing uses the clipboard and ⌘V, then puts back what you had copied. It needs Accessibility.")
@@ -277,10 +274,7 @@ func (a *app) dictTextSettings() {
 			if s := a.dict; s != nil && (s.phase == dictStarting || s.phase == dictListening) {
 				label = i18n.T("Stop dictation")
 			}
-			ui.Button(label).Key("dict-try-button").OnClick(func() {
-				defer a.bump()
-				a.dictToggle()
-			})
+			ui.Button(label).Key("dict-try-button").OnClick(a.uiAction((*app).dictToggle))
 		})
 		settingFoot("dict-not-yet", func() {
 			ui.Text(i18n.T("Not yet: live text while you speak.")).

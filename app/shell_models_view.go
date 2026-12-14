@@ -46,10 +46,7 @@ func (a *app) modelsList() {
 			ui.Segmented(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
 		}
 		ui.Spacer()
-		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(func() {
-			defer a.bump()
-			a.refreshModels()
-		})
+		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(a.uiAction((*app).refreshModels))
 		moreMenu("", func(m *ui.Menu) {
 			m.Item(i18n.T("Open model folder")).OnClick(func() {
 				defer a.bump()
