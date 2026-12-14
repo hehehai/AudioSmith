@@ -242,15 +242,21 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 				}
 			})
 			if studio {
-				labelOrIcon(icons.UserSpeakRounded, i18n.T("Another voice"), a.studioNarrow()).
-					Tooltip(i18n.T("Regenerate with another voice")).OnClick(func() {
-					defer a.bump()
-					a.revoice(t)
+				ui.Dynamic(func() {
+					narrow := a.studioNarrow()
+					labelOrIcon(icons.UserSpeakRounded, i18n.T("Another voice"), narrow).
+						Tooltip(i18n.T("Regenerate with another voice")).OnClick(func() {
+						defer a.bump()
+						a.revoice(t)
+					})
 				})
 			}
 			a.starButton(t)
 			if t.Origin == core.TakeMusic || t.Music != nil {
-				labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), a.studioNarrow()).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
+				ui.Dynamic(func() {
+					narrow := a.studioNarrow()
+					labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), narrow).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
+				})
 			} else {
 				checked := t.Render != nil && t.Render.QCDone
 				check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).

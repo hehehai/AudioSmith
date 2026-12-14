@@ -228,9 +228,7 @@ func (a *app) dubGlossaryPanel() {
 	t := curTheme(c)
 	p := a.dub
 	g := &a.dubGloss
-	sz := c.Size().Peek()
-	w, h := sz.Width, sz.Height
-	ui.Column().Key("dub-gloss").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Width(min(px(t, 620), w-px(t, 64))), mygostyle.MaxHeight(min(px(t, 520), h-px(t, 64)))).Children(func() {
+	ui.Column().Key("dub-gloss").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Width(func() float32 { return min(px(t, 620), c.Size().Get().Width-px(t, 64)) }), mygostyle.MaxHeight(func() float32 { return min(px(t, 520), c.Size().Get().Height-px(t, 64)) })).Children(func() {
 		ui.Row().Style(mygostyle.Gap(px(t, sp1)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			sectionHeading(i18n.N(len(p.Glossary), "Glossary · %d term", "Glossary · %d terms", len(p.Glossary))).Style(mygostyle.Grow(1))
 			ghostIconButton(icons.MagicStick3, i18n.T("Auto")).Label(i18n.T("Auto")).Tooltip(i18n.T("Ask the language model for names and recurring terms")).
@@ -299,8 +297,7 @@ func (a *app) dubPastePanel() {
 	c := ui.Current()
 	t := curTheme(c)
 	ps := &a.dubPaste
-	w := c.Size().Peek().Width
-	ui.Column().Key("dub-paste").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Width(min(px(t, 620), w-px(t, 64)))).Children(func() {
+	ui.Column().Key("dub-paste").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Width(func() float32 { return min(px(t, 620), c.Size().Get().Width-px(t, 64)) })).Children(func() {
 		ui.Row().Style(mygostyle.Gap(px(t, sp1)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			sectionHeading(i18n.T("Paste translation · %s", dubLangName(a.dubLang))).Style(mygostyle.Grow(1))
 			ghostIconButton(icons.Import, i18n.T("Load .srt / .vtt")).Label(i18n.T("Load .srt / .vtt")).OnClick(func() {

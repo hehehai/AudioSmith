@@ -25,26 +25,33 @@ func popoverRoom(t *ui.Theme, r ui.Rect, h, want float32) (room float32, above b
 	return max(below, 0), false
 }
 
+// popoverFit binds the panel to its anchor after layout. PopoverBase
+// flips it at layout time; cap long lists to keep them below when
+// there is room, even if more space is available above.
+func popoverFit(anchor ui.Element, want float32) s.Attr {
+	c := ui.Current()
+	winSize, size := c.Size(), anchor.Size()
+	return s.Dynamic(func() s.Attr {
+		sz, box := winSize.Get(), size.Get()
+		if box.Height == 0 {
+			return s.MaxHeight(sz.Height)
+		}
+		rm, _ := popoverRoom(c.Theme(), anchor.Bounds(), sz.Height, want)
+		return s.Of(s.MinWidth(box.Width), s.MaxHeight(rm))
+	})
+}
+
 // fitPopover is ui.Popover (the theme's look, at least as wide as
 // anchor) whose panel never leaves the window: below anchor, or above it
 // when below is cramped, at most as tall as the room there.
 func fitPopover(anchor ui.Element, open *ui.Signal[bool], want float32, fn func()) {
-	c := ui.Current()
-	winSize := c.Size()
-	t := curTheme(c)
-	w := want
-	if w <= 0 {
-		w = px(t, 300)
-	}
-	_, above := popoverRoom(t, anchor.Bounds(), winSize.Peek().Height, w)
-	side := ui.SideBottom
-	if above {
-		side = ui.SideTop
+	t := curTheme(ui.Current())
+	if want <= 0 {
+		want = px(t, 300)
 	}
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		r := anchor.Bounds()
 		panel.Style(
-			s.MinWidth(r.W),
+			popoverFit(anchor, want),
 			s.Padding(t.Space(1)),
 			s.Radius(px(t, radiusMenu)),
 			s.Background(s.Palette.Background),
@@ -53,14 +60,9 @@ func fitPopover(anchor ui.Element, open *ui.Signal[bool], want float32, fn func(
 			s.Overflow(s.Clip),
 			s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
 			popoverMotion(),
-			s.MaxHeight(func() float32 {
-				sz := winSize.Get()
-				rm, _ := popoverRoom(c.Theme(), anchor.Bounds(), sz.Height, w)
-				return rm
-			}),
 		)
 		fn()
-	}, ui.Placement{Side: side, Align: s.Start, Offset: t.Space(1)})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: t.Space(1)})
 }
 
 // sidePopover is a popover in the kit's look beside anchor, after it (on

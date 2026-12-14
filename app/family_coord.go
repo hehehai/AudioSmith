@@ -249,8 +249,7 @@ func (a *app) shortcutConflictCard() {
 	t := c.Theme()
 	k := tok(t)
 	ui.Overlay(func() {
-		w := c.Size().Peek().Width
-		card := ui.Column().Key("family-conflict-card").Style(style.Position(style.Absolute), style.Right(px(t, sp4)), style.Bottom(px(t, sp4)), style.Width(min(px(t, 440), w-px(t, sp8))), style.Padding(px(t, sp4)), style.Gap(px(t, sp3)), style.Radius(px(t, radiusCard)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 28, Spread: 0, Color: style.RGBA(0, 0, 0, 0.18)}))
+		card := ui.Column().Key("family-conflict-card").Style(style.Position(style.Absolute), style.Right(px(t, sp4)), style.Bottom(px(t, sp4)), style.Width(func() float32 { return min(px(t, 440), c.Size().Get().Width-px(t, sp8)) }), style.Padding(px(t, sp4)), style.Gap(px(t, sp3)), style.Radius(px(t, radiusCard)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 28, Spread: 0, Color: style.RGBA(0, 0, 0, 0.18)}))
 		card.Children(func() {
 			ui.Text(a.conflictSentence(*p)).Style(style.FontSize(px(t, fsBody)), style.TextColor(k.Text))
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Wrap(true), style.Justify(style.End)).Children(func() {

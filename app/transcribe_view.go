@@ -205,7 +205,6 @@ func (a *app) trLanguageButton(e catalog.Entry) {
 			p.open = false
 			a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = code })
 		}
-		h := c.Size().Peek().Height
 		ui.Column().Key("tr-lang-picker").Style(style.Width(px(t, 300)), style.Gap(px(t, sp1)), style.Padding(px(t, sp1))).Children(func() {
 			ui.TextInput(usePtr(a, &p.query)).Placeholder(i18n.T("Search 650 languages")).Key("tr-lang-search").Label(i18n.T("Search languages"))
 			auto := ui.ButtonBase().Key("tr-lang-auto").Style(style.Padding(px(t, 5), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, sp2)), style.Align(style.Center)).Label(i18n.T("Auto-detect"))
@@ -246,7 +245,7 @@ func (a *app) trLanguageButton(e catalog.Entry) {
 					}
 					ui.Text(o.Code).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
 				})
-			}).Key("tr-lang-list").Style(style.Height(min(px(t, 280), h*0.45)))
+			}).Key("tr-lang-list").Style(style.Height(func() float32 { return min(px(t, 280), c.Size().Get().Height*0.45) }))
 		})
 	})
 }

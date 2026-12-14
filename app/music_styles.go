@@ -233,7 +233,10 @@ func (a *app) musicStyleRow(r settings.MusicRecipe, sample string, custom, fav b
 			if a.pl.Playing(tk.ID) {
 				ic, label = icons.Pause, i18n.T("Pause")
 			}
-			labelOrIcon(ic, label, ui.Current().Size().Peek().Width < px(t, 560)).OnClick(func() { b.previewID = tk.ID; a.play(tk); a.bump() })
+			ui.Dynamic(func() {
+				narrow := ui.Current().Size().Get().Width < px(t, 560)
+				labelOrIcon(ic, label, narrow).OnClick(func() { b.previewID = tk.ID; a.play(tk); a.bump() })
+			})
 		}
 		tip := i18n.T("Favorite %s", r.Name)
 		ic := icons.Star
