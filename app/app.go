@@ -102,6 +102,17 @@ func newApp(eng *engineHost, lib *library) *app {
 	return a
 }
 
+// requestRedraw is for notifications with no UI state mutation. Concurrent
+// probes must enqueue the redraw itself, not reset post's main-thread-only
+// live flags on their caller (notably in a windowless Tester).
+func (a *app) requestRedraw() {
+	if a.win != nil {
+		a.win.Update(a.bump)
+	} else if a.uiCtx != nil {
+		a.uiCtx.Post(a.bump)
+	}
+}
+
 // post runs fn on the main thread and redraws; directly in tests. When fn
 // changed only live parts (markLive, live.go), only they are made again.
 func (a *app) post(fn func()) {
