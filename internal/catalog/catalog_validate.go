@@ -20,6 +20,7 @@ func (c *Catalog) Validate() error {
 	}
 	seen := map[string]bool{}
 	repoFileSigs := map[string][]string{}
+	repoTerms := map[string]Licence{}
 	for i, e := range append(slices.Clone(c.Entries), c.External...) {
 		if external := i >= len(c.Entries); external != e.IsExternal() {
 			return fmt.Errorf("entry %q: a runtime belongs to the external entries, and they need one", e.ID)
@@ -46,10 +47,14 @@ func (c *Catalog) Validate() error {
 			fileSig = strings.Join(paths, "\x00")
 		}
 		if prevSigs, dup := repoFileSigs[e.Repo]; dup {
-			if fileSig == "" || slices.Contains(prevSigs, "") || slices.Contains(prevSigs, fileSig) {
+			// One HTTP connector may share the local model's identity for
+			// attribution and acceptance, never its download or different terms.
+			connector := e.IsExternal() && fileSig == "" && e.Licence == repoTerms[e.Repo]
+			if (!connector && fileSig == "") || slices.Contains(prevSigs, "") || slices.Contains(prevSigs, fileSig) {
 				return fmt.Errorf("duplicate repo:%s", e.Repo)
 			}
 		}
+		repoTerms[e.Repo] = e.Licence
 		repoFileSigs[e.Repo] = append(repoFileSigs[e.Repo], fileSig)
 		seen["repo:"+e.Repo] = true
 		if len(e.Tasks) == 0 {

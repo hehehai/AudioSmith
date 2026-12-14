@@ -11,8 +11,8 @@ func TestMusicCatalogEntries(t *testing.T) {
 
 	// TaskMusic has ACE-Step 1.5 Turbo GGUF (recommended default) and SFT Q8 (clear vocals).
 	music := c.ForTask(TaskMusic)
-	if len(music) != 2 || music[0].ID != DefaultMusic || music[1].ID != "ace-step-1.5-sft-gguf" {
-		t.Fatalf("ForTask(TaskMusic) = %+v, want [%s, ace-step-1.5-sft-gguf]", music, DefaultMusic)
+	if len(music) != 3 || music[0].ID != DefaultMusic || music[1].ID != "ace-step-1.5-sft-gguf" {
+		t.Fatalf("ForTask(TaskMusic) = %+v, want [%s, ace-step-1.5-sft-gguf, ace-music-v1-flash-mlx]", music, DefaultMusic)
 	}
 	rec, ok := c.RecommendedForTask(TaskMusic)
 	if !ok || rec.ID != DefaultMusic {
@@ -74,8 +74,8 @@ func TestMusicCatalogEntries(t *testing.T) {
 
 	// External ACE-Music V1 Flash local connector.
 	all := c.AllForTask(TaskMusic)
-	if len(all) != 3 {
-		t.Fatalf("AllForTask(TaskMusic) = %d entries, want 3", len(all))
+	if len(all) != 4 {
+		t.Fatalf("AllForTask(TaskMusic) = %d entries, want 4", len(all))
 	}
 	flash, ok := c.ByID("ace-music-v1-flash-local")
 	if !ok {
@@ -121,4 +121,36 @@ func jsonContainsKey(t *testing.T, raw []byte, key string) bool {
 	}
 	_, ok := m[key]
 	return ok
+}
+
+func TestFlashMLX(t *testing.T) {
+	c := Builtin()
+	f := c.ForTask(TaskMusic)[2]
+	ext, _ := c.ByID("ace-music-v1-flash-local")
+	if f.ID != "ace-music-v1-flash-mlx" || f.Repo != ext.Repo || f.IsExternal() || f.Revision != "24af681c6be59f85cca8213a898de2e0b854ea04" || f.MinMemoryGB != 16 {
+		t.Fatalf("unexpected local flash entry: %+v", f)
+	}
+	if !f.Licence.RequiresAcceptance || f.Licence.ID != ext.Licence.ID || f.Licence.AttributionURL != "https://acemusic.ai" || f.Licence.AttributionText != "ACE Music" {
+		t.Fatal(f.Licence)
+	}
+	if !slices.Equal(f.Capabilities, []Capability{CapLyrics, CapInstrumental, CapDuration, CapSeed}) {
+		t.Fatal(f.Capabilities)
+	}
+	var size int64
+	files := make(map[string]bool)
+	for _, item := range f.Files {
+		if item.Size <= 0 || len(item.SHA256) != 64 || files[item.Path] {
+			t.Fatal(item)
+		}
+		files[item.Path] = true
+		size += item.Size
+	}
+	if size != 7754577771 || size != f.Size || len(files) != 18 || !files["lm-mlx-4bit/model.safetensors"] || !files["dit/weights.safetensors"] || !files["decoder/weights.safetensors"] {
+		t.Fatal(size, files)
+	}
+	copy := Catalog{Version: c.Version, Entries: []Entry{f}, External: []Entry{ext}}
+	copy.External[0].Licence.RequiresAcceptance = false
+	if copy.Validate() == nil {
+		t.Fatal("connector bypassed shared acceptance")
+	}
 }
