@@ -130,7 +130,7 @@ func externalRouter(eng, outside jobs.Executor) jobs.Executor {
 
 // openCharacters redraws the window when the manager learns something.
 func (a *app) openCharacters(lib *library) {
-	redraw := func() { a.post(func() {}) }
+	redraw := a.requestRedraw
 	lib.vvChanged.Store(&redraw)
 }
 
