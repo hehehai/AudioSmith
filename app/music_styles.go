@@ -93,6 +93,7 @@ func (a *app) musicPromptHeading() {
 			a.scrollState("music-book-body").ScrollTo(0, 0)
 			a.bump()
 		})
+		a.musicWriterButton()
 	})
 }
 

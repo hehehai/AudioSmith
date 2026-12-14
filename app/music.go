@@ -53,6 +53,7 @@ func musicDefaultStepsFor(modelID string) int {
 // musicState holds the /music page's view state and ACE-Music connector probe state.
 type musicState struct {
 	musicStyles    musicStyleBook
+	musicWriter    musicWriter
 	musicModel     string // catalogue ID
 	musicMode      int    // 0 Vocal song, 1 Instrumental
 	musicPrompt    string
@@ -273,6 +274,7 @@ func (a *app) musicPage() {
 			shown, func() { a.musicPanel(!inline) })
 	})
 	a.musicStyleLibrary()
+	a.musicWriterDialog()
 }
 
 func (a *app) musicPanelShown() (inline, shown bool) {
