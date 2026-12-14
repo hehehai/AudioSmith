@@ -127,7 +127,7 @@ func (a *app) batchJobUpdated(j jobs.Job) {
 	if b.jobs == nil {
 		return
 	}
-	if pid, ok := b.exports[j.ID]; ok || strings.HasPrefix(j.Owner, services.DubExportOwner) {
+	if _, ok := b.exports[j.ID]; ok || strings.HasPrefix(j.Owner, services.DubExportOwner) {
 		if !ok {
 			return
 		}
@@ -141,7 +141,6 @@ func (a *app) batchJobUpdated(j jobs.Job) {
 			delete(b.exports, j.ID)
 			a.toastWarn(dubErrorText(j.Err))
 		}
-		_ = pid
 		return
 	}
 	id := strings.TrimPrefix(j.Owner, services.DubOwner)

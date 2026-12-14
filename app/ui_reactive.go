@@ -133,14 +133,6 @@ func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
-// mirrorPtr registers an effect inside the current component scope that
-// keeps *p updated whenever sig changes from a widget interaction.
-func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
-	ui.Effect(func() {
-		*p = sig.Get()
-	})
-}
-
 // usePtr binds p to a stable signal on a and mirrors widget writes back
 // to *p while the current component is mounted. Non-string controls
 // (toggles, segmented controls, sliders, numeric selects) schedule a
@@ -181,11 +173,4 @@ func localPtr[T comparable](p *T) *ui.Signal[T] {
 		*p = sig.Get()
 	})
 	return sig
-}
-
-// uiSize returns the current window width and height without untracked
-// reads when called inside a binding, or Peek when called outside.
-func uiSize() (float32, float32) {
-	sz := ui.Current().Size().Get()
-	return sz.Width, sz.Height
 }

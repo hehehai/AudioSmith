@@ -18,15 +18,9 @@ import (
 // DIPs at 100 %.
 const voiceTableTrail = 148
 
-// voiceRow is a row of a voice table (the row kit's, ui_list.go):
-// cells (avatar, name, meta values) in a button that opens the voice's
-// detail, then actions. It reports a click on the row's body.
-func voiceRow(key, label string, st rowState, cells, actions func()) ui.Element {
-	return voiceListRow(listRowSpec{key: key, label: label, state: st}, cells, actions)
-}
-
-// voiceListRow is voiceRow from a row spec (key, label, state, del,
-// menu: the ⋯ that ends the actions and the row's context menu); it
+// voiceListRow is a row of a voice table (ui_list.go): the cells
+// open the voice's detail. It uses the spec (key, label, state, del,
+// menu: the ⋯ that ends the actions and the row's context menu) and
 // sets the tooltip and the actions' width.
 func voiceListRow(s listRowSpec, cells, actions func()) ui.Element {
 	s.tip, s.trail = i18n.T("Open the voice's details"), voiceTableTrail

@@ -31,11 +31,8 @@ type homePage struct {
 	smart   bool   // 「智能分派」: the writing help picks the tool for text
 	routing bool   // the writing help is picking
 	focus   bool   // the composer takes the focus (the mic)
-	send    bool   // Enter was pressed in the box: send in the next build
-	// composing: an input method composes in the box (Enter is its own)
-	composing bool
-	tab       int  // 0 Recent, 1 Samples
-	more      bool // the More tile's menu shows
+	tab     int    // 0 Recent, 1 Samples
+	more    bool   // the More tile's menu shows
 
 	recent   []store.LibraryItem // the library's latest, for Recent
 	readAt   time.Time           // when they were read
@@ -154,10 +151,6 @@ func (a *app) homeComposer() {
 		}
 		if hp.file != "" {
 			ph[n] = i18n.T("Add a note, or send the file as it is…")
-		}
-		if hp.send { // Enter in the box (below), before the box takes the text again
-			hp.send = false
-			a.homeSubmit()
 		}
 		in := ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n])
 		in.OnTextKey(func(k ui.TextKey) bool {
