@@ -56,23 +56,28 @@ func streamWAV(ctx context.Context, src resample.Source, path string, fm wav.For
 		return 0, err
 	}
 	defer w.Abort()
-	if fm.Rate == in.Rate && fm.Channels == in.Channels {
-		err = readBlocks(ctx, fm.Channels, src.Read, w.Write)
-	} else {
-		_, err = resample.Stream(src, fm.Rate, fm.Channels, resample.Good, func(s []float32) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			return w.Write(s)
-		})
-	}
-	if err != nil {
+	if err := streamSamples(ctx, src, fm, w.Write); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	return w.Frames(), w.Close()
+}
+
+// streamSamples converts one pass of src to fm's rate and channels.
+func streamSamples(ctx context.Context, src resample.Source, fm wav.Format, emit func([]float32) error) error {
+	in := src.Format()
+	if fm.Rate == in.Rate && fm.Channels == in.Channels {
+		return readBlocks(ctx, fm.Channels, src.Read, emit)
+	}
+	_, err := resample.Stream(src, fm.Rate, fm.Channels, resample.Good, func(s []float32) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return emit(s)
+	})
+	return err
 }
 
 // ConvertWAV writes src to dst as a WAV of bits (16 with dither, 24, 32 float).

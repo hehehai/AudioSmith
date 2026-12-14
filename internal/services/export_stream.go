@@ -9,10 +9,8 @@ import (
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 )
 
-// exportStreamed is ExportAudio without a loudness target: trimmed (a
-// first pass finds the silence), resampled and written a chunk at a time,
-// so a long take is never held whole (thread #150). It writes what
-// ProcessAudio would.
+// exportStreamed writes what ProcessAudio would, one block at a time. Find
+// the trim points once; replay the same fades and conversion on every pass.
 func exportStreamed(ctx context.Context, src, dst string, o AudioExport, enc AudioEncoder) (ExportedAudio, error) {
 	var res ExportedAudio
 	f, err := wav.Open(src)
@@ -63,17 +61,39 @@ func exportStreamed(ctx context.Context, src, dst string, o AudioExport, enc Aud
 	if o.Channels > 0 {
 		ch = o.Channels
 	}
+	open := func() (resample.Source, error) {
+		r, err := f.Stream(start, end)
+		if err != nil {
+			return nil, err
+		}
+		if fadeIn != 0 || fadeOut != 0 {
+			return &fadeSource{r: r, n: end - start, in: fadeIn, out: fadeOut}, nil
+		}
+		return r, nil
+	}
 	var frames int64
 	res.Bytes, err = writeExport(ctx, dst, o, enc, func(path string, e wav.Encoding) error {
-		r, err := f.Stream(start, end)
+		fm := wav.Format{Rate: rate, Channels: ch, Encoding: e}
+		if t, ok := ExportLoudness[o.Loudness]; ok {
+			n := wavNormalization{target: t}
+			out, err := n.write(ctx, path, fm, func(emit func([]float32) error) error {
+				src, err := open()
+				if err != nil {
+					return err
+				}
+				return streamSamples(ctx, src, fm, emit)
+			})
+			if err != nil {
+				return err
+			}
+			f.Close() // release src before an in-place rename on Windows
+			frames, res.Loudness = out.wav.Frames(), out.lufs
+			return out.wav.Close()
+		}
+		src, err := open()
 		if err != nil {
 			return err
 		}
-		var src resample.Source = r
-		if fadeIn != 0 || fadeOut != 0 {
-			src = &fadeSource{r: r, n: end - start, in: fadeIn, out: fadeOut}
-		}
-		fm := wav.Format{Rate: rate, Channels: ch, Encoding: e}
 		frames, err = streamWAV(ctx, src, path, fm, wav.Options{Dither: e == wav.PCM16})
 		return err
 	})

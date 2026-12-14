@@ -107,8 +107,8 @@ func ProcessAudio(b dsp.Buffer, o AudioExport) (dsp.Buffer, float64, float64) {
 }
 
 // ExportAudio writes the WAV src to dst as o says; enc writes the formats
-// other than WAV. dst is written whole or not at all. Without a loudness
-// target it streams (export_stream.go); a target needs the whole take.
+// other than WAV. dst is written whole or not at all. Regular WAV files
+// stream (export_stream.go), even with a loudness target.
 //
 // A WAV gets o.Metadata's "comment" and "artist" as a LIST/INFO chunk
 // (a VOICEVOX character's credit, thread #171); the other formats get
@@ -131,10 +131,11 @@ func exportAudio(ctx context.Context, src, dst string, o AudioExport, enc AudioE
 	if err := checkExportFree(filepath.Dir(dst), exportNeed(src, o)); err != nil {
 		return ExportedAudio{}, err
 	}
-	if _, ok := ExportLoudness[o.Loudness]; !ok {
-		return exportStreamed(ctx, src, dst, o, enc)
+	if fi, err := os.Stat(src); err == nil && !fi.Mode().IsRegular() {
+		// A pipe cannot seek for trim or normalization. Read it only once.
+		return exportWhole(ctx, src, dst, o, enc)
 	}
-	return exportWhole(ctx, src, dst, o, enc)
+	return exportStreamed(ctx, src, dst, o, enc)
 }
 
 func exportWhole(ctx context.Context, src, dst string, o AudioExport, enc AudioEncoder) (ExportedAudio, error) {
