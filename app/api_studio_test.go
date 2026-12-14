@@ -92,7 +92,12 @@ func newStudioEnvWith(t *testing.T, o libraryOptions) *studioEnv {
 	// The main thread: one goroutine runs what the app posts.
 	q := make(chan func(), 1<<14)
 	stop := make(chan struct{})
+	stopped := make(chan struct{})
+	// Join the fake UI thread even if setup fails. A callback still running
+	// when the next test mounts its router races MyGo's global reactive state.
+	t.Cleanup(func() { close(stop); <-stopped })
 	go func() {
+		defer close(stopped)
 		for {
 			select {
 			case fn := <-q:
@@ -102,7 +107,12 @@ func newStudioEnvWith(t *testing.T, o libraryOptions) *studioEnv {
 			}
 		}
 	}()
-	a.postQueue = func(fn func()) { q <- fn }
+	a.postQueue = func(fn func()) {
+		select {
+		case q <- fn:
+		case <-stop:
+		}
+	}
 	a.enginePost = a.postQueue
 	a.connectEngine(eng.host)
 	fe := dubtest.New()
@@ -131,7 +141,6 @@ func newStudioEnvWith(t *testing.T, o libraryOptions) *studioEnv {
 			b.unsub()
 		}
 		lib.sched.Close()
-		close(stop)
 	})
 	return &studioEnv{a: a, lib: lib, fe: fe, b: b, srv: srv, ts: ts, cs: cs, out: out, gate: g}
 }
