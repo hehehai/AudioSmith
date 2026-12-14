@@ -494,6 +494,9 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 	}
 	title := scriptStart(prompt)
 	metaParts := []string{i18n.T("%.1f s", tk.AudioSeconds)}
+	if tk.Music != nil && tk.Music.Polish != nil {
+		metaParts = append(metaParts, polishName(tk.Music.Polish.Preset))
+	}
 	if tk.Music != nil && tk.Music.Instrumental {
 		metaParts = append(metaParts, i18n.T("Instrumental"))
 	} else {
@@ -510,6 +513,7 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 		dense: true,
 		state: rowState{playing: playing, selected: a.musicLastID == tk.ID},
 		menu: func(m *ui.Menu) {
+			m.Item(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(tk) })
 			m.Item(i18n.T("Export")).OnClick(func() {
 				defer a.bump()
 				a.openExport(tk)

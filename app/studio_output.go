@@ -249,17 +249,21 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 				})
 			}
 			a.starButton(t)
-			checked := t.Render != nil && t.Render.QCDone
-			check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
-				Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
-			check.OnClick(func() {
-				defer a.bump()
-				if checked {
-					a.checkOpen[t.ID] = !a.checkOpen[t.ID]
-				} else {
-					a.checkTake(t)
-				}
-			})
+			if t.Origin == core.TakeMusic || t.Music != nil {
+				labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), a.studioNarrow()).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
+			} else {
+				checked := t.Render != nil && t.Render.QCDone
+				check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
+					Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
+				check.OnClick(func() {
+					defer a.bump()
+					if checked {
+						a.checkOpen[t.ID] = !a.checkOpen[t.ID]
+					} else {
+						a.checkTake(t)
+					}
+				})
+			}
 			iconButton(icons.Export, i18n.T("Export audio")).Tooltip(i18n.T("Export the audio: format, quality, loudness")).OnClick(func() {
 				defer a.bump()
 				a.openExport(t) // export_dialog.go
