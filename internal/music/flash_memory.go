@@ -10,9 +10,10 @@ import (
 	"time"
 )
 
-var errFlashMemory = errors.New("ACE Music needs 16 GB of unified memory and more free memory; close other apps and try again")
+// ErrFlashMemory means the memory guard stopped or declined a local job.
+var ErrFlashMemory = errors.New("ACE Music needs 16 GB of unified memory and more free memory; close other apps and try again")
 
-func flashStage(ctx context.Context, root, dir, stage string) error {
+func flashStage(ctx context.Context, root, dir, stage string, baseline *float64) error {
 	if stage == "planning" {
 		b, err := exec.CommandContext(ctx, "/usr/sbin/sysctl", "-n", "hw.memsize").Output()
 		if err != nil {
@@ -20,7 +21,7 @@ func flashStage(ctx context.Context, root, dir, stage string) error {
 		}
 		size, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
 		if err != nil || size < 16<<30 {
-			return errFlashMemory
+			return ErrFlashMemory
 		}
 	}
 	// Check before loading each large model and stop if pressure rises during
@@ -29,8 +30,11 @@ func flashStage(ctx context.Context, root, dir, stage string) error {
 	if err != nil {
 		return err
 	}
-	if free < 40 {
-		return errFlashMemory
+	if stage == "planning" {
+		*baseline = swap
+	}
+	if free < 40 || swap-*baseline >= 900 {
+		return ErrFlashMemory
 	}
 	cmd := flashCommand(ctx, root, dir, stage)
 	if err = cmd.Start(); err != nil {
@@ -38,7 +42,7 @@ func flashStage(ctx context.Context, root, dir, stage string) error {
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	tick := time.NewTicker(500 * time.Millisecond)
+	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		select {
@@ -49,7 +53,7 @@ func flashStage(ctx context.Context, root, dir, stage string) error {
 			return err
 		case <-tick.C:
 			pct, used, err := flashPressure(ctx)
-			if err != nil || pct < 25 || used-swap >= 960 {
+			if err != nil || pct < 25 || used-*baseline >= 900 {
 				_ = cmd.Process.Kill()
 				<-done
 				if ctx.Err() != nil {
@@ -58,7 +62,7 @@ func flashStage(ctx context.Context, root, dir, stage string) error {
 				if err != nil {
 					return err
 				}
-				return errFlashMemory
+				return ErrFlashMemory
 			}
 		}
 	}
