@@ -104,13 +104,24 @@ const (
 // TakeMusicMeta is the music-specific recipe and metadata stored on a
 // generated music take (Take.Music).
 type TakeMusicMeta struct {
-	Prompt        string `json:"prompt,omitempty"`
-	Lyrics        string `json:"lyrics,omitempty"`
-	Instrumental  bool   `json:"instrumental,omitempty"`
-	BPM           int    `json:"bpm,omitempty"`
-	Key           string `json:"key,omitempty"`
-	TimeSignature string `json:"timeSignature,omitempty"`
-	ScoreABC      string `json:"scoreABC,omitempty"`
+	Prompt        string       `json:"prompt,omitempty"`
+	Lyrics        string       `json:"lyrics,omitempty"`
+	Instrumental  bool         `json:"instrumental,omitempty"`
+	BPM           int          `json:"bpm,omitempty"`
+	Key           string       `json:"key,omitempty"`
+	TimeSignature string       `json:"timeSignature,omitempty"`
+	ScoreABC      string       `json:"scoreABC,omitempty"`
+	Polish        *MusicPolish `json:"polish,omitempty"`
+}
+
+// MusicPolish describes a non-destructive mix derived from another music
+// take. SourceID points to the immediate input; controls are percentages.
+type MusicPolish struct {
+	SourceID  string `json:"sourceID"`
+	Preset    string `json:"preset"`
+	Resonance int    `json:"resonance"`
+	DeEss     int    `json:"deEss"`
+	Soften    int    `json:"soften"`
 }
 
 // TakeRender is a take's render: the output options of its recipe (which
