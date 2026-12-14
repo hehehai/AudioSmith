@@ -140,8 +140,7 @@ func (r *jobRepo) LoadJobs(ctx context.Context, f jobs.Filter) ([]jobs.Job, erro
 		states = nonTerminal
 	}
 	if len(states) > 0 {
-		marks := strings.TrimSuffix(strings.Repeat("?, ", len(states)), ", ")
-		where = append(where, `j.state IN (`+marks+`)`)
+		where = append(where, `j.state IN (`+marks(len(states))+`)`)
 		for _, s := range states {
 			args = append(args, string(s))
 		}

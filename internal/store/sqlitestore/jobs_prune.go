@@ -29,6 +29,23 @@ import (
 // them.
 func (s *Store) PruneJobs(ctx context.Context, finishedBefore time.Time, keep, known []string) (int64, error) {
 	ended := []any{string(jobs.StateSucceeded), string(jobs.StateFailed), string(jobs.StateCancelled), string(jobs.StateInterrupted)}
+	// Most starts have nothing old to prune. Check before reading or
+	// ranking every successful job's JSON (often a whole book chapter).
+	eligible := `state IN (?, ?, ?, ?) AND finished_at < ?`
+	args := append(ended, finishedBefore.UnixMilli())
+	if len(keep) > 0 {
+		eligible += ` AND kind NOT IN (` + marks(len(keep)) + `)`
+		for _, k := range keep {
+			args = append(args, k)
+		}
+	}
+	candidates, err := s.db.Query(ctx, `SELECT id FROM jobs WHERE `+eligible, args...)
+	if err != nil {
+		return 0, wrap("jobs", err)
+	}
+	if len(candidates.Values) == 0 {
+		return 0, nil
+	}
 	// The latest succeeded job naming each model.
 	rows, err := s.db.Query(ctx, `SELECT id, m FROM (SELECT id, `+jobModel+` AS m,
 		ROW_NUMBER() OVER (PARTITION BY `+jobModel+` ORDER BY finished_at DESC, id DESC) AS rn
@@ -55,20 +72,8 @@ func (s *Store) PruneJobs(ctx context.Context, finishedBefore time.Time, keep, k
 	for _, r := range rows.Values {
 		stay[asString(r[0])] = true
 	}
-	sql := `SELECT id FROM jobs WHERE state IN (?, ?, ?, ?) AND finished_at IS NOT NULL AND finished_at < ?`
-	args := append(ended, finishedBefore.UnixMilli())
-	if len(keep) > 0 {
-		sql += ` AND kind NOT IN (` + marks(len(keep)) + `)`
-		for _, k := range keep {
-			args = append(args, k)
-		}
-	}
-	rows, err = s.db.Query(ctx, sql, args...)
-	if err != nil {
-		return 0, wrap("jobs", err)
-	}
 	var drop []any
-	for _, r := range rows.Values {
+	for _, r := range candidates.Values {
 		if id := asString(r[0]); !stay[id] {
 			drop = append(drop, id)
 		}
@@ -80,7 +85,10 @@ func (s *Store) PruneJobs(ctx context.Context, finishedBefore time.Time, keep, k
 		}
 		batch := drop[:min(len(drop), pruneBatch)]
 		drop = drop[len(batch):]
-		res, err := s.db.Execute(ctx, `DELETE FROM jobs WHERE id IN (`+marks(len(batch))+`)`, batch...)
+		// Retry clears finished_at. Recheck it without inviting a scan
+		// of the state index for every batch.
+		res, err := s.db.Execute(ctx, `DELETE FROM jobs WHERE id IN (`+marks(len(batch))+`) AND finished_at < ?`,
+			append(batch[:len(batch):len(batch)], finishedBefore.UnixMilli())...)
 		if err != nil {
 			return n, wrap("jobs", err)
 		}
