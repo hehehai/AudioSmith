@@ -22,7 +22,7 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 	if len(nodes) == 0 {
 		return nil, fmt.Errorf("%w: empty graph", ErrInvalid)
 	}
-	keys := map[string]int{}
+	keys := make(map[string]int, len(nodes))
 	for i, n := range nodes {
 		if n.Key == "" {
 			return nil, fmt.Errorf("%w: node %d has no key", ErrInvalid, i)
@@ -51,14 +51,10 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 	}
 	s.mu.Lock()
 	closed := s.closed
-	var unknown []string
-	for _, id := range external {
-		if _, ok := s.jobs[id]; !ok {
-			if _, ok := s.done[id]; !ok {
-				unknown = append(unknown, id)
-			}
-		}
-	}
+	unknown := slices.DeleteFunc(external, func(id string) bool {
+		_, ok := s.depState(id)
+		return ok
+	})
 	s.mu.Unlock()
 	if closed {
 		return nil, ErrClosed
@@ -69,9 +65,7 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 		}
 		s.mu.Lock()
 		for _, id := range unknown {
-			_, inMem := s.jobs[id]
-			_, isDone := s.done[id]
-			if !inMem && !isDone {
+			if _, ok := s.depState(id); !ok {
 				s.mu.Unlock()
 				return nil, fmt.Errorf("%w: dependency %s", ErrNotFound, id)
 			}
@@ -84,16 +78,18 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 	for _, n := range nodes {
 		ids[n.Key] = s.opts.NewID()
 	}
-	built := make([]Job, 0, len(nodes))
+	built := make([]*entry, 0, len(nodes))
 	for _, i := range order {
 		n := nodes[i]
 		j := Job{ID: ids[n.Key], Spec: n.Spec, State: StateQueued, Created: now, Progress: Progress{Fraction: -1}}
 		j.After = nil
+		seen := map[string]bool{}
 		for _, a := range n.Spec.After {
 			if id, ok := ids[a]; ok {
 				a = id
 			}
-			if !slices.Contains(j.After, a) {
+			if !seen[a] {
+				seen[a] = true
 				j.After = append(j.After, a)
 			}
 		}
@@ -101,12 +97,13 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 			j.State = StateWaiting
 		}
 		j.Params = slices.Clone(j.Params)
-		built = append(built, j)
+		built = append(built, &entry{job: j})
 	}
-	for k, j := range built {
-		if err := s.opts.Store.SaveJob(ctx, j); err != nil {
+	for k, e := range built {
+		if err := s.opts.Store.SaveJob(ctx, e.job); err != nil {
 			// Undo what was saved: those jobs never become visible.
-			for _, prev := range built[:k] {
+			for _, saved := range built[:k] {
+				prev := saved.job
 				prev.State, prev.Finished = StateCancelled, now
 				prev.Err = &Error{Code: CodeCancelled, Message: "submission failed"}
 				if err := s.opts.Store.SaveJob(context.WithoutCancel(ctx), prev); err != nil {
@@ -122,21 +119,14 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 		s.mu.Unlock()
 		return nil, ErrClosed
 	}
-	var es []*entry
-	for _, j := range built {
-		e := &entry{job: j}
-		s.jobs[j.ID] = e
-		for _, d := range j.After {
-			s.dependents[d] = append(s.dependents[d], j.ID)
-		}
+	for _, e := range built {
+		s.jobs[e.job.ID] = e
+		s.link(e)
 		s.out(e, nil, false) // saved above
-		es = append(es, e)
 	}
 	// Dependencies may have finished since the states were chosen.
-	for _, e := range es {
-		if e.job.State == StateWaiting {
-			s.evaluate(e, true)
-		}
+	for _, e := range built {
+		s.evaluate(e)
 	}
 	s.mu.Unlock()
 	s.poke()
@@ -146,7 +136,7 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 // topoOrder returns node indexes with in-graph dependencies first.
 func topoOrder(nodes []Node, keys map[string]int) ([]int, error) {
 	state := make([]int, len(nodes)) // 0 new, 1 visiting, 2 done
-	var order []int
+	order := make([]int, 0, len(nodes))
 	var visit func(i int) error
 	visit = func(i int) error {
 		switch state[i] {

@@ -30,13 +30,10 @@ func (s *Sched) Cancel(ctx context.Context, id string) error {
 		}
 		// Interrupted, and no longer in memory: it becomes Cancelled.
 		s.mu.Lock()
-		defer s.mu.Unlock()
 		if e, ok = s.jobs[id]; !ok {
 			e = &entry{job: j, base: j.Attempt}
 			s.jobs[id] = e
 		}
-		s.cancelLocked(e, ActorOf(ctx))
-		return nil
 	}
 	defer s.mu.Unlock()
 	s.cancelLocked(e, ActorOf(ctx))
@@ -51,52 +48,41 @@ func (s *Sched) cancelLocked(e *entry, by string) {
 			e.cancel(errUserCancel)
 		}
 		// Its dependents are cancelled now, not when it returns.
-		for _, d := range s.dependents[e.job.ID] {
+		for _, d := range s.takeDependents(e.job.ID) {
 			if de, ok := s.jobs[d]; ok && !de.job.State.Terminal() {
 				s.cancelLocked(de, by)
 			}
 		}
 	case StateWaiting, StateQueued, StateInterrupted:
 		s.finishLocked(e, StateCancelled, cancelledError(by))
-		for _, d := range s.dependents[e.job.ID] {
-			if de, ok := s.jobs[d]; ok && !de.job.State.Terminal() {
-				s.cancelLocked(de, by)
-			}
-		}
 	}
 }
 
 // Retry re-queues a failed, cancelled or interrupted job for a new attempt.
 func (s *Sched) Retry(ctx context.Context, id string) error {
 	s.mu.Lock()
-	e, ok := s.jobs[id]
-	s.mu.Unlock()
-	if !ok {
+	e := s.jobs[id]
+	if e == nil {
+		s.mu.Unlock()
 		j, err := s.load(ctx, id)
 		if err != nil {
 			return err
 		}
+		e = &entry{job: j}
 		s.mu.Lock()
-		if e, ok = s.jobs[id]; !ok {
-			e = &entry{job: j}
-			s.jobs[id] = e
-			for _, d := range j.After {
-				s.dependents[d] = append(s.dependents[d], id)
-			}
-		}
-		s.mu.Unlock()
 	}
-	s.mu.Lock()
-	unknown := s.unknownDeps([]*entry{e})
-	s.mu.Unlock()
-	if len(unknown) > 0 {
+	if unknown := s.unknownDeps([]*entry{e}); len(unknown) > 0 {
+		s.mu.Unlock()
 		if err := s.lookupDone(ctx, unknown); err != nil {
 			return err
 		}
+		s.mu.Lock()
 	}
-
-	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A concurrent retry may have reloaded the job while we read the store.
+	if current := s.jobs[id]; current != nil {
+		e = current
+	}
 	if s.closed {
 		return ErrClosed
 	}
@@ -105,6 +91,7 @@ func (s *Sched) Retry(ctx context.Context, id string) error {
 	default:
 		return fmt.Errorf("%w: job %s is %s", ErrInvalid, id, e.job.State)
 	}
+	s.jobs[id] = e // only retain a historical job on a valid retry
 	delete(s.done, id)
 	if i := slices.Index(s.finished, id); i >= 0 {
 		s.finished = slices.Delete(s.finished, i, i+1)
@@ -116,9 +103,10 @@ func (s *Sched) Retry(ctx context.Context, id string) error {
 	e.job.State = StateQueued
 	if len(e.job.After) > 0 {
 		e.job.State = StateWaiting
+		s.link(e)
 	}
 	s.out(e, nil, true)
-	s.evaluate(e, true)
+	s.evaluate(e)
 	s.poke()
 	return nil
 }
@@ -167,29 +155,27 @@ func (s *Sched) List(ctx context.Context, f Filter) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]int, len(stored))
-	for i, j := range stored {
-		byID[j.ID] = i
-	}
-	var out []Job
+	// A live entry supersedes the stored one even when it no longer
+	// matches. Use the existing index rather than indexing all history.
+	out := make([]Job, 0, len(stored))
 	s.mu.Lock()
 	for _, j := range stored {
-		if e, ok := s.jobs[j.ID]; ok {
-			j = cloneJob(e.job)
-		}
-		if f.Match(j) {
+		if s.jobs[j.ID] == nil && f.Match(j) {
 			out = append(out, j)
 		}
 	}
-	for id, e := range s.jobs {
-		if _, ok := byID[id]; !ok && f.Match(e.job) {
+	for _, e := range s.jobs {
+		if f.Match(e.job) {
 			out = append(out, cloneJob(e.job))
 		}
 	}
 	s.mu.Unlock()
+	if len(out) == 0 {
+		return nil, nil
+	}
 	sortJobs(out)
 	if f.Limit > 0 && len(out) > f.Limit {
-		out = out[:f.Limit]
+		out = slices.Clone(out[:f.Limit]) // do not retain the rest of the history
 	}
 	return out, nil
 }
