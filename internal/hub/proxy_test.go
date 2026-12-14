@@ -4,68 +4,28 @@ package hub
 
 import (
 	"net/http"
-	"net/url"
+	"os"
+	"os/exec"
 	"testing"
 	"time"
 )
 
-func TestSystemProxy(t *testing.T) {
-	out := `<dictionary> {
-  ExceptionsList : <array> {
-    0 : *.local
-    1 : 169.254/16
-    2 : internal.example.com
-  }
-  ExcludeSimpleHostnames : 1
-  FTPPassive : 1
-  HTTPEnable : 1
-  HTTPPort : 7897
-  HTTPProxy : 127.0.0.1
-  HTTPSEnable : 1
-  HTTPSPort : 7898
-  HTTPSProxy : 127.0.0.1
-  SOCKSEnable : 1
-  SOCKSPort : 7899
-  SOCKSProxy : 127.0.0.1
-}
-`
-	p := parseScutil(out)
-	u := func(s string) *url.URL { x, _ := url.Parse(s); return x }
-	for in, want := range map[string]string{
-		"https://huggingface.co/api":   "http://127.0.0.1:7898",
-		"http://huggingface.co/":       "http://127.0.0.1:7897",
-		"ftp://example.com/":           "socks5://127.0.0.1:7899",
-		"https://printer.local/":       "",
-		"https://169.254.3.4/":         "",
-		"https://intranet/":            "",
-		"https://internal.example.com": "",
-	} {
-		got := ""
-		if x := p.forURL(u(in)); x != nil {
-			got = x.String()
+// System proxy parsing and the scutil fixture live with their implementation
+// in actnowkit/hfhub (TestSystemProxy). Check the app's modes with a fresh
+// net/http environment cache, independent of the developer's proxy settings.
+func TestProxyModes(t *testing.T) {
+	if os.Getenv("AUDIOSMITH_TEST_PROXY") != "1" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestProxyModes$")
+		cmd.Env = append(os.Environ(), "AUDIOSMITH_TEST_PROXY=1", "HTTPS_PROXY=http://127.0.0.1:7898", "https_proxy=", "NO_PROXY=", "no_proxy=")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("proxy modes: %v\n%s", err, out)
 		}
-		if got != want {
-			t.Errorf("%s: %q, want %q", in, got, want)
-		}
-	}
-	if p := parseScutil("<dictionary> {\n  HTTPEnable : 0\n}\n"); p.forURL(u("https://huggingface.co")) != nil {
-		t.Error("disabled proxy used")
-	}
-
-	// Modes.
-	saved := scutilProxy
-	defer func() { scutilProxy = saved; sysProxy.read = time.Time{} }()
-	scutilProxy = func() (string, error) { return out, nil }
-	sysProxy.Lock()
-	sysProxy.read = time.Time{}
-	sysProxy.Unlock()
-	for _, k := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy"} {
-		t.Setenv(k, "")
+		return
 	}
 	req, _ := http.NewRequest("GET", "https://huggingface.co/api", nil)
 	check := func(mode, want string) {
 		t.Helper()
-		got, err := proxyFunc(mode)(req)
+		got, err := ProxyFunc(mode)(req)
 		s := ""
 		if got != nil {
 			s = got.String()
@@ -79,7 +39,7 @@ func TestSystemProxy(t *testing.T) {
 	check("socks5://10.0.0.2:1080", "socks5://10.0.0.2:1080")
 	check("10.0.0.2:3128", "http://10.0.0.2:3128")
 	local, _ := http.NewRequest("GET", "http://127.0.0.1:8080/api", nil)
-	if got, _ := proxyFunc("http://10.0.0.2:3128")(local); got != nil {
+	if got, _ := ProxyFunc("http://10.0.0.2:3128")(local); got != nil {
 		t.Error("loopback through a proxy")
 	}
 	if DescribeProxy("") != "http://127.0.0.1:7898" || DescribeProxy("direct") != "" {
@@ -89,10 +49,13 @@ func TestSystemProxy(t *testing.T) {
 
 // NewHTTPClient follows the proxy mode, and 0 leaves response headers unbounded.
 func TestNewHTTPClient(t *testing.T) {
+	if desc := DescribeProxy("http://user:secret@127.0.0.1:9"); desc != "http://user:xxxxx@127.0.0.1:9" {
+		t.Error("proxy description did not redact the password")
+	}
 	c := NewHTTPClient("http://127.0.0.1:9", 0)
 	tr := c.Transport.(*http.Transport)
-	if tr.ResponseHeaderTimeout != 0 {
-		t.Error("bounded")
+	if tr.ResponseHeaderTimeout != 0 || tr.IdleConnTimeout != 90*time.Second || !tr.ForceAttemptHTTP2 || c.CheckRedirect != nil {
+		t.Error("unexpected HTTP defaults")
 	}
 	req, _ := http.NewRequest("GET", "https://api.openai.com/v1/models", nil)
 	if u, _ := tr.Proxy(req); u == nil || u.Host != "127.0.0.1:9" {
