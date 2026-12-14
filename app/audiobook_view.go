@@ -182,12 +182,7 @@ func (a *app) manuscriptView(p *lfPage, locked bool) {
 		}
 		a.manuscriptDeco(p) // audiobook_dialogue_editor.go
 		editor.View(st).Key("ms").Style(style.Grow(1), style.MinHeight(0))
-		first := true
-		ui.Watch(st.Version, func(_, _ uint64) {
-			if first {
-				first = false
-				return
-			}
+		watchChange(st.Version, func(uint64) {
 			a.syncManuscript(p)
 			a.autosaveLf(p)
 			a.bumpLater()

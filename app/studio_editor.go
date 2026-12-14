@@ -231,12 +231,7 @@ func (a *app) scriptView() {
 		editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
 	})
 	a.syncScript()
-	firstVer := true
-	ui.Watch(st.Version, func(_, _ uint64) {
-		if firstVer {
-			firstVer = false
-			return
-		}
+	watchChange(st.Version, func(uint64) {
 		a.syncScript()
 		a.autosaveStudio()
 	})

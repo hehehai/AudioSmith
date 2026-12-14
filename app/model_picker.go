@@ -201,12 +201,7 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 		a.pickerFind[key] = ""
 		openSig.Set(next)
 	})
-	firstOpen := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if firstOpen {
-			firstOpen = false
-			return
-		}
+	watchChange(openSig.Get, func(v bool) {
 		if !v && a.pickerOpen[key] {
 			a.pickerOpen[key] = false
 		}

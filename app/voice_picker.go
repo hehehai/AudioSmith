@@ -199,12 +199,7 @@ func (a *app) voicePicker(key, cur string, opts []voiceOption, o voicePickerOpts
 			}
 		})
 	}
-	firstOpen := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if firstOpen {
-			firstOpen = false
-			return
-		}
+	watchChange(openSig.Get, func(v bool) {
 		if !v && vp.open[key] {
 			vp.open[key] = false
 			vp.highlight[key] = -1
