@@ -128,6 +128,7 @@ mcp                      oplog
 mcp                      services
 mcp                      voicedesign
 
+music                    catalog
 music                    dsp/wav
 
 notify                   core
