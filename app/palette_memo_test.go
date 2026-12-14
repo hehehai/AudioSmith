@@ -57,3 +57,35 @@ func TestPaletteMemoInPlaceWhileOpen(t *testing.T) {
 		t.Errorf("after the edit ⌘K shows %q", tt.Texts())
 	}
 }
+
+func TestAssetsSearchRefresh(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	tk := core.Take{ID: "edit", Text: "CAFÉ 东京", Model: kokoro}
+	a.putTake(tk)
+	a.history.query = "café"
+	if len(a.assetsShown(a.assets())) != 1 || len(a.paletteTakes("东京")) != 1 {
+		t.Fatal("mixed-script search failed")
+	}
+	a.history.searchFor, a.history.results = "café", map[string]bool{tk.ID: true}
+	tk.Text = "新しい声"
+	a.putTake(tk)
+	if a.scripts.bytes != 0 || len(a.assetsShown(a.assets())) != 0 || len(a.paletteTakes("café")) != 0 {
+		t.Fatal("the index or the palette retained the replaced text")
+	}
+	a.takeDeleted(tk.ID)
+	if a.scripts.bytes != 0 || len(a.assets()) != 0 {
+		t.Fatal("deleted take retained")
+	}
+}
+
+func TestProjectsSameTimeTranscriptEdit(t *testing.T) {
+	var a app
+	a.trList = []core.Transcript{{ID: "tr", Segments: []core.TranscriptSegment{{Text: "Hello"}}}}
+	if len(a.projItems("", "hello")) != 1 {
+		t.Fatal("initial transcript missing")
+	}
+	a.trList[0].Segments = []core.TranscriptSegment{{Text: "您好"}}
+	if len(a.projItems("", "hello")) != 0 || len(a.projItems("", "您好")) != 1 {
+		t.Fatal("same-size edit retained stale transcript")
+	}
+}

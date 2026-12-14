@@ -31,9 +31,6 @@ type paletteRow struct {
 	run        func()
 }
 
-// paletteJump asks the chosen row to scroll into view (the arrows moved it).
-var paletteJump bool
-
 // paletteGroupMax is how many rows a group of results shows.
 const paletteGroupMax = 5
 
@@ -43,36 +40,25 @@ func (a *app) paletteRows() []paletteRow {
 	if q == "" {
 		return append(a.paletteQuick(), a.paletteRecent()...)
 	}
-	var out []paletteRow
+	var out, other []paletteRow
 	pages, actions := i18n.T("Pages"), i18n.T("Actions")
-	nPages := 0
 	for _, cmd := range a.paletteItems() {
-		group := actions
+		group, dst := actions, &other
 		if strings.HasPrefix(cmd.id, "go/") {
-			if nPages == paletteGroupMax+3 {
+			if len(out) == paletteGroupMax+3 {
 				continue
 			}
-			group = pages
-			nPages++
+			group, dst = pages, &out
 		}
 		ic := icons.Command
 		if p := commandIcon(cmd.id); p != nil {
 			ic = *p
 		}
-		cmd := cmd
-		out = append(out, paletteRow{key: "cmd-" + cmd.id, group: group, icon: ic, title: cmd.title, sub: cmd.group, keys: cmd.keys,
+		*dst = append(*dst, paletteRow{key: "cmd-" + cmd.id, group: group, icon: ic, title: cmd.title, sub: cmd.group, keys: cmd.keys,
 			run: func() { a.runCommand(cmd) }})
 	}
-	// Pages first, then actions (the registry interleaves them).
-	var sorted []paletteRow
-	for _, g := range []string{pages, actions} {
-		for _, r := range out {
-			if r.group == g {
-				sorted = append(sorted, r)
-			}
-		}
-	}
-	out = append(sorted, a.paletteVoices(q)...)
+	out = append(out, other...)
+	out = append(out, a.paletteVoices(q)...)
 	projects, takes := a.paletteFound(q)
 	out = append(out, projects...)
 	out = append(out, a.paletteSamples(q)...)
@@ -103,7 +89,6 @@ func (a *app) paletteQuick() []paletteRow {
 func (a *app) paletteRecent() []paletteRow {
 	var out []paletteRow
 	for _, it := range a.homeItems(5) {
-		it := it
 		out = append(out, paletteRow{key: "r-" + it.key, group: i18n.T("Recent"), icon: it.icon, title: orDash(oneLine(it.title)),
 			sub: it.kind + " · " + ago(it.at), run: it.open})
 	}
@@ -129,7 +114,6 @@ func (a *app) paletteVoices(q string) []paletteRow {
 	}
 	loc := i18n.Locale()
 	for _, arch := range gallery.Default().Search(gallery.Query{Text: q, Limit: paletteGroupMax}).Items {
-		arch := arch
 		out = append(out, paletteRow{key: "g-" + arch.ID, group: g, icon: voicesIcon, title: arch.Name.In(loc),
 			sub: arch.Description.In(loc), run: func() { a.useArchetype(arch, true) }})
 		if len(out) == paletteGroupMax {
@@ -160,7 +144,6 @@ func (a *app) paletteSamples(q string) []paletteRow {
 func (a *app) paletteProjects(q string) []paletteRow {
 	var out []paletteRow
 	for _, it := range a.projItems("", q) {
-		it := it
 		sub := projKindLabel(it.kind) + " · " + ago(it.updated)
 		out = append(out, paletteRow{key: "p-" + it.key(), group: i18n.T("Projects"), icon: projKindIcon(it.kind), title: it.title, sub: sub,
 			run: func() { a.openProj(it) }})
@@ -184,16 +167,11 @@ type paletteMemo struct {
 // paletteSig is what the projects and takes found come from: the lists
 // (where they are and how long) and the scripts read for the search.
 type paletteSig struct {
-	takes   *core.Take
-	nTakes  int
-	lf      *store.LibraryItem
-	nLf     int
-	dubs    *store.DubRecord
-	nDubs   int
-	trs     *core.Transcript
-	nTrs    int
-	isos    *services.Isolation
-	nIsos   int
+	takes   sliceID[core.Take]
+	lf      sliceID[store.LibraryItem]
+	dubs    sliceID[store.DubRecord]
+	trs     sliceID[core.Transcript]
+	isos    sliceID[services.Isolation]
 	textGen int
 	locale  string
 }
@@ -202,9 +180,8 @@ type paletteSig struct {
 // keeps them.
 func (a *app) paletteFound(q string) (projects, takes []paletteRow) {
 	a.refreshProjects() // when they changed
-	sig := paletteSig{takes: first(a.takes), nTakes: len(a.takes), lf: first(a.projects.lf), nLf: len(a.projects.lf),
-		dubs: first(a.dubList), nDubs: len(a.dubList), trs: first(a.trList), nTrs: len(a.trList), isos: first(a.isoList), nIsos: len(a.isoList),
-		textGen: a.projects.textGen, locale: i18n.Locale()}
+	sig := paletteSig{takes: identity(a.takes), lf: identity(a.projects.lf), dubs: identity(a.dubList),
+		trs: identity(a.trList), isos: identity(a.isoList), textGen: a.projects.textGen, locale: i18n.Locale()}
 	m := &a.palMemo
 	if m.q != q || m.sig != sig {
 		m.q, m.sig, m.projects, m.takes = q, sig, a.paletteProjects(q), a.paletteTakes(q)
@@ -216,22 +193,27 @@ func (a *app) paletteFound(q string) (projects, takes []paletteRow) {
 // state, a time), which its signature does not see (code review 1103 L1).
 func (a *app) paletteStale() { a.palMemo = paletteMemo{} }
 
-// first is a pointer to s's first element, nil when s is empty: where a
-// slice is, to tell that it was replaced.
-func first[T any](s []T) *T {
+// sliceID detects a new snapshot, growth or shrinkage. In-place edits
+// need an explicit invalidation (paletteStale) or a content signature.
+type sliceID[T any] struct {
+	first *T
+	n     int
+}
+
+func identity[T any](s []T) sliceID[T] {
 	if len(s) == 0 {
-		return nil
+		return sliceID[T]{}
 	}
-	return &s[0]
+	return sliceID[T]{&s[0], len(s)}
 }
 
 // paletteTakes are the takes whose script has q (Assets).
 func (a *app) paletteTakes(q string) []paletteRow {
 	var out []paletteRow
-	lq := strings.ToLower(q)
+	match := a.scripts.matcher(q)
 	for i := range a.takes {
 		tk := &a.takes[i]
-		if !containsFold(tk.Text, lq) {
+		if !match(tk.Text) {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
@@ -299,11 +281,23 @@ func (a *app) palette() {
 			style.Overflow(style.Clip),
 			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
 		).Label(i18n.T("Command palette"))
+		// Arrow keys and Enter act on exactly the results on screen. Only a
+		// query or model change should search the library again.
+		var rows []paletteRow
+		jump := false
+		move := func(delta int) func() {
+			return func() {
+				if n := len(rows); n > 0 {
+					a.paletteSel = (a.paletteSel + delta + n) % n
+					jump = true
+					selSig.Set(a.paletteSel)
+				}
+			}
+		}
 		ui.Row().Style(style.Padding(px(t, 10), px(t, 14)), style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			ui.Icon(searchIcon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text3))
 			search := ui.TextInputBase(qSig).Placeholder(i18n.T("Search pages, actions, voices, projects…"))
 			search.OnSubmit(func() {
-				rows := a.paletteRows()
 				if len(rows) > 0 {
 					idx := max(0, min(a.paletteSel, len(rows)-1))
 					a.runPaletteRow(rows[idx])
@@ -316,20 +310,8 @@ func (a *app) palette() {
 					a.paletteSel = 0
 					selSig.Set(0)
 				}).
-				OnShortcut(0, ui.KeyDown, func() {
-					if rows := a.paletteRows(); len(rows) > 0 {
-						a.paletteSel = (a.paletteSel + 1) % len(rows)
-						paletteJump = true
-						selSig.Set(a.paletteSel)
-					}
-				}).
-				OnShortcut(0, ui.KeyUp, func() {
-					if rows := a.paletteRows(); len(rows) > 0 {
-						a.paletteSel = (a.paletteSel - 1 + len(rows)) % len(rows)
-						paletteJump = true
-						selSig.Set(a.paletteSel)
-					}
-				}).
+				OnShortcut(0, ui.KeyDown, move(1)).
+				OnShortcut(0, ui.KeyUp, move(-1)).
 				OnShortcut(0, ui.KeyEscape, func() {
 					a.paletteOpen = false
 					a.bump()
@@ -341,29 +323,27 @@ func (a *app) palette() {
 			ui.Column().Style(style.Padding(px(t, 6))).Children(func() {
 				ui.Dynamic(func() {
 					_ = qSig.Get()
-					sel := selSig.Get()
 					_ = a.rev.Get()
-					rows := a.paletteRows()
-					sel = max(0, min(sel, len(rows)-1))
-					group := ""
-					for i, r := range rows {
-						row := r
-						if row.group != group {
-							group = row.group
-							ui.Text(group).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, 10), px(t, 4)))
+					rows = a.paletteRows()
+					ui.Dynamic(func() {
+						sel := max(0, min(selSig.Get(), len(rows)-1))
+						group := ""
+						for i, row := range rows {
+							if row.group != group {
+								group = row.group
+								ui.Text(group).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, 10), px(t, 4)))
+							}
+							a.paletteRowView(row, i == sel, jump)
 						}
-						a.paletteRowView(row, i == sel, func() {
-							a.runPaletteRow(row)
-							a.bump()
-						})
-					}
+						jump = false
+					})
 				})
 			})
 		})
 	})
 }
 
-func (a *app) paletteRowView(r paletteRow, chosen bool, onClick func()) {
+func (a *app) paletteRowView(r paletteRow, chosen, jump bool) {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
@@ -371,11 +351,10 @@ func (a *app) paletteRowView(r paletteRow, chosen bool, onClick func()) {
 		style.Padding(px(t, 6), px(t, 10)),
 		style.Radius(px(t, radiusControl)),
 		style.Hover(style.Background(k.Hover)),
-	).Label(r.title).OnClick(onClick)
+	).Label(r.title).OnClick(rowAction(a, (*app).runPaletteRow, r))
 	if chosen {
 		row.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
-		if paletteJump {
-			paletteJump = false
+		if jump {
 			row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		}
 	}

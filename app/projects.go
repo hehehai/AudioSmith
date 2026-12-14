@@ -30,17 +30,15 @@ type projectsState struct {
 	// The stories' and books' scripts, lower case, read in the background
 	// for the search (projTextHits): by id, with the time they were saved;
 	// textGen counts the reads. textHits are those with textQ (at hitsGen).
-	texts            map[string]projText
-	textGen, hitsGen int
-	textQ            string
-	textHits         map[string]bool
-	textBusy         bool
-	// Kept between frames (projects_list.go): the transcripts whose text
-	// has trHitsQ, as of trHitsSig; the summaries' lengths.
-	trHitsQ   string
-	trHitsSig []trSig
-	trHits    map[string]bool
-	lengths   map[projLenKey]string
+	texts             map[string]projText
+	textGen, hitsGen  int
+	textQ             string
+	textHits          map[string]bool
+	textBusy          bool
+	trRows            []projItem // transcript matches for trQuery in trLocale
+	trQuery, trLocale string
+	trSig             []trSig
+	lengths           map[projLenKey]string
 
 	renaming    string // a row's key
 	renameText  string
@@ -226,7 +224,7 @@ func (a *app) recordTakeExport(id, dst, format string) {
 	title := id
 	a.post(func() {
 		if t := a.findTake(id); t != nil {
-			title = strings.Join(strings.Fields(t.Text), " ")
+			title = oneLine(t.Text)
 			if r := []rune(title); len(r) > 80 {
 				title = string(r[:80]) + "…"
 			}
@@ -253,11 +251,10 @@ func (a *app) recordVoiceExport(id, dst string) {
 	})
 }
 
-// renameItem renames a project.
-func (a *app) renameItem(it store.LibraryItem, title string) {
+func (a *app) renameProject(id, title string) {
 	lib := a.lib.svc.Library
 	a.background(func() {
-		_, err := lib.Rename(context.Background(), it.ID, title)
+		_, err := lib.Rename(context.Background(), id, title)
 		a.post(func() {
 			if err != nil {
 				a.toastWarn(i18n.T("Could not rename: %v", err))

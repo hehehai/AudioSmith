@@ -109,6 +109,7 @@ func (a *app) loadVoices() {
 	svc := a.lib.svc.Voices
 	a.background(func() {
 		vs, err := svc.List(context.Background(), core.VoiceQuery{})
+		sortVoices(vs)
 		a.post(func() {
 			if err != nil {
 				a.toastWarn(i18n.T("Could not read the voices: %v", err))
@@ -117,10 +118,11 @@ func (a *app) loadVoices() {
 			// Keep voices that events added while the list was read.
 			for _, v := range a.voices {
 				if !slices.ContainsFunc(vs, func(x core.Voice) bool { return x.ID == v.ID }) {
-					vs = append(vs, v)
+					i, _ := slices.BinarySearchFunc(vs, v, compareVoices)
+					vs = slices.Insert(vs, i, v)
 				}
 			}
-			sortVoices(vs)
+			a.mine.usesFor = ""
 			a.voices, a.voicesLoaded = vs, true
 			a.autoStudioModel() // a new user with saved voices
 			a.autoLfModels()
@@ -128,23 +130,26 @@ func (a *app) loadVoices() {
 	})
 }
 
-func sortVoices(vs []core.Voice) {
-	slices.SortStableFunc(vs, func(x, y core.Voice) int {
-		if c := strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)); c != 0 {
-			return c
-		}
-		return strings.Compare(x.ID, y.ID)
-	})
+func compareVoices(x, y core.Voice) int {
+	if c := strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)); c != 0 {
+		return c
+	}
+	return strings.Compare(x.ID, y.ID)
 }
+
+func sortVoices(vs []core.Voice) { slices.SortStableFunc(vs, compareVoices) }
 
 // voiceChanged applies a VoiceChanged event to the snapshot.
 func (a *app) voiceChanged(ev core.VoiceChanged) {
+	a.mine.usesFor = ""
 	i := slices.IndexFunc(a.voices, func(v core.Voice) bool { return v.ID == ev.Voice.ID })
-	switch {
-	case ev.Deleted:
-		if i >= 0 {
-			a.voices = slices.Delete(a.voices, i, i+1)
-		}
+	// A mounted row may hold a pointer: never shift a snapshot in place.
+	if i >= 0 {
+		a.voices = slices.Delete(slices.Clone(a.voices), i, i+1)
+	} else {
+		a.voices = slices.Clip(a.voices)
+	}
+	if ev.Deleted {
 		delete(a.portraits, ev.Voice.ID)
 		delete(a.portraitFor, ev.Voice.ID)
 		if a.edit != nil && a.edit.id == ev.Voice.ID {
@@ -160,15 +165,12 @@ func (a *app) voiceChanged(ev core.VoiceChanged) {
 			a.design.linked = ""
 		}
 		return
-	case i >= 0:
-		a.voices[i] = ev.Voice
-	default:
-		a.voices = append(a.voices, ev.Voice)
-		if a.studioGone == ev.Voice.ID && a.studioVoice == "" && a.studioClip == nil { // its delete undone
-			a.studioVoice = ev.Voice.ID
-		}
 	}
-	sortVoices(a.voices)
+	if i < 0 && a.studioGone == ev.Voice.ID && a.studioVoice == "" && a.studioClip == nil { // deletion undone
+		a.studioVoice = ev.Voice.ID
+	}
+	pos, _ := slices.BinarySearchFunc(a.voices, ev.Voice, compareVoices)
+	a.voices = slices.Insert(a.voices, pos, ev.Voice)
 	if a.edit != nil && a.edit.id == ev.Voice.ID {
 		a.edit.refresh(ev.Voice)
 	}

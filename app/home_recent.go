@@ -8,7 +8,6 @@ package main
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -74,7 +73,7 @@ func (a *app) homeAsk() {
 		return
 	}
 	it := hp.ask
-	name := core.TruncateName(strings.Join(strings.Fields(it.title), " "), 40) // a take's title is its whole script
+	name := core.TruncateName(oneLine(it.title), 40) // a take's title is its whole script
 	note := firstOf(it.delNote, i18n.T("This cannot be undone."))
 	ui.AlertDialog(usePtr(a, &hp.askOpen), i18n.T("Delete “%s”?", name), note,
 		ui.AlertButton{Label: i18n.T("Cancel")},
