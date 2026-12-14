@@ -21,7 +21,7 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-AudioSmith turns text into speech, clones and designs voices, gives a story a cast, reads a book into an M4B, dubs a video into another language, transcribes a recording with who said what, separates voices from music and noise, and types what you say into any app. You start from one box on Home, and AI agents can drive all of it over MCP. Every model runs on your Mac's GPU with [MLX](https://github.com/ml-explore/mlx): no account, no cloud service, no Python. It runs on your Mac, and once its models are downloaded it works offline.
+AudioSmith turns text into speech, clones and designs voices, gives a story a cast, reads a book into an M4B, dubs a video into another language, transcribes a recording with who said what, separates voices from music and noise, and types what you say into any app. You start from one box on Home, and AI agents can drive all of it over MCP. Speech models use [MLX](https://github.com/ml-explore/mlx) on Apple silicon. No account or cloud service is required. It runs on your Mac, and once its models are downloaded it works offline.
 
 [Features](#features) · [Install](#install) · [Models](#models) · [Privacy](#privacy) · [Build from source](#build-from-source) · [Licence](#licence-and-credits)
 
@@ -115,6 +115,12 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 - **Drop a song, a video or a noisy recording** and get the voices alone, the music and effects, and the voices denoised (HTDemucs, DeepFilterNet), on this Mac.
 - Each track plays, saves, and goes on to Speech to text or Dub.
 
+### Music generation
+
+- Compose an instrumental or a vocal track with your own lyrics. Start with ACE-Step 1.5 Turbo for sketches, or try the SFT model for vocals. Both use [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) and share the language model, text encoder and decoder.
+- [ACE Music](https://acemusic.ai) V1 Flash is optional. Review its [Community License and acceptable use policy](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) before use. Weights are not included. The local service option connects to your own server on this Mac.
+- Agents can use `generate_music` or `POST /v1/audio/music`. See [Local API](docs/local-api.md).
+
 ### Projects and Assets
 
 | Projects | Assets |
@@ -130,7 +136,7 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 <img src="docs/images/developers.webp" alt="Developers: Connect your agent, with a prompt for a coding agent" width="100%">
 
 - **Developers → Connect your agent:** choose Coding agent, MCP or cURL and copy the snippet — a prompt your coding agent follows to connect AudioSmith and install its skill, the MCP server's configuration, or a first request — then watch "Waiting for the first request…" turn into the time of the last one. Setups for Claude Code, Codex, Cursor, n8n and others are listed under it.
-- **MCP server** over HTTP (`/mcp`) and stdio (`AudioSmith --mcp-stdio`), with 57 tools: agents can do what the app does, except dictation, phone calls, the microphone, accepting licences and changing settings. Tested with ChatGPT (Codex) and WorkBuddy.
+- **MCP server** over HTTP (`/mcp`) and stdio (`AudioSmith --mcp-stdio`), with 58 tools: agents can do what the app does, except dictation, phone calls, the microphone, accepting licences and changing settings. Tested with ChatGPT (Codex) and WorkBuddy.
 - **Agents ask before they delete or download:** the agent says what goes or how big the download is and waits for your yes. Cloning needs consent and works only from this Mac (or with the API key).
 - **OpenAI-compatible API** on `http://127.0.0.1:3901/v1`: speech, transcriptions, translations, models and voices. Point any OpenAI SDK at it. **AudioSmith's own API** (`/api`) drives every page; jobs report progress over SSE, and `/ws/tts` streams speech.
 
@@ -241,6 +247,7 @@ You need Xcode 26 (Swift 6.2 or later) and Go 1.27.3 (`GOTOOLCHAIN=auto` downloa
 ```sh
 scripts/fetch-engine-deps.sh    # upstream mlx-audio-swift + AudioSmith's patches
 scripts/build-engine.sh         # the Swift engine (xcodebuild; about 4 min the first time)
+scripts/build-music-engine.sh   # optional ACE-Step helpers (requires CMake)
 go tool mygo dev                # run with live reload
 go tool mygo build              # build/darwin-arm64/AudioSmith.app and a DMG
 ```
