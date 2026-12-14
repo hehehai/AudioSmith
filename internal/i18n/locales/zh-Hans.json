@@ -285,7 +285,6 @@
   "0: the project's own seed (%d), so a render can be made again from the cache.": "0 表示用项目自己的种子（%d），这样再次渲染能命中缓存。",
   "10 seconds or more of clear speech, 30 seconds is best": "10 秒以上清晰人声，最好 30 秒",
   "10 seconds or more of clear speech, 30 seconds is best: one speaker, no music, little room echo. The best part is kept.": "10 秒以上清晰人声，最好 30 秒：只有一个人说话，没有音乐，回声小。会自动保留最好的一段。",
-  "15 s": "15 秒",
   "16-bit": "16 位",
   "16-bit plays everywhere; 24-bit keeps more headroom for editing; 32-bit float keeps the model's own samples.": "16 位到处都能播放；24 位为后期编辑留出更多余量；32 位浮点保留模型的原始采样。",
   "24-bit": "24 位",

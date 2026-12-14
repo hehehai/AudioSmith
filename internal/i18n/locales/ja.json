@@ -285,7 +285,6 @@
   "0: the project's own seed (%d), so a render can be made again from the cache.": "0：プロジェクト自身のシード（%d）。キャッシュから再レンダリングできます。",
   "10 seconds or more of clear speech, 30 seconds is best": "クリアな音声を10秒以上、できれば30秒",
   "10 seconds or more of clear speech, 30 seconds is best: one speaker, no music, little room echo. The best part is kept.": "クリアな音声を10秒以上、できれば30秒：話者は1人、音楽なし、反響は少なめ。一番良い部分が残されます。",
-  "15 s": "15秒",
   "16-bit": "16ビット",
   "16-bit plays everywhere; 24-bit keeps more headroom for editing; 32-bit float keeps the model's own samples.": "16ビットはどこでも再生でき、24ビットは編集時の余裕が大きく、32ビット浮動小数点はモデルのサンプルをそのまま保持します。",
   "24-bit": "24ビット",

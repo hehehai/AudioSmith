@@ -285,7 +285,6 @@
   "0: the project's own seed (%d), so a render can be made again from the cache.": "0: la semilla propia del proyecto (%d), para poder repetir el renderizado desde la caché.",
   "10 seconds or more of clear speech, 30 seconds is best": "10 segundos o más de voz clara; lo ideal son 30 segundos",
   "10 seconds or more of clear speech, 30 seconds is best: one speaker, no music, little room echo. The best part is kept.": "10 segundos o más de voz clara; lo ideal son 30 segundos: un solo hablante, sin música y con poco eco. Se conservará el mejor fragmento.",
-  "15 s": "15 s",
   "16-bit": "16 bits",
   "16-bit plays everywhere; 24-bit keeps more headroom for editing; 32-bit float keeps the model's own samples.": "16 bits se reproduce en todas partes; 24 bits conserva más margen para editar; 32 bits flotante conserva las muestras originales del modelo.",
   "24-bit": "24 bits",
