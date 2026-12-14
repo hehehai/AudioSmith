@@ -31,7 +31,8 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: SQLite library for MyGo's SQLite plugin
+      - &sqlite
+        name: SQLite library for MyGo's SQLite plugin
         # MyGo (ActNow's fork, go.mod's replace) is a module in the cache,
         # so the plugin's native module loads the library MyGo published
         # (its mygo-plugin.json), downloading it on first use into
@@ -45,7 +46,8 @@ jobs:
           [ -f "$dir/mygo-plugin.json" ] || { echo "::error::no $dir/mygo-plugin.json"; exit 1; }
           echo "sha=$(jq -r '.libraries[0].files["linux-amd64"].sha256' "$dir/mygo-plugin.json")" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - &natives
+        uses: actions/cache@v4
         with:
           path: ~/.cache/mygo/natives
           key: mygo-natives-${{ steps.sqlite.outputs.sha }}
@@ -72,13 +74,31 @@ jobs:
       - name: MyGo vet
         run: go tool mygo vet .
 
+  # Rendering runs on a fresh VM, not behind the long race build. Each
+  # suite logs its start and finish even if the runner stops mid-render.
+  snapshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false # let the go job populate the shared build cache
+      - *sqlite
+      - *natives
+
       - name: Snapshots
+        env:
+          AUDIOSMITH_SNAPSHOTS: ${{ runner.temp }}/shots
+          GOMEMLIMIT: 2GiB
+          GOMAXPROCS: 2
         run: |
-          AUDIOSMITH_SNAPSHOTS="$RUNNER_TEMP/shots" go test -run TestSnapshots ./app
+          go test -v -count=1 -timeout 20m -run TestSnapshots ./app
           ls "$RUNNER_TEMP/shots" | wc -l
 
       - uses: actions/upload-artifact@v4
         with:
           name: snapshots
+          if-no-files-found: error
           path: ${{ runner.temp }}/shots
           retention-days: 7
