@@ -53,9 +53,14 @@ type scriptStats struct {
 }
 
 func newScriptEditor() scriptEditor {
+	return scriptEditor{st: newMarkupEditor(scriptLanguage, i18n.T("Script"))}
+}
+
+// Studio scripts and book manuscripts share the same editing behaviour.
+func newMarkupEditor(lang *editor.Language, label string) *editor.State {
 	buf := editor.NewBuffer("")
-	buf.SetLanguage(scriptLanguage)
-	return scriptEditor{st: &editor.State{
+	buf.SetLanguage(lang)
+	return &editor.State{
 		Buffer:          buf,
 		SoftWrap:        true,
 		LineNumbers:     editor.LineNumbersOff,
@@ -65,8 +70,8 @@ func newScriptEditor() scriptEditor {
 		NoActiveLine:    true,
 		NoScrollPastEnd: true,
 		LineHeight:      1.6,
-		Label:           i18n.T("Script"),
-	}}
+		Label:           label,
+	}
 }
 
 // reset replaces the text and forgets the undo history (a restored draft).
@@ -114,18 +119,28 @@ var scriptLanguage = &editor.Language{
 
 // tokenizeScript colours one line's markup. Tags never span lines.
 func tokenizeScript(line string, state uint64, tokens []editor.Token) ([]editor.Token, uint64) {
+	return tokenizeTags(line, 0, tokens, editor.TokenInvalid), state
+}
+
+// tokenizeTags colours a fragment at byte offset base. Voice switches are
+// valid variables in books, invalid markup in Studio.
+func tokenizeTags(s string, base int, tokens []editor.Token, voice editor.TokenKind) []editor.Token {
 	pos := 0
-	for _, sp := range text.Tags(line) {
+	for _, sp := range text.Tags(s) {
 		if sp.Start > pos {
-			tokens = append(tokens, editor.Token{End: sp.Start, Kind: editor.TokenText})
+			tokens = append(tokens, editor.Token{End: base + sp.Start, Kind: editor.TokenText})
 		}
-		tokens = append(tokens, editor.Token{End: sp.End, Kind: tagKind(sp.Of(line))})
+		kind := tagKind(sp.Of(s))
+		if kind == editor.TokenInvalid {
+			kind = voice
+		}
+		tokens = append(tokens, editor.Token{End: base + sp.End, Kind: kind})
 		pos = sp.End
 	}
-	if pos < len(line) {
-		tokens = append(tokens, editor.Token{End: len(line), Kind: editor.TokenText})
+	if pos < len(s) {
+		tokens = append(tokens, editor.Token{End: base + len(s), Kind: editor.TokenText})
 	}
-	return tokens, state
+	return tokens
 }
 
 // scriptTheme colours the script's markup with the design's few colours:
@@ -177,7 +192,6 @@ func tagKind(tag string) editor.TokenKind {
 // will not work with the model).
 func (a *app) scriptStats() scriptStats {
 	s := &a.script
-	tr := a.traits()
 	key := a.preset().Repo
 	if s.statsFor == a.text && s.statsKey == key {
 		return s.stats
@@ -185,7 +199,8 @@ func (a *app) scriptStats() scriptStats {
 	s.statsFor, s.statsKey = a.text, key
 	doc := markup.Parse(a.text, &markup.Options{NoChapters: true})
 	st := doc.Stats()
-	pl := plan.Build(a.text, plan.Options{NonVerbal: tr.NonVerbal, Speed: tr.Speed, MaxChars: tr.MaxChars,
+	tr := modelInfo(key).Traits
+	pl := plan.BuildParsed(doc, plan.Options{NonVerbal: tr.NonVerbal, Speed: tr.Speed, MaxChars: tr.MaxChars,
 		MaxCharsCJK: tr.MaxCharsCJK, NoNormalize: true})
 	s.stats = scriptStats{
 		chars: utf8.RuneCountInString(strings.TrimSpace(a.text)), words: st.Words, unspace: st.Chars,
@@ -208,8 +223,11 @@ func (a *app) scriptStats() scriptStats {
 		}
 		ds = append(ds, editor.Diagnostic{Start: d.Span.Start, End: d.Span.End, Severity: sev, Message: diagText(d), Source: "AudioSmith"})
 	}
-	if s.st.Buffer.String() == a.text {
-		s.st.SetDiagnostics(s.st.Buffer.Version(), ds)
+	// The editor normalises line endings; externally supplied CRs may
+	// mean the parsed spans do not index the buffer.
+	buf := s.st.Buffer.Snapshot()
+	if (s.version == buf.Version() && s.synced == a.text && !strings.ContainsRune(a.text, '\r')) || buf.String() == a.text {
+		s.st.SetDiagnostics(buf.Version(), ds)
 	}
 	return s.stats
 }
@@ -226,11 +244,10 @@ func (a *app) scriptView() {
 	st.Refresh()
 	st.Label = i18n.T("Script")
 	// No box (0.5 F3): the script is the page, as ElevenLabs' is.
-	box := ui.Column().Key("script-box").Style(style.Grow(1), style.MinHeight(px(t, 120)), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), 0))
+	box := ui.Column().Key("script-box").Style(style.Grow(1), style.MinHeight(px(t, 120)), style.Background(st.Theme.Background), style.Padding(px(t, sp2), 0))
 	box.Children(func() {
 		editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
 	})
-	a.syncScript()
 	watchChange(st.Version, func(uint64) {
 		a.syncScript()
 		a.autosaveStudio()

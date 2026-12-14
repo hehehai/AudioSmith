@@ -13,12 +13,14 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/doc"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -192,10 +194,7 @@ func (a *app) lfComposer(p *lfPage) {
 			return
 		}
 		narrow := a.toolNarrow()
-		labelOrIcon(icons.Import, i18n.T("Import"), narrow).OnClick(func() {
-			defer a.bump()
-			a.lfEntryImport(p)
-		})
+		labelOrIcon(icons.Import, i18n.T("Import"), narrow).OnClick(a.lfAction(p, (*app).lfEntryImport))
 		if book {
 			if p.entryVoice == "" {
 				p.entryVoice = p.doc.Voice
@@ -212,10 +211,7 @@ func (a *app) lfComposer(p *lfPage) {
 			a.lfCreate(p, func() { a.lfFillSample(p) })
 		})
 		ui.Spacer()
-		primaryButton(create).OnClick(func() {
-			defer a.bump()
-			a.lfSubmit(p)
-		})
+		primaryButton(create).OnClick(a.lfAction(p, (*app).lfSubmit))
 	})
 }
 
@@ -280,14 +276,39 @@ func (a *app) lfCreateFrom(p *lfPage, path string) {
 
 // lfEntryImport asks for a file, then makes a project of it.
 func (a *app) lfEntryImport(p *lfPage) {
+	if a.win != nil {
+		a.openFile(lfFileOptions(p), func(path string) { a.lfCreateFrom(p, path) })
+	}
+}
+
+func lfFileOptions(p *lfPage) mygo.OpenDialogOptions {
 	title, name, exts := i18n.T("Import a story"), i18n.T("Stories"), []string{"txt", "md", "srt", "vtt", "epub", "docx"}
 	if p.kind == core.ProjectAudiobook {
 		title, name, exts = i18n.T("Import a book"), i18n.T("Books"), []string{"txt", "md", "markdown", "epub", "docx"}
 	}
-	if a.win == nil {
+	return mygo.OpenDialogOptions{Title: title, Filters: fileTypes(name, exts...)}
+}
+
+// readLfImport runs the shared file read off the UI thread. Apply the
+// document to the story review buffer or book editor on the UI thread.
+func (a *app) readLfImport(p *lfPage, path string, timeout time.Duration, apply func(*doc.Document)) {
+	if p.importing {
 		return
 	}
-	a.openFile(mygo.OpenDialogOptions{Title: title, Filters: fileTypes(name, exts...)}, func(path string) { a.lfCreateFrom(p, path) })
+	p.importing, p.opened, p.listing = true, true, false
+	a.background(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		d, err := doc.Open(ctx, path, doc.Limits{MaxFileBytes: maxBookBytes})
+		a.post(func() {
+			p.importing = false
+			if err != nil {
+				a.toastWarn(bookImportError(path, err))
+				return
+			}
+			apply(d)
+		})
+	})
 }
 
 // lfEditorHead is an open story's or book's header: 「故事 /」 and its

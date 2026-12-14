@@ -142,10 +142,7 @@ func (a *app) storyPerformance(p *lfPage, locked bool) {
 					a.directStory(p, true)
 				})
 				m.Separator()
-				m.Item(i18n.T("Clear scene, personas, directions and emotions")).OnClick(func() {
-					defer a.bump()
-					a.clearDirection(p)
-				})
+				m.Item(i18n.T("Clear scene, personas, directions and emotions")).OnClick(a.lfAction(p, (*app).clearDirection))
 			})
 		} else {
 			secondaryIconButton(icons.MagicStick3, label).Label(label).Tooltip(tip).Disabled(disabled).OnClick(func() {

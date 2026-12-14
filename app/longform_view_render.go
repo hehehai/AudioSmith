@@ -47,10 +47,7 @@ func (a *app) lfRenderBar(p *lfPage) {
 			case running:
 				ui.Spinner()
 				ui.Text(a.renderStatus(r)).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-				secondaryIconButton(icons.Stop, i18n.T("Stop")).Label(i18n.T("Stop")).Disabled(r.body.Stopping).OnClick(func() {
-					defer a.bump()
-					a.stopLf(p)
-				})
+				secondaryIconButton(icons.Stop, i18n.T("Stop")).Label(i18n.T("Stop")).Disabled(r.body.Stopping).OnClick(a.lfAction(p, (*app).stopLf))
 			default:
 				msg := blocker
 				if msg == "" {
@@ -73,10 +70,7 @@ func (a *app) lfRenderBar(p *lfPage) {
 				// Clear: start over with other text (Undo brings it back).
 				if p.kind == core.ProjectStory && len(p.doc.Lines) > 0 {
 					ghostIconButton(icons.TrashBinMinimalistic, i18n.X("story", "Clear")).
-						Tooltip(i18n.T("Remove every line to start again; the cast stays")).OnClick(func() {
-						defer a.bump()
-						a.clearLfUndo(p)
-					})
+						Tooltip(i18n.T("Remove every line to start again; the cast stays")).OnClick(a.lfAction(p, (*app).clearLfUndo))
 				}
 				primaryButton(label).Disabled(blocker != "").OnClick(func() {
 					defer a.bump()

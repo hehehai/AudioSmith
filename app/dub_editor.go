@@ -30,8 +30,9 @@ func (a *app) dubToolbar() {
 	k := tok(t)
 	p := a.dub
 	locked := a.dubLocked()
+	selected := len(a.dubSelected())
 	ui.Row().Key("dub-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.NoShrink(true)).KeepFocus().Children(func() {
-		all := len(p.Segments) > 0 && len(a.dubSelected()) == len(p.Segments)
+		all := len(p.Segments) > 0 && selected == len(p.Segments)
 		ui.Checkbox(usePtr(a, &all), "").Key("dub-all").Label(i18n.T("All")).Tooltip(i18n.T("Select all lines")).OnChange(func() {
 			a.pullPtr(&all)
 			defer a.bump()
@@ -106,8 +107,8 @@ func (a *app) dubToolbar() {
 	if a.dubNotice != "" {
 		notice("dub-notice", noticeInfo, a.dubNotice, "", nil, func() { a.dubNotice = "" })
 	}
-	if n := len(a.dubSelected()); n > 0 {
-		a.dubBulkBar(n)
+	if selected > 0 {
+		a.dubBulkBar(selected)
 	}
 }
 
@@ -153,6 +154,7 @@ func (a *app) dubLines() {
 	t := curTheme(c)
 	p := a.dub
 	a.dubDlgNow = a.dubDialogue()
+	heard := a.dubFlagged()
 	a.dubListEl = ui.List(listIndices(len(p.Segments)), func(i int) any {
 		if a.dub != nil && i < len(a.dub.Segments) {
 			return a.dub.Segments[i].ID
@@ -162,13 +164,29 @@ func (a *app) dubLines() {
 		if a.dub == nil || i >= len(a.dub.Segments) {
 			return
 		}
-		a.dubRow(i)
+		a.dubRow(i, heard[a.dub.Segments[i].ID])
 	})
 	a.dubListEl.Key("dub-lines").Style(style.Basis(0), style.Grow(1), style.MinHeight(px(t, 220)), style.Margin(0, 0, -px(t, sp2), 0), style.Gap(px(t, 2)))
 }
 
+// dubFlagged indexes a current verification once per list or timeline,
+// rather than comparing every render key and scanning the report per line.
+func (a *app) dubFlagged() map[string][]string {
+	t := a.dub.Track(a.dubLang)
+	if a.dubLang == "" || t.QC == nil || t.QCStale() {
+		return nil
+	}
+	heard := make(map[string][]string)
+	for _, q := range t.QC.Lines {
+		if q.Flagged {
+			heard[q.ID] = append(heard[q.ID], q.Heard)
+		}
+	}
+	return heard
+}
+
 // dubBadges are a line's badges in the language shown: label and colour.
-func (a *app) dubBadges(s dub.Segment) [][2]string {
+func (a *app) dubBadges(s dub.Segment, heard []string) [][2]string {
 	p := a.dub
 	l := a.dubLang
 	var out [][2]string
@@ -209,12 +227,8 @@ func (a *app) dubBadges(s dub.Segment) [][2]string {
 		// line has the badge beside its chip.
 		out = append(out, [2]string{i18n.T("Listen"), "warning"})
 	}
-	if qc := t.QC; qc != nil && !t.QCStale() {
-		for _, q := range qc.Lines {
-			if q.ID == s.ID && q.Flagged {
-				out = append(out, [2]string{i18n.T("Verify"), "warning"})
-			}
-		}
+	for range heard {
+		out = append(out, [2]string{i18n.T("Verify"), "warning"})
 	}
 	return out
 }

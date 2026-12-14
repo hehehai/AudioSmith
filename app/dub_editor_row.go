@@ -16,7 +16,7 @@ import (
 // dubRow is one line. A flat
 // row (the selected one on the subtle fill): tick, time, the speaker
 // chip, badges, then audition and ⋯; the source dimmed, the line.
-func (a *app) dubRow(i int) {
+func (a *app) dubRow(i int, heard []string) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -38,7 +38,7 @@ func (a *app) dubRow(i int) {
 		}
 	})
 	row.Children(func() {
-		a.dubRowHead(i)
+		a.dubRowHead(i, heard)
 		// The source, dimmed, when a translation shows.
 		translated := a.dubLang != "" && strings.TrimSpace(p.TextFor(s, a.dubLang)) != ""
 		if translated && !(a.dubEdit == id && a.dubEditL == "") {
@@ -53,7 +53,12 @@ func (a *app) dubRow(i int) {
 		a.dubLineText(s, locked)
 		a.dubRowNotes(s, locked)
 		a.dubDialogueFlag(s)
-		a.dubRowQC(s)
+		for _, h := range heard {
+			ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
+				iconMark(icons.DangerTriangle, style.Palette.Warning, "")
+				caption(i18n.T("Heard: “%s”", h)).Style(style.TextColor(style.Palette.Warning), style.Grow(1), style.MinWidth(0))
+			})
+		}
 		if a.dubOpen == id {
 			a.dubLineOptions(s, locked)
 		}
@@ -68,7 +73,7 @@ func (a *app) dubRow(i int) {
 
 // dubRowHead is a line's first row: tick, time, the speaker chip,
 // badges, audition and ⋯.
-func (a *app) dubRowHead(i int) {
+func (a *app) dubRowHead(i int, heard []string) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -87,9 +92,11 @@ func (a *app) dubRowHead(i int) {
 				delete(a.dubSel, id)
 			}
 		})
-		tb := ghostBase().Style(style.Padding(px(t, 2), px(t, 6)), style.NoShrink(true)).Label(i18n.T("Play from %s", tlClock(s.Start))).Tooltip(i18n.T("Play from %s", tlClock(s.Start)))
+		clock := tlClock(s.Start)
+		play := i18n.T("Play from %s", clock)
+		tb := ghostBase().Style(style.Padding(px(t, 2), px(t, 6)), style.NoShrink(true)).Label(play).Tooltip(play)
 		tb.Children(func() {
-			ui.Text(tlClock(s.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
+			ui.Text(clock).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
 		})
 		tb.OnClick(func() {
 			defer a.bump()
@@ -117,7 +124,7 @@ func (a *app) dubRowHead(i int) {
 				dubBadge(i18n.T("Overlaps the next line"), "danger")
 			}
 			a.dubDialogueChip(s)
-			for _, b := range a.dubBadges(s) {
+			for _, b := range a.dubBadges(s, heard) {
 				dubBadge(b[0], b[1])
 			}
 		})
@@ -172,23 +179,5 @@ func (a *app) dubRowNotes(s dub.Segment, locked bool) {
 			iconMark(icons.DangerCircle, style.Palette.Danger, "")
 			caption(i18n.T("The translation failed (%s).", line.Err)).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 		})
-	}
-}
-
-// dubRowQC are what the check heard on a line it flagged.
-func (a *app) dubRowQC(s dub.Segment) {
-	c := ui.Current()
-	t := curTheme(c)
-	p := a.dub
-	id := s.ID
-	if qc := p.Track(a.dubLang).QC; qc != nil && a.dubLang != "" && !p.Track(a.dubLang).QCStale() {
-		for _, q := range qc.Lines {
-			if q.ID == id && q.Flagged {
-				ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
-					iconMark(icons.DangerTriangle, style.Palette.Warning, "")
-					caption(i18n.T("Heard: “%s”", q.Heard)).Style(style.TextColor(style.Palette.Warning), style.Grow(1), style.MinWidth(0))
-				})
-			}
-		}
 	}
 }

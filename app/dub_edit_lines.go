@@ -73,7 +73,7 @@ func (a *app) dubDelete(ids ...string) {
 // dubSelected are the lines ticked, in order.
 func (a *app) dubSelected() []string {
 	var out []string
-	if a.dub == nil {
+	if a.dub == nil || len(a.dubSel) == 0 {
 		return nil
 	}
 	for _, s := range a.dub.Segments {

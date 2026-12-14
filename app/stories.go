@@ -5,12 +5,10 @@ package main
 // and the sample story.
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/doc"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -155,37 +153,22 @@ func castPicker(d *services.LongformDoc, voices []lfVoice) func() string {
 
 // importStory asks for a file and puts its text in the review buffer.
 func (a *app) importStory(p *lfPage) {
-	a.openFile(mygo.OpenDialogOptions{Title: i18n.T("Import a story"),
-		Filters: fileTypes(i18n.T("Stories"), "txt", "md", "srt", "vtt", "epub", "docx")}, func(path string) { a.importStoryFrom(p, path) })
+	a.openFile(lfFileOptions(p), func(path string) { a.importStoryFrom(p, path) })
 }
 
 // importStoryFrom reads a file in the background into the review buffer.
 func (a *app) importStoryFrom(p *lfPage, path string) {
-	if p.importing {
-		return
-	}
-	p.importing, p.opened, p.listing = true, true, false
-	a.background(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		d, err := doc.Open(ctx, path, doc.Limits{MaxFileBytes: maxBookBytes})
-		a.post(func() {
-			p.importing = false
-			if err != nil {
-				a.toastWarn(bookImportError(path, err))
-				return
-			}
-			s := d.Script()
-			if strings.TrimSpace(p.doc.ImportText) != "" {
-				s = strings.TrimRight(p.doc.ImportText, "\n") + "\n\n" + s
-			}
-			p.doc.ImportText = s
-			if p.doc.Title == "" && d.Title != "" {
-				p.doc.Title = d.Title
-			}
-			p.open["review"] = true
-			a.toast(i18n.T("Imported %s: review it, then Auto-cast or Split into lines.", filepath.Base(path)))
-		})
+	a.readLfImport(p, path, time.Minute, func(d *doc.Document) {
+		s := d.Script()
+		if strings.TrimSpace(p.doc.ImportText) != "" {
+			s = strings.TrimRight(p.doc.ImportText, "\n") + "\n\n" + s
+		}
+		p.doc.ImportText = s
+		if p.doc.Title == "" && d.Title != "" {
+			p.doc.Title = d.Title
+		}
+		p.open["review"] = true
+		a.toast(i18n.T("Imported %s: review it, then Auto-cast or Split into lines.", filepath.Base(path)))
 	})
 }
 

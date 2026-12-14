@@ -6,15 +6,10 @@ package main
 // manuscript, and the book's pronunciations.
 
 import (
-	"context"
 	"errors"
-	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/doc"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -27,20 +22,7 @@ const maxBookBytes = 64 << 20
 
 // newManuscriptEditor is the Audiobook's editor.
 func newManuscriptEditor() *editor.State {
-	buf := editor.NewBuffer("")
-	buf.SetLanguage(manuscriptLanguage(&speakerSlots{}))
-	return &editor.State{
-		Buffer:          buf,
-		SoftWrap:        true,
-		LineNumbers:     editor.LineNumbersOff,
-		NoFolding:       true,
-		NoIndentGuides:  true,
-		NoAutoClose:     true,
-		NoActiveLine:    true,
-		NoScrollPastEnd: true,
-		LineHeight:      1.6,
-		Label:           i18n.T("Manuscript"),
-	}
+	return newMarkupEditor(manuscriptLanguage(&speakerSlots{}), i18n.T("Manuscript"))
 }
 
 // manuscriptLanguage highlights the markup of a manuscript: Studio's
@@ -113,35 +95,20 @@ func (a *app) insertVoice(p *lfPage) {
 
 // importBook asks for a book and replaces the manuscript with it.
 func (a *app) importBook(p *lfPage) {
-	a.openFile(mygo.OpenDialogOptions{Title: i18n.T("Import a book"),
-		Filters: fileTypes(i18n.T("Books"), "txt", "md", "markdown", "epub", "docx")}, func(path string) { a.importBookFrom(p, path) })
+	a.openFile(lfFileOptions(p), func(path string) { a.importBookFrom(p, path) })
 }
 
 // importBookFrom reads a book in the background (chapterised) and makes
 // it the manuscript, offering Undo.
 func (a *app) importBookFrom(p *lfPage, path string) {
-	if p.importing {
-		return
-	}
-	p.importing, p.opened, p.listing = true, true, false
-	a.background(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		d, err := doc.Open(ctx, path, doc.Limits{MaxFileBytes: maxBookBytes})
-		a.post(func() {
-			p.importing = false
-			if err != nil {
-				a.toastWarn(bookImportError(path, err))
-				return
-			}
-			s := applyBook(&p.doc, d)
-			a.setManuscript(p, s)
-			n := len(markup.Parse(s, nil).Chapters())
-			a.composer.undoToast = "" // not the Studio's
-			a.toastUndo(i18n.N(n, "Imported %[2]s · %[1]d chapter", "Imported %[2]s · %[1]d chapters", n, filepath.Base(path)), func() {
-				p.ed.Buffer.Undo()
-				a.syncManuscript(p)
-			})
+	a.readLfImport(p, path, 2*time.Minute, func(d *doc.Document) {
+		s := applyBook(&p.doc, d)
+		a.setManuscript(p, s)
+		n := len(markup.Parse(s, nil).Chapters())
+		a.composer.undoToast = "" // not the Studio's
+		a.toastUndo(i18n.N(n, "Imported %[2]s · %[1]d chapter", "Imported %[2]s · %[1]d chapters", n, filepath.Base(path)), func() {
+			p.ed.Buffer.Undo()
+			a.syncManuscript(p)
 		})
 	})
 }
@@ -166,16 +133,12 @@ func applyBook(d *services.LongformDoc, b *doc.Document) string {
 func bookImportError(path string, err error) string {
 	name := filepath.Base(path)
 	switch {
-	case errors.Is(err, doc.ErrUnsupported):
-		return i18n.T("%s: this kind of file cannot be imported (PDF comes later).", name)
 	case errors.Is(err, doc.ErrTooLarge):
 		return i18n.T("%s is too large to import (64 MB at most).", name)
 	case errors.Is(err, doc.ErrNoText):
 		return i18n.T("%s has no text to import.", name)
-	case errors.Is(err, os.ErrNotExist):
-		return i18n.T("%s was not found.", name)
 	}
-	return i18n.T("Could not import %s: %v", name, err)
+	return importError(path, err)
 }
 
 // toastUndo shows a toast with Undo on the next build.
@@ -240,16 +203,9 @@ func bookCast(p *lfPage) []string {
 }
 
 func castNamesOf(script string) []string {
-	out := []string{}
-	for _, n := range markup.Parse(script, nil).VoiceNames() {
-		if !strings.EqualFold(n, "default") && !slices.Contains(out, n) {
-			out = append(out, n)
-		}
+	names := services.CastNames(script)
+	if names == nil {
+		return []string{} // bookCast reserves nil for a cold cache
 	}
-	for _, n := range services.DialogueNames(script) {
-		if !slices.ContainsFunc(out, func(o string) bool { return markup.NameKey(o) == markup.NameKey(n) }) {
-			out = append(out, n)
-		}
-	}
-	return out
+	return names
 }

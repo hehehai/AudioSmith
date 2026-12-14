@@ -9,6 +9,7 @@ package main
 import (
 	"encoding/json"
 	"hash/fnv"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -39,11 +40,9 @@ type lfCompile struct {
 	gen       atomic.Int64 // bumped as the document changes
 	mu        sync.Mutex   // held by the compile running off the UI thread
 	rev       int          // bumped as a compile's results land
-	// The lines and the hash of their JSON as the fingerprint last
-	// encoded them (a story's lines, which are many).
-	fpLines []services.StoryLine
-	fpHash  uint64
-	fpOK    bool
+	// Last seen story lines, compared by value as the manuscript is by revision.
+	fpLines  []services.StoryLine
+	linesRev uint64
 }
 
 // lfDeferAlways defers the compile without a window, for the frame
@@ -173,21 +172,15 @@ func (a *app) flushLongform() {
 	}
 }
 
-// lfDocCopy copies a document for another goroutine: the manuscript is
-// a string, which no one changes; the rest goes through JSON, so the copy
-// shares no slice or map with the page's.
+// lfDocCopy isolates the deferred compile from edits to the four mutable
+// collections. Their elements and the rest of the document are values.
 func lfDocCopy(d *services.LongformDoc) services.LongformDoc {
 	c := *d
-	script := c.Script
-	c.Script = ""
-	b, err := json.Marshal(c)
-	var out services.LongformDoc
-	if err != nil || json.Unmarshal(b, &out) != nil {
-		out = c
-		out.Lines = slices.Clone(c.Lines)
-	}
-	out.Script = script
-	return out
+	c.Lines = slices.Clone(d.Lines)
+	c.Cast = slices.Clone(d.Cast)
+	c.Lexicon = slices.Clone(d.Lexicon)
+	c.VoiceCast = maps.Clone(d.VoiceCast)
+	return c
 }
 
 // saveLfDraft hands the page's document to the draft service, unless it
@@ -201,8 +194,8 @@ func (a *app) saveLfDraft(p *lfPage) {
 }
 
 // lfFingerprint changes whenever the document, or a voice it may use,
-// does: the manuscript by its revision (it is large), a story's lines by
-// the JSON of the lines last encoded while they stay equal.
+// does: the manuscript and story lines by revision, without encoding
+// a whole story at each keystroke.
 func (a *app) lfFingerprint(p *lfPage) string {
 	d := p.doc
 	d.Script = ""
@@ -212,13 +205,11 @@ func (a *app) lfFingerprint(p *lfPage) string {
 	b, _ := json.Marshal(d)
 	h.Write(b)
 	f := &p.lfc
-	if !f.fpOK || !slices.Equal(lines, f.fpLines) {
-		lh := fnv.New64a()
-		lb, _ := json.Marshal(lines)
-		lh.Write(lb)
-		f.fpLines, f.fpHash, f.fpOK = slices.Clone(lines), lh.Sum64(), true
+	if !slices.Equal(lines, f.fpLines) {
+		f.fpLines = slices.Replace(f.fpLines, 0, len(f.fpLines), lines...)
+		f.linesRev++
 	}
-	h.Write([]byte(strconv.FormatUint(f.fpHash, 36) + "|" + strconv.Itoa(p.scriptRev) + "|" + p.project + "|" + p.render))
+	h.Write([]byte(strconv.FormatUint(f.linesRev, 36) + "|" + strconv.Itoa(p.scriptRev) + "|" + p.project + "|" + p.render))
 	for _, v := range a.voices {
 		h.Write([]byte(v.ID + v.UpdatedAt.String()))
 	}

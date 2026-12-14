@@ -65,26 +65,6 @@ func speakerColors(t *ui.Theme) []style.Color {
 	return []style.Color{style.Hex("#0b7a6e"), style.Hex("#a3530a"), style.Hex("#4b46c8"), style.Hex("#b4256a"), style.Hex("#1d6fb8"), style.Hex("#5a7a12")}
 }
 
-// tokenizeTags tokenizes s (markup outside a passage) from offset base.
-func tokenizeTags(s string, base int, tokens []editor.Token) []editor.Token {
-	pos := 0
-	for _, sp := range text.Tags(s) {
-		if sp.Start > pos {
-			tokens = append(tokens, editor.Token{End: base + sp.Start, Kind: editor.TokenText})
-		}
-		kind := tagKind(sp.Of(s))
-		if kind == editor.TokenInvalid { // [voice:…]: valid here
-			kind = editor.TokenVariable
-		}
-		tokens = append(tokens, editor.Token{End: base + sp.End, Kind: kind})
-		pos = sp.End
-	}
-	if pos < len(s) {
-		tokens = append(tokens, editor.Token{End: base + len(s), Kind: editor.TokenText})
-	}
-	return tokens
-}
-
 // tokenizeBlockLine tokenizes s, a line (or part of one) inside a passage,
 // from offset base.
 func tokenizeBlockLine(slots *speakerSlots, s string, base int, tokens []editor.Token) []editor.Token {
@@ -104,7 +84,7 @@ func tokenizeBlockLine(slots *speakerSlots, s string, base int, tokens []editor.
 			return
 		}
 		if sp.Start > pos {
-			tokens = tokenizeTags(s[pos:sp.Start], base+pos, tokens)
+			tokens = tokenizeTags(s[pos:sp.Start], base+pos, tokens, editor.TokenVariable)
 		}
 		tokens = append(tokens, editor.Token{End: base + sp.End, Kind: kind})
 		pos = sp.End
@@ -119,7 +99,7 @@ func tokenizeBlockLine(slots *speakerSlots, s string, base int, tokens []editor.
 		mark(l.DirSpan, tokenDirection)
 	}
 	if pos < len(s) {
-		tokens = tokenizeTags(s[pos:], base+pos, tokens)
+		tokens = tokenizeTags(s[pos:], base+pos, tokens, editor.TokenVariable)
 	}
 	return tokens
 }
@@ -133,7 +113,7 @@ func tokenizeManuscriptWith(slots *speakerSlots, line string, state uint64, toke
 	}
 	ms := markup.Markers(line)
 	if len(ms) == 0 && state == 0 {
-		return tokenizeTags(line, 0, tokens), 0
+		return tokenizeTags(line, 0, tokens, editor.TokenVariable), 0
 	}
 	in := state == 1
 	part := func(a, b int) {
@@ -143,7 +123,7 @@ func tokenizeManuscriptWith(slots *speakerSlots, line string, state uint64, toke
 		if in {
 			tokens = tokenizeBlockLine(slots, line[a:b], a, tokens)
 		} else {
-			tokens = tokenizeTags(line[a:b], a, tokens)
+			tokens = tokenizeTags(line[a:b], a, tokens, editor.TokenVariable)
 		}
 	}
 	pos := 0
@@ -197,15 +177,13 @@ func (a *app) manuscriptDeco(p *lfPage) {
 		inlays := p.deco.inlays
 		p.deco = bookDeco{key: key, lines: st.Buffer.LineCount()}
 		blocks, _ := markup.DialogueBlocks(src)
-		starts := []int{0}
-		for i := 0; i < len(src); i++ {
-			if src[i] == '\n' {
-				starts = append(starts, i+1)
-			}
-		}
+		// Blocks arrive in source order. Count intervening newlines only,
+		// without building a second line index for the whole manuscript.
+		prev, line := 0, 0
 		lineOf := func(off int) int {
-			i, _ := slices.BinarySearch(starts, off+1)
-			return max(i-1, 0)
+			line += strings.Count(src[prev:off], "\n")
+			prev = off
+			return line
 		}
 		k := tok(t)
 		for i, b := range blocks {
@@ -242,10 +220,11 @@ func (a *app) manuscriptDeco(p *lfPage) {
 
 // blockInfo is the compiled passage that starts where b does.
 func blockInfo(p *lfPage, b markup.DialogueBlock) (services.DialogueBlockInfo, bool) {
-	for _, info := range p.blocks {
-		if info.Span.Start == b.Span.Start {
-			return info, true
-		}
+	i, ok := slices.BinarySearchFunc(p.blocks, b.Span.Start, func(info services.DialogueBlockInfo, at int) int {
+		return info.Span.Start - at
+	})
+	if ok {
+		return p.blocks[i], true
 	}
 	return services.DialogueBlockInfo{}, false
 }

@@ -159,7 +159,13 @@ type block struct {
 
 // Build parses src and plans its render.
 func Build(src string, o Options) Plan {
-	doc := markup.Parse(src, &markup.Options{NoChapters: true})
+	return BuildParsed(markup.Parse(src, &markup.Options{NoChapters: true}), o)
+}
+
+// BuildParsed plans a script already parsed with NoChapters, so callers
+// that also need the source tokens need not parse the same script twice.
+func BuildParsed(doc *markup.Document, o Options) Plan {
+	src := doc.Source
 	var p Plan
 	p.Diags = append(p.Diags, doc.Diags...)
 	reported := map[string]bool{}

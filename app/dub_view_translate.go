@@ -195,10 +195,7 @@ func (a *app) dubGlossaryPanel() {
 		ui.Row().Style(mygostyle.Gap(px(t, sp1)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			sectionHeading(i18n.N(len(p.Glossary), "Glossary · %d term", "Glossary · %d terms", len(p.Glossary))).Style(mygostyle.Grow(1))
 			ghostIconButton(icons.MagicStick3, i18n.T("Auto")).Label(i18n.T("Auto")).Tooltip(i18n.T("Ask the language model for names and recurring terms")).
-				Disabled(g.extracting || len(p.Segments) == 0 || a.llmRouter == nil).OnClick(func() {
-				defer a.bump()
-				a.dubExtractTerms()
-			})
+				Disabled(g.extracting || len(p.Segments) == 0 || a.llmRouter == nil).OnClick(a.uiAction((*app).dubExtractTerms))
 			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
 				defer a.bump()
 				g.open = false
@@ -246,10 +243,7 @@ func (a *app) dubGlossaryPanel() {
 			ui.TextInput(usePtr(a, &g.src)).Placeholder(i18n.T("Source")).Key("src").Label(i18n.T("Source term")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
 			ui.TextInput(usePtr(a, &g.tgt)).Placeholder(i18n.T("Translation")).Key("tgt").Label(i18n.T("Translation")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
 			ui.TextInput(usePtr(a, &g.note)).Placeholder(i18n.T("Note (optional)")).Key("note").Label(i18n.T("Note")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
-			primaryButton(i18n.T("Add term")).Disabled(strings.TrimSpace(g.src) == "" || strings.TrimSpace(g.tgt) == "").OnClick(func() {
-				defer a.bump()
-				a.dubAddTerm()
-			})
+			primaryButton(i18n.T("Add term")).Disabled(strings.TrimSpace(g.src) == "" || strings.TrimSpace(g.tgt) == "").OnClick(a.uiAction((*app).dubAddTerm))
 		})
 		caption(i18n.T("Terms go into every translation; yours win over auto ones.")).Style(mygostyle.TextColor(tok(t).Text3))
 	})
@@ -263,10 +257,7 @@ func (a *app) dubPastePanel() {
 	ui.Column().Key("dub-paste").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Width(func() float32 { return min(px(t, 620), c.Size().Get().Width-px(t, 64)) })).Children(func() {
 		ui.Row().Style(mygostyle.Gap(px(t, sp1)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			sectionHeading(i18n.T("Paste translation · %s", dubLangName(a.dubLang))).Style(mygostyle.Grow(1))
-			ghostIconButton(icons.Import, i18n.T("Load .srt / .vtt")).Label(i18n.T("Load .srt / .vtt")).OnClick(func() {
-				defer a.bump()
-				a.dubPasteFile()
-			})
+			ghostIconButton(icons.Import, i18n.T("Load .srt / .vtt")).Label(i18n.T("Load .srt / .vtt")).OnClick(a.uiAction((*app).dubPasteFile))
 			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
 				defer a.bump()
 				ps.open = false
@@ -321,10 +312,7 @@ func (a *app) dubPastePanel() {
 			caption(ps.err).Style(mygostyle.TextColor(mygostyle.Palette.Danger))
 		}
 		ui.Row().Style(mygostyle.Justify(mygostyle.End)).Children(func() {
-			primaryButton(i18n.N(pv.Matched, "Apply to %d segment", "Apply to %d segments", pv.Matched)).Disabled(pv.Matched == 0 || a.dubLocked()).OnClick(func() {
-				defer a.bump()
-				a.dubApplyPaste()
-			})
+			primaryButton(i18n.N(pv.Matched, "Apply to %d segment", "Apply to %d segments", pv.Matched)).Disabled(pv.Matched == 0 || a.dubLocked()).OnClick(a.uiAction((*app).dubApplyPaste))
 		})
 	})
 }

@@ -35,21 +35,20 @@ func (a *app) dubPlayerBar(tl *tlModel) {
 func (a *app) dubTLModel() tlModel {
 	p := a.dub
 	m := tlModel{Duration: p.Source.Duration, Peaks: a.dubPeaks, Onsets: p.Media.Onsets, Playhead: a.dubPosition(), Playing: a.dubPlaying()}
-	over := map[string]bool{}
-	for _, id := range p.Overlaps() {
-		over[id] = true
-		if i := p.Index(id); i+1 < len(p.Segments) {
-			over[p.Segments[i+1].ID] = true
-		}
-	}
+	heard := a.dubFlagged()
+	m.Blocks = make([]tlBlock, len(p.Segments))
 	for i, s := range p.Segments {
-		flag := false
-		for _, b := range a.dubBadges(s) {
-			if b[1] == "warning" || b[1] == "danger" {
-				flag = true
+		b := &m.Blocks[i]
+		*b = tlBlock{ID: s.ID, Start: s.Start, End: s.End, Label: strconv.Itoa(i + 1), Muted: s.Volume == 0}
+		if i > 0 && p.Segments[i-1].End > s.Start+0.01 {
+			m.Blocks[i-1].Overlap, b.Overlap = true, true
+		}
+		for _, badge := range a.dubBadges(s, heard[s.ID]) {
+			if badge[1] == "warning" || badge[1] == "danger" {
+				b.Flag = true
+				break
 			}
 		}
-		m.Blocks = append(m.Blocks, tlBlock{ID: s.ID, Start: s.Start, End: s.End, Label: strconv.Itoa(i + 1), Overlap: over[s.ID], Muted: s.Volume == 0, Flag: flag})
 	}
 	return m
 }
