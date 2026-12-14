@@ -117,11 +117,10 @@ func (a *app) devConnectCard() {
 			segmentedFit(usePtr(a, &a.devSeg), i18n.T("Coding agent"), "MCP", "cURL").Label(i18n.T("Connect with"))
 		})
 		caption(how).Style(s.Wrap(true))
-		h := c.Size().Peek().Height
 		// The code fills the box; Copy floats in its top right corner
 		// (the text keeps clear of it).
 		ui.Box().Key("dev-code").Style(s.Radius(px(t, radiusControl)), s.Background(k.Subtle)).Children(func() {
-			ui.ScrollView().Key("dev-code-scroll").Style(s.MaxHeight(max(px(t, 96), min(px(t, 220), h*0.3)))).Children(func() {
+			ui.ScrollView().Key("dev-code-scroll").Style(s.MaxHeight(func() float32 { return max(px(t, 96), min(px(t, 220), c.Size().Get().Height*0.3)) })).Children(func() {
 				ui.Text(code).Style(s.Font(monoFont), s.FontSize(px(t, fsCaption)), s.Padding(px(t, sp3), iconSide(t)+px(t, sp3), px(t, sp3), px(t, sp3))).Selectable()
 
 			})

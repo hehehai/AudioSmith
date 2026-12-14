@@ -81,13 +81,13 @@ func nonVerbalLabel(tag string) string {
 }
 
 // insertMenu is the Insert button and its menu of markup.
-func (a *app) insertMenu() {
+func (a *app) insertMenu(narrow bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	tr := a.traits()
 	var btn ui.Element
-	if a.studioNarrow() {
+	if narrow {
 		btn = iconButton(icons.AddCircle, i18n.T("Insert"))
 	} else {
 		btn = dropButton(icons.AddCircle, i18n.T("Insert"))

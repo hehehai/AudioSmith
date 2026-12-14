@@ -275,26 +275,12 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 	t := curTheme(c)
 	k := tok(t)
 	winSize := c.Size()
-	// Below the button, or above it where below is cramped, chosen here
-	// as fitPopover does (popover_fit.go): MyGo 1.0 otherwise puts the
-	// panel on the side its whole list fits, which is above, at the
-	// window's top, for a long list.
-	side := ui.SideBottom
-	if _, above := popoverRoom(t, b.Bounds(), winSize.Peek().Height, px(t, 160)); above {
-		side = ui.SideTop
-	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		h := winSize.Peek().Height
 		panel.Style(
 			s.Margin(px(t, 4), 0, 0, 0), s.Padding(px(t, 4)), s.Radius(px(t, radiusControl+2)),
 			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.18)}),
-			s.MinWidth(func() float32 { return b.Bounds().W }),
-			s.MaxHeight(func() float32 {
-				sz := winSize.Get()
-				rm, _ := popoverRoom(c.Theme(), b.Bounds(), sz.Height, px(t, 160))
-				return rm
-			}),
+			popoverFit(b, px(t, 160)),
 		)
 		width := o.width
 		if width == 0 {
@@ -303,7 +289,7 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 		if o.title != "" {
 			ui.Text(o.title).Style(s.FontSize(px(t, fsCaption)), s.FontWeight(600), s.MaxWidth(px(t, width)), s.Padding(px(t, 6), px(t, sp2), px(t, 4)))
 		}
-		ui.ScrollView().Key(key+"-scroll").Style(s.MaxHeight(h*0.6), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Key(key+"-scroll").Style(s.MaxHeight(func() float32 { return winSize.Get().Height * 0.6 }), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Column().Key(key+"-list").Style(s.MinWidth(px(t, width)), s.Gap(px(t, 1))).Children(func() {
 				ui.Dynamic(func() {
 					_ = listRev.Get()
@@ -336,7 +322,7 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 				})
 			})
 		})
-	}, ui.Placement{Side: side, Align: s.Start})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start})
 }
 
 // voiceRow is a picker's row: the voice (a button that picks it), its ▶

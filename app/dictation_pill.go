@@ -89,7 +89,6 @@ func (a *app) pillView() {
 	c := ui.Current()
 	th := *ui.DarkTheme()
 	styleTheme(&th) // the design's dark tokens (ui_tokens.go)
-	c.SetTheme(&th)
 	c.Root().Style(style.Background(style.Transparent))
 	if a.win == nil {
 		c.DisableAnimations()
@@ -108,7 +107,7 @@ func (a *app) pillView() {
 			if s == nil {
 				return
 			}
-			a.pill(s)
+			ui.ThemeScope(&th, func() { a.pill(s) })
 		})
 	})
 }

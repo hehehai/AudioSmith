@@ -239,10 +239,13 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 				}
 			})
 			if studio {
-				labelOrIcon(icons.UserSpeakRounded, i18n.T("Another voice"), a.studioNarrow()).
-					Tooltip(i18n.T("Regenerate with another voice")).OnClick(func() {
-					defer a.bump()
-					a.revoice(t)
+				ui.Dynamic(func() {
+					narrow := a.studioNarrow()
+					labelOrIcon(icons.UserSpeakRounded, i18n.T("Another voice"), narrow).
+						Tooltip(i18n.T("Regenerate with another voice")).OnClick(func() {
+						defer a.bump()
+						a.revoice(t)
+					})
 				})
 			}
 			a.starButton(t)

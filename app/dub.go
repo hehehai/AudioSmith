@@ -79,8 +79,6 @@ type dubState struct {
 	dubListEl    *ui.ListElement[int, any]
 	dubEdFocus   ui.Element // the editor's own focus: the Edit menu's undo and redo come to it
 	dubSideFocus ui.Element // the step's panel (the editor leaves its focus alone)
-	dubWork      ui.Element // the workspace's scroll, whose height the workspace fills
-	dubWorkWin   float32    // the window's height when the workspace was laid out
 
 	dubURL         string
 	dubURLMore     bool
