@@ -63,7 +63,7 @@ var koMoney = map[Currency]string{
 	"HKD": "홍콩 달러", "TWD": "대만 달러", "INR": "루피", "RUB": "루블",
 }
 
-func init() {
+func koRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:        "ko",
@@ -128,5 +128,5 @@ func init() {
 		}},
 	}
 	l.NumericExtras = true
-	Register(l)
+	return l
 }

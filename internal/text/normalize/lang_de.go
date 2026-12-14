@@ -144,7 +144,7 @@ func deDate(d, m, y int, dative bool) string {
 	return out
 }
 
-func init() {
+func deRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:         "de",
@@ -256,5 +256,5 @@ func init() {
 		}},
 	}
 	l.NumericExtras = true
-	Register(l)
+	return l
 }

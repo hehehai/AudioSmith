@@ -32,9 +32,6 @@ var zhUnits = map[string]string{
 	"TB": "T", "GB": "G", "MB": "兆", "KB": "K",
 }
 
-// zhMeasure: words after which a 2 is read 两 (the shared rule's list).
-var zhMeasure = regexp.MustCompile(`^(个|位|只|次|天|岁|本|张|件|条|种|名|台|辆|家|口|斤|公斤|千克|公里|小时|分钟|周|倍|点|杯|双|对|份|间|座|首|部|场|遍|片|块|样|句|步|声|眼|下|百|千|万|亿)`)
-
 func zhUnitPattern() string {
 	keys := make([]string, 0, len(zhUnits))
 	for k := range zhUnits {
@@ -51,6 +48,9 @@ func zhUnitPattern() string {
 
 // zhPre are the rules above, for l (zh).
 func zhPre(l *Language) []Rule {
+	// zhMeasure: words after which a 2 is read 两 (the shared rule's list).
+	zhMeasure := regexp.MustCompile(`^(个|位|只|次|天|岁|本|张|件|条|种|名|台|辆|家|口|斤|公斤|千克|公里|小时|分钟|周|倍|点|杯|双|对|份|间|座|首|部|场|遍|片|块|样|句|步|声|眼|下|百|千|万|亿)`)
+
 	num := `(` + l.NumPattern() + `)`
 	groups := regexp.MustCompile(`\d+`)
 	digits := func(s string) string {

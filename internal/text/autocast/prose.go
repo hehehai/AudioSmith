@@ -87,16 +87,16 @@ const (
 
 var (
 	// After the closing quote: `, said John` / `, John said` / `, said the captain`.
-	enAfterVerbName = regexp.MustCompile(`^[\s,]*(?:` + enVerbs + `)\s+` + enName)
-	enAfterNameVerb = regexp.MustCompile(`^[\s,]*` + enName + `\s+` + adverb + `(?:` + enVerbs + `)\b`)
+	enAfterVerbName = lazyRE(`^[\s,]*(?:` + enVerbs + `)\s+` + enName)
+	enAfterNameVerb = lazyRE(`^[\s,]*` + enName + `\s+` + adverb + `(?:` + enVerbs + `)\b`)
 	// Before the opening quote: `John said, ` / `said John: `.
-	enBeforeNameVerb = regexp.MustCompile(enName + `\s+` + adverb + `(?:` + enVerbs + `)(?:\s+to\s+\S+)?[\s,:]*$`)
-	enBeforeVerbName = regexp.MustCompile(`(?:` + enVerbs + `)\s+` + enName + `[\s,:]*$`)
+	enBeforeNameVerb = lazyRE(enName + `\s+` + adverb + `(?:` + enVerbs + `)(?:\s+to\s+\S+)?[\s,:]*$`)
+	enBeforeVerbName = lazyRE(`(?:` + enVerbs + `)\s+` + enName + `[\s,:]*$`)
 
-	zhBefore  = regexp.MustCompile(`(\p{Han}{1,12}?)(?:` + zhVerbs + `)[：:，,]?\s*$`)
-	zhAfter   = regexp.MustCompile(`^[，,\s]*(\p{Han}{1,12}?)(?:` + zhVerbs + `)`)
-	zhVerbEnd = regexp.MustCompile(`(?:` + zhVerbs + `)$`)
-	jaAfter   = regexp.MustCompile(`^と[、\s]*([\p{Han}\p{Katakana}ー]{1,8})(?:は|が)[\p{Han}\p{Hiragana}、]{0,8}?(?:` + jaVerbs + `)`)
+	zhBefore  = lazyRE(`(\p{Han}{1,12}?)(?:` + zhVerbs + `)[：:，,]?\s*$`)
+	zhAfter   = lazyRE(`^[，,\s]*(\p{Han}{1,12}?)(?:` + zhVerbs + `)`)
+	zhVerbEnd = lazyRE(`(?:` + zhVerbs + `)$`)
+	jaAfter   = lazyRE(`^と[、\s]*([\p{Han}\p{Katakana}ー]{1,8})(?:は|が)[\p{Han}\p{Hiragana}、]{0,8}?(?:` + jaVerbs + `)`)
 
 	zhAdverbs = []string{"低声", "轻声", "大声", "小声", "笑着", "冷冷地", "淡淡地", "忍不住", "又", "也", "便", "就",
 		"却", "连忙", "急忙", "赶紧", "喃喃", "轻轻地", "缓缓", "开口", "不禁", "马上", "立刻", "微笑着", "皱眉",
@@ -192,23 +192,23 @@ func firstClause(s string) string {
 // attribute finds the speaker named around a quote; ok is false when no
 // speech verb is found. A pronoun gives ok with an empty name.
 func attribute(before, after string) (string, bool) {
-	for _, re := range []*regexp.Regexp{enAfterVerbName, enAfterNameVerb} {
+	for _, re := range []*regexp.Regexp{enAfterVerbName(), enAfterNameVerb()} {
 		if m := re.FindStringSubmatch(after); m != nil {
 			return enSpeaker(m[1])
 		}
 	}
-	if m := zhAfter.FindStringSubmatch(after); m != nil {
+	if m := zhAfter().FindStringSubmatch(after); m != nil {
 		return zhSpeaker(m[1])
 	}
-	if m := jaAfter.FindStringSubmatch(after); m != nil {
+	if m := jaAfter().FindStringSubmatch(after); m != nil {
 		return m[1], true
 	}
-	for _, re := range []*regexp.Regexp{enBeforeNameVerb, enBeforeVerbName} {
+	for _, re := range []*regexp.Regexp{enBeforeNameVerb(), enBeforeVerbName()} {
 		if m := re.FindStringSubmatch(before); m != nil {
 			return enSpeaker(m[1])
 		}
 	}
-	if m := zhBefore.FindStringSubmatch(before); m != nil {
+	if m := zhBefore().FindStringSubmatch(before); m != nil {
 		return zhSpeaker(m[1])
 	}
 	return "", false

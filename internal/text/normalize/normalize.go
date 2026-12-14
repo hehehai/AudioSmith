@@ -54,7 +54,7 @@ func Text(s, lang string, opt Options) string {
 }
 
 // Supported reports whether lang has normalisation rules.
-func Supported(lang string) bool { return lookup(lang) != nil }
+func Supported(lang string) bool { return rulesFor(lang) != nil }
 
 // Languages lists the language codes with rules, sorted.
 func Languages() []string {
@@ -70,19 +70,41 @@ func Languages() []string {
 
 var (
 	mu       sync.RWMutex
-	registry = map[string]*Language{}
+	registry = map[string]func() *Language{}
 )
+
+// Avoid compiling all seven rule sets when the app or the MCP relay
+// starts. Listing languages never runs a factory, even on a cold start.
+func init() {
+	for code, build := range map[string]func() *Language{
+		"de": deRules, "en": enRules, "es": esRules, "fr": frRules,
+		"ja": jaRules, "ko": koRules, "zh": zhRules,
+	} {
+		registry[code] = sync.OnceValue(func() *Language {
+			l := build()
+			l.compile()
+			return l
+		})
+	}
+}
 
 // Register adds (or replaces) a language's rules. It compiles the rules
 // once; call it from an init function.
 func Register(l *Language) {
 	l.compile()
 	mu.Lock()
-	registry[l.Code] = l
+	registry[l.Code] = func() *Language { return l }
 	mu.Unlock()
 }
 
 func lookup(lang string) *Language {
+	if load := rulesFor(lang); load != nil {
+		return load()
+	}
+	return nil
+}
+
+func rulesFor(lang string) func() *Language {
 	base := strings.ToLower(lang)
 	if i := strings.IndexAny(base, "-_"); i >= 0 {
 		base = base[:i]

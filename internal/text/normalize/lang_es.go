@@ -155,7 +155,7 @@ func latinMoney(l *Language, names [4]string, n Num, card func(uint64, bool) str
 	return out
 }
 
-func init() {
+func esRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:         "es",
@@ -217,5 +217,5 @@ func init() {
 		},
 	}
 	l.NumericExtras = true
-	Register(l)
+	return l
 }

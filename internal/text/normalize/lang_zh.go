@@ -114,7 +114,7 @@ var zhMoney = map[Currency]string{
 	"HKD": "港元", "TWD": "新台币", "INR": "卢比", "RUB": "卢布",
 }
 
-func init() {
+func zhRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:        "zh",
@@ -172,7 +172,7 @@ func init() {
 		return "两" + group(s, m, 1), true
 	}})
 	l.NumericExtras = true
-	Register(l)
+	return l
 }
 
 // cjkExtra are the rules zh and ja share: years read digit by digit (zh

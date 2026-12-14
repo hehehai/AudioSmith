@@ -8,11 +8,18 @@ package autocast
 import (
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/hehehai/AudioSmith/internal/text"
 )
+
+// Keep speaker recognition off the startup path. A script can be tagged
+// without using any of the larger prose attribution patterns.
+func lazyRE(expr string) func() *regexp.Regexp {
+	return sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(expr) })
+}
 
 // Kind says how a line's speaker was found.
 type Kind uint8
@@ -204,11 +211,11 @@ func allLines(src string) ([]text.Span, bool) {
 }
 
 var (
-	tagRe = regexp.MustCompile(`^\[([^\[\]]{1,40})\][ \t]*`)
+	tagRe = lazyRE(`^\[([^\[\]]{1,40})\][ \t]*`)
 	// Screenplay: a name, an optional parenthetical "(V.O.)", a colon.
-	playRe = regexp.MustCompile(`^([^:：\[\]()（）"“”「」]{1,40}?)[ \t]*(?:[(（]([^()（）]{1,20})[)）])?[ \t]*[:：][ \t]*`)
+	playRe = lazyRE(`^([^:：\[\]()（）"“”「」]{1,40}?)[ \t]*(?:[(（]([^()（）]{1,20})[)）])?[ \t]*[:：][ \t]*`)
 	// A parenthetical at the start of a speaker's line: a stage direction.
-	leadRe = regexp.MustCompile(`^[(（]([^()（）]{1,30})[)）][ \t]*`)
+	leadRe = lazyRE(`^[(（]([^()（）]{1,30})[)）][ \t]*`)
 )
 
 // extensions are screenplay parentheticals that say where a voice comes
@@ -232,7 +239,7 @@ func direction(p string) string {
 // withDirection moves a parenthetical at the start of a speaker line's
 // text into its Direction (when it has none).
 func withDirection(src string, l Line) Line {
-	m := leadRe.FindStringSubmatchIndex(l.Text)
+	m := leadRe().FindStringSubmatchIndex(l.Text)
 	if m == nil {
 		return l
 	}
@@ -263,7 +270,7 @@ func Speaker(line string) (name, direction string, body int, ok bool) {
 // speakerLine recognises "[Name] text" and "NAME: text".
 func speakerLine(src string, ln text.Span, extra map[string]bool) (Line, bool) {
 	s := ln.Of(src)
-	if m := tagRe.FindStringSubmatchIndex(s); m != nil {
+	if m := tagRe().FindStringSubmatchIndex(s); m != nil {
 		name := strings.TrimSpace(s[m[2]:m[3]])
 		low := strings.ToLower(name)
 		base, _, _ := strings.Cut(low, " ")
@@ -273,7 +280,7 @@ func speakerLine(src string, ln text.Span, extra map[string]bool) (Line, bool) {
 			return withDirection(src, Line{Speaker: cleanName(name), Text: body.Of(src), Span: body, Kind: Tagged}), true
 		}
 	}
-	if m := playRe.FindStringSubmatchIndex(s); m != nil && m[1] < len(s) {
+	if m := playRe().FindStringSubmatchIndex(s); m != nil && m[1] < len(s) {
 		name := strings.TrimSpace(s[m[2]:m[3]])
 		rest := s[m[1]:]
 		if strings.HasPrefix(rest, "//") {
@@ -314,7 +321,7 @@ func isScreenplayName(s string) bool {
 	}
 	r, _ := utf8.DecodeRuneInString(s)
 	if text.IsCJK(r) {
-		if zhVerbEnd.MatchString(s) {
+		if zhVerbEnd().MatchString(s) {
 			return false // "小明说：“…”" is prose
 		}
 		n := 0

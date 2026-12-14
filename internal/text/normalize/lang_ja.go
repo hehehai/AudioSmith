@@ -37,7 +37,7 @@ var jaMoney = map[Currency]string{
 	"HKD": "香港ドル", "TWD": "台湾ドル", "INR": "ルピー", "RUB": "ルーブル",
 }
 
-func init() {
+func jaRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:        "ja",
@@ -77,5 +77,5 @@ func init() {
 	l.Extra = cjkExtra(l, nil, nil, func(num, den string) string { return den + "分の" + num },
 		func(w string) string { return w + "パーミル" })
 	l.NumericExtras = true
-	Register(l)
+	return l
 }

@@ -152,7 +152,7 @@ func frTime(h, m int) string {
 	return hour
 }
 
-func init() {
+func frRules() *Language {
 	var l *Language
 	l = &Language{
 		Code:         "fr",
@@ -255,5 +255,5 @@ func init() {
 		return frTime(h, mi), true
 	}}}
 	l.NumericExtras = true
-	Register(l)
+	return l
 }

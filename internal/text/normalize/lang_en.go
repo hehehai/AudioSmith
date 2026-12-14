@@ -114,7 +114,7 @@ func enPlural(n Num, one, many string) string {
 	return many
 }
 
-func init() {
+func enRules() *Language {
 	l := &Language{
 		Code:        "en",
 		Spaced:      true,
@@ -208,7 +208,7 @@ func init() {
 		return s[m[0]:m[4]] + w, true
 	}}}
 	l.NumericExtras = true
-	Register(l)
+	return l
 }
 
 var enMoneyNames = map[Currency][4]string{ // unit, units, subunit, subunits
