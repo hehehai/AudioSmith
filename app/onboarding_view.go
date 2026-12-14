@@ -25,8 +25,6 @@ func (a *app) onboarding() {
 	}
 	t := c.Theme()
 	k := tok(t)
-	sz := c.Size().Peek()
-	w, h := sz.Width, sz.Height
 	openSig := ui.NewSignal(true)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
@@ -42,8 +40,8 @@ func (a *app) onboarding() {
 	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		panel.Key("onboarding").Style(
-			style.Width(min(px(t, 720), w-px(t, sp6))),
-			style.Height(min(px(t, 600), h-px(t, sp6))),
+			style.Width(func() float32 { return min(px(t, 720), c.Size().Get().Width-px(t, sp6)) }),
+			style.Height(func() float32 { return min(px(t, 600), c.Size().Get().Height-px(t, sp6)) }),
 			style.Radius(px(t, radiusDialog)),
 			style.Background(k.Bg),
 			style.BorderWidth(1),

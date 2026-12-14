@@ -170,7 +170,7 @@ func (a *app) settingsDialog() {
 	}
 	t := c.Theme()
 	k := tok(t)
-	sz := c.Size().Peek()
+	sz := c.Size().Get()
 	w, h := sz.Width, sz.Height
 	margin := px(t, sp6)
 	openSig := usePtr(a, &a.settingsOpen)

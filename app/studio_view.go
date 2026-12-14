@@ -106,7 +106,7 @@ func (a *app) scriptColumn(panelShown bool) {
 func (a *app) studioInspectorShown() (inline, shown bool) {
 	c := ui.Current()
 	t := c.Theme()
-	w := c.Size().Peek().Width
+	w := c.Size().Get().Width
 	side := a.sideW
 	if a.railMode() {
 		side = px(t, railWidth)
@@ -124,7 +124,7 @@ func (a *app) studioInspectorShown() (inline, shown bool) {
 func (a *app) studioNarrow() bool {
 	c := ui.Current()
 	t := curTheme(c)
-	w := c.Size().Peek().Width
+	w := c.Size().Get().Width
 	side := a.sideW
 	if a.railMode() {
 		side = px(t, railWidth)
@@ -141,18 +141,20 @@ func (a *app) studioNarrow() bool {
 func (a *app) composerToolbar() {
 	c := ui.Current()
 	t := curTheme(c)
-	narrow := a.studioNarrow()
-	ui.Row().Key("script-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-		a.insertMenu()
-		imp := i18n.T("Import script")
-		labelOrIcon(icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).OnClick(func() {
-			defer a.bump()
-			a.importScript()
-		})
-		pron := i18n.T("Pronunciation")
-		labelOrIcon(icons.TextSquare, pron, narrow).Tooltip(i18n.T("How words are said: your pronunciation dictionary")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/settings/pronunciation")
+	ui.Dynamic(func() {
+		narrow := a.studioNarrow()
+		ui.Row().Key("script-toolbar").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+			a.insertMenu(narrow)
+			imp := i18n.T("Import script")
+			labelOrIcon(icons.Import, imp, narrow).Tooltip(i18n.T("TXT, Markdown, DOCX, EPUB, SRT or VTT, inserted at the caret")).OnClick(func() {
+				defer a.bump()
+				a.importScript()
+			})
+			pron := i18n.T("Pronunciation")
+			labelOrIcon(icons.TextSquare, pron, narrow).Tooltip(i18n.T("How words are said: your pronunciation dictionary")).OnClick(func() {
+				defer a.bump()
+				a.navigate("/settings/pronunciation")
+			})
 		})
 	})
 }

@@ -33,7 +33,7 @@ func (a *app) musicPolishView() {
 	}
 	c := ui.Current()
 	t := curTheme(c)
-	size := c.Size().Peek()
+	size := c.Size()
 	open := ui.NewSignal(true)
 	// The first slider edit invalidates the pair without remounting the
 	// dialog mid-drag (which would drop pointer capture).
@@ -46,13 +46,13 @@ func (a *app) musicPolishView() {
 	})
 	ui.Dialog(open, func(panel ui.Element) {
 		panel.Key("music-polish").Style(modalMotion())
-		ui.Column().Style(s.Width(min(px(t, 510), size.Width-px(t, 80))), s.Gap(px(t, sp3))).Children(func() {
+		ui.Column().Style(s.Width(func() float32 { return min(px(t, 510), size.Get().Width-px(t, 80)) }), s.Gap(px(t, sp3))).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(px(t, sp2))).Children(func() {
 				sectionHeading(i18n.T("Enhance sound"))
 				truncText(scriptStart(d.source.Text)).Style(s.MinWidth(0), s.Grow(1), s.TextColor(tok(t).Text2))
 				iconButton(icons.Close, i18n.T("Close")).Key("music-polish-close").OnClick(func() { open.Set(false) })
 			})
-			ui.ScrollView().Key("music-polish-scroll").Style(s.MaxHeight(max(px(t, 130), size.Height-px(t, 232))), s.MinHeight(0)).Children(func() {
+			ui.ScrollView().Key("music-polish-scroll").Style(s.MaxHeight(func() float32 { return max(px(t, 130), size.Get().Height-px(t, 232)) }), s.MinHeight(0)).Children(func() {
 				ui.Column().Style(s.Gap(px(t, sp3)), s.Padding(0, px(t, 4))).Children(func() {
 					a.polishSettings(d, ready)
 					ui.Show(ready, func() {

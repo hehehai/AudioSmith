@@ -230,23 +230,18 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 		a.bump()
 	}
 	others := pickerOthers(w, recs, o)
-	h := c.Size().Peek().Height
 	findSig := ui.NewSignal(a.pickerFind[key])
-	listRev := ui.NewSignal(0)
+	all := ui.NewSignal(a.pickerAll[key] || len(recs) == 0)
 	ui.Row().Key(key+"-find").Style(s.Width(px(t, 340)), s.NoShrink(true), s.Padding(px(t, 6), px(t, 6), 0)).Children(func() {
 		searchField(key+"-search", findSig, i18n.T("Search models"), 0).Label(i18n.T("Search models"))
 	})
 	// The list scrolls under the search field, in what the panel leaves it
 	// (the room beside the button, fitPopover).
-	ui.ScrollView().Key(key+"-scroll").Style(s.MaxHeight(max(px(t, 220), h*0.7-px(t, 40))), s.MinHeight(0), s.Shrink(1)).Children(func() {
+	ui.ScrollView().Key(key+"-scroll").Style(s.MaxHeight(func() float32 { return max(px(t, 220), c.Size().Get().Height*0.7-px(t, 40)) }), s.MinHeight(0), s.Shrink(1)).Children(func() {
 		ui.Column().Key(key+"-list").Style(s.Width(px(t, 340)), s.Gap(px(t, 2)), s.Padding(px(t, 6))).Children(func() {
 			ui.Dynamic(func() {
 				find := findSig.Get()
 				a.pickerFind[key] = find
-				_ = listRev.Get()
-				if a.rev != nil {
-					_ = a.rev.Get()
-				}
 				if strings.TrimSpace(find) != "" {
 					// Searching: every match in one list, friendly or technical.
 					n := 0
@@ -293,24 +288,22 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 				if len(others) == 0 && !o.Custom {
 					return
 				}
-				all := a.pickerAll[key] || len(recs) == 0
 				if len(recs) > 0 {
 					ui.Divider()
-					all = a.pickerAllToggle(key, len(others), all, listRev)
+					a.pickerAllToggle(key, len(others), all)
 				}
-				if !all {
-					return
-				}
-				for _, e := range others {
-					a.pickerEntryRow(e, cur, w, pick)
-				}
-				if o.Characters {
-					a.characterPickerRows(cur, "", pick)
-				}
-				if o.Custom {
-					custom := catalog.Custom("")
-					a.pickerRow(custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
-				}
+				ui.Show(all, func() {
+					for _, e := range others {
+						a.pickerEntryRow(e, cur, w, pick)
+					}
+					if o.Characters {
+						a.characterPickerRows(cur, "", pick)
+					}
+					if o.Custom {
+						custom := catalog.Custom("")
+						a.pickerRow(custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
+					}
+				})
 			})
 		})
 	})
@@ -355,9 +348,8 @@ func (a *app) pickerEntryRow(e, cur catalog.Entry, w catalog.Workflow, pick func
 	a.pickerRow(e, cur, e.Description(), firstOf(why, note), why == "", pick)
 }
 
-// pickerAllToggle is "Show all models (n)" under the recommended ones; it
-// returns whether all show now.
-func (a *app) pickerAllToggle(key string, n int, all bool, listRev *ui.Signal[int]) bool {
+// pickerAllToggle expands only the extra rows under the recommended ones.
+func (a *app) pickerAllToggle(key string, n int, all *ui.Signal[bool]) {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
@@ -365,18 +357,19 @@ func (a *app) pickerAllToggle(key string, n int, all bool, listRev *ui.Signal[in
 	tg := ui.ButtonBase().Key(key+"-all").Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, 6)), s.Align(s.Center)).Label(label)
 	tg.Style(s.Hover(s.Background(k.Hover)))
 	tg.OnClick(func() {
-		a.pickerAll[key] = !all
-		listRev.Set(listRev.Peek() + 1)
+		a.pickerAll[key] = !all.Peek()
+		all.Set(a.pickerAll[key])
 	})
 	tg.Children(func() {
-		ic := icons.AltArrowRight
-		if all {
-			ic = icons.AltArrowDown
-		}
-		ui.Icon(ic.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
+		ui.Dynamic(func() {
+			ic := icons.AltArrowRight
+			if all.Get() {
+				ic = icons.AltArrowDown
+			}
+			ui.Icon(ic.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
+		})
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 	})
-	return all
 }
 
 // pickerRow is one model of the list: its friendly name and up to three

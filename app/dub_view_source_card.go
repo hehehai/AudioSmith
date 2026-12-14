@@ -37,7 +37,6 @@ func (a *app) dubSourceCentre(compact bool) {
 		caption(i18n.T("Choose the video or audio to dub in the Source step.")).Style(style.TextAlign(style.Center))
 		return
 	}
-	winH := c.Size().Peek().Height
 	if compact {
 		// Narrow: the picture beside its details, as a list's row.
 		w := min(px(t, 200), max(a.dubWorkW-2*px(t, sp6), px(t, 240))*0.4)
@@ -49,10 +48,13 @@ func (a *app) dubSourceCentre(compact bool) {
 	}
 	// 16:9 as wide as the workspace (at most 640), and short enough that
 	// its details show under it.
-	w := max(min(a.dubWorkW-2*px(t, sp6), px(t, 640), max(winH*0.42, px(t, 150))*16/9), px(t, 200))
-	ui.Column().Key("dub-src-centre").Style(style.Width(w), style.Gap(px(t, sp2))).Children(func() {
-		a.dubSourceMedia(w, w*9/16)
-		a.dubSourceDetails()
+	ui.Dynamic(func() {
+		winH := c.Size().Get().Height
+		w := max(min(a.dubWorkW-2*px(t, sp6), px(t, 640), max(winH*0.42, px(t, 150))*16/9), px(t, 200))
+		ui.Column().Key("dub-src-centre").Style(style.Width(w), style.Gap(px(t, sp2))).Children(func() {
+			a.dubSourceMedia(w, w*9/16)
+			a.dubSourceDetails()
+		})
 	})
 }
 

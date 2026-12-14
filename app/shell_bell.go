@@ -84,7 +84,6 @@ func (a *app) tasksPopover() {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	h := c.Size().Peek().Height
 	ui.Column().Key("tasks-popover").Style(s.Width(px(t, 380)), s.Gap(px(t, sp2))).Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Padding(0, px(t, 4))).Children(func() {
 			sectionHeading(i18n.T("In progress")).Style(s.Grow(1))
@@ -101,7 +100,7 @@ func (a *app) tasksPopover() {
 		if len(a.actCards) == 0 {
 			ui.Text(i18n.T("Nothing is running.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Padding(px(t, 2), px(t, 4), px(t, sp1)))
 		} else {
-			scrollView(a, "bell-notices").Style(s.MaxHeight(min(px(t, 260), h*0.35))).Children(func() {
+			scrollView(a, "bell-notices").Style(s.MaxHeight(func() float32 { return min(px(t, 260), c.Size().Get().Height*0.35) })).Children(func() {
 				ui.Column().Style(s.Gap(px(t, 2))).Role(ui.RoleList).Label(i18n.T("In progress")).Children(func() {
 					for _, cd := range a.actCards {
 						a.bellTaskRow(cd)
@@ -110,7 +109,7 @@ func (a *app) tasksPopover() {
 			})
 		}
 		ui.Divider()
-		a.noticeCentreIn(min(px(t, 300), h*0.35))
+		a.noticeCentreIn(func() float32 { return min(px(t, 300), c.Size().Get().Height*0.35) })
 	})
 }
 
