@@ -38,10 +38,7 @@ func (a *app) dubSourcePanel() {
 		})
 		zone.Children(func() {
 			caption(i18n.T("Drop a video or audio file here")).Style(style.TextAlign(style.Center))
-			ui.Button(i18n.T("Choose file")).Key("src-choose").OnClick(func() {
-				defer a.bump()
-				a.chooseDubSource()
-			})
+			ui.Button(i18n.T("Choose file")).Key("src-choose").OnClick(a.uiAction((*app).chooseDubSource))
 		})
 	} else if !a.dubCardAbove {
 		fillCard().Style(style.Gap(px(t, 4)), style.Padding(px(t, sp3))).Children(func() {
@@ -138,10 +135,7 @@ func (a *app) dubSourcePanel() {
 			a.bump()
 		})
 		ghostIconButton(icons.Import, i18n.T("Import subtitles (SRT/VTT)")).Label(i18n.T("Import subtitles (SRT/VTT)")).Disabled(locked || p.Source.Path == "" && p.Source.URL == "").
-			Tooltip(i18n.T("Use a subtitle file as the transcript instead of recognising speech")).OnClick(func() {
-			defer a.bump()
-			a.dubImportSubtitles()
-		})
+			Tooltip(i18n.T("Use a subtitle file as the transcript instead of recognising speech")).OnClick(a.uiAction((*app).dubImportSubtitles))
 	})
 }
 

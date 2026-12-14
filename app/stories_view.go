@@ -86,10 +86,7 @@ func (a *app) storyHeader(p *lfPage, locked, shown bool) {
 			p.confirm, p.confirmOpen = "clear", true
 		})
 		m.Separator()
-		m.Item(i18n.T("Go to Audiobook")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/audiobook")
-		})
+		m.Item(i18n.T("Go to Audiobook")).OnClick(a.navAction("/audiobook"))
 		a.lfDeleteItem(m, p, locked) // longform_entry.go
 	})
 }
@@ -183,12 +180,7 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 		}).Style(s.MinHeight(px(t, 160)))
 		return
 	}
-	var after func() // a change to the lines, made once they are built
-	indices := make([]int, len(lines))
-	for i := range indices {
-		indices[i] = i
-	}
-	ui.List(indices, func(i int) any {
+	ui.List(listIndices(len(lines)), func(i int) any {
 		if i < len(p.doc.Lines) && p.doc.Lines[i].ID != "" {
 			return p.doc.Lines[i].ID
 		}
@@ -198,22 +190,17 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 			return
 		}
 		l := &p.doc.Lines[i]
-		if f := a.storyLine(p, i, l, locked, heard); f != nil {
-			after = f
-		}
+		a.storyLine(p, i, l, locked, heard)
 	}).Key("st-lines").Style(s.Grow(1), s.MinHeight(px(t, 160)), s.Gap(px(t, 2)))
-	if after != nil {
-		after()
-	}
 }
 
-// storyLine is one line's row; it returns a change to make after the
-// list. A flat row: number, character, what the line overrides, then
+// storyLine is one flat row: number, character, what the line overrides, then
 // preview, options and ⋯ (moving and removing; icons when there is room).
-func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard bool) (after func()) {
+func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
+	number := a.lineNumber(p, i)
 	sel := p.sel == i && !l.Chapter
 	row := probeBox("row", ui.Column().Key("line-"+l.ID)).Style(s.Gap(px(t, 6)), s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusCard)))
 	if sel {
@@ -222,24 +209,18 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 	if l.Chapter {
 		row.Style(s.Margin(px(t, sp2), 0, 0, 0))
 	}
-	up := func() { after = func() { a.moveLine(p, i, -1) } }
-	down := func() { after = func() { a.moveLine(p, i, 1) } }
-	del := func() { after = func() { a.deleteLine(p, i) } }
+	// MyGo runs the same actions for buttons and menu items after building
+	// the list. A change returned from here would precede the click.
+	up := func() { a.moveLine(p, i, -1); a.bump() }
+	down := func() { a.moveLine(p, i, 1); a.bump() }
+	del := func() { a.deleteLine(p, i); a.bump() }
+	first, last := i == 0, i == len(p.doc.Lines)-1
 	// lineMenu is the narrow row's ⋯, and every row's context menu (thread
 	// #144): its text and title keep their own.
 	lineMenu := func(m *ui.Menu) {
-		m.Item(i18n.T("Move up")).Disabled(locked || i == 0).OnClick(func() {
-			defer a.bump()
-			up()
-		})
-		m.Item(i18n.T("Move down")).Disabled(locked || i == len(p.doc.Lines)-1).OnClick(func() {
-			defer a.bump()
-			down()
-		})
-		m.Item(i18n.T("Remove line")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			del()
-		})
+		m.Item(i18n.T("Move up")).Disabled(locked || first).OnClick(up)
+		m.Item(i18n.T("Move down")).Disabled(locked || last).OnClick(down)
+		m.Item(i18n.T("Remove line")).Disabled(locked).OnClick(del)
 	}
 	row.ContextMenu(lineMenu)
 	row.Children(func() {
@@ -249,7 +230,7 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 				ui.TextInput(usePtr(a, &l.Text)).Placeholder(i18n.T("Chapter")).Key("title").Label(i18n.T("Chapter title")).
 					Style(s.FontSize(px(t, fsSection)), s.FontWeight(600), s.Grow(1), s.MinWidth(0)).Disabled(locked)
 			} else {
-				ui.Text(strconv.Itoa(a.lineNumber(p, i))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.Width(px(t, 20)), s.NoShrink(true))
+				ui.Text(strconv.Itoa(number)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.Width(px(t, 20)), s.NoShrink(true))
 				a.characterSelect(p, l, locked)
 				ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
 					if l.Direction != "" || l.Emotion != "" {
@@ -279,30 +260,20 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 				moreMenu(i18n.T("More line actions"), lineMenu)
 				return
 			}
-			iconButton(icons.AltArrowUp, i18n.T("Move up")).Disabled(locked || i == 0).OnClick(func() {
-				defer a.bump()
-				up()
-			})
-			iconButton(icons.AltArrowDown, i18n.T("Move down")).Disabled(locked || i == len(p.doc.Lines)-1).OnClick(func() {
-				defer a.bump()
-				down()
-			})
-			iconButton(icons.Close, i18n.T("Remove line")).Disabled(locked).OnClick(func() {
-				defer a.bump()
-				del()
-			})
+			iconButton(icons.AltArrowUp, i18n.T("Move up")).Disabled(locked || first).OnClick(up)
+			iconButton(icons.AltArrowDown, i18n.T("Move down")).Disabled(locked || last).OnClick(down)
+			iconButton(icons.Close, i18n.T("Remove line")).Disabled(locked).OnClick(del)
 		})
 		if l.Chapter {
 			return
 		}
 		ui.TextArea(usePtr(a, &l.Text)).Placeholder(i18n.T("Dialogue or narration… [pause 500ms] for a silent break")).
 			Lines(1, 10).Key("text").
-			Label(i18n.T("Line %d", a.lineNumber(p, i))).Style(s.MinHeight(0)).Disabled(locked)
+			Label(i18n.T("Line %d", number)).Style(s.MinHeight(0)).Disabled(locked)
 		if sel {
 			a.lineOptions(p, l, locked)
 		}
 	})
-	return after
 }
 
 // lineNumber is a line's number among the spoken lines (1-based).
@@ -411,27 +382,28 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 	if len(p.doc.Cast) == 0 {
 		caption(i18n.T("No characters yet: Auto-cast finds them, or add one."))
 	}
-	remove := ""
+	level := storyContinuity(p.doc.Model)
+	counts := make(map[string]int, len(p.doc.Cast))
+	hasEmotions := false
+	for i := range p.doc.Lines {
+		l := &p.doc.Lines[i]
+		counts[l.Character]++
+		hasEmotions = hasEmotions || l.Emotion != ""
+	}
 	for i := range p.doc.Cast {
 		m := &p.doc.Cast[i]
 		fillCard().Style(s.Padding(px(t, sp2)), s.Gap(px(t, 6))).Children(func() {
 			ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
 				ui.TextInput(usePtr(a, &m.Name)).Placeholder(i18n.T("Character name")).Key("name").Label(i18n.T("Character name")).Style(s.Grow(1), s.MinWidth(0)).Disabled(locked)
-				n := 0
-				for _, l := range p.doc.Lines {
-					if l.Character == m.ID {
-						n++
-					}
-				}
+				n := counts[m.ID]
 				tagChip(i18n.N(n, "%d line", "%d lines", n))
 				iconButton(icons.Close, i18n.T("Remove character")).Tooltip(i18n.T("Remove character: its lines go to the narrator")).Disabled(locked).OnClick(func() {
 					defer a.bump()
-					remove = m.ID
+					a.removeCast(p, m.ID)
 				})
 			})
 			a.lfVoiceSelect("cast-voice-"+m.ID, &m.Voice, e, i18n.T("Default voice"), locked)
-			level := storyContinuity(p.doc.Model)
-			if level != services.ContinuityLines && (m.Baseline != "" || storyHasEmotions(&p.doc)) {
+			if level != services.ContinuityLines && (m.Baseline != "" || hasEmotions) {
 				baselineSelect(m, locked) // stories_perf_view.go
 			}
 			if level != services.ContinuityInstruct {
@@ -441,17 +413,11 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 				Label(i18n.T("Persona of %s", m.Name)).Tooltip(i18n.T("How this character speaks, for models that take instructions: “seven, lively, coaxing”. Never spoken.")).Disabled(locked)
 		})
 	}
-	if remove != "" {
-		a.removeCast(p, remove)
-	}
 	ui.Row().Style(s.Gap(px(t, sp1)), s.Wrap(true)).Children(func() {
 		ghostIconButton(icons.AddCircle, i18n.T("Add character")).Label(i18n.T("Add character")).Disabled(locked).OnClick(func() {
 			defer a.bump()
 			p.doc.Cast = append(p.doc.Cast, services.CastMember{ID: core.NewID(time.Now()), Name: i18n.T("Character")})
 		})
-		ghostButton(i18n.T("Voices")).Tooltip(i18n.T("Clone, design or pick voices")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices")
-		})
+		ghostButton(i18n.T("Voices")).Tooltip(i18n.T("Clone, design or pick voices")).OnClick(a.navAction("/voices"))
 	})
 }

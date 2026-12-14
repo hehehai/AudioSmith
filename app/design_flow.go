@@ -174,10 +174,7 @@ func (a *app) designPage() {
 			d.reset()
 			d.script = script
 		})
-		iconButton(icons.Widget, i18n.T("Discover voices")).Tooltip(i18n.T("Start from a voice in Discover voices")).OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices/discover")
-		})
+		iconButton(icons.Widget, i18n.T("Discover voices")).Tooltip(i18n.T("Start from a voice in Discover voices")).OnClick(a.navAction("/voices/discover"))
 	}})
 	step := a.designStep()
 	ui.ScrollView().Key("design-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
@@ -249,10 +246,7 @@ func (a *app) designScript(step int) {
 			genBtn = ui.Button(label)
 		}
 		genBtn.Key("design-generate").Disabled(!ok || a.candsRunning() || strings.TrimSpace(d.script) == "").
-			Tooltip(i18n.T("Three takes of this description, each with its own seed")).OnClick(func() {
-			defer a.bump()
-			a.designGenerateCandidates()
-		})
+			Tooltip(i18n.T("Three takes of this description, each with its own seed")).OnClick(a.uiAction((*app).designGenerateCandidates))
 	})
 }
 
@@ -330,10 +324,7 @@ func (a *app) designSaveForm() {
 		if v := a.findVoice(d.linked); v != nil && v.Name == strings.TrimSpace(d.saveName) {
 			label = i18n.T("Update voice")
 		}
-		primaryButton(label).Disabled(strings.TrimSpace(d.saveName) == "").OnClick(func() {
-			defer a.bump()
-			a.designSave()
-		})
+		primaryButton(label).Disabled(strings.TrimSpace(d.saveName) == "").OnClick(a.uiAction((*app).designSave))
 	})
 }
 

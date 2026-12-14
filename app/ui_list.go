@@ -12,6 +12,25 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
+// MyGo keeps the items slice for the life of a virtual list. Index-only
+// lists can share a read-only prefix; do not retain unusually large lists.
+var commonIndices = makeIndices(1024)
+
+func listIndices(n int) []int {
+	if n <= len(commonIndices) {
+		return commonIndices[:n:n]
+	}
+	return makeIndices(n)
+}
+
+func makeIndices(n int) []int {
+	indices := make([]int, n)
+	for i := range indices {
+		indices[i] = i
+	}
+	return indices
+}
+
 // Row sizes, DIPs at 100 %.
 const (
 	listRowH      = 52

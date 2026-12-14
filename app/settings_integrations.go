@@ -24,17 +24,11 @@ func (a *app) integrationsSettings() {
 					ui.Text(i18n.T("Integrations are on the Developers page")).Style(s.FontWeight(600))
 					caption(i18n.T("Connect agents, MCP clients and scripts there: the setups, the Local API and its key.")).Style(s.Wrap(true))
 				})
-				primaryButton(i18n.T("Open Developers")).OnClick(func() {
-					defer a.bump()
-					a.navigate("/developers")
-				})
+				primaryButton(i18n.T("Open Developers")).OnClick(a.navAction("/developers"))
 			})
 		})
 		settingRow("integ-api", i18n.T("Local API"), i18n.T("Port, key, origins and sharing on the network."), func() {
-			ui.Button(i18n.T("Open")).Key("integ-open-api").OnClick(func() {
-				defer a.bump()
-				a.navigate("/developers/api")
-			})
+			ui.Button(i18n.T("Open")).Key("integ-open-api").OnClick(a.navAction("/developers/api"))
 		})
 	})
 }

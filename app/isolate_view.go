@@ -81,17 +81,11 @@ func (a *app) isoComposer() {
 			return
 		}
 		composerPrompt(isolateIcon, i18n.T("Drop audio or video here"), i18n.T("Get the voices alone, the music and effects, and the voices denoised."), a.toolCompact())
-		ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(func() {
-			defer a.bump()
-			a.isoChoose()
-		})
+		ghostIconButton(icons.UploadMinimalistic, i18n.T("Upload")).Label(i18n.T("Choose a file")).OnClick(a.uiAction((*app).isoChoose))
 	}, func() {
 		caption(i18n.T("On this Mac, with the models dubbing uses.")).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		ui.Spacer()
-		submitButton(tip(i18n.T("Isolate voices"), "↩"), a.isoPend != "" && !blocked).OnClick(func() {
-			defer a.bump()
-			a.isoSubmit()
-		})
+		submitButton(tip(i18n.T("Isolate voices"), "↩"), a.isoPend != "" && !blocked).OnClick(a.uiAction((*app).isoSubmit))
 	})
 }
 

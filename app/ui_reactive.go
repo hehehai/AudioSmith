@@ -31,9 +31,10 @@ type uiSync struct {
 }
 
 type ptrBinding struct {
-	sig  any
-	sync func()
-	pull func()
+	users int
+	sig   any
+	sync  func()
+	pull  func()
 }
 
 func (a *app) initUI() {
@@ -68,6 +69,24 @@ func (a *app) syncPtrs() {
 	}
 }
 
+// uiAction runs an app command on click, then publishes its field edits.
+// A method expression keeps just one closure per control, not a second
+// one capturing the same receiver as a bound method value.
+func (a *app) uiAction(run func(*app)) func() {
+	return func() {
+		defer a.bump()
+		run(a)
+	}
+}
+
+// navAction opens a fixed destination on click, not when the view is built.
+func (a *app) navAction(path string) func() {
+	return func() {
+		defer a.bump()
+		a.navigate(path)
+	}
+}
+
 // bump pushes any plain-field mutations into pointer-backed signals and
 // notifies dynamic view regions that observe a.rev. Call from handlers,
 // a.post, and state-mutating methods (never from inside a view body).
@@ -94,9 +113,9 @@ func (a *app) bumpLater() {
 	})
 }
 
-// bindPtr returns a stable *ui.Signal[T] bound to p. Widget writes to the
-// signal are mirrored back to *p; callers that mutate *p directly call
-// a.bump() to push the new value into the signal.
+// bindPtr shares a signal across all mounted controls for p. The final
+// unmount releases p: it can be a local (new on every rebuild) or part
+// of a document that is no longer open. Never scan those on later bumps.
 func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	if a == nil {
 		return ui.NewSignal(*p)
@@ -104,13 +123,25 @@ func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}
+	ui.OnCleanup(func() {
+		b := a.ptrs[p]
+		b.users--
+		if b.users == 0 {
+			delete(a.ptrs, p)
+		} else {
+			a.ptrs[p] = b
+		}
+	})
 	if b, ok := a.ptrs[p]; ok {
+		b.users++
+		a.ptrs[p] = b
 		return b.sig.(*ui.Signal[T])
 	}
 	last := *p
 	sig := ui.NewSignal(last)
 	a.ptrs[p] = ptrBinding{
-		sig: sig,
+		users: 1,
+		sig:   sig,
 		sync: func() {
 			curP := *p
 			curS := sig.Peek()
@@ -133,11 +164,16 @@ func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
-// mirrorPtr registers an effect inside the current component scope that
-// keeps *p updated whenever sig changes from a widget interaction.
-func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
-	ui.Effect(func() {
-		*p = sig.Get()
+// watchChange skips Watch's initial notification: mounting a widget is
+// not a user edit, even if its value differs from the type's zero value.
+func watchChange[T comparable](read func() T, changed func(T)) {
+	first := true
+	ui.Watch(read, func(v, _ T) {
+		if first {
+			first = false
+			return
+		}
+		changed(v)
 	})
 }
 
@@ -147,12 +183,7 @@ func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
 // view refresh when user interaction changes *p.
 func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	sig := bindPtr(a, p)
-	first := true
-	ui.Watch(sig.Get, func(v, _ T) {
-		if first {
-			first = false
-			return
-		}
+	watchChange(sig.Get, func(v T) {
 		if a != nil && a.syncing {
 			return
 		}
@@ -166,7 +197,7 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 		}
 		if a != nil && a.uiCtx != nil {
 			if _, isStr := any(v).(string); !isStr {
-				a.uiCtx.Post(a.bump)
+				a.bumpLater()
 			}
 		}
 	})
@@ -181,11 +212,4 @@ func localPtr[T comparable](p *T) *ui.Signal[T] {
 		*p = sig.Get()
 	})
 	return sig
-}
-
-// uiSize returns the current window width and height without untracked
-// reads when called inside a binding, or Peek when called outside.
-func uiSize() (float32, float32) {
-	sz := ui.Current().Size().Get()
-	return sz.Width, sz.Height
 }

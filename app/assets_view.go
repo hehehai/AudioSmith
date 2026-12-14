@@ -68,10 +68,7 @@ func (a *app) historyPage() {
 				headerSelect(assetKindLabel(kind), on).Label(i18n.T("Type")).Menu(a.assetTypeMenu)
 				headerSelect(assetSourceLabel(assetSources[h.source]), h.source != 0).Label(i18n.T("Source")).Menu(a.assetSourceMenu)
 			}
-			iconButton(icons.FolderOpen, i18n.T("Open folder")).Tooltip(i18n.T("Open the folder of the takes in Finder")).OnClick(func() {
-				defer a.bump()
-				a.openTakesFolder()
-			})
+			iconButton(icons.FolderOpen, i18n.T("Open folder")).Tooltip(i18n.T("Open the folder of the takes in Finder")).OnClick(a.uiAction((*app).openTakesFolder))
 		},
 		more: func(m *ui.Menu) {
 			m.Submenu(i18n.T("Type"), a.assetTypeMenu)

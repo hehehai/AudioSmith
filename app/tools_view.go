@@ -127,10 +127,7 @@ func (a *app) abTool() {
 	})
 	busy := a.ab.runs[0] != nil && a.ab.runs[0].busy || a.ab.runs[1] != nil && a.ab.runs[1].busy
 	ui.Row().Children(func() {
-		primaryButton(i18n.T("Compare")).Disabled(busy || strings.TrimSpace(a.ab.text) == "").OnClick(func() {
-			defer a.bump()
-			a.runAB()
-		})
+		primaryButton(i18n.T("Compare")).Disabled(busy || strings.TrimSpace(a.ab.text) == "").OnClick(a.uiAction((*app).runAB))
 	})
 	ui.Row().Style(s.Gap(px(t, sp3)), s.Wrap(true)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Basis(px(t, 240)), s.MinWidth(0)).Children(func() { a.runRow("ab-0", "A · "+a.ab.a, a.ab.runs[0]) })
@@ -161,10 +158,7 @@ func (a *app) convertTool() {
 		ui.Switch(usePtr(a, &cv.match), "").Key("cv-match-switch").Label(i18n.T("Match the recording's length"))
 	})
 	ui.Row().Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-		primaryButton(i18n.T("Convert")).Disabled(cv.file == "" || cv.stage != "").OnClick(func() {
-			defer a.bump()
-			a.runConvert()
-		})
+		primaryButton(i18n.T("Convert")).Disabled(cv.file == "" || cv.stage != "").OnClick(a.uiAction((*app).runConvert))
 		if cv.stage != "" {
 			ui.Spinner()
 			caption(cv.stage)
@@ -191,10 +185,7 @@ func (a *app) convertTool() {
 					a.play(tk)
 				})
 				ui.Text(i18n.T("Take ready · %.1f s", tk.AudioSeconds)).Style(s.Grow(1), s.MinWidth(0))
-				ghostIconButton(icons.History, i18n.T("Open History")).Label(i18n.T("Open History")).OnClick(func() {
-					defer a.bump()
-					a.navigate("/history")
-				})
+				ghostIconButton(icons.History, i18n.T("Open History")).Label(i18n.T("Open History")).OnClick(a.navAction("/history"))
 			})
 		}
 	})
@@ -232,10 +223,7 @@ func (a *app) rateFitTool() {
 		ui.Switch(usePtr(a, &rf.rewrite), "").Key("rf-rewrite-switch").Disabled(!canRewrite).Label(i18n.T("Suggest a shorter version"))
 	})
 	ui.Row().Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-		primaryButton(i18n.T("Check")).Disabled(rf.busy || strings.TrimSpace(rf.text) == "" || rf.slot <= 0).OnClick(func() {
-			defer a.bump()
-			a.runRateFit()
-		})
+		primaryButton(i18n.T("Check")).Disabled(rf.busy || strings.TrimSpace(rf.text) == "" || rf.slot <= 0).OnClick(a.uiAction((*app).runRateFit))
 		if rf.busy {
 			ui.Spinner()
 		}
@@ -287,10 +275,7 @@ func (a *app) directionTool() {
 		a.warmLocalLLM(llm.SkillDirectionParse) // a note is being written: load the model meanwhile (local_llm_warm.go)
 	}
 	ui.Row().Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-		primaryButton(i18n.T("Read the note")).Disabled(d.busy || strings.TrimSpace(d.note) == "").OnClick(func() {
-			defer a.bump()
-			a.runDirection()
-		})
+		primaryButton(i18n.T("Read the note")).Disabled(d.busy || strings.TrimSpace(d.note) == "").OnClick(a.uiAction((*app).runDirection))
 		if d.busy {
 			ui.Spinner()
 			switch {
@@ -331,10 +316,7 @@ func (a *app) directionTool() {
 	})
 	e := directionModel(a.preset())
 	ui.Row().Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-		secondaryIconButton(icons.Play, i18n.T("Hear it")).Label(i18n.T("Hear it")).Disabled(d.preview != nil && d.preview.busy || res.Instruct == "").OnClick(func() {
-			defer a.bump()
-			a.previewDirection()
-		})
+		secondaryIconButton(icons.Play, i18n.T("Hear it")).Label(i18n.T("Hear it")).Disabled(d.preview != nil && d.preview.busy || res.Instruct == "").OnClick(a.uiAction((*app).previewDirection))
 		caption(i18n.T("A sample line with %s", modelRef(e))).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 	})
 	if d.preview != nil {

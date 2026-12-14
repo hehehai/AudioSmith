@@ -90,14 +90,8 @@ func (a *app) apiAccessSettings() {
 			if a.apiHasKey {
 				label = i18n.T("Replace")
 			}
-			ui.Button(label).Key("api-key-gen").OnClick(func() {
-				defer a.bump()
-				a.generateAPIKey()
-			})
-			ui.Button(i18n.T("Revoke")).Key("api-key-revoke").Disabled(!a.apiHasKey).OnClick(func() {
-				defer a.bump()
-				a.revokeAPIKey()
-			})
+			ui.Button(label).Key("api-key-gen").OnClick(a.uiAction((*app).generateAPIKey))
+			ui.Button(i18n.T("Revoke")).Key("api-key-revoke").Disabled(!a.apiHasKey).OnClick(a.uiAction((*app).revokeAPIKey))
 		})
 		if a.apiNewKey != "" {
 			settingFoot("api-new-key-foot", func() { a.apiNewKeyRow() })
@@ -158,10 +152,7 @@ func (a *app) apiShareInfo(sh *api.Share) {
 			ui.Text(i18n.T("PIN")).Style(style.TextColor(style.Palette.TextMuted))
 			ui.Text(sh.PIN[:len(sh.PIN)/2]+" "+sh.PIN[len(sh.PIN)/2:]).Style(style.Font(monoFont), style.FontSize(px(t, 22)), style.FontWeight(style.Bold), style.Grow(1))
 			// Code review 11-03 M1: a new PIN, which also ends a lock.
-			ui.Button(i18n.T("New PIN")).Key("api-share-renew").OnClick(func() {
-				defer a.bump()
-				a.renewPIN()
-			})
+			ui.Button(i18n.T("New PIN")).Key("api-share-renew").OnClick(a.uiAction((*app).renewPIN))
 		})
 		if sh.Locked {
 			ui.Text(i18n.T("Too many wrong PINs from several devices: the PIN is paused until %s. Make a new PIN to use sharing now; the API key still works.", sh.Until.Local().Format("15:04"))).Key("api-share-locked").
@@ -199,14 +190,8 @@ func (a *app) apiAgentSettings() {
 			})
 		})
 		settingRowNote("api-mcp-dir", i18n.T("Folder for agents' audio"), a.apiSandbox(), func() {
-			ui.Button(i18n.T("Choose")).Key("api-dir-choose").OnClick(func() {
-				defer a.bump()
-				a.chooseAPIDir()
-			})
-			ui.Button(i18n.T("Show in Finder")).Key("api-dir-reveal").OnClick(func() {
-				defer a.bump()
-				a.revealAPIDir()
-			})
+			ui.Button(i18n.T("Choose")).Key("api-dir-choose").OnClick(a.uiAction((*app).chooseAPIDir))
+			ui.Button(i18n.T("Show in Finder")).Key("api-dir-reveal").OnClick(a.uiAction((*app).revealAPIDir))
 		})
 		a.apiBindings()
 
@@ -214,10 +199,7 @@ func (a *app) apiAgentSettings() {
 	})
 	settingGroup(i18n.T("API reference"), func() {
 		settingRowNote("api-ref", i18n.T("OpenAPI description"), a.apiBaseURL()+"/openapi.json", func() {
-			ui.Button(i18n.T("Open the reference")).Key("api-ref-open").Disabled(a.apiPort == 0).OnClick(func() {
-				defer a.bump()
-				a.navigate("/api-reference")
-			})
+			ui.Button(i18n.T("Open the reference")).Key("api-ref-open").Disabled(a.apiPort == 0).OnClick(a.navAction("/api-reference"))
 			ui.Button(i18n.T("Open in the browser")).Key("api-ref-browser").Disabled(a.apiPort == 0).OnClick(func() {
 				defer a.bump()
 				go mygo.Shell.OpenExternal(a.apiBaseURL() + "/docs")

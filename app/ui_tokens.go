@@ -189,13 +189,3 @@ func styleTheme(th *ui.Theme) {
 	th.Scrollbar = k.Text.Alpha(0.22)
 	th.Radius = radiusControl
 }
-
-// inkTheme is th with ink as its accent: MyGo's primary button in it is
-// the near-black (near-white in the dark) primary action.
-func inkTheme(th *ui.Theme) *ui.Theme {
-	k := tok(th)
-	ink := *th
-	ink.Accent, ink.AccentHover, ink.AccentPressed, ink.AccentText = k.Ink, k.InkHover, k.InkPressed, k.OnInk
-	ink.Focus = k.Accent.Alpha(0.5)
-	return &ink
-}

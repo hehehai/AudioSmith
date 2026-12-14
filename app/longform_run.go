@@ -91,12 +91,11 @@ func (a *app) renderChanged(ev core.RenderChanged) {
 func (a *app) renderEnded(r *lfRender) {
 	a.projects.dirty = true
 	if r.rec.Audition {
-		if au, ok := a.lfAuditions[r.rec.ID]; ok && r.rec.State == core.RenderDone && len(r.body.Chapters) > 0 {
+		if _, ok := a.lfAuditions[r.rec.ID]; ok && r.rec.State == core.RenderDone && len(r.body.Chapters) > 0 {
 			if f := r.body.Chapters[0].File; f != "" {
 				a.pl.Stop()
 				a.pl.Toggle("audition:"+r.rec.ID, f)
 			}
-			_ = au
 		} else if r.rec.State == core.RenderFailed {
 			a.toastWarn(i18n.T("The preview failed: %s", renderErrorText(&r.body)))
 		}

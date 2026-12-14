@@ -127,14 +127,8 @@ func (a *app) callVoiceField() {
 				statusMark(icons.DangerTriangle, s.Palette.Warning, i18n.T("No voice can place calls yet."))
 				caption(i18n.T("Calls speak only in designed voices, or in your own cloned voice once you record its consent statement.")).Style(s.Wrap(true))
 				ui.Row().Style(s.Gap(px(t, sp2))).Children(func() {
-					ghostButton(i18n.T("Verify a voice")).OnClick(func() {
-						defer a.bump()
-						a.navigate("/voices")
-					})
-					ghostButton(i18n.T("Design a voice")).OnClick(func() {
-						defer a.bump()
-						a.navigate("/design")
-					})
+					ghostButton(i18n.T("Verify a voice")).OnClick(a.navAction("/voices"))
+					ghostButton(i18n.T("Design a voice")).OnClick(a.navAction("/design"))
 				})
 			})
 			return
@@ -232,10 +226,7 @@ func (a *app) callDialogs() {
 						a.callAsk = false
 						a.bump()
 					})
-					primaryButton(i18n.T("Call")).OnClick(func() {
-						defer a.bump()
-						a.placeCall()
-					})
+					primaryButton(i18n.T("Call")).OnClick(a.uiAction((*app).placeCall))
 				})
 			})
 		})
@@ -270,10 +261,7 @@ func (a *app) callDialogs() {
 						a.callInOpen = false
 						a.bump()
 					})
-					primaryButton(i18n.T("Save")).OnClick(func() {
-						defer a.bump()
-						a.saveInbound()
-					})
+					primaryButton(i18n.T("Save")).OnClick(a.uiAction((*app).saveInbound))
 				})
 			})
 		})

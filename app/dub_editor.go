@@ -61,14 +61,8 @@ func (a *app) dubToolbar() {
 				a.dubPaste.parsed = ""
 			})
 		}
-		iconButton(icons.UndoLeft, i18n.T("Undo")).Tooltip(i18n.T("Undo (⌘Z)")).Disabled(locked || !a.dubHist.CanUndo()).OnClick(func() {
-			defer a.bump()
-			a.dubUndo()
-		})
-		iconButton(icons.UndoRight, i18n.T("Redo")).Tooltip(i18n.T("Redo (⇧⌘Z)")).Disabled(locked || !a.dubHist.CanRedo()).OnClick(func() {
-			defer a.bump()
-			a.dubRedo()
-		})
+		iconButton(icons.UndoLeft, i18n.T("Undo")).Tooltip(i18n.T("Undo (⌘Z)")).Disabled(locked || !a.dubHist.CanUndo()).OnClick(a.uiAction((*app).dubUndo))
+		iconButton(icons.UndoRight, i18n.T("Redo")).Tooltip(i18n.T("Redo (⇧⌘Z)")).Disabled(locked || !a.dubHist.CanRedo()).OnClick(a.uiAction((*app).dubRedo))
 		ui.Spacer()
 		if n := a.dubFailedCount(a.dubLang); n > 0 && a.dubLang != "" {
 			labelOrIcon(icons.Restart, i18n.N(n, "Retry %d failed", "Retry %d failed", n), a.dubNarrow).
@@ -88,10 +82,7 @@ func (a *app) dubToolbar() {
 			} else {
 				b = ghostIconButton(icons.Pulse2, label).Label(label).Style(style.NoShrink(true))
 			}
-			b.Tooltip(i18n.T("Listen to the dub again with speech to text, and flag lines that drift")).Disabled(a.dubBusy()).OnClick(func() {
-				defer a.bump()
-				a.dubVerify()
-			})
+			b.Tooltip(i18n.T("Listen to the dub again with speech to text, and flag lines that drift")).Disabled(a.dubBusy()).OnClick(a.uiAction((*app).dubVerify))
 		}
 		moreMenu(i18n.T("More editing tools"), func(m *ui.Menu) {
 			if a.dubLang != "" {
@@ -149,10 +140,7 @@ func (a *app) dubBulkBar(n int) {
 				menuDo(m, dubLangName(l), locked, func() { a.dubBulkLang(l) })
 			}
 		})
-		iconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).Disabled(locked).OnClick(func() {
-			defer a.bump()
-			a.dubBulkDelete()
-		})
+		iconButton(icons.TrashBinMinimalistic, i18n.T("Delete")).Disabled(locked).OnClick(a.uiAction((*app).dubBulkDelete))
 		ui.Spacer()
 		iconButton(icons.Close, i18n.T("Clear selection")).OnClick(func() {
 			defer a.bump()
@@ -166,13 +154,8 @@ func (a *app) dubLines() {
 	c := ui.Current()
 	t := curTheme(c)
 	p := a.dub
-	var after func()
 	a.dubDlgNow = a.dubDialogue()
-	indices := make([]int, len(p.Segments))
-	for i := range indices {
-		indices[i] = i
-	}
-	a.dubListEl = ui.List(indices, func(i int) any {
+	a.dubListEl = ui.List(listIndices(len(p.Segments)), func(i int) any {
 		if a.dub != nil && i < len(a.dub.Segments) {
 			return a.dub.Segments[i].ID
 		}
@@ -181,14 +164,9 @@ func (a *app) dubLines() {
 		if a.dub == nil || i >= len(a.dub.Segments) {
 			return
 		}
-		if f := a.dubRow(i); f != nil {
-			after = f
-		}
+		a.dubRow(i)
 	})
 	a.dubListEl.Key("dub-lines").Style(style.Basis(0), style.Grow(1), style.MinHeight(px(t, 220)), style.Margin(0, 0, -px(t, sp2), 0), style.Gap(px(t, 2)))
-	if after != nil {
-		after()
-	}
 }
 
 // dubBadges are a line's badges in the language shown: label and colour.
@@ -261,7 +239,7 @@ func dubBadge(text, tone string) {
 }
 
 // dubLineText is the line's text in the language shown, or its editor.
-func (a *app) dubLineText(s dub.Segment, locked bool, after *func()) {
+func (a *app) dubLineText(s dub.Segment, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	id := s.ID
@@ -308,7 +286,7 @@ func (a *app) dubLineText(s dub.Segment, locked bool, after *func()) {
 
 // dubLineOptions are a line's voice, volume, speed, direction, timing,
 // language and speaker.
-func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
+func (a *app) dubLineOptions(s dub.Segment, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	p := a.dub
@@ -464,7 +442,5 @@ func (a *app) dubShortcuts() {
 
 // menuDo adds an item that runs fn when chosen.
 func menuDo(m *ui.Menu, label string, disabled bool, fn func()) {
-	m.Item(label).Disabled(disabled).OnClick(func() {
-		fn()
-	})
+	m.Item(label).Disabled(disabled).OnClick(fn)
 }

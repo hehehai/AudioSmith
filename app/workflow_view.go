@@ -173,10 +173,7 @@ func (a *app) wfHeaderActions() {
 		return
 	}
 	if a.wfBusy() {
-		headerFit(ui.Button(i18n.T("Cancel run")).Key("wf-cancel")).OnClick(func() {
-			defer a.bump()
-			a.wfCancel()
-		})
+		headerFit(ui.Button(i18n.T("Cancel run")).Key("wf-cancel")).OnClick(a.uiAction((*app).wfCancel))
 		return
 	}
 	label := i18n.T("Run workflow")
@@ -427,18 +424,12 @@ func (a *app) wfToolbar(left, right float32) {
 		zb.Children(func() {
 			ui.Text(zoom).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
 		})
-		zb.OnClick(func() {
-			defer a.bump()
-			a.wfResetZoom()
-		})
+		zb.OnClick(a.uiAction((*app).wfResetZoom))
 		iconButton(icons.MagnifierZoomIn, i18n.T("Zoom in")).Tooltip(i18n.T("Zoom in (⌘=)")).OnClick(func() {
 			defer a.bump()
 			a.wfZoom(1.2)
 		})
-		iconButton(icons.FullScreenSquare, i18n.T("Fit")).Tooltip(i18n.T("Show every step")).OnClick(func() {
-			defer a.bump()
-			a.wfFit()
-		})
+		iconButton(icons.FullScreenSquare, i18n.T("Fit")).Tooltip(i18n.T("Show every step")).OnClick(a.uiAction((*app).wfFit))
 	})
 }
 

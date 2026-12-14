@@ -179,10 +179,7 @@ func (a *app) updatePanelFooter() {
 			defer a.bump()
 			u.panelOpen = false
 		})
-		primaryButton(i18n.T("Download and Install")).OnClick(func() {
-			defer a.bump()
-			a.installUpdate()
-		})
+		primaryButton(i18n.T("Download and Install")).OnClick(a.uiAction((*app).installUpdate))
 	case akup.Downloading:
 		ghostButton(i18n.T("Hide")).OnClick(func() {
 			defer a.bump()
@@ -193,10 +190,7 @@ func (a *app) updatePanelFooter() {
 			defer a.bump()
 			u.panelOpen = false
 		})
-		primaryButton(i18n.T("Restart to Finish the Update")).OnClick(func() {
-			defer a.bump()
-			a.restartForUpdate()
-		})
+		primaryButton(i18n.T("Restart to Finish the Update")).OnClick(a.uiAction((*app).restartForUpdate))
 	case akup.Failed:
 		ghostButton(i18n.T("Close")).OnClick(func() {
 			defer a.bump()
@@ -241,10 +235,7 @@ func (a *app) softwareUpdateSettings() {
 		}
 		if st.Phase == akup.Ready {
 			settingRowNote("about-relaunch", i18n.T("Update installed"), i18n.T("The new version runs once AudioSmith restarts."), func() {
-				primaryButton(i18n.T("Restart AudioSmith")).OnClick(func() {
-					defer a.bump()
-					a.restartForUpdate()
-				})
+				primaryButton(i18n.T("Restart AudioSmith")).OnClick(a.uiAction((*app).restartForUpdate))
 			})
 		}
 		last := a.prefs.Updates.LastCheck
@@ -264,10 +255,7 @@ func (a *app) softwareUpdateSettings() {
 			note = i18n.T("Last checked %s.", i18n.DateTime(last))
 		}
 		settingRowNote("about-update", i18n.T("Check for updates"), note, func() {
-			ui.Button(i18n.T("Check for Updates")).Key("about-update").Disabled(st.Phase == akup.Checking).OnClick(func() {
-				defer a.bump()
-				a.checkForUpdates()
-			})
+			ui.Button(i18n.T("Check for Updates")).Key("about-update").Disabled(st.Phase == akup.Checking).OnClick(a.uiAction((*app).checkForUpdates))
 		})
 		auto := on && a.prefs.Updates.AutoCheckOn()
 		settingRow("about-update-auto", i18n.T("Automatic checks"), i18n.T("Once a day, from actnow.dev; a new version shows at the foot of the sidebar. Nothing about you is sent."), func() {
@@ -302,10 +290,7 @@ func (a *app) softwareUpdateSettings() {
 			})
 		})
 		settingRow("about-changelog", i18n.T("Changelog"), i18n.T("What changed in each version, in AudioSmith's language."), func() {
-			ui.Button(i18n.T("Show Changelog")).Key("about-changelog").OnClick(func() {
-				defer a.bump()
-				a.openHistory()
-			})
+			ui.Button(i18n.T("Show Changelog")).Key("about-changelog").OnClick(a.uiAction((*app).openHistory))
 		})
 	})
 }

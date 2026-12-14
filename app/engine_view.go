@@ -32,10 +32,7 @@ func (a *app) engineSettingsSection() {
 		if stopped {
 			restart = primaryIconButton // the one thing to do now
 		}
-		restart(icons.Restart, i18n.T("Restart engine")).Key("restart").Label(i18n.T("Restart engine")).Style(s.Shrink(0)).OnClick(func() {
-			defer a.bump()
-			a.restartEngine()
-		})
+		restart(icons.Restart, i18n.T("Restart engine")).Key("restart").Label(i18n.T("Restart engine")).Style(s.Shrink(0)).OnClick(a.uiAction((*app).restartEngine))
 		moreMenu("", func(m *ui.Menu) {
 			m.Item(i18n.T("Open log")).Disabled(a.logPath == "").OnClick(func() {
 				defer a.bump()

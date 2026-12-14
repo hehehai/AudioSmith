@@ -111,10 +111,7 @@ func (a *app) voiceHeader() {
 			ui.Icon(icons.Stars.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(col))
 			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.SingleLine(true))
 		})
-		b.OnClick(func() {
-			defer a.bump()
-			a.openRecommend()
-		})
+		b.OnClick(a.uiAction((*app).openRecommend))
 	})
 }
 

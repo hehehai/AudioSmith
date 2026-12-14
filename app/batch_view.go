@@ -36,10 +36,7 @@ func (a *app) batchPage() {
 		} else {
 			btn = ghostIconButton(dubIcon, label).Label(label)
 		}
-		btn.OnClick(func() {
-			defer a.bump()
-			a.navigate("/dub")
-		})
+		btn.OnClick(a.navAction("/dub"))
 	})
 	right := px(t, sp5) // before the line beside the queue
 	if stacked {
@@ -107,10 +104,7 @@ func (a *app) batchSetup() {
 	n, m := len(b.files), len(s.Targets)
 	ui.Column().Style(style.Gap(px(t, sp2)), style.Margin(px(t, sp1), 0, 0, 0)).Children(func() {
 		caption(i18n.N(n, "%d video", "%d videos", n) + " × " + i18n.N(m, "%d language", "%d languages", m) + " = " + i18n.N(n*m, "%d dub", "%d dubs", n*m))
-		primaryButton(i18n.T("Add to queue")).Disabled(n == 0 || m == 0).OnClick(func() {
-			defer a.bump()
-			a.batchEnqueue()
-		})
+		primaryButton(i18n.T("Add to queue")).Disabled(n == 0 || m == 0).OnClick(a.uiAction((*app).batchEnqueue))
 	})
 	for _, e := range b.errs {
 		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
@@ -142,10 +136,7 @@ func (a *app) batchFilesZone() {
 			})
 		}
 		ui.Row().Style(style.Justify(style.Center)).Children(func() {
-			ghostIconButton(icons.AddCircle, i18n.T("Add videos")).Label(i18n.T("Add videos")).OnClick(func() {
-				defer a.bump()
-				a.batchAddFiles()
-			})
+			ghostIconButton(icons.AddCircle, i18n.T("Add videos")).Label(i18n.T("Add videos")).OnClick(a.uiAction((*app).batchAddFiles))
 		})
 	})
 }
@@ -249,10 +240,7 @@ func (a *app) batchWatchPanel() {
 	})
 	if !w.Active {
 		ui.Row().Children(func() {
-			ghostIconButton(icons.FolderOpen, i18n.T("Watch a folder")).Label(i18n.T("Watch a folder")).Disabled(len(a.batch.settings.Targets) == 0).OnClick(func() {
-				defer a.bump()
-				a.batchWatchChoose()
-			})
+			ghostIconButton(icons.FolderOpen, i18n.T("Watch a folder")).Label(i18n.T("Watch a folder")).Disabled(len(a.batch.settings.Targets) == 0).OnClick(a.uiAction((*app).batchWatchChoose))
 		})
 		return
 	}
@@ -282,10 +270,7 @@ func (a *app) batchWatchPanel() {
 					a.bump()
 				})
 			}
-			ghostButton(i18n.T("Stop")).OnClick(func() {
-				defer a.bump()
-				a.batchWatchStop()
-			})
+			ghostButton(i18n.T("Stop")).OnClick(a.uiAction((*app).batchWatchStop))
 		})
 	})
 }

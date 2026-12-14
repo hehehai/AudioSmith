@@ -83,18 +83,12 @@ func (a *app) sideSearch() {
 				return !a.sideKeyed && !a.sideFocus
 			}, func() {
 				over := ui.ButtonBase().Key("side-search-open").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Right(px(t, 34))).Label(label).Tooltip(tip(label, "⌘K"))
-				over.OnClick(func() {
-					defer a.bump()
-					a.openPalette()
-				})
+				over.OnClick(a.uiAction((*app).openPalette))
 			})
 			kb := ui.ButtonBase().Key("side-search-k").Style(s.Position(s.Absolute), s.Right(px(t, 4)), s.Top(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, px(t, 2))).
 				Label(i18n.T("Command palette")).Tooltip(tip(i18n.T("Command palette"), "⌘K"))
 			kb.Children(func() { kbd("⌘K") })
-			kb.OnClick(func() {
-				defer a.bump()
-				a.openPalette()
-			})
+			kb.OnClick(a.uiAction((*app).openPalette))
 		})
 	})
 }

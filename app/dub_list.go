@@ -59,10 +59,7 @@ func (a *app) dubComposer() {
 			fileChip("dub-pend", dubIcon, a.dubPend, func() { a.dubPend = "" })
 		} else {
 			composerPrompt(icons.UploadMinimalistic, i18n.T("Drop a video or audio file here"), "MP4 · MOV · M4V · MKV · WEBM · MP3 · WAV · M4A · FLAC", a.toolCompact())
-			ghostIconButton(icons.UploadMinimalistic, i18n.T("Choose file")).Label(i18n.T("Choose file")).OnClick(func() {
-				defer a.bump()
-				a.chooseDubSource()
-			})
+			ghostIconButton(icons.UploadMinimalistic, i18n.T("Choose file")).Label(i18n.T("Choose file")).OnClick(a.uiAction((*app).chooseDubSource))
 		}
 		if a.dubPend != "" {
 			return // a file goes first: no link with it
@@ -82,10 +79,7 @@ func (a *app) dubComposer() {
 	}, func() {
 		a.dubTargetChip()
 		ui.Spacer()
-		submitButton(tip(i18n.X("action", "Dub"), "↩"), ready).OnClick(func() {
-			defer a.bump()
-			a.dubSubmit()
-		})
+		submitButton(tip(i18n.X("action", "Dub"), "↩"), ready).OnClick(a.uiAction((*app).dubSubmit))
 	})
 }
 
@@ -111,10 +105,7 @@ func (a *app) dubLinkOptions() {
 			if a.dubCookies != "" {
 				label = shortPath(a.dubCookies)
 			}
-			ui.Button(label).Key("dub-cookies").Style(s.Shrink(1), s.MinWidth(0)).OnClick(func() {
-				defer a.bump()
-				a.dubChooseCookies()
-			})
+			ui.Button(label).Key("dub-cookies").Style(s.Shrink(1), s.MinWidth(0)).OnClick(a.uiAction((*app).dubChooseCookies))
 			if a.dubCookies != "" {
 				iconButton(icons.Close, i18n.T("Remove the cookies")).OnClick(func() {
 					a.dubCookies = ""
@@ -485,15 +476,9 @@ func (a *app) dubErrorNotice() {
 		}
 		switch a.dubErrCode {
 		case services.DubCodeNoTranslator:
-			ui.Button(i18n.T("Set up writing help")).Key("b-llm").OnClick(func() {
-				defer a.bump()
-				a.navigate("/settings/writing")
-			})
+			ui.Button(i18n.T("Set up writing help")).Key("b-llm").OnClick(a.navAction("/settings/writing"))
 		case dub.CodeNoYtDlp:
-			ui.Button(i18n.T("Open Settings → Dubbing")).Key("b-ytdlp").OnClick(func() {
-				defer a.bump()
-				a.navigate("/settings/dubbing")
-			})
+			ui.Button(i18n.T("Open Settings → Dubbing")).Key("b-ytdlp").OnClick(a.navAction("/settings/dubbing"))
 		}
 	}, func() { a.dubErr, a.dubErrCode, a.dubNeed = "", "", nil })
 }

@@ -214,10 +214,7 @@ func (a *app) audioToolsSettings() {
 				if m.Origin == settings.MediaDownloaded {
 					label = i18n.T("Remove")
 				}
-				ui.Button(label).Key("ff-remove").OnClick(func() {
-					defer a.bump()
-					a.removeFFmpeg()
-				})
+				ui.Button(label).Key("ff-remove").OnClick(a.uiAction((*app).removeFFmpeg))
 			})
 			settingFoot("ff-caps", func() {
 				for _, cp := range ffCapabilities(tool) {
@@ -253,15 +250,9 @@ func (a *app) audioToolsSettings() {
 		}
 		settingBlock("ff-sys-actions", func() {
 			ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
-				ui.Button(i18n.T("Look again")).Key("ff-rescan").OnClick(func() {
-					defer a.bump()
-					a.scanFFmpeg()
-				})
+				ui.Button(i18n.T("Look again")).Key("ff-rescan").OnClick(a.uiAction((*app).scanFFmpeg))
 				if a.win != nil {
-					ui.Button(i18n.T("Choose a file")).Key("ff-choose").OnClick(func() {
-						defer a.bump()
-						a.chooseFFmpeg()
-					})
+					ui.Button(i18n.T("Choose a file")).Key("ff-choose").OnClick(a.uiAction((*app).chooseFFmpeg))
 				}
 			})
 		})
@@ -303,10 +294,7 @@ func (a *app) ffmpegDownloadRows() {
 	default:
 		settingRowNote("ff-download", i18n.T("Download ffmpeg"), desc, func() {
 			disabled := m.Origin == settings.MediaDownloaded && tool != nil
-			ui.Button(i18n.T("Download")).Key("ff-install").Disabled(disabled).OnClick(func() {
-				defer a.bump()
-				a.installFFmpeg()
-			})
+			ui.Button(i18n.T("Download")).Key("ff-install").Disabled(disabled).OnClick(a.uiAction((*app).installFFmpeg))
 		})
 	}
 	if st.err != "" {

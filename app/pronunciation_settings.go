@@ -282,10 +282,7 @@ func (a *app) pronTestGroup() {
 				label = i18n.T("Rendering…")
 			}
 			ui.Button(label).Key("pron-listen").Disabled(strings.TrimSpace(p.test) == "" || p.previewJob != "" || a.engState != engineReady).
-				Tooltip(i18n.T("Render it with the Studio's model and voice")).OnClick(func() {
-				defer a.bump()
-				a.previewPronunciation()
-			})
+				Tooltip(i18n.T("Render it with the Studio's model and voice")).OnClick(a.uiAction((*app).previewPronunciation))
 		})
 		if strings.TrimSpace(p.test) != "" {
 			ui.Text(i18n.T("The model reads: %s", a.testedText())).Style(style.FontSize(px(t, 12))).Selectable()
@@ -386,9 +383,6 @@ func (a *app) pronFooter() {
 			})
 		}).Key("pron-import")
 
-		ui.Button(i18n.T("Export")).Key("pron-export").Disabled(len(p.entries) == 0).OnClick(func() {
-			defer a.bump()
-			a.exportPronunciation()
-		})
+		ui.Button(i18n.T("Export")).Key("pron-export").Disabled(len(p.entries) == 0).OnClick(a.uiAction((*app).exportPronunciation))
 	})
 }

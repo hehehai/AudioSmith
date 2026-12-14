@@ -104,10 +104,7 @@ func (a *app) newVoiceButton() func(narrow bool) {
 		} else {
 			b = primaryIconButton(icons.AddCircle, label).Label(label)
 		}
-		b.OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices/new")
-		})
+		b.OnClick(a.navAction("/voices/new"))
 	}
 }
 
@@ -119,10 +116,7 @@ func (a *app) newVoicePage() {
 	c := ui.Current()
 	t := c.Theme()
 	pageHeader(i18n.T("New voice"), func() {
-		ghostButton(i18n.T("My voices") + " ›").Label(i18n.T("My voices") + " ›").OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices/mine")
-		})
+		ghostButton(i18n.T("My voices") + " ›").Label(i18n.T("My voices") + " ›").OnClick(a.navAction("/voices/mine"))
 	})
 	ui.ScrollView().Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp5))).Children(func() {
@@ -138,10 +132,7 @@ func (a *app) newVoicePage() {
 				flowCard("nv-design", designIcon, i18n.T("Design a voice"),
 					i18n.T("Describe a voice — gender, age, accent, style — or start from a preset. Listen to a few candidates and keep the one you like."),
 					i18n.T("A description or a preset; no recording needed"), func() {
-						ui.Button(i18n.T("Start designing")).Key("nv-design-go").Style(s.Width(s.Fill)).OnClick(func() {
-							defer a.bump()
-							a.startDesign()
-						})
+						ui.Button(i18n.T("Start designing")).Key("nv-design-go").Style(s.Width(s.Fill)).OnClick(a.uiAction((*app).startDesign))
 					})
 			})
 			a.recentVoices()
@@ -235,9 +226,6 @@ func (a *app) newVoiceTips() {
 	ui.Row().Key("nv-discover").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp3)), s.Radius(px(t, radiusCard)), s.BorderWidth(1), s.BorderColor(k.Line)).Children(func() {
 		ui.Icon(icons.Widget.Linear).Style(s.Width(px(t, 18)), s.Height(px(t, 18)), s.TextColor(k.Text2), s.NoShrink(true))
 		ui.Text(i18n.T("Or start from one of the ready voices in Discover.")).Style(s.Grow(1), s.MinWidth(0))
-		ghostButton(i18n.T("Discover") + " ›").Style(s.NoShrink(true)).OnClick(func() {
-			defer a.bump()
-			a.navigate("/voices/discover")
-		})
+		ghostButton(i18n.T("Discover") + " ›").Style(s.NoShrink(true)).OnClick(a.navAction("/voices/discover"))
 	})
 }
