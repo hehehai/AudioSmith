@@ -42,42 +42,27 @@ func fromDiscover(v *core.Voice) bool { return strings.HasPrefix(v.Origin, "gall
 // shownVoices are the library's voices that match the page's search and
 // type filter, by name. The search is in memory: names, styles,
 // transcripts, descriptions and tags.
-func (a *app) shownVoices() []core.Voice {
+func (a *app) shownVoices() []*core.Voice {
 	q := strings.ToLower(strings.TrimSpace(a.voiceQuery))
-	var out []core.Voice
-	for _, v := range a.voices {
-		switch a.voiceKind {
-		case kindCloned:
-			if v.Kind != core.VoiceCloned {
-				continue
-			}
-		case kindDesigned:
-			if v.Kind != core.VoiceDesigned || fromDiscover(&v) {
-				continue
-			}
-		case kindSaved:
-			if !fromDiscover(&v) {
-				continue
-			}
-		}
-		if a.voiceLang != "" && v.Language != a.voiceLang {
+	out := make([]*core.Voice, 0, len(a.voices))
+	for i := range a.voices {
+		v := &a.voices[i]
+		if a.voiceKind == kindCloned && v.Kind != core.VoiceCloned ||
+			a.voiceKind == kindDesigned && (v.Kind != core.VoiceDesigned || fromDiscover(v)) ||
+			a.voiceKind == kindSaved && !fromDiscover(v) ||
+			a.voiceLang != "" && v.Language != a.voiceLang {
 			continue
 		}
-		if q != "" && !voiceMatches(&v, q) {
-			continue
+		if q == "" || voiceMatches(v, q) {
+			out = append(out, v)
 		}
-		out = append(out, v)
 	}
 	return out
 }
 
 func voiceMatches(v *core.Voice, q string) bool {
-	for _, s := range append([]string{v.Name, v.Style, v.RefText, v.Design, v.Language}, v.Tags...) {
-		if strings.Contains(strings.ToLower(s), q) {
-			return true
-		}
-	}
-	return false
+	match := func(s string) bool { return strings.Contains(strings.ToLower(s), q) }
+	return match(v.Name) || match(v.Style) || match(v.RefText) || match(v.Design) || match(v.Language) || slices.ContainsFunc(v.Tags, match)
 }
 
 // voicesPage is /voices/mine.
@@ -96,10 +81,7 @@ func (a *app) voicesPage() {
 		more: func(m *ui.Menu) {
 			m.Submenu(i18n.T("Kind"), func(m *ui.Menu) {
 				for i, l := range voiceKinds() {
-					m.Item(l).Checked(a.voiceKind == i).OnClick(func() {
-						defer a.bump()
-						a.voiceKind = i
-					})
+					m.Item(l).Checked(a.voiceKind == i).OnClick(rowChoice(a, &a.voiceKind, i))
 				}
 			})
 			if a.mineLangShown() {
@@ -152,7 +134,7 @@ func (a *app) voicesTable(narrow bool) {
 		return vs[i-head].ID
 	}, func(i int, _ ui.ListRow) {
 		if i >= head {
-			a.voiceTableRow(&vs[i-head], narrow)
+			a.voiceTableRow(vs[i-head], narrow)
 			return
 		}
 		ui.Column().Key("head").Style(style.Gap(px(t, sp2))).Children(func() {
@@ -193,10 +175,7 @@ func (a *app) voiceTableRow(v *core.Voice, narrow bool) {
 	playing := a.savedPlaying(v)
 	st := rowState{selected: e != nil && e.id == v.ID, playing: playing}
 	id := v.ID
-	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }, onClick: func() {
-		a.toggleVoiceDetail(id)
-		a.bump()
-	}}
+	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }, onClick: rowAction(a, (*app).toggleVoiceDetail, id)}
 	voiceListRow(spec, func() {
 		voiceNameCell(v.Name, voiceLine(v), a.portrait(v), playing, func() { voiceMarks(v) })
 		// Badges: a click filters the table by the value (thread #129).
@@ -217,10 +196,7 @@ func (a *app) voiceTableRow(v *core.Voice, narrow bool) {
 		case a.refMaking(v.ID) != nil:
 			ui.Spinner().Label(i18n.T("Making a reference…")).Tooltip(i18n.T("Making a reference…"))
 		default:
-			previewToggle("play", playing).OnClick(func() {
-				defer a.bump()
-				a.previewSaved(v)
-			})
+			previewToggle("play", playing).OnClick(rowAction(a, (*app).previewSaved, v))
 		}
 		useButton("use", i18n.T("Use it in Text to speech")).OnClick(func() {
 			defer a.bump()
@@ -244,10 +220,7 @@ func (a *app) voiceMenuItems(m *ui.Menu, v *core.Voice) {
 		defer a.bump()
 		a.mine.renaming, a.mine.renameText = id, v.Name
 	})
-	m.Item(i18n.T("Duplicate")).OnClick(func() {
-		defer a.bump()
-		a.duplicateVoice(id)
-	})
+	m.Item(i18n.T("Duplicate")).OnClick(rowAction(a, (*app).duplicateVoice, id))
 	m.Item(i18n.T("Export voice file")).OnClick(func() {
 		defer a.bump()
 		a.exportVoice(id, v.Kind == core.VoiceCloned, "")
@@ -275,10 +248,7 @@ func (a *app) voiceMenuItems(m *ui.Menu, v *core.Voice) {
 		})
 	}
 	m.Separator()
-	m.Item(i18n.T("Delete")).OnClick(func() {
-		defer a.bump()
-		a.askDeleteVoice(id)
-	})
+	m.Item(i18n.T("Delete")).OnClick(rowAction(a, (*app).askDeleteVoice, id))
 }
 
 // renameRow is a row being renamed: the name's field, Save, Cancel.
@@ -289,23 +259,7 @@ func (a *app) renameRow(v *core.Voice) {
 	listEditRow("rename-"+v.ID, func() {
 		ui.Avatar(v.Name, a.portrait(v)).Style(style.Width(px(t, listThumbD)), style.Height(px(t, listThumbD)), style.NoShrink(true))
 	}, func() {
-		vid := v.ID
-		saveRename := func() {
-			if strings.TrimSpace(s.renameText) == "" {
-				return
-			}
-			a.renameVoice(vid, s.renameText)
-			s.renaming = ""
-			a.bump()
-		}
-		cancelRename := func() {
-			s.renaming = ""
-			a.bump()
-		}
-		ui.TextInput(usePtr(a, &s.renameText)).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
-		ok := strings.TrimSpace(s.renameText) != ""
-		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(saveRename)
-		ghostButton(i18n.T("Cancel")).OnClick(cancelRename)
+		editLibraryName(a, &s.renaming, &s.renameText, i18n.T("Profile name"), func(name string) { a.renameVoice(v.ID, name) })
 	})
 }
 
@@ -325,31 +279,32 @@ type mineState struct {
 	renaming, renameText string
 	uses                 map[string]int
 	usesFor              string
+	readUses             int
 }
 
 // loadVoiceUses reads how often each voice was used, when the voices
 // changed since the last read (or the page was opened again).
 func (a *app) loadVoiceUses() {
-	ids := make([]string, len(a.voices))
-	for i, v := range a.voices {
-		ids[i] = v.ID + "@" + v.UpdatedAt.String()
-	}
-	key := strings.Join(ids, ",")
-	if key == a.mine.usesFor {
+	if a.mine.usesFor != "" || len(a.voices) == 0 {
 		return
 	}
-	a.mine.usesFor = key
+	ids := make([]string, len(a.voices))
+	for i := range a.voices {
+		ids[i] = a.voices[i].ID
+	}
+	a.mine.usesFor = ids[0]
+	a.mine.readUses++
+	gen := a.mine.readUses
 	svc := a.lib.svc.Voices
-	list := slices.Clone(a.voices)
 	a.background(func() {
-		uses := map[string]int{}
-		for _, v := range list {
-			if u, err := svc.Usage(context.Background(), v.ID); err == nil {
-				uses[v.ID] = u.Takes + u.Segments
+		uses := make(map[string]int, len(ids))
+		for _, id := range ids {
+			if u, err := svc.Usage(context.Background(), id); err == nil {
+				uses[id] = u.Takes + u.Segments
 			}
 		}
 		a.post(func() {
-			if a.mine.usesFor == key {
+			if a.mine.readUses == gen && a.mine.usesFor != "" {
 				a.mine.uses = uses
 			}
 		})
@@ -435,7 +390,7 @@ func mineKind(v *core.Voice) string {
 // voiceLine is a row's grey line: the voice's style, description or
 // transcript.
 func voiceLine(v *core.Voice) string {
-	return strings.Join(strings.Fields(firstOf(v.Style, v.Design, v.RefText, strings.Join(v.Tags, ", "))), " ")
+	return oneLine(firstOf(v.Style, v.Design, v.RefText, strings.Join(v.Tags, ", ")))
 }
 
 // voiceMarks are a voice's Verified, Consent included and Locked marks:
@@ -511,7 +466,7 @@ func (a *app) openVoiceEditor(id string) {
 		a.edit = newVoiceEdit(*v)
 		a.loadUsage(id)
 	}
-	if i := slices.IndexFunc(a.shownVoices(), func(x core.Voice) bool { return x.ID == id }); i < 0 {
+	if !slices.Contains(a.shownVoices(), v) {
 		a.voiceQuery, a.voiceKind = "", kindAll
 	}
 	a.navigate("/voices/mine")

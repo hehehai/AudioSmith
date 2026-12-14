@@ -31,6 +31,7 @@ type historyView struct {
 	selected  string // the take in the details pane
 	searchFor string // the query results are for
 	results   map[string]bool
+	searchGen int
 	keepTakes float64 // Settings → Studio
 
 	exports             []core.Export // the export records (assets.go)
@@ -41,9 +42,6 @@ type historyView struct {
 	ask     asset // the asset Delete on its focused row asks about
 	askOpen bool  // that question shows
 
-	// The takes' rows kept (assets.go takeAssets): as of takeSig and
-	// takeLocale.
-	takeSig    []takeAssetSig
 	takeRows   []asset
 	takeLocale string
 }
@@ -51,49 +49,32 @@ type historyView struct {
 // searchTakes looks the query up in the library's full-text index in
 // the background; the list shows the results once they arrive.
 func (a *app) searchTakes() {
-	q := strings.TrimSpace(a.history.query)
-	if q == "" {
-		a.history.results, a.history.searchFor = nil, ""
+	h := &a.history
+	h.searchGen++
+	gen := h.searchGen
+	h.results, h.searchFor = nil, ""
+	q := strings.TrimSpace(h.query)
+	if q == "" || a.lib == nil {
 		return
 	}
 	svc := a.lib.svc.Takes
 	a.background(func() {
 		takes, err := svc.List(context.Background(), core.TakeQuery{Search: q})
+		res := make(map[string]bool, len(takes))
+		for i := range takes {
+			res[takes[i].ID] = true
+		}
 		a.post(func() {
-			if strings.TrimSpace(a.history.query) != q {
+			if gen != h.searchGen || strings.TrimSpace(h.query) != q {
 				return // typed on meanwhile
 			}
 			if err != nil {
 				a.toastWarn(i18n.T("Could not search: %v", err))
 				return
 			}
-			res := map[string]bool{}
-			for _, t := range takes {
-				res[t.ID] = true
-			}
-			a.history.results, a.history.searchFor = res, q
+			h.results, h.searchFor = res, q
 		})
 	})
-}
-
-// historyTakeOK reports whether the filters let take t through (the
-// star, the model, the script search). It copies no take: Assets asks
-// for each take each frame (perf review 11-02 H3).
-func (a *app) historyTakeOK(t *core.Take) bool {
-	h := &a.history
-	if h.filter == 1 && !t.Starred {
-		return false
-	}
-	if h.model != "" && modelName(t.Model) != h.model {
-		return false
-	}
-	if q := strings.TrimSpace(h.query); q != "" {
-		if h.searchFor == q {
-			return h.results[t.ID]
-		}
-		return containsFold(t.Text, strings.ToLower(q)) // until the index answers
-	}
-	return true
 }
 
 // historyModels are the models of the takes, for the filter.
@@ -184,10 +165,7 @@ func (a *app) takeDetails(tk *core.Take) {
 		panelHeader(i18n.T("Take details"), a.dismissPanel("details"))
 		a.outputPanel(tk, false)
 		ui.Row().Style(style.Gap(px(t, sp2))).Children(func() {
-			primaryButton(i18n.T("Reuse")).Tooltip(i18n.T("Load the whole recipe into the studio, seed included")).OnClick(func() {
-				defer a.bump()
-				a.reuse(tk)
-			})
+			primaryButton(i18n.T("Reuse")).Tooltip(i18n.T("Load the whole recipe into the studio, seed included")).OnClick(rowAction(a, (*app).reuse, tk))
 		})
 		sectionTitle(i18n.T("Script"))
 		ui.Text(tk.Text).Selectable()

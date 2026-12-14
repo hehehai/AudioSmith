@@ -177,14 +177,15 @@ func (a *app) projItems(kind projKind, q string) []projItem {
 	a.refreshProjects()
 	var out []projItem
 	lq := strings.ToLower(q)
-	hits := a.projTextHits(q)
-	texts := a.projTranscriptHits(lq) // transcripts whose text has q
+	var hits map[string]bool
+	if kind == "" || kind == projStory || kind == projBook {
+		hits = a.projTextHits(q)
+	}
 	add := func(it projItem) {
 		if kind != "" && it.kind != kind {
 			return
 		}
-		if q != "" && !strings.Contains(strings.ToLower(it.title+" "+it.sub), lq) && !hits[it.id] &&
-			!(it.kind == projTranscript && texts[it.id]) {
+		if q != "" && !hits[it.id] && !strings.Contains(strings.ToLower(it.title+" "+it.sub), lq) {
 			return
 		}
 		out = append(out, it)
@@ -206,13 +207,11 @@ func (a *app) projItems(kind projKind, q string) []projItem {
 		}
 	}
 	if kind == "" || kind == projTranscript {
-		for _, tr := range a.trList {
-			if tr.Source == core.SourceDictation {
-				continue
-			}
-			add(projItem{kind: projTranscript, id: tr.ID, title: transcriptTitle(tr), sub: trFirstWords(tr), updated: tr.UpdatedAt,
-				length: durText(tr.Duration), status: i18n.T("Done"), frac: -1})
+		rows := a.projTranscripts(lq)
+		if len(out) == 0 && (kind == projTranscript || len(a.isoList) == 0) {
+			return rows
 		}
+		out = append(out, rows...)
 	}
 	if kind == "" || kind == projIsolate {
 		for _, x := range a.isoList {
@@ -221,16 +220,15 @@ func (a *app) projItems(kind projKind, q string) []projItem {
 				length: durText(x.Duration), status: st, running: running, frac: frac, failed: failed})
 		}
 	}
-	slices.SortStableFunc(out, func(x, y projItem) int {
-		if x.draft != y.draft { // the drafts first
-			if x.draft {
-				return -1
-			}
-			return 1
-		}
-		return y.updated.Compare(x.updated)
-	})
+	slices.SortStableFunc(out, compareProjects)
 	return out
+}
+
+func compareProjects(x, y projItem) int {
+	if x.draft != y.draft {
+		return ifInt(x.draft, -1, 1)
+	}
+	return y.updated.Compare(x.updated)
 }
 
 // projTotal is how many rows projItems("", "") has, without making them.
@@ -249,48 +247,53 @@ func (a *app) projTotal() int {
 	return n
 }
 
-// projTranscriptHits are the transcripts whose text has lq (lower case),
-// kept until q or a transcript changes: their segments are an hour of
-// speech each.
-func (a *app) projTranscriptHits(lq string) map[string]bool {
-	if lq == "" {
-		return nil
-	}
-	s := &a.projects
-	sig := make([]trSig, 0, len(a.trList))
-	for _, tr := range a.trList {
-		sig = append(sig, trSig{tr.ID, tr.UpdatedAt, len(tr.Segments)})
-	}
-	if s.trHitsQ == lq && slices.Equal(s.trHitsSig, sig) {
-		return s.trHits
-	}
-	hits := map[string]bool{}
-	for _, tr := range a.trList {
-		for _, sg := range tr.Segments {
-			if containsFold(sg.Text, lq) {
-				hits[tr.ID] = true
-				break
-			}
-		}
-	}
-	s.trHitsQ, s.trHitsSig, s.trHits = lq, sig, hits
-	return hits
-}
-
-// trSig is what tells a transcript changed (projTranscriptHits).
+// Cache both the hits and their display rows. briefTranscript replaces the
+// segments even on edits that keep the same timestamp and segment count.
 type trSig struct {
-	id  string
-	at  time.Time
-	seg int
+	id, title string
+	source    core.TranscriptSource
+	at        time.Time
+	duration  float64
+	segments  sliceID[core.TranscriptSegment]
 }
 
-// containsFold reports whether s has lq (lower case), in any case;
-// without lower-casing s when lq has no letter that has a case (Chinese).
-func containsFold(s, lq string) bool {
-	if strings.ToUpper(lq) == lq {
-		return strings.Contains(s, lq)
+func (a *app) projTranscripts(q string) []projItem {
+	s := &a.projects
+	sig := func(tr *core.Transcript) trSig {
+		return trSig{tr.ID, tr.Title, tr.Source, tr.UpdatedAt, tr.Duration, identity(tr.Segments)}
 	}
-	return strings.Contains(strings.ToLower(s), lq)
+	valid := s.trQuery == q && s.trLocale == i18n.Locale() && len(s.trSig) == len(a.trList)
+	for i := 0; valid && i < len(a.trList); i++ {
+		valid = s.trSig[i] == sig(&a.trList[i])
+	}
+	if valid {
+		return s.trRows
+	}
+	s.trSig = make([]trSig, len(a.trList))
+	var rows []projItem
+	fold := strings.ToUpper(q) != q
+	contains := func(sg core.TranscriptSegment) bool {
+		text := sg.Text
+		if fold {
+			text = strings.ToLower(text)
+		}
+		return strings.Contains(text, q)
+	}
+	for i, tr := range a.trList {
+		s.trSig[i] = sig(&tr)
+		if tr.Source == core.SourceDictation {
+			continue
+		}
+		title, sub := transcriptTitle(tr), trFirstWords(tr)
+		if q != "" && !strings.Contains(strings.ToLower(title+" "+sub), q) && !slices.ContainsFunc(tr.Segments, contains) {
+			continue
+		}
+		rows = append(rows, projItem{kind: projTranscript, id: tr.ID, title: title, sub: sub, updated: tr.UpdatedAt,
+			length: durText(tr.Duration), status: i18n.T("Done"), frac: -1})
+	}
+	slices.SortStableFunc(rows, compareProjects)
+	s.trRows, s.trLocale, s.trQuery = rows, i18n.Locale(), q
+	return rows
 }
 
 // lfLatestRenders is each project's latest render that is not an

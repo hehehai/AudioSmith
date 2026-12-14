@@ -38,6 +38,7 @@ type takesState struct {
 	checkOpen    map[string]bool // takes whose Check audio findings show
 	checking     map[string]bool // takes being checked
 	history      historyView
+	scripts      scriptSearch
 }
 
 // openTakes connects the take pages to the library: it subscribes to take
@@ -95,7 +96,9 @@ func (a *app) loadTakes() {
 					takes = insertTake(takes, t)
 				}
 			}
-			a.takes = takes
+			a.takes, a.scripts = takes, scriptSearch{}
+			a.paletteStale()
+			a.searchTakes()
 			if a.lastClipID == "" && len(takes) > 0 {
 				a.lastClipID = takes[0].ID
 			}
@@ -120,12 +123,23 @@ func insertTake(takes []core.Take, t core.Take) []core.Take {
 // putTake adds or replaces a take in the snapshot.
 func (a *app) putTake(t core.Take) {
 	defer a.bump()
+	a.paletteStale()
 	if old := a.findTake(t.ID); old != nil {
+		textChanged := old.Text != t.Text
+		if textChanged {
+			a.scripts.forget(old.Text)
+		}
+		if textChanged || old.Model != t.Model || old.Voice != t.Voice || old.File != t.File || old.AudioSeconds != t.AudioSeconds || old.CreatedAt != t.CreatedAt {
+			a.history.takeRows = nil
+		}
 		*old = t
-		a.paletteStale()
+		if textChanged {
+			a.searchTakes()
+		}
 		return
 	}
 	a.takes = insertTake(a.takes, t)
+	a.searchTakes()
 	if a.lastClipID == "" {
 		a.lastClipID = t.ID
 	}
@@ -133,7 +147,15 @@ func (a *app) putTake(t core.Take) {
 
 // takeDeleted drops a take from the snapshot and its cached waveform.
 func (a *app) takeDeleted(id string) {
-	a.takes = slices.DeleteFunc(a.takes, func(t core.Take) bool { return t.ID == id })
+	for i := range a.takes {
+		if a.takes[i].ID == id {
+			a.scripts.forget(a.takes[i].Text)
+			a.takes = slices.Delete(a.takes, i, i+1)
+			a.history.takeRows = nil
+			a.paletteStale()
+			break
+		}
+	}
 	if a.pl.Current() == id {
 		a.pl.Stop()
 	}
@@ -226,6 +248,40 @@ func (a *app) requestPeaks(t *core.Take) {
 			}
 		})
 	})
+}
+
+// Assets and ⌘K share lower-case scripts on demand. The raw text is the
+// key, so replacing a script under the same ID never reuses the old text.
+type scriptSearch struct {
+	words map[string]string
+	bytes int
+}
+
+func (s *scriptSearch) forget(text string) {
+	s.bytes -= len(s.words[text])
+	delete(s.words, text)
+}
+
+// Queries without case (e.g. Chinese) need no index at all.
+func (s *scriptSearch) matcher(q string) func(string) bool {
+	q = strings.ToLower(q)
+	if strings.ToUpper(q) == q {
+		return func(text string) bool { return strings.Contains(text, q) }
+	}
+	return func(text string) bool {
+		v, ok := s.words[text]
+		if !ok {
+			v = strings.ToLower(text)
+			if s.bytes+len(v) <= 16<<20 && len(s.words) < 65536 {
+				if s.words == nil {
+					s.words = make(map[string]string)
+				}
+				s.words[text] = v
+				s.bytes += len(v)
+			}
+		}
+		return strings.Contains(v, q)
+	}
 }
 
 // sentenceEnd is the byte index of the mark that ends s's first sentence

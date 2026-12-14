@@ -168,10 +168,7 @@ func (a *app) homeComposer() {
 			inEl.AutoFocus()
 		}
 		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
-			iconButton(icons.Add, i18n.T("Add a file: a video, a recording, a text or an ebook")).OnClick(func() {
-				defer a.bump()
-				a.homeChooseFile()
-			})
+			iconButton(icons.Add, i18n.T("Add a file: a video, a recording, a text or an ebook")).OnClick(a.uiAction((*app).homeChooseFile))
 			if a.homeSmartReady() {
 				on := hp.smart
 				b := ghostBase().Style(s.Gap(px(t, 4)), s.Align(s.Center), s.Padding(px(t, 3), px(t, sp2)), s.Radius(px(t, 12)), s.BorderWidth(1), s.BorderColor(k.Line)).
@@ -202,10 +199,7 @@ func (a *app) homeComposer() {
 				a.dictToggle()
 			})
 			ready := (strings.TrimSpace(hp.text) != "" || hp.file != "") && !hp.routing
-			submitButton(tip(i18n.T("Start"), "↩"), ready).Tooltip(i18n.T("Send: Enter · New line: Shift-Enter")).OnClick(func() {
-				defer a.bump()
-				a.homeSubmit()
-			})
+			submitButton(tip(i18n.T("Start"), "↩"), ready).Tooltip(i18n.T("Send: Enter · New line: Shift-Enter")).OnClick(a.uiAction((*app).homeSubmit))
 		})
 	})
 }
@@ -313,11 +307,13 @@ func (a *app) homeReadRecent() {
 // books and their renders) and the transcripts, newest first, at most n.
 func (a *app) homeItems(n int) []homeItem {
 	var out []homeItem
+	if n <= 0 {
+		return nil
+	}
 	for _, it := range a.homeUI.recent {
 		if !slices.Contains(homeRecentKinds, it.Category) || it.Source == "export" || it.Source == "voice" {
 			continue
 		}
-		it := it
 		title := it.Title
 		if it.Source == "render" { // a draft's render: its first words (render_titles.go)
 			title = a.renderTitle(it.ID, it.Title)
@@ -330,16 +326,23 @@ func (a *app) homeItems(n int) []homeItem {
 			a.openItem(it)
 		}, del: del, delNote: note})
 	}
+	// Both tool histories are newest first. Only their first n eligible
+	// entries can survive the stable sort (library before tools on ties).
+	left := n
 	for _, tr := range a.trList {
 		if tr.Source == core.SourceDictation {
 			continue
 		}
+		left--
 		id := tr.ID
 		out = append(out, homeItem{key: "tr:" + id, title: transcriptTitle(tr), kind: i18n.T("Transcript"), icon: transcribeIcon, at: tr.CreatedAt, open: func() {
 			a.selectTranscript(id)
 		}, del: func() { a.deleteTranscript(id) }})
+		if left == 0 {
+			break
+		}
 	}
-	for _, x := range a.isoList { // the Voice isolator's (F2)
+	for _, x := range a.isoList[:min(n, len(a.isoList))] {
 		id := x.ID
 		out = append(out, homeItem{key: "iso:" + id, title: x.Title, kind: i18n.T("Voice isolator"), icon: isolateIcon, at: x.CreatedAt, open: func() {
 			a.navigate("/isolate/" + id)

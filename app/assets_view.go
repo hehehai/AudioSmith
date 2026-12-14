@@ -22,16 +22,30 @@ func (a *app) assetsShown(all []asset) []int {
 	h := &a.history
 	kind := assetKinds[min(max(h.kind, 0), len(assetKinds)-1)]
 	src := assetSources[min(max(h.source, 0), len(assetSources)-1)]
-	q := strings.ToLower(strings.TrimSpace(h.query))
+	query := strings.TrimSpace(h.query)
 	takeFilter := h.filter == 1 || h.model != ""
+	if kind == "" && src == "" && query == "" && !takeFilter {
+		return listIndices(len(all))
+	}
+	q := strings.ToLower(query)
+	match := a.scripts.matcher(q)
 	var out []int
 	for i := range all {
 		as := &all[i]
 		if kind != "" && as.kind != kind || src != "" && as.tool != src {
 			continue
 		}
-		if as.take != nil {
-			if !a.historyTakeOK(as.take) {
+		if t := as.take; t != nil {
+			if h.filter == 1 && !t.Starred || h.model != "" && modelName(t.Model) != h.model {
+				continue
+			}
+			switch {
+			case query == "":
+			case h.searchFor == query:
+				if !h.results[t.ID] {
+					continue
+				}
+			case !match(t.Text):
 				continue
 			}
 		} else if takeFilter || q != "" && !strings.Contains(strings.ToLower(as.title+" "+as.sub), q) {
@@ -53,7 +67,7 @@ func (a *app) historyPage() {
 	all := a.assets()
 	rows := a.assetsShown(all)
 	sel := a.findTake(h.selected)
-	count := i18n.N(len(all), "%d item", "%d items", len(all))
+	count := listCount(len(all), true)
 	if len(rows) != len(all) {
 		count = i18n.N(len(rows), "%d found", "%d found", len(rows))
 	}
@@ -87,7 +101,7 @@ func (a *app) historyPage() {
 				listNoMatch(i18n.T("Nothing matches."))
 				return
 			}
-			ui.List(rows, func(idx int) any { return all[idx].key }, func(idx int, _ ui.ListRow) {
+			ui.List(rows, func(idx int) string { return all[idx].key }, func(idx int, _ ui.ListRow) {
 				a.assetRow(all[idx], narrow)
 			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4))).Key("assets-list")
 		})
@@ -109,7 +123,7 @@ func (a *app) assetAsk() {
 		return
 	}
 	as := h.ask
-	name := core.TruncateName(strings.Join(strings.Fields(as.title), " "), 40) // a take's title is its whole script
+	name := core.TruncateName(oneLine(as.title), 40) // a take's title is its whole script
 	title, body, ok := i18n.T("Delete “%s”?", name), i18n.T("This cannot be undone."), i18n.T("Delete")
 	if as.delRecord {
 		title, body, ok = i18n.T("Remove “%s” from Assets?", name), i18n.T("The file stays."), i18n.T("Remove")
@@ -129,27 +143,17 @@ func (a *app) assetAsk() {
 func (a *app) assetTypeMenu(m *ui.Menu) {
 	h := &a.history
 	for i, k := range assetKinds {
-		m.Item(assetKindLabel(k)).Checked(h.kind == i).OnClick(func() {
-			defer a.bump()
-			h.kind = i
-		})
+		m.Item(assetKindLabel(k)).Checked(h.kind == i).OnClick(rowChoice(a, &h.kind, i))
 	}
 	m.Separator()
 	m.Item(i18n.T("Starred takes only")).Checked(h.filter == 1).OnClick(func() {
 		defer a.bump()
 		h.filter = 1 - h.filter
 	})
-	models := append([]string{i18n.T("All models")}, a.historyModels()...)
 	m.Submenu(i18n.T("Model"), func(m *ui.Menu) {
-		for i, name := range models {
-			on := h.model == name || i == 0 && h.model == ""
-			m.Item(name).Checked(on).OnClick(func() {
-				defer a.bump()
-				h.model = name
-				if i == 0 {
-					h.model = ""
-				}
-			})
+		for _, name := range append([]string{""}, a.historyModels()...) {
+			label := firstOf(name, i18n.T("All models"))
+			m.Item(label).Checked(h.model == name).OnClick(rowChoice(a, &h.model, name))
 		}
 	})
 }
@@ -158,10 +162,7 @@ func (a *app) assetTypeMenu(m *ui.Menu) {
 func (a *app) assetSourceMenu(m *ui.Menu) {
 	h := &a.history
 	for i, s := range assetSources {
-		m.Item(assetSourceLabel(s)).Checked(h.source == i).OnClick(func() {
-			defer a.bump()
-			h.source = i
-		})
+		m.Item(assetSourceLabel(s)).Checked(h.source == i).OnClick(rowChoice(a, &h.source, i))
 	}
 }
 
@@ -184,10 +185,7 @@ func (a *app) assetRow(as asset, narrow bool) {
 		if assetPlayable(as.path) {
 			spec.lead = func() {
 				ui.Box().Style(style.Width(px(t, listThumbD)), style.Height(px(t, listThumbD)), style.Radius(px(t, radiusControl)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-					playToggle(playing, i18n.T("Play"), i18n.T("Pause")).OnClick(func() {
-						defer a.bump()
-						a.playAsset(as)
-					})
+					playToggle(playing, i18n.T("Play"), i18n.T("Pause")).OnClick(rowAction(a, (*app).playAsset, as))
 				})
 			}
 		}
@@ -243,10 +241,7 @@ func (a *app) assetMenu(m *ui.Menu, as asset) {
 		})
 	}
 	if as.take != nil {
-		m.Item(i18n.T("Details")).OnClick(func() {
-			h.selected = as.take.ID
-			a.bump()
-		})
+		m.Item(i18n.T("Details")).OnClick(rowChoice(a, &h.selected, as.take.ID))
 	}
 	if as.render != "" {
 		m.Item(i18n.T("How it was made")).Checked(h.details[as.key]).OnClick(func() {
@@ -255,32 +250,23 @@ func (a *app) assetMenu(m *ui.Menu, as asset) {
 		})
 	}
 	m.Separator()
-	m.Item(i18n.T("Export")).Disabled(as.path == "").OnClick(func() {
-		defer a.bump()
-		a.saveAssetCopy(as)
-	})
+	m.Item(i18n.T("Export")).Disabled(as.path == "").OnClick(rowAction(a, (*app).saveAssetCopy, as))
 	m.Item(i18n.T("Show in Finder")).Disabled(as.path == "").OnClick(func() {
 		defer a.bump()
 		mygo.Shell.ShowItemInFolder(as.path)
 	})
 	m.Submenu(i18n.T("Send to"), func(m *ui.Menu) {
 		media := as.path != ""
-		m.Item(i18n.T("Speech to text")).Disabled(!media).OnClick(func() {
-			defer a.bump()
-			a.sendAsset(as, "/transcripts")
-		})
-		m.Item(i18n.T("Dub")).Disabled(!media).OnClick(func() {
-			defer a.bump()
-			a.sendAsset(as, "/dub")
-		})
-		m.Item(i18n.T("Voice isolator")).Disabled(!media || as.kind == assetIsolate).OnClick(func() {
-			defer a.bump()
-			a.sendAsset(as, "/isolate")
-		})
-		m.Item(i18n.T("Text to speech (the text)")).Disabled(strings.TrimSpace(as.text) == "" && as.studio == nil).OnClick(func() {
-			defer a.bump()
-			a.sendAsset(as, "/studio")
-		})
+		send := func(label, tool string, enabled bool) {
+			m.Item(label).Disabled(!enabled).OnClick(func() {
+				defer a.bump()
+				a.sendAsset(as, tool)
+			})
+		}
+		send(i18n.T("Speech to text"), "/transcripts", media)
+		send(i18n.T("Dub"), "/dub", media)
+		send(i18n.T("Voice isolator"), "/isolate", media && as.kind != assetIsolate)
+		send(i18n.T("Text to speech (the text)"), "/studio", strings.TrimSpace(as.text) != "" || as.studio != nil)
 	})
 	if as.del != nil {
 		m.Separator()

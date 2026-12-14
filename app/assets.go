@@ -117,42 +117,36 @@ func (a *app) assets() []asset {
 	a.refreshAssetExports()
 	takes := a.takeAssets()
 	rest := a.otherAssets()
+	if len(rest) == 0 {
+		return takes
+	}
 	slices.SortStableFunc(rest, func(x, y asset) int { return y.at.Compare(x.at) })
 	// Merged as a stable sort of takes then rest would order them: the
 	// takes are newest first already (sortTakes), a take first on a tie.
 	out := make([]asset, 0, len(takes)+len(rest))
-	i, j := 0, 0
-	for i < len(takes) || j < len(rest) {
-		if j == len(rest) || i < len(takes) && !rest[j].at.After(takes[i].at) {
-			out = append(out, takes[i])
-			i++
+	for len(takes) > 0 && len(rest) > 0 {
+		if rest[0].at.After(takes[0].at) {
+			out = append(out, rest[0])
+			rest = rest[1:]
 		} else {
-			out = append(out, rest[j])
-			j++
+			out = append(out, takes[0])
+			takes = takes[1:]
 		}
 	}
-	return out
+	out = append(out, takes...)
+	return append(out, rest...)
 }
 
-// takeAssets are the takes as rows, kept while no take changed (perf
-// review 11-02 H3: a title was the whole script on one line, each frame,
-// 25 MB for 2 000 takes). A row holds its take by pointer: a new snapshot
-// (another array) makes them anew.
+// A new snapshot changes the row pointers. In-place replacements and
+// deletions explicitly drop these rows; star changes read the take itself.
 func (a *app) takeAssets() []asset {
 	h := &a.history
-	sigOf := func(tk *core.Take) takeAssetSig {
-		return takeAssetSig{tk, tk.ID, tk.Text, tk.Model, tk.Voice, tk.File, tk.AudioSeconds, tk.CreatedAt}
+	if len(a.takes) == 0 {
+		h.takeRows = nil
+		return nil
 	}
-	same := h.takeLocale == i18n.Locale() && len(h.takeSig) == len(a.takes)
-	for i := 0; same && i < len(a.takes); i++ {
-		same = h.takeSig[i] == sigOf(&a.takes[i])
-	}
-	if same {
+	if len(h.takeRows) == len(a.takes) && h.takeRows[0].take == &a.takes[0] && h.takeLocale == i18n.Locale() {
 		return h.takeRows
-	}
-	sig := make([]takeAssetSig, len(a.takes))
-	for i := range a.takes {
-		sig[i] = sigOf(&a.takes[i])
 	}
 	out := make([]asset, 0, len(a.takes))
 	for i := range a.takes {
@@ -165,16 +159,8 @@ func (a *app) takeAssets() []asset {
 			path: a.takeStore.AudioPath(*tk), dur: tk.AudioSeconds, at: tk.CreatedAt, tool: "/studio", take: tk, text: tk.Text,
 			open: func() { a.reuse(tk) }, del: func() { a.deleteClip(tk) }})
 	}
-	h.takeSig, h.takeRows, h.takeLocale = sig, out, i18n.Locale()
+	h.takeRows, h.takeLocale = out, i18n.Locale()
 	return out
-}
-
-// takeAssetSig is what a take's row is made of (takeAssets).
-type takeAssetSig struct {
-	p                         *core.Take
-	id, text, model, voice, f string
-	secs                      float64
-	at                        time.Time
 }
 
 // otherAssets are the renders, exports, stems and imported files.
@@ -200,7 +186,6 @@ func (a *app) otherAssets() []asset {
 		}
 	}
 	for _, x := range a.isoList {
-		x := x
 		openIso := func() { a.navigate("/isolate/" + x.ID) }
 		for _, s := range isoStems(x) {
 			out = append(out, asset{key: "stem:" + x.ID + ":" + s.key, kind: assetIsolate, title: x.Title + " · " + s.name, sub: s.about,

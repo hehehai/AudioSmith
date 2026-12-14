@@ -199,20 +199,11 @@ func (a *app) recentVoices() {
 		for _, v := range vs {
 			playing := a.savedPlaying(v)
 			id := v.ID
-			voiceListRow(listRowSpec{key: "recent-" + v.ID, label: v.Name, state: rowState{playing: playing}, onClick: func() {
-				a.openVoiceEditor(id)
-				a.bump()
-			}}, func() {
+			voiceListRow(listRowSpec{key: "recent-" + v.ID, label: v.Name, state: rowState{playing: playing}, onClick: rowAction(a, (*app).openVoiceEditor, id)}, func() {
 				voiceNameCell(v.Name, mineKind(v)+" · "+i18n.Date(v.CreatedAt), a.portrait(v), playing, nil)
 			}, func() {
-				previewToggle("play", playing).OnClick(func() {
-					defer a.bump()
-					a.previewSaved(v)
-				})
-				ghostButton(i18n.T("Open") + " ›").Style(s.FontSize(px(t, fsCaption))).OnClick(func() {
-					defer a.bump()
-					a.openVoiceEditor(id)
-				})
+				previewToggle("play", playing).OnClick(rowAction(a, (*app).previewSaved, v))
+				ghostButton(i18n.T("Open") + " ›").Style(s.FontSize(px(t, fsCaption))).OnClick(rowAction(a, (*app).openVoiceEditor, id))
 			})
 		}
 	})

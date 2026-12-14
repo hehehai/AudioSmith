@@ -40,10 +40,7 @@ func (a *app) templateCards(cols int) {
 					ui.Text(s.about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
 				}
 			})
-			b.OnClick(func() {
-				defer a.bump()
-				a.openSample(s.key)
-			})
+			b.OnClick(rowAction(a, (*app).openSample, s.key))
 		}
 	})
 }
