@@ -135,3 +135,40 @@ func TestExportNames(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkInsertTake(b *testing.B) {
+	a := &app{}
+	a.takes = make([]core.Take, 2000, 2001)
+	for i := range a.takes {
+		a.takes[i].CreatedAt = time.Unix(int64(2000-i), 0)
+	}
+	newest := core.Take{ID: "fresh", CreatedAt: time.Unix(2001, 0)}
+	for b.Loop() {
+		a.putTake(newest)
+		copy(a.takes, a.takes[1:])
+		a.takes = a.takes[:2000]
+	}
+}
+
+func TestTakeInsertionOrder(t *testing.T) {
+	a := &app{}
+	for _, id := range []string{"a", "c", "b", "old", "recent"} {
+		at := time.Unix(2, 0)
+		switch id {
+		case "old":
+			at = time.Unix(1, 0)
+		case "recent":
+			at = time.Unix(3, 0)
+		}
+		a.putTake(core.Take{ID: id, CreatedAt: at})
+	}
+	a.putTake(core.Take{ID: "b", CreatedAt: time.Unix(2, 0), Text: "updated"})
+	if len(a.takes) != 5 || a.takes[2].Text != "updated" {
+		t.Fatal("take update lost or duplicated")
+	}
+	for i, id := range []string{"recent", "c", "b", "a", "old"} {
+		if a.takes[i].ID != id {
+			t.Errorf("row %d: got %s, want %s", i, a.takes[i].ID, id)
+		}
+	}
+}

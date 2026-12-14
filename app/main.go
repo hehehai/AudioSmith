@@ -52,7 +52,7 @@ func main() {
 	logDir, _ := mygo.App.Path(mygo.PathLogs)
 
 	// Wiring: one call per area, each defined in the file of that area.
-	lib, err := openTakeStore(dataDir) // takes.go
+	lib, err := openTakeStore(dataDir) // library.go
 	if err != nil {
 		showFatal(err) // shell.go: explains, then quits
 		return
