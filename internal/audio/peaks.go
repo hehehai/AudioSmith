@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
+	"math/bits"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,55 +33,80 @@ func Peaks(path string, n int) ([]float32, error) {
 	if err != nil {
 		return nil, err
 	}
+	if n <= 0 {
+		return nil, nil
+	}
 	ch := max(d.Channels(), 1)
 	buf := make([]float32, 8192*ch)
-	if total := d.Len(); n > 0 && total >= int64(n) {
-		// One pass into n buckets, without keeping the samples.
-		out := make([]float32, n)
-		var frame int64
-		for {
-			k, err := d.Read(buf)
-			for i := 0; i+ch <= k; i += ch {
-				var m float32
-				for j := range ch {
-					m = max(m, float32(math.Abs(float64(buf[i+j]))))
-				}
-				b := min(int(frame*int64(n)/total), n-1)
-				out[b] = max(out[b], m)
-				frame++
-			}
-			if err != nil || k == 0 {
-				break
-			}
-		}
-		if frame == 0 {
-			return nil, nil
-		}
-		if frame < total {
-			// Shorter than announced: spread what there is over n peaks.
-			return PeaksOf(stretch(out, int(frame*int64(n)/total)), n), nil
-		}
-		return normalize(out), nil
+	total := d.Len()
+	var out []float32
+	if total >= int64(n) {
+		out = make([]float32, n)
 	}
-	var samples []float32
+	var frame int64
+	bucket := 0
 	for {
 		k, err := d.Read(buf)
-		for i := 0; i+ch <= k; i += ch {
-			var m float32
-			for j := range ch {
-				m = max(m, float32(math.Abs(float64(buf[i+j]))))
+		for block := buf[:k-k%ch]; len(block) > 0; {
+			if total < int64(n) {
+				// Unknown length, or fewer frames than display columns.
+				out = append(out, magnitude(block[:ch]))
+				block = block[ch:]
+				continue
 			}
-			samples = append(samples, m)
+			// Frame i goes in floor(i*n/total). Find the next boundary
+			// once per bucket instead of dividing for every input frame.
+			count := len(block) / ch
+			if bucket < n-1 {
+				end := (int64(bucket+1)*total-1)/int64(n) + 1
+				if frame == end {
+					bucket++
+					continue
+				}
+				count = int(min(int64(count), end-frame))
+			}
+			out[bucket] = max(out[bucket], magnitude(block[:count*ch]))
+			frame += int64(count)
+			block = block[count*ch:]
 		}
 		if err != nil || k == 0 {
 			break
 		}
 	}
-	return PeaksOf(samples, n), nil
+	if total < int64(n) {
+		return PeaksOf(out, n), nil
+	}
+	if frame == 0 {
+		return nil, nil
+	}
+	if frame < total {
+		// Shorter than announced: spread what there is over n peaks.
+		if frame == bucketEnd(bucket, n, total) {
+			bucket++
+		}
+		return PeaksOf(out[:max(1, bucket)], n), nil
+	}
+	return normalize(out), nil
 }
 
-// stretch returns the first used buckets (at least one).
-func stretch(p []float32, used int) []float32 { return p[:max(min(used, len(p)), 1)] }
+// bucketEnd returns ceil((bucket+1)*total/n) even if the decoder reports
+// a length near MaxInt64. The quotient cannot exceed total.
+func bucketEnd(bucket, n int, total int64) int64 {
+	hi, lo := bits.Mul64(uint64(bucket+1), uint64(total))
+	end, rem := bits.Div64(hi, lo, uint64(n))
+	if rem != 0 {
+		end++
+	}
+	return int64(end)
+}
+
+func magnitude(samples []float32) float32 {
+	var peak float32
+	for _, v := range samples {
+		peak = max(peak, float32(math.Abs(float64(v))))
+	}
+	return peak
+}
 
 // PeaksOf reduces per-frame magnitudes to n peaks normalized to the loudest.
 func PeaksOf(samples []float32, n int) []float32 {

@@ -21,7 +21,7 @@ func TestPeaksOf(t *testing.T) {
 }
 
 // writeWAV writes a mono 16-bit swelling sine.
-func writeWAV(t *testing.T, path string, rate, frames int) {
+func writeWAV(t testing.TB, path string, rate, frames int) {
 	t.Helper()
 	data := make([]byte, 44+2*frames)
 	copy(data, "RIFF")
@@ -171,5 +171,29 @@ func TestPlayerStreams(t *testing.T) {
 	pl.Stop()
 	if pl.Current() != "" || pl.Active() {
 		t.Error("not stopped")
+	}
+}
+
+func BenchmarkWaveform(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "wave.wav")
+	writeWAV(b, path, 48000, 48000*15+17)
+	for b.Loop() {
+		if _, err := Peaks(path, 160); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestBucketBoundaries(t *testing.T) {
+	for _, total := range []int64{160, 161, 8191, 8192, 8193, 32771} {
+		for i := range 160 {
+			end := bucketEnd(i, 160, total)
+			if (end-1)*160/total != int64(i) || end*160/total != int64(i+1) {
+				t.Fatalf("bucket %d ends at %d of %d frames", i, end, total)
+			}
+		}
+	}
+	if bucketEnd(1, 4, math.MaxInt64) != 1<<62 {
+		t.Fatal("bucket end overflowed")
 	}
 }
