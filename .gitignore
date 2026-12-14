@@ -21,3 +21,7 @@ mygo_windows_*.syso
 *.p12
 *.p8
 mygo-update.key
+
+# Go test binaries from go test -c or profiling.
+*.test
+*.test.exe

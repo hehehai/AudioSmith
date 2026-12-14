@@ -184,9 +184,7 @@ type Media struct {
 	ws        *telephony.WSConn
 	mu        sync.Mutex
 	played    []byte
-	marks     []string
 	clears    int
-	closed    bool
 	done      chan struct{}
 	ts        time.Duration
 	streamSID string
@@ -225,9 +223,6 @@ func (m *Media) read() {
 	for {
 		_, data, err := m.ws.ReadMessage()
 		if err != nil {
-			m.mu.Lock()
-			m.closed = true
-			m.mu.Unlock()
 			return
 		}
 		var msg telephony.StreamMessage
@@ -242,12 +237,9 @@ func (m *Media) read() {
 				m.played = append(m.played, b...)
 			}
 		case "mark":
-			if msg.Mark != nil {
-				m.marks = append(m.marks, msg.Mark.Name)
-				if !m.hold {
-					echo, _ := json.Marshal(map[string]any{"event": "mark", "streamSid": m.streamSID, "mark": map[string]string{"name": msg.Mark.Name}})
-					go m.ws.WriteText(echo)
-				}
+			if msg.Mark != nil && !m.hold {
+				echo, _ := json.Marshal(map[string]any{"event": "mark", "streamSid": m.streamSID, "mark": map[string]string{"name": msg.Mark.Name}})
+				go m.ws.WriteText(echo)
 			}
 		case "clear":
 			m.clears++
@@ -290,12 +282,6 @@ func (m *Media) Speak(seconds float64) error {
 	return m.Send(Silence(0.9))
 }
 
-// Digit sends a key press.
-func (m *Media) Digit(d string) error {
-	data, _ := json.Marshal(map[string]any{"event": "dtmf", "streamSid": m.streamSID, "dtmf": map[string]string{"track": "inbound_track", "digit": d}})
-	return m.ws.WriteText(data)
-}
-
 // Stop ends the stream as Twilio does when the caller hangs up.
 func (m *Media) Stop() {
 	data, _ := json.Marshal(map[string]any{"event": "stop", "streamSid": m.streamSID, "stop": map[string]string{"accountSid": AccountSID}})
@@ -310,24 +296,11 @@ func (m *Media) Played() []byte {
 	return append([]byte(nil), m.played...)
 }
 
-// Marks are the marks received; Clears how many clears.
-func (m *Media) Marks() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return append([]string(nil), m.marks...)
-}
-
+// Clears reports how many clears the gateway sent.
 func (m *Media) Clears() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.clears
-}
-
-// Closed reports whether the gateway closed the stream (the call ended).
-func (m *Media) Closed() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.closed
 }
 
 // Done is closed when the gateway closes the stream.
