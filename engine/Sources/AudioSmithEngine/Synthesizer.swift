@@ -1,4 +1,5 @@
 import AudioSmithProtocol
+import AudioSmithStream
 import AudioSmithText
 import Foundation
 @preconcurrency import MLX
