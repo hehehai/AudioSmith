@@ -132,6 +132,9 @@ func (s *Music) runnerFor(m MusicModelInfo) music.Runner {
 			return r
 		}
 	}
+	if !m.External && m.ID == music.FlashModelID {
+		return music.FlashRunner{}
+	}
 	if m.External && m.Runtime == "acemusic" {
 		return &music.ACEMusicRunner{BaseURL: s.resolveACEMusicURL(m.DefaultURL)}
 	}
