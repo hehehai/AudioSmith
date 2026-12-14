@@ -30,7 +30,13 @@ type musicComposition struct {
 type musicEdit struct{ before, after musicComposition }
 
 func (a *app) composition() musicComposition {
-	return musicComposition{MusicRecipe: settings.MusicRecipe{Prompt: a.musicPrompt, BPM: a.musicBPM, Instrumental: a.musicMode == musicModeInstrumental, Duration: a.musicDuration, Key: a.musicKey, TimeSignature: a.musicTimeSig}, lyrics: a.musicLyrics, language: a.musicLang}
+	return musicComposition{
+		MusicRecipe: settings.MusicRecipe{
+			Prompt: a.musicPrompt, BPM: a.musicBPM, Instrumental: a.musicMode == musicModeInstrumental,
+			Duration: a.musicDuration, Key: a.musicKey, TimeSignature: a.musicTimeSig,
+		},
+		lyrics: a.musicLyrics, language: a.musicLang,
+	}
 }
 func (a *app) setComposition(m musicComposition) {
 	a.musicPrompt, a.musicBPM, a.musicDuration = m.Prompt, m.BPM, m.Duration
@@ -72,7 +78,7 @@ func (a *app) musicPromptHeading() {
 	t := curTheme(ui.Current())
 	book := &a.musicStyles
 	ui.Row().Style(style.Align(style.Center), style.Wrap(true), style.Gap(px(t, sp1))).Children(func() {
-		ui.Text(i18n.T("Style and prompt")).Style(style.FontWeight(600), style.TextColor(tok(t).Text), style.Grow(1))
+		truncText(i18n.T("Style and prompt")).Style(style.FontWeight(600), style.TextColor(tok(t).Text), style.Grow(1))
 		if edit := book.undo; edit != nil && edit.after == a.composition() {
 			// While typing only the input signals change; never undo over newer edits.
 			prompt, lyrics := bindPtr(a, &a.musicPrompt), bindPtr(a, &a.musicLyrics)
@@ -227,7 +233,11 @@ func (a *app) musicStyleRow(r settings.MusicRecipe, sample string, custom, fav b
 			return
 		}
 		if tk := a.musicStyleTake(r); tk != nil {
-			playToggle(a.pl.Playing(tk.ID), i18n.T("Play my track"), i18n.T("Pause")).OnClick(func() { b.previewID = tk.ID; a.play(tk); a.bump() })
+			ic, label := icons.Play, i18n.T("Play my track")
+			if a.pl.Playing(tk.ID) {
+				ic, label = icons.Pause, i18n.T("Pause")
+			}
+			labelOrIcon(ic, label, ui.Current().Size().Peek().Width < px(t, 560)).OnClick(func() { b.previewID = tk.ID; a.play(tk); a.bump() })
 		}
 		tip := i18n.T("Favorite %s", r.Name)
 		ic := icons.Star

@@ -84,6 +84,8 @@ func TestMusicWriterCancellationAndLateReply(t *testing.T) {
 	a.navigate("/music")
 	a.setLocal(a.localLLMEntry(), hub.Local{State: hub.Downloaded}, nil)
 	a.musicPrompt = "Piano"
+	cloud := &fakeLLM{answer: func(llm.Request) (string, error) { t.Fatal("contacted cloud provider"); return "", nil }}
+	useFakeLLM(a, cloud)
 	var calls int
 	a.localLLMHook = func(_ context.Context, _ string, _ any, _ func(string, json.RawMessage)) (json.RawMessage, error) {
 		calls++
