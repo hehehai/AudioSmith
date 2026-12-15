@@ -290,7 +290,7 @@ func (a *app) trListRow(tr core.Transcript, narrow bool) {
 			metaCell(noIcon, i18n.T("Language"), langName(tr.Language), 112)
 			metaCell(icons.ClockCircle, i18n.T("Length"), clock(tr.Duration), 76)
 		}
-		metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(tr.CreatedAt), 120)
+		a.agoCell(i18n.T("Created"), tr.CreatedAt, 120)
 	}, nil)
 }
 
