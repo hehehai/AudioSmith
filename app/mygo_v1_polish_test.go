@@ -286,19 +286,24 @@ func TestTooltipDelayFadeRadiiAndReduceMotion(t *testing.T) {
 			th.Radius, th.PopupRadius, th.DialogRadius, th.TooltipRadius)
 	}
 
-	// With testMotion=true and ReduceMotion=false, router uses PageFade with 150ms animation.
+	// With testMotion=true and ReduceMotion=false, main router uses PageAuto
+	// (sliding deeper/back, fading across top-level pages) and Settings uses
+	// PageFade with 150ms animation.
 	a.testMotion = true
 	a.prefs.Appearance.ReduceMotion = false
 	a.applyRouterMotion()
-	if a.router.Transition != ui.PageFade || a.router.Animation == nil || a.router.Animation.Duration != motionPageDur {
-		t.Fatalf("expected PageFade (%v), got transition=%v anim=%+v", motionPageDur, a.router.Transition, a.router.Animation)
+	if a.router.Transition != ui.PageAuto {
+		t.Fatalf("expected main router PageAuto, got transition=%v", a.router.Transition)
+	}
+	if a.setRouter.Transition != ui.PageFade || a.setRouter.Animation == nil || a.setRouter.Animation.Duration != motionPageDur {
+		t.Fatalf("expected setRouter PageFade (%v), got transition=%v anim=%+v", motionPageDur, a.setRouter.Transition, a.setRouter.Animation)
 	}
 
-	// With ReduceMotion=true, router switches to PageNone.
+	// With ReduceMotion=true, both routers switch to PageNone.
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.ReduceMotion = true })
 	tt.Frame()
-	if a.router.Transition != ui.PageNone {
-		t.Fatalf("expected PageNone when ReduceMotion=true, got %v", a.router.Transition)
+	if a.router.Transition != ui.PageNone || a.setRouter.Transition != ui.PageNone {
+		t.Fatalf("expected PageNone when ReduceMotion=true, got main=%v set=%v", a.router.Transition, a.setRouter.Transition)
 	}
 }
 
