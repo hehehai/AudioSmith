@@ -57,6 +57,15 @@ func (a *app) setMainAway(reason mainAway, away bool) {
 // from a tray or another window. Its writes settle together before paint.
 func (a *app) watchMainRefresh(c *ui.Context) {
 	r := &a.refresh
+	// Commit before rev's view subscribers run, in the same reactive
+	// batch. A newly mounted page reads the new revision on its first
+	// build; the old page sees that it's no longer the destination.
+	ui.Watch(a.rev.Get, func(_, _ int) {
+		if a.uiCtx == c && !r.paused {
+			a.router.commit()
+			a.setRouter.commit()
+		}
+	})
 	// A burst can also arrive before the host reports that a window is
 	// hidden. Only apply posted redraws on the next actual frame. Unlike
 	// an always-running animation this loop sleeps until requested.
