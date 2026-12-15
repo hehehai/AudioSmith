@@ -103,16 +103,29 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 		j.Params = slices.Clone(j.Params)
 		built = append(built, j)
 	}
+	// Register before the first write, under the same lock that closes
+	// admission. Close must leave the store open for rejected submissions
+	// to undo their records, within its normal shutdown deadline.
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, ErrClosed
+	}
+	s.inflight.Add(1)
+	s.mu.Unlock()
+	defer s.inflight.Done()
+	rollback := func(saved []Job) {
+		for _, prev := range saved {
+			prev.State, prev.Finished = StateCancelled, now
+			prev.Err = &Error{Code: CodeCancelled, Message: "submission failed"}
+			if err := s.opts.Store.SaveJob(context.WithoutCancel(ctx), prev); err != nil {
+				s.opts.Logf("jobs: %s: %v", prev.ID, err)
+			}
+		}
+	}
 	for k, j := range built {
 		if err := s.opts.Store.SaveJob(ctx, j); err != nil {
-			// Undo what was saved: those jobs never become visible.
-			for _, prev := range built[:k] {
-				prev.State, prev.Finished = StateCancelled, now
-				prev.Err = &Error{Code: CodeCancelled, Message: "submission failed"}
-				if err := s.opts.Store.SaveJob(context.WithoutCancel(ctx), prev); err != nil {
-					s.opts.Logf("jobs: %s: %v", prev.ID, err)
-				}
-			}
+			rollback(built[:k])
 			return nil, fmt.Errorf("jobs: saving: %w", err)
 		}
 	}
@@ -120,6 +133,7 @@ func (s *Sched) SubmitGraph(ctx context.Context, nodes []Node) (map[string]strin
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
+		rollback(built)
 		return nil, ErrClosed
 	}
 	var es []*entry
