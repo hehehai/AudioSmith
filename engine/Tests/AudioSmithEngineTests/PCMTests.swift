@@ -21,6 +21,21 @@ final class PCMTests: XCTestCase {
         return bytes
     }
 
+    func testFirstChunkStorageAndLaterChunks() {
+        let whole = (0 ..< 65_537).map { Float($0) * 0.5 }
+        var take: [Float] = []
+        appendMono([], to: &take)
+        appendMono(whole, to: &take)
+        whole.withUnsafeBufferPointer { original in
+            take.withUnsafeBufferPointer { result in
+                XCTAssertEqual(original.baseAddress, result.baseAddress)
+            }
+        }
+        appendMono([], to: &take)
+        appendMono([-0.25, 0.25], to: &take)
+        XCTAssertEqual(take, whole + [-0.25, 0.25])
+    }
+
     func testChunkAndFileBytes() throws {
         let input: [Float] = [42, -.infinity, -2, -1, -0.5, -0.0, 0, 0.5, 1, 2, .infinity, .nan, 42]
         let edge = input.dropFirst().dropLast()

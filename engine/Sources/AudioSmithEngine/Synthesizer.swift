@@ -30,11 +30,13 @@ final class Synthesizer: @unchecked Sendable {
         if offline && (path ?? "").isEmpty, let missing = missingFromCache(model) {
             throw EngineError.notDownloaded(model: model, missing: missing)
         }
-        let token = ProcessInfo.processInfo.environment["HF_TOKEN"]
-        markAuxCopies()
         let (m, _) = try await store.acquire(model, task: "tts", job: job, as: SpeechGenerationModel.self,
                                              sampleRate: { $0.sampleRate },
                                              estimate: weightBytes(weightsDirectory(model, path: path))) {
+            // A resident model needs neither credentials nor the auxiliary
+            // cache directory checks. Keep the offline gate before acquire.
+            let token = ProcessInfo.processInfo.environment["HF_TOKEN"]
+            markAuxCopies()
             // VibeVoice loads from a folder with its tokenizer (VibeVoice.swift).
             let loadPath = try vibeVoiceFolder(model, path: path, offline: offline) ?? path
             if let loadPath, !loadPath.isEmpty {
@@ -200,7 +202,7 @@ final class Synthesizer: @unchecked Sendable {
                     i = end
                 }
             }
-            samples.append(contentsOf: mono)
+            appendMono(mono, to: &samples)
             progress.audioSeconds = Double(samples.count) / Double(sampleRate)
             progress.send("generating")
         }
