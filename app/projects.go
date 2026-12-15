@@ -215,25 +215,6 @@ func (a *app) openItem(it store.LibraryItem) {
 	}
 }
 
-// recordTakeExport records that a take was saved to dst in format ("wav",
-// "mp3"…), from any goroutine: the Projects page lists it under Exports.
-func (a *app) recordTakeExport(id, dst, format string) {
-	lib := a.lib.svc
-	a.background(func() {
-		ctx := context.Background()
-		title := id
-		if t, err := lib.Takes.Get(ctx, id); err == nil {
-			title = oneLine(t.Text)
-			if r := []rune(title); len(r) > 80 {
-				title = string(r[:80]) + "…"
-			}
-		}
-		if _, err := lib.Library.RecordExport(ctx, core.Export{Kind: "take", SourceID: id, Title: title, Path: dst, Format: format}); err != nil {
-			a.post(func() { a.toastWarn(i18n.T("Could not record the export: %v", err)) })
-		}
-	})
-}
-
 // recordVoiceExport records that a voice was exported to dst.
 func (a *app) recordVoiceExport(id, dst string) {
 	lib := a.lib.svc.Library

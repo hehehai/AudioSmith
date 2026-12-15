@@ -48,7 +48,6 @@ func (a *app) exportTo(f *exportForm, dst string) {
 	if filepath.Ext(dst) == "" {
 		dst += "." + ef.ext
 	}
-	o := f.options()
 	kind, prefs := f.kind.id, f.prefs()
 	a.updateSettings(func(s *settings.Settings) {
 		if s.Export.Audio == nil {
@@ -56,14 +55,6 @@ func (a *app) exportTo(f *exportForm, dst string) {
 		}
 		s.Export.Audio[kind] = prefs
 	})
-	tk, src := f.take, f.src
-	if tk.Credit != "" {
-		// The credit the audio must carry (thread #171): its comment tag.
-		if o.Metadata == nil {
-			o.Metadata = map[string]string{}
-		}
-		o.Metadata["comment"] = tk.Credit
-	}
 	extras := map[string]bool{}
 	for _, x := range f.extrasShown() {
 		extras[x] = f.extraOn(x)
@@ -72,20 +63,16 @@ func (a *app) exportTo(f *exportForm, dst string) {
 	if enc == nil {
 		enc = a.exportEncoder()
 	}
+	plan := f.planExport(dst, extras, enc)
 	f.open = false
 	if a.exp == f {
 		a.exp = nil
 	}
 	a.toast(i18n.T("Exporting %s…", filepath.Base(dst)))
 	a.background(func() {
-		ctx := context.Background()
-		res, err := services.ExportAudio(ctx, src, dst, o, enc)
-		if err == nil {
-			err = writeExtras(tk, dst, res, extras)
-		}
-		if err == nil {
-			a.recordTakeExport(tk.ID, dst, ef.ext) // Projects → Exports
-		}
+		_, err := plan.run(context.Background(), a.lib.svc.Library, func(err error) {
+			a.post(func() { a.toastWarn(i18n.T("Could not record the export: %v", err)) })
+		})
 		a.post(func() {
 			if err != nil {
 				a.toastWarn(i18n.T("Export failed: %v", engineErrorText(err)))
@@ -94,6 +81,47 @@ func (a *app) exportTo(f *exportForm, dst string) {
 			}
 		})
 	})
+}
+
+// takeExportPlan captures the form once. A worker never reads mutable
+// controls or fetches the script a second time after writing its audio.
+type takeExportPlan struct {
+	take          core.Take
+	src, dst, ext string
+	options       services.AudioExport
+	extras        map[string]bool
+	encoder       services.AudioEncoder
+}
+
+func (f *exportForm) planExport(dst string, extras map[string]bool, encoder services.AudioEncoder) takeExportPlan {
+	o := f.options()
+	if f.take.Credit != "" {
+		if o.Metadata == nil {
+			o.Metadata = map[string]string{}
+		}
+		o.Metadata["comment"] = f.take.Credit
+	}
+	return takeExportPlan{f.take, f.src, dst, f.fmt_().ext, o, extras, encoder}
+}
+
+func (p takeExportPlan) run(ctx context.Context, lib *services.Library, warn func(error)) (services.ExportedAudio, error) {
+	res, err := services.ExportAudio(ctx, p.src, p.dst, p.options, p.encoder)
+	if err == nil {
+		err = writeExtras(p.take, p.dst, res, p.extras)
+	}
+	if err != nil {
+		return res, err
+	}
+	title := oneLine(p.take.Text)
+	if r := []rune(title); len(r) > 80 {
+		title = string(r[:80]) + "…"
+	}
+	// A missing history record must not turn a saved file into a failure.
+	_, err = lib.RecordExport(ctx, core.Export{Kind: "take", SourceID: p.take.ID, Title: title, Path: p.dst, Format: p.ext, Bytes: res.Bytes})
+	if err != nil && warn != nil {
+		warn(err)
+	}
+	return res, nil
 }
 
 // writeExtras saves the chosen extras beside dst: the script (.txt) and

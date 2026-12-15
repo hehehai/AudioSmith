@@ -130,7 +130,7 @@ func TestStudioGallery(t *testing.T) {
 // as SRT; the History's takes with their files.
 func TestStudioExportsAndHistory(t *testing.T) {
 	e := newStudioEnv(t)
-	take := core.Take{ID: core.NewID(time.Now()), Text: "Welcome to the show. This is AudioSmith.", Model: kokoro, Origin: core.TakeAPI, CreatedAt: time.Now(),
+	take := core.Take{ID: core.NewID(time.Now()), Text: "Welcome to the show. This is AudioSmith.", Credit: "Test voice credit", Model: kokoro, Origin: core.TakeAPI, CreatedAt: time.Now(),
 		Render: &core.TakeRender{Chunks: []core.TakeChunk{{Text: "Welcome to the show.", Start: 0, End: 0.9}, {Text: "This is AudioSmith.", Start: 0.9, End: 1.8}}}}
 	take.File = take.ID + ".wav"
 	writeTestWAV(t, e.lib.svc.Takes.AudioPath(take), 24000, 2)
@@ -145,6 +145,9 @@ func TestStudioExportsAndHistory(t *testing.T) {
 	}
 	if _, info, err := wav.ReadFile(x.Files[0]); err != nil || info.Encoding.Bits() != 16 || info.Rate != 48000 || info.Channels != 2 {
 		t.Fatalf("wav %v %+v", err, info)
+	}
+	if wavBytes, err := os.ReadFile(x.Files[0]); err != nil || !bytes.Contains(wavBytes, []byte(take.Credit)) {
+		t.Fatalf("export_audio missing attribution: %v", err)
 	}
 	if srt, _ := os.ReadFile(filepath.Join(e.out, "show.srt")); !strings.Contains(string(srt), "Welcome to the show.") {
 		t.Fatalf("srt %s", srt)

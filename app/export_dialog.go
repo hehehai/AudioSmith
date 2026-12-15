@@ -71,22 +71,27 @@ type exportForm struct {
 	encode   services.AudioEncoder // tests' encoder; nil: a.exportEncoder()
 }
 
+// newTakeExport is shared by the dialog, HTTP and MCP. Select defaults
+// only after setting the available encoders and any source metadata.
+func newTakeExport(t core.Take, src string) *exportForm {
+	return &exportForm{open: true, kind: exportKindOf(&t), take: t, src: src,
+		name: strings.TrimSuffix(exportName(&t), ".wav"), title: exportTitle(t.Text), artist: "AudioSmith",
+		availOK: map[string]bool{}, availWhy: map[string]string{}, extras: map[string]*bool{}}
+}
+
 // openExport opens the dialog for a take.
 func (a *app) openExport(t *core.Take) {
 	if t == nil {
 		return
 	}
-	k := exportKindOf(t)
+	f := newTakeExport(*t, a.takeStore.AudioPath(*t))
+	k := f.kind
 	prefs, ok := a.prefs.Export.Audio[k.id]
 	if !ok {
 		prefs = k.defaults
 	}
-	f := &exportForm{open: true, kind: k, take: *t, src: a.takeStore.AudioPath(*t),
-		availOK: map[string]bool{}, availWhy: map[string]string{}, extras: map[string]*bool{}}
 	a.exportAvailability(f)
 	f.apply(prefs, k.defaults)
-	f.name = strings.TrimSuffix(exportName(t), ".wav")
-	f.title, f.artist = exportTitle(t.Text), "AudioSmith"
 	for _, x := range k.extras {
 		on := slices.Contains(prefs.Extras, x)
 		f.extras[x] = &on

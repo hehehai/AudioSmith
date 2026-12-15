@@ -118,7 +118,7 @@ func (b *apiBackend) UseGalleryVoice(ctx context.Context, id string) (api.Galler
 		}
 		use.Created = true
 	}
-	use.Voice = voiceJSONOf(v)
+	use.Voice = api.VoiceOf(v)
 	for _, m := range catalog.Builtin().ForTask(catalog.TaskTTS) {
 		if ok, _ := voiceUsable(&v, m); ok && !m.Hidden {
 			use.Models = append(use.Models, m.ID)
@@ -135,14 +135,6 @@ func (b *apiBackend) UseGalleryVoice(ctx context.Context, id string) (api.Galler
 	return use, nil
 }
 
-// voiceJSONOf is a saved voice's JSON (the API's VoiceJSON).
-func voiceJSONOf(v core.Voice) api.VoiceJSON {
-	return api.VoiceJSON{ID: v.ID, Object: "voice", Name: v.Name, Kind: string(v.Kind), Model: v.Model, Speaker: v.Speaker,
-		Language: v.Language, Style: v.Style, Design: v.Design, Seed: v.Seed, RefText: v.RefText, RefSeconds: v.RefSeconds,
-		Locked: v.Locked, Verified: v.Verified(), Tags: v.Tags, Origin: v.Origin, HasAudio: v.Sample != "" || v.RefAudio != "",
-		CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
-}
-
 // --- take exports -------------------------------------------------------------------
 
 // ExportTake exports a take with the Export audio dialog's form: the
@@ -157,14 +149,11 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 	if err != nil {
 		return api.ExportJSON{}, errNotReady("The take's audio cannot be read: %v", err)
 	}
-	k := exportKindOf(&t)
-	f := &exportForm{open: true, kind: k, take: t, src: src, info: &info,
-		availOK: map[string]bool{}, availWhy: map[string]string{}, extras: map[string]*bool{}}
-	ex := b.lib.encodeExecutor()
-	exportAvailable(f, ex != nil && b.CanEncode(), b.tool())
-	f.apply(k.defaults, k.defaults)
-	f.name = strings.TrimSuffix(exportName(&t), ".wav")
-	f.title, f.artist = exportTitle(t.Text), "AudioSmith"
+	f := newTakeExport(t, src)
+	f.info = &info
+	ex, tool := b.lib.encodeExecutor(), b.tool()
+	exportAvailable(f, ex != nil && b.CanEncode(), tool)
+	f.apply(f.kind.defaults, f.kind.defaults)
 	if req.Format != "" {
 		id := strings.ToLower(req.Format)
 		if !f.availOK[id] {
@@ -222,21 +211,13 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 	if s := strings.TrimSpace(req.Artist); s != "" {
 		f.artist = s
 	}
-	o := f.options()
 	dst := filepath.Join(req.Dir, api.SafeName(req.Filename, strings.TrimSuffix(f.fileName(), "."+ef.ext), ef.ext))
-	res, err := services.ExportAudio(ctx, src, dst, o, exportEncoderOf(ex, b.tool()))
+	extras := map[string]bool{"script": req.Script, "subtitles": req.Subtitles}
+	plan := f.planExport(dst, extras, exportEncoderOf(ex, tool))
+	res, err := plan.run(ctx, b.lib.svc.Library, nil)
 	if err != nil {
 		return api.ExportJSON{}, err
 	}
-	extras := map[string]bool{"script": req.Script, "subtitles": req.Subtitles}
-	if err := writeExtras(t, dst, res, extras); err != nil {
-		return api.ExportJSON{}, err
-	}
-	title := strings.Join(strings.Fields(t.Text), " ")
-	if r := []rune(title); len(r) > 80 {
-		title = string(r[:80]) + "…"
-	}
-	b.lib.svc.Library.RecordExport(ctx, core.Export{Kind: "take", SourceID: t.ID, Title: title, Path: dst, Format: ef.ext})
 	out := api.ExportJSON{Files: []string{dst}, Format: ef.id, Bytes: res.Bytes, Seconds: round2(res.Seconds), Loudness: round1(res.Loudness)}
 	base := strings.TrimSuffix(dst, filepath.Ext(dst))
 	for _, x := range []string{".txt", ".srt"} {
