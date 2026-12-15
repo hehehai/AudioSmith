@@ -5,7 +5,7 @@ package main
 // every wait there is bounded:
 //
 //  1. OnWillQuit first writes what the user edited (pending drafts, the
-//     dub editor's queued saves): a quit forced after that loses nothing.
+//     dub editor's queued saves) and finishes this run's voice deletions.
 //  2. Then it stops the engines and the job scheduler side by side: the
 //     scheduler cancels the jobs (their children's process groups are
 //     killed with their contexts) and waits for them at most
@@ -64,7 +64,7 @@ func timed(name string, fn func()) func() {
 // saves, before anything waits on jobs. Main thread.
 func (a *app) flushForQuit() {
 	a.flushLongform() // longform_compile.go: hands a pending draft to Drafts, flushed below
-	var steps []func()
+	steps := []func(){a.drainVoiceDeletes()}
 	if a.lib != nil && a.lib.svc != nil && a.lib.svc.Drafts != nil {
 		drafts := a.lib.svc.Drafts
 		steps = append(steps, func() {
@@ -93,7 +93,7 @@ func (a *app) quitSteps() {
 	if a.quitStart.IsZero() { // a quit without OnWillQuit
 		a.quitStart = time.Now()
 	}
-	var steps []func()
+	steps := []func(){a.drainVoiceDeletes()}
 	if stop := a.apiStopper(); stop != nil {
 		steps = append(steps, timed("api", stop))
 	}
