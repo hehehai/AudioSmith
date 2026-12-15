@@ -73,19 +73,25 @@ func (s *Longform) lockRender(ctx context.Context, id string) (func(), error) {
 			return nil, err
 		}
 		s.mu.Lock()
-		wait := s.writing[id]
-		if wait == nil {
+		wait, held := s.writing[id]
+		if !held {
 			if s.writing == nil {
 				s.writing = make(map[string]chan struct{})
 			}
-			s.writing[id] = make(chan struct{})
+			s.writing[id] = nil // allocate a channel only on contention
 			s.mu.Unlock()
 			return func() {
 				s.mu.Lock()
-				close(s.writing[id])
+				if ch := s.writing[id]; ch != nil {
+					close(ch)
+				}
 				delete(s.writing, id)
 				s.mu.Unlock()
 			}, nil
+		}
+		if wait == nil {
+			wait = make(chan struct{})
+			s.writing[id] = wait
 		}
 		s.mu.Unlock()
 		select {
