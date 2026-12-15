@@ -70,7 +70,7 @@ func px(t *ui.Theme, n float32) float32 { return n * t.FontSize / baseFontSize }
 
 // shellState is the shell's view state and the services it owns.
 type shellState struct {
-	router *ui.Router
+	router *shellRouter
 	// nav is the sidebar's choice; navShown the router path it was last
 	// synced from (see syncNav).
 	nav, navShown string
@@ -80,7 +80,7 @@ type shellState struct {
 	// The settings dialog (0.3): open, and the router of its sections
 	// ("/general"), which navigate drives from "/settings/…" paths.
 	settingsOpen bool
-	setRouter    *ui.Router
+	setRouter    *shellRouter
 	sectionW     float32 // while a section builds, its width (pageWidth)
 	sectionH     float32 // the height a section shows in
 	// settingsReveal is the part a section scrolls to (an old section's
@@ -134,8 +134,8 @@ type shellState struct {
 
 func newShellState() shellState {
 	return shellState{
-		router:       ui.NewRouter("/home"),
-		setRouter:    ui.NewRouter("/general"),
+		router:       newShellRouter("/home"),
+		setRouter:    newShellRouter("/general"),
 		lastSettings: "general",
 		logsHeight:   220,
 		prefs:        settings.Defaults(),
@@ -227,11 +227,12 @@ func (a *app) navigate(path string) {
 	}
 	a.settingsOpen = false
 	if path == a.router.Path() {
+		a.router.move = 0
 		a.bump()
 		return
 	}
 	a.leavePage()
-	a.router.Push(path)
+	a.router.stage(path, false)
 	a.syncNav()
 	a.bump()
 }
@@ -246,14 +247,14 @@ func (a *app) showPage(name string) { a.navigate("/" + name) }
 func (a *app) goBack() {
 	a.settingsOpen = false
 	a.leavePage()
-	a.router.Back()
+	a.router.travel(-1)
 	a.bump()
 }
 
 func (a *app) goForward() {
 	a.settingsOpen = false
 	a.leavePage()
-	a.router.Forward()
+	a.router.travel(1)
 	a.bump()
 }
 

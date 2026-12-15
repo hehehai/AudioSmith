@@ -190,15 +190,14 @@ var (
 func (a *app) pages() {
 	c := ui.Current()
 	a.router.View(func(r *ui.Route) {
-		path := r.Path()
-		a.activeRoute = r
+		active := ui.NewMemo(func() bool { return a.router.active(r) })
 		ui.Dynamic(func() {
+			if a.uiCtx != c || !active.Get() {
+				return
+			}
 			_ = a.rev.Get()
 			_ = c.Size().Get()
 			_ = c.Theme()
-			if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
-				return
-			}
 			if a.onPageBuild != nil {
 				a.onPageBuild()
 			}
