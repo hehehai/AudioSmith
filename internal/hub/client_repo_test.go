@@ -110,6 +110,29 @@ func TestPinnedRevision(t *testing.T) {
 	if err != nil || len(p.Files) != 2 {
 		t.Errorf("listed files: %+v %v", p, err)
 	}
+	// A non-LFS file has no server-listed sha256; a catalogue pin is still
+	// accepted at plan time and checked against the downloaded bytes.
+	e3 := h.entry()
+	e3.Repo = testRepo
+	e3.Files = []catalog.File{
+		{Path: "config.json", Size: int64(len(h.files["config.json"])), SHA256: sha(h.files["config.json"])},
+		{Path: "model.safetensors", Size: int64(len(h.files["model.safetensors"])), SHA256: sha(h.files["model.safetensors"])},
+	}
+	c3 := h.client(t, nil)
+	if err := c3.Download(context.Background(), e3, nil); err != nil {
+		t.Fatalf("download with pinned non-LFS sha256: %v", err)
+	}
+	if bad, err := c3.Verify(context.Background(), e3); err != nil || len(bad) != 0 {
+		t.Fatalf("verify pinned non-LFS: bad=%v err=%v", bad, err)
+	}
+	e3Bad := e3
+	e3Bad.Files = []catalog.File{
+		{Path: "config.json", Size: int64(len(h.files["config.json"])), SHA256: strings.Repeat("0", 64)},
+	}
+	c3Bad := h.client(t, nil)
+	if err := c3Bad.Download(context.Background(), e3Bad, nil); !errors.Is(err, ErrChecksum) {
+		t.Errorf("bad pinned non-LFS sha256: got %v, want ErrChecksum", err)
+	}
 	e2.Files = append(e2.Files, catalog.File{Path: "nope.bin"})
 	if _, err := c.Plan(context.Background(), e2); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a listed file the repo lacks: %v", err)

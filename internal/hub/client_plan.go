@@ -74,8 +74,11 @@ func (c *Client) plan(ctx context.Context, e catalog.Entry) (*plan, error) {
 			if !ok {
 				continue
 			}
-			if w.SHA256 != "" && w.SHA256 != f.SHA256 {
-				return nil, fmt.Errorf("%s/%s: the catalogue pins sha256 %s, %s lists %s: %w", e.Repo, s.Path, w.SHA256, ep, f.SHA256, ErrChecksum)
+			if w.SHA256 != "" {
+				if f.SHA256 != "" && w.SHA256 != f.SHA256 {
+					return nil, fmt.Errorf("%s/%s: the catalogue pins sha256 %s, %s lists %s: %w", e.Repo, s.Path, w.SHA256, ep, f.SHA256, ErrChecksum)
+				}
+				f.SHA256 = w.SHA256
 			}
 			delete(want, s.Path)
 		}
