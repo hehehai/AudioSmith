@@ -104,7 +104,7 @@ func (a *app) logsView(panel bool) {
 			}
 			a.bump()
 		})
-		ui.TextInput(usePtr(a, &a.logsQuery)).Placeholder(i18n.T("Filter")).Key("logs-search").Style(style.Width(px(t, 200)), style.Shrink(1), style.MinWidth(px(t, 80))).Label(i18n.T("Filter the logs"))
+		ui.TextInput(usePtr(a, &a.logsQuery)).Placeholder(i18n.T("Filter")).Key("logs-search").Style(style.Width(px(t, 200)), style.Shrink(1), style.MinWidth(px(t, 80)), searchInputRadius(t)).Label(i18n.T("Filter the logs"))
 		ui.Spacer()
 		selSig := a.logSel.sig()
 		ui.Dynamic(func() {

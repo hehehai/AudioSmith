@@ -33,10 +33,11 @@ const (
 	projDub        projKind = "dub"
 	projTranscript projKind = "transcript"
 	projIsolate    projKind = "isolate"
+	projMusic      projKind = "music"
 )
 
 // projFilters are the type filter's kinds, in order ("" all).
-var projFilters = []projKind{"", projStory, projBook, projDub, projTranscript, projIsolate}
+var projFilters = []projKind{"", projStory, projBook, projDub, projTranscript, projIsolate, projMusic}
 
 // projItem is a row of the list.
 type projItem struct {
@@ -67,6 +68,8 @@ func projKindLabel(k projKind) string {
 		return i18n.T("Transcript")
 	case projIsolate:
 		return i18n.X("project kind", "Isolation")
+	case projMusic:
+		return i18n.X("project kind", "Music")
 	}
 	return i18n.T("All")
 }
@@ -82,6 +85,8 @@ func projKindIcon(k projKind) icons.Icon {
 		return transcribeIcon
 	case projIsolate:
 		return isolateIcon
+	case projMusic:
+		return musicIcon
 	}
 	return storiesIcon
 }
@@ -221,6 +226,15 @@ func (a *app) projItems(kind projKind, q string) []projItem {
 				length: durText(x.Duration), status: st, running: running, frac: frac, failed: failed})
 		}
 	}
+	if kind == "" || kind == projMusic {
+		for _, tk := range a.musicTakes() {
+			it := a.musicProjItem(tk)
+			if q != "" && !musicTakeMatches(tk, it, lq) {
+				continue
+			}
+			out = append(out, it)
+		}
+	}
 	slices.SortStableFunc(out, func(x, y projItem) int {
 		if x.draft != y.draft { // the drafts first
 			if x.draft {
@@ -235,7 +249,7 @@ func (a *app) projItems(kind projKind, q string) []projItem {
 
 // projTotal is how many rows projItems("", "") has, without making them.
 func (a *app) projTotal() int {
-	n := len(a.projects.lf) + len(a.dubList) + len(a.isoList)
+	n := len(a.projects.lf) + len(a.dubList) + len(a.isoList) + len(a.musicTakes())
 	for _, p := range []*lfPage{a.lfStories, a.lfBook} {
 		if p != nil && p.project == "" && !p.empty() {
 			n++
@@ -448,7 +462,40 @@ func (a *app) openProj(it projItem) {
 		a.selectTranscript(it.id)
 	case projIsolate:
 		a.navigate("/isolate/" + it.id)
+	case projMusic:
+		if tk := a.findTake(it.id); tk != nil {
+			a.reuseMusic(tk)
+		} else {
+			a.navigate("/music")
+		}
 	}
+}
+
+// musicProjItem builds a Projects row for a generated music take.
+func (a *app) musicProjItem(tk *core.Take) projItem {
+	prompt, sub := tk.Text, ""
+	if tk.Music != nil {
+		if tk.Music.Prompt != "" {
+			prompt = tk.Music.Prompt
+		}
+		if tk.Music.Instrumental {
+			sub = i18n.T("Instrumental")
+		} else {
+			sub = i18n.T("Vocal song")
+		}
+		if tk.Music.Polish != nil {
+			sub += " · " + polishName(tk.Music.Polish.Preset)
+		}
+	}
+	return projItem{kind: projMusic, id: tk.ID, title: firstOf(scriptStart(prompt), i18n.T("Untitled music")),
+		sub: sub, updated: tk.CreatedAt, length: durText(tk.AudioSeconds), status: i18n.T("Done"), frac: -1}
+}
+
+func musicTakeMatches(tk *core.Take, it projItem, lq string) bool {
+	if containsFold(it.title+" "+it.sub, lq) || containsFold(tk.Text, lq) {
+		return true
+	}
+	return tk.Music != nil && (containsFold(tk.Music.Prompt, lq) || containsFold(tk.Music.Lyrics, lq))
 }
 
 // deleteProj deletes a row's item (asked first: projectsState.confirm).
@@ -488,6 +535,10 @@ func (a *app) deleteProj(it projItem) {
 		a.deleteTranscript(it.id)
 	case projIsolate:
 		a.isoDelete(it.id, true)
+	case projMusic:
+		if tk := a.findTake(it.id); tk != nil {
+			a.deleteClip(tk)
+		}
 	}
 }
 

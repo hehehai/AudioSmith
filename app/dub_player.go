@@ -41,6 +41,7 @@ type dubPlayerState struct {
 	track   string // dubOrig or a language
 	p       *myaudio.Player
 	closer  func() error
+	offEnd  func()
 	project string
 	pos     float64 // seconds, while nothing is loaded
 	length  float64
@@ -70,6 +71,10 @@ func (a *app) dubPlaying() bool { return a.dubPlayer.p != nil && a.dubPlayer.p.P
 // dubStopPlayer stops and forgets the player (the position stays).
 func (a *app) dubStopPlayer() {
 	pl := &a.dubPlayer
+	if pl.offEnd != nil {
+		pl.offEnd()
+		pl.offEnd = nil
+	}
 	if pl.p != nil {
 		pl.pos = pl.p.Position().Seconds()
 		pl.p.Close()
@@ -130,6 +135,14 @@ func (a *app) dubOpenTrack(track string, play bool) {
 				return
 			}
 			pl.p, pl.closer = myaudio.NewPlayer(dec), closer
+			p := pl.p
+			pl.offEnd = p.OnEnd(func() {
+				a.postFromAudio(func() {
+					if a.dubPlayer.p == p && !p.Playing() {
+						a.dubVideoSync(true)
+					}
+				})
+			})
 			pl.length = float64(dec.Len()) / float64(max(dec.SampleRate(), 1))
 			if pos > 0 {
 				pl.p.Seek(time.Duration(pos * float64(time.Second)))

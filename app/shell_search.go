@@ -51,7 +51,7 @@ func (a *app) sideSearch() {
 		box.Children(func() {
 			qSig := usePtr(a, &a.sideQuery)
 			in := keepTextInputCaret(a, &a.sideQuery, ui.TextInput(qSig).Placeholder(i18n.T("Search")+"  ⌘F"))
-			el := in.Key("side-search-in").Label(label).Style(s.Grow(1), s.MinWidth(0), s.Padding(t.Space(1.5), px(t, 34), t.Space(1.5), px(t, 28)))
+			el := in.Key("side-search-in").Label(label).Style(s.Grow(1), s.MinWidth(0), searchInputRadius(t), s.Padding(t.Space(1.5), px(t, 34), t.Space(1.5), px(t, 28)))
 			ui.Effect(func() {
 				_ = a.rev.Get()
 				if a.sideFocus {
@@ -82,7 +82,7 @@ func (a *app) sideSearch() {
 				_ = a.rev.Get()
 				return !a.sideKeyed && !a.sideFocus
 			}, func() {
-				over := ui.ButtonBase().Key("side-search-open").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Right(px(t, 34))).Label(label).Tooltip(tip(label, "⌘K"))
+				over := ui.ButtonBase().Key("side-search-open").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Right(px(t, 34)), searchInputRadius(t)).Label(label).Tooltip(tip(label, "⌘K"))
 				over.OnClick(func() {
 					defer a.bump()
 					a.openPalette()

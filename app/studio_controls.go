@@ -256,7 +256,7 @@ func (a *app) languagePicker() {
 			return 1
 		})
 		ui.Column().Key("lang-picker").Style(style.Width(px(t, 320)), style.Gap(px(t, 6)), style.Padding(px(t, 6))).Children(func() {
-			ui.TextInput(usePtr(a, &a.composer.langQuery)).Placeholder(i18n.T("Search 650 languages")).Key("lang-search").Label(i18n.T("Search languages"))
+			ui.TextInput(usePtr(a, &a.composer.langQuery)).Placeholder(i18n.T("Search 650 languages")).Key("lang-search").Label(i18n.T("Search languages")).Style(searchInputRadius(t))
 			ui.Row().Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
 				ui.Button(i18n.T("Auto-detect")).Key("lang-auto").OnClick(func() {
 					defer a.bump()

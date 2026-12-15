@@ -389,6 +389,7 @@ func (a *app) openTakes(lib *library) {
 	})
 	lib.useMusicUnloadGPU(host)
 	a.takeStore = lib.store.Takes()
+	a.pl.SetOnEnd(func() { a.postFromAudio(a.onPlaybackEnd) })
 	a.peaks = map[string][]float32{}
 	a.peaksPending = map[string]bool{}
 	a.checkOpen, a.checking = map[string]bool{}, map[string]bool{}
@@ -521,6 +522,28 @@ func (a *app) takeCreated(t core.Take) {
 func (a *app) play(t *core.Take) {
 	if err := a.pl.Toggle(t.ID, a.takeStore.AudioPath(*t)); err != nil {
 		a.toastWarn(i18n.T("Could not play: %v", err))
+	}
+}
+
+// postFromAudio dispatches fn from an audio OnEnd goroutine onto the UI
+// thread. In windowless tests it uses the Tester context or postQueue
+// instead of running inline on the audio goroutine.
+func (a *app) postFromAudio(fn func()) {
+	if a.win == nil && a.postQueue == nil {
+		if c := a.postCtx.Load(); c != nil {
+			c.Post(func() { a.posted(fn) })
+		}
+		return
+	}
+	a.post(fn)
+}
+
+// onPlaybackEnd resets natural-EOF player state on the UI thread; a.post
+// queues a view refresh (deferred while hidden, so hidden windows do 0 rebuilds).
+func (a *app) onPlaybackEnd() {
+	a.pl.FinishEnded()
+	if a.voicePickers.previewID != "" && !a.pl.Playing(a.voicePickers.previewID) {
+		a.voicePickers.previewKey, a.voicePickers.previewID = "", ""
 	}
 }
 

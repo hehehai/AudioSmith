@@ -2,6 +2,7 @@ package audio
 
 import (
 	"os"
+	"sync/atomic"
 	"time"
 
 	myaudio "github.com/egoist/mygo/audio"
@@ -12,10 +13,66 @@ import (
 // audio plays without being read into memory. Loading opens the file and
 // reads its header only. Use it from the UI thread (not goroutine-safe).
 type Player struct {
-	id     string
-	p      *myaudio.Player
-	stream *Stream       // the audio of a take still rendering (PlayStream); nil for files
-	reader *StreamReader // the player's reader of stream
+	id       string
+	p        *myaudio.Player
+	stream   *Stream       // the audio of a take still rendering (PlayStream); nil for files
+	reader   *StreamReader // the player's reader of stream
+	preview  bool          // true for PlayPreview (cleared on natural end)
+	gen      uint64        // incremented on every load/PlayStream/PlayPreview/Stop
+	endedGen atomic.Uint64 // set to gen by myaudio.Player.OnEnd goroutine
+	onEnd    func()        // called from a background goroutine when playback reaches EOF
+	offEnd   func()        // unregisters the current player's OnEnd listener
+}
+
+// SetOnEnd registers fn to be called (from a background goroutine) when
+// playback reaches its natural end. Call FinishEnded on the UI thread to
+// reset ended state and refresh views.
+func (pl *Player) SetOnEnd(fn func()) {
+	pl.onEnd = fn
+}
+
+func (pl *Player) attachEnd(p *myaudio.Player) {
+	if p == nil {
+		return
+	}
+	pl.gen++
+	gen := pl.gen
+	fn := pl.onEnd
+	pl.endedGen.Store(0)
+	pl.offEnd = p.OnEnd(func() {
+		pl.endedGen.Store(gen)
+		if fn != nil {
+			fn()
+		}
+	})
+}
+
+func (pl *Player) atEnd() bool {
+	if pl.p == nil || pl.p.Playing() {
+		return false
+	}
+	if pl.gen != 0 && pl.endedGen.Load() == pl.gen {
+		return true
+	}
+	if d := pl.Duration(); d > 0 && pl.p.Position() >= d-20*time.Millisecond {
+		return true
+	}
+	return false
+}
+
+// FinishEnded resets the player if it has naturally reached EOF. Call on
+// the UI thread when notified by OnEnd. Returns true if state was reset.
+func (pl *Player) FinishEnded() bool {
+	if !pl.atEnd() {
+		return false
+	}
+	pl.endedGen.Store(0)
+	if pl.preview || (pl.stream != nil && pl.stream.Done()) {
+		pl.Stop()
+		return true
+	}
+	pl.p.Seek(0)
+	return true
 }
 
 func (pl *Player) load(id, path string) error {
@@ -31,14 +88,16 @@ func (pl *Player) load(id, path string) error {
 	}
 	pl.id = id
 	pl.p = p
+	pl.preview = false
+	pl.attachEnd(p)
 	return nil
 }
 
 // Toggle plays id's audio at path, loading it first, or pauses it while it
-// plays. A preview stream of id (PlayStream) that is paused or ended gives
-// way to the file, which can seek.
+// plays. A preview stream or preview clip of id that ended gives way to the
+// file, and a file paused or ended at EOF rewinds to the start before playing.
 func (pl *Player) Toggle(id, path string) error {
-	if pl.id == id && pl.stream != nil && pl.p != nil && !pl.p.Playing() && pl.stream.Done() {
+	if pl.id == id && pl.p != nil && !pl.p.Playing() && (pl.preview || (pl.stream != nil && pl.stream.Done())) {
 		pl.Stop()
 	}
 	if pl.id != id || pl.p == nil {
@@ -49,8 +108,34 @@ func (pl *Player) Toggle(id, path string) error {
 	if pl.p.Playing() {
 		pl.p.Pause()
 	} else {
+		if pl.atEnd() {
+			pl.endedGen.Store(0)
+			pl.p.Seek(0)
+		}
 		pl.p.Play()
 	}
+	return nil
+}
+
+// Play ensures id's audio at path is playing, loading it if needed and
+// rewinding to the start if it had reached the end.
+func (pl *Player) Play(id, path string) error {
+	if pl.id == id && pl.p != nil && !pl.p.Playing() && (pl.preview || (pl.stream != nil && pl.stream.Done())) {
+		pl.Stop()
+	}
+	if pl.id != id || pl.p == nil {
+		if err := pl.load(id, path); err != nil {
+			return err
+		}
+	}
+	if pl.p.Playing() {
+		return nil
+	}
+	if pl.atEnd() {
+		pl.endedGen.Store(0)
+		pl.p.Seek(0)
+	}
+	pl.p.Play()
 	return nil
 }
 
@@ -59,8 +144,9 @@ func (pl *Player) Toggle(id, path string) error {
 // PlayStream) closes it.
 func (pl *Player) PlayStream(id string, s *Stream) {
 	pl.Stop()
-	pl.id, pl.stream, pl.reader = id, s, s.NewReader()
+	pl.id, pl.stream, pl.reader, pl.preview = id, s, s.NewReader(), false
 	pl.p = myaudio.NewPlayer(pl.reader)
+	pl.attachEnd(pl.p)
 	pl.p.Play()
 }
 
@@ -69,13 +155,19 @@ func (pl *Player) Streaming(id string) bool { return pl.p != nil && pl.id == id 
 
 // Stop stops, closes the stream (and its file) and forgets the audio.
 func (pl *Player) Stop() {
+	pl.gen++
+	pl.endedGen.Store(0)
+	if pl.offEnd != nil {
+		pl.offEnd()
+		pl.offEnd = nil
+	}
 	if pl.reader != nil {
 		pl.reader.Close() // wakes the player's decoder if it waits for audio
 	}
 	if pl.p != nil {
 		pl.p.Close()
 	}
-	pl.p, pl.stream, pl.reader = nil, nil, nil
+	pl.p, pl.stream, pl.reader, pl.preview = nil, nil, nil, false
 	pl.id = ""
 }
 
@@ -142,7 +234,8 @@ func (pl *Player) ToggleCurrent() bool {
 		pl.p.Pause()
 		return true
 	}
-	if d := pl.Duration(); d > 0 && pl.p.Position() >= d-20*time.Millisecond {
+	if pl.atEnd() {
+		pl.endedGen.Store(0)
 		pl.p.Seek(0)
 	}
 	pl.p.Play()
@@ -164,6 +257,7 @@ func (pl *Player) SeekTo(pos time.Duration) bool {
 	} else if pos > d {
 		pos = d
 	}
+	pl.endedGen.Store(0)
 	pl.p.Seek(pos)
 	return true
 }
@@ -201,5 +295,6 @@ func (pl *Player) Seek(id string, fraction float32) {
 	if pl.stream != nil {
 		d = time.Duration(pl.stream.Seconds() * float64(time.Second))
 	}
+	pl.endedGen.Store(0)
 	pl.p.Seek(time.Duration(float64(d) * float64(fraction)))
 }

@@ -40,7 +40,9 @@ func (pl *Player) PlayPreview(id string, data []byte, path string, limit time.Du
 		c = cl
 	}
 	pl.id = id
+	pl.preview = true
 	pl.p = myaudio.NewPlayer(newLimited(d, c, limit))
+	pl.attachEnd(pl.p)
 	pl.p.Play()
 	return nil
 }

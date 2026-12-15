@@ -10,6 +10,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -260,7 +261,21 @@ type homeTile struct {
 	open       func()
 }
 
-// homeTiles is the row of tools: one word each; More is a menu.
+const homeTilesPerRow = 7
+
+// homeTileCols returns how many tool tiles fit per row, capped at 7 so the
+// default desktop grid lays out as 7 + 3 and narrower windows adapt without
+// overflowing.
+func homeTileCols(avail, tileW, gap float32) int {
+	if tileW <= 0 {
+		return homeTilesPerRow
+	}
+	n := int((avail + gap) / (tileW + gap))
+	return min(homeTilesPerRow, max(n, 2))
+}
+
+// homeTiles is the tool grid under the composer: 7 + 3 on desktop,
+// left-aligned within the grid and responsive on narrow windows.
 func (a *app) homeTiles() {
 	c := ui.Current()
 	t := curTheme(c)
@@ -275,6 +290,10 @@ func (a *app) homeTiles() {
 		{"isolate", i18n.X("tile", "Isolate"), isolateIcon, func() { a.navigate("/isolate") }},
 		{"music", i18n.X("tile", "Music"), musicIcon, func() { a.navigate("/music") }},
 	}
+	tileW, gap := px(t, 64), px(t, sp3)
+	avail := min(px(t, 720), max(a.pageWidth()-gutterL(t)-gutterR(t), tileW))
+	cols := homeTileCols(avail, tileW, gap)
+	gridW := min(avail, float32(cols)*tileW+float32(cols-1)*gap)
 	renderMore := func() {
 		more := toolTile(icons.MenuDots, i18n.X("tile", "More"))
 		more.OnClick(func() {
@@ -284,7 +303,7 @@ func (a *app) homeTiles() {
 		ui.Popover(more, usePtr(a, &a.homeUI.more), func(_ ui.Element) { a.moreMenu(&a.homeUI.more) })
 	}
 	renderRow := func(key string, row []homeTile, withMore bool) {
-		ui.Row().Key(key).Style(s.Wrap(true), s.Justify(s.Center), s.GapX(px(t, sp3)), s.GapY(px(t, sp3))).Children(func() {
+		ui.Row().Key(key).Style(s.Wrap(true), s.Justify(s.Start), s.GapX(gap), s.GapY(gap)).Children(func() {
 			for _, tl := range row {
 				tl := tl
 				toolTile(tl.icon, tl.label).OnClick(func() {
@@ -298,15 +317,15 @@ func (a *app) homeTiles() {
 		})
 	}
 	total := len(tiles) + 1 // + More
-	if total > 8 {
-		split := (total + 1) / 2
-		ui.Column().Key("home-tiles").Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
-			renderRow("home-tiles-row-1", tiles[:split], false)
-			renderRow("home-tiles-row-2", tiles[split:], true)
+	ui.Column().Key("home-tiles").Style(s.Align(s.Center)).Children(func() {
+		ui.Column().Key("home-tiles-grid").Style(s.Width(gridW), s.Gap(gap), s.Align(s.Start)).Children(func() {
+			for start, rowIdx := 0, 1; start < total; start, rowIdx = start+cols, rowIdx+1 {
+				end := min(start+cols, total)
+				tileEnd := min(end, len(tiles))
+				renderRow("home-tiles-row-"+strconv.Itoa(rowIdx), tiles[start:tileEnd], end == total)
+			}
 		})
-		return
-	}
-	renderRow("home-tiles", tiles, true)
+	})
 }
 
 // homeReadRecent reads the library's latest items in the background

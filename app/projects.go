@@ -216,7 +216,11 @@ func (a *app) openItem(it store.LibraryItem) {
 		a.openVoiceEditor(it.ID)
 	case "take":
 		if t := a.findTake(it.ID); t != nil {
-			a.reuse(t)
+			if it.Category == store.LibMusic || t.Origin == core.TakeMusic || t.Music != nil {
+				a.reuseMusic(t)
+			} else {
+				a.reuse(t)
+			}
 		}
 	case "render": // its project, whose page shows it (assets.go)
 		if r := a.lfRenders[it.ID]; r != nil {

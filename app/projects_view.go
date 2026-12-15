@@ -143,6 +143,10 @@ func (a *app) newProjectMenu(m *ui.Menu) {
 		defer a.bump()
 		a.navigate("/isolate")
 	})
+	m.Item(i18n.T("New music")).OnClick(func() {
+		defer a.bump()
+		a.navigate("/music")
+	})
 }
 
 // projRow is a row: icon, title over its source, type, updated, length,
