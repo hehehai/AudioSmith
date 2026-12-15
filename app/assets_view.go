@@ -5,6 +5,7 @@ package main
 // and Open folder), then the rows (assets.go), and a take's details pane.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -56,6 +57,27 @@ func (a *app) assetsShown(all []asset) []int {
 	return out
 }
 
+// Non-take assets belong between two consecutive page boundaries. A
+// timestamp tie puts every take before the other assets, even when
+// the tied takes themselves span multiple pages.
+func (a *app) assetPageRows(all []asset, rows []int, total int) []int {
+	p := &a.takePages.assets
+	takes := a.assetTakes()
+	if len(takes) == 0 {
+		return rows
+	}
+	last := takes[len(takes)-1].CreatedAt.UnixMilli()
+	more := (p.index+1)*takePageSize < total
+	out := make([]int, 0, len(rows))
+	for _, i := range rows {
+		x := &all[i]
+		if x.take != nil || ((p.index == 0 || x.at.UnixMilli() <= p.previous.UnixMilli()) && (!more || x.at.UnixMilli() > last)) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 // historyPage is /assets.
 func (a *app) historyPage() {
 	c := ui.Current()
@@ -64,12 +86,25 @@ func (a *app) historyPage() {
 	if h.details == nil {
 		h.details = map[string]bool{}
 	}
+	a.readTakeModels()
+	p := &a.takePages.assets
+	a.assetPage(p.index)
 	all := a.assets()
 	rows := a.assetsShown(all)
 	sel := a.findTake(h.selected)
-	count := listCount(len(all), true)
-	if len(rows) != len(all) {
-		count = i18n.N(len(rows), "%d found", "%d found", len(rows))
+	found := len(rows)
+	total := a.assetTakeCount()
+	if total > takePageSize {
+		found += total - len(a.assetTakes())
+		rows = a.assetPageRows(all, rows, total)
+	}
+	count := listCount(found, true)
+	filtered := h.model != "" || h.filter != 0 || h.kind != 0 || h.source != 0 || strings.TrimSpace(h.query) != ""
+	if filtered {
+		count = i18n.N(found, "%d found", "%d found", found)
+	}
+	if p.loading || a.takePages.loading {
+		count = i18n.T("Loading…")
 	}
 	pageHeaderBar(pageHead{
 		title:  i18n.T("Assets"),
@@ -91,7 +126,15 @@ func (a *app) historyPage() {
 	})
 	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(bodyTop(t), gutterR(t), 0, gutterL(t))).Children(func() {
-			if len(all) == 0 {
+			if p.loading || a.takePages.loading {
+				ui.Spinner().Label(i18n.T("Loading…"))
+				return
+			}
+			if p.failed {
+				ui.Button(i18n.T("Retry")).OnClick(func() { p.clear(); a.bump() })
+				return
+			}
+			if len(all) == 0 && !filtered {
 				ghostRows(5, assetsIcon, i18n.T("Nothing here yet"),
 					i18n.T("What you generate, render, export or isolate shows here, with the files you brought in."))
 				return
@@ -104,8 +147,16 @@ func (a *app) historyPage() {
 			list := ui.List(rows, func(idx int) string { return all[idx].key }, func(idx int, _ ui.ListRow) {
 				a.assetRow(all[idx], narrow)
 			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4)))
-			list.Key("assets-list")
+			list.Key(fmt.Sprintf("assets-list-%d", p.index))
 			keepRecentRows(list, len(rows))
+			if total > takePageSize {
+				last := (total - 1) / takePageSize
+				ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Justify(style.Center), style.Padding(px(t, sp2))).Children(func() {
+					ui.Button(i18n.T("Back")).Disabled(p.index == 0).OnClick(func() { a.assetPage(p.index - 1); a.bump() })
+					caption(fmt.Sprintf("%d / %d", p.index+1, last+1))
+					ui.Button(i18n.T("Next")).Disabled(p.index == last).OnClick(func() { a.assetPage(p.index + 1); a.bump() })
+				})
+			}
 		})
 		var build func()
 		if sel != nil {
@@ -193,7 +244,7 @@ func (a *app) assetRow(as asset, narrow bool) {
 		}
 		spec.onClick = func() {
 			if as.take != nil {
-				h.selected = as.take.ID
+				h.selected, a.takePages.detail = as.take.ID, *as.take
 			} else {
 				a.playAsset(as)
 			}
@@ -243,7 +294,7 @@ func (a *app) assetMenu(m *ui.Menu, as asset) {
 		})
 	}
 	if as.take != nil {
-		m.Item(i18n.T("Details")).OnClick(rowChoice(a, &h.selected, as.take.ID))
+		m.Item(i18n.T("Details")).OnClick(func() { h.selected, a.takePages.detail = as.take.ID, *as.take; a.bump() })
 	}
 	if as.render != "" {
 		m.Item(i18n.T("How it was made")).Checked(h.details[as.key]).OnClick(func() {
