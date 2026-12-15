@@ -18,7 +18,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/jobs"
-	"github.com/hehehai/AudioSmith/internal/store"
 	"github.com/hehehai/AudioSmith/internal/text"
 )
 
@@ -45,75 +44,65 @@ func (s *Longform) Start(ctx context.Context, spec LongformSpec) (core.Render, e
 	for _, ch := range spec.Chapters {
 		body.Chapters = append(body.Chapters, RenderChapter{Title: ch.Title, Chars: chapterChars(ch), Lines: len(ch.Lines), State: ChapterPending})
 	}
-	if !spec.Audition {
-		if title, busy := s.busy(ctx, ""); busy {
-			return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", title, core.ErrBusy)
-		}
-	}
 	// Refused up front when the disk cannot hold the render (code
 	// review 1102 M4).
 	if err := checkFree("the render", filepath.Dir(dir), bookNeed(spec.Chapters, spec.Stems)); err != nil {
 		return core.Render{}, err
 	}
-	s.mu.Lock()
-	if !spec.Audition {
-		for _, l := range s.live {
-			if !l.rec.Audition && l.rec.State == core.RenderRunning {
-				s.mu.Unlock()
-				return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", l.rec.Title, core.ErrBusy)
-			}
-		}
+	if err := s.create(ctx, rec, body); err != nil {
+		return core.Render{}, err
 	}
-	lr := &liveRender{rec: rec, body: body}
-	s.live[id] = lr
-	s.mu.Unlock()
+	return s.submit(ctx, id)
+}
+
+func (s *Longform) create(ctx context.Context, rec core.Render, body RenderBody) error {
+	id, dir := rec.ID, body.Dir
+	unlock, err := s.lockRender(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	lr := liveRender{rec: rec, body: body}
+	if err := s.reserveRun(ctx, lr); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Join(dir, "chapters"), 0o755); err != nil {
 		s.forget(id)
-		return core.Render{}, err
+		return err
 	}
 	if err := WriteCredits(dir, body.Summary.Credits); err != nil {
 		s.forget(id)
-		return core.Render{}, err
+		return err
 	}
-	if err := s.save(ctx, id); err != nil {
+	if err := s.save(ctx, lr); err != nil {
 		s.forget(id)
-		return core.Render{}, err
+		return err
 	}
-	if err := s.submit(ctx, id); err != nil {
-		s.mu.Lock()
-		lr.rec.State, lr.body.Error = core.RenderFailed, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
-		s.mu.Unlock()
-		s.save(context.WithoutCancel(ctx), id)
-		return core.Render{}, err
-	}
-	out, _ := s.snapshot(id)
-	return out, nil
+	return nil
 }
 
-// busy finds a full render other than except recorded as running: one
-// the scheduler resumes after a restart is in the store before its first
-// update brings it into memory.
-func (s *Longform) busy(ctx context.Context, except string) (string, bool) {
-	running, err := s.renders.List(ctx, store.RenderQuery{States: []core.RenderState{core.RenderRunning}})
-	if err != nil {
-		return "", false
+// reserveRun is the hand-off between cache maintenance and rendering.
+// Hold the cache lock only for admission, never for saving or submitting.
+// The caller owns this render's writer lock; reads need neither lock.
+func (s *Longform) reserveRun(ctx context.Context, next liveRender) error {
+	s.render.pruneChunksMu.Lock()
+	defer s.render.pruneChunksMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	for _, r := range running {
-		if r.ID == except {
-			continue
+	if !next.rec.Audition {
+		title, busy, err := s.rendering(ctx, next.rec.ID, false)
+		if err != nil {
+			return err
 		}
-		s.mu.Lock()
-		lr := s.live[r.ID]
-		state := r.State
-		if lr != nil {
-			state = lr.rec.State
-		}
-		s.mu.Unlock()
-		if state == core.RenderRunning {
-			return r.Title, true
+		if busy {
+			return fmt.Errorf("longform: %q is rendering: %w", title, core.ErrBusy)
 		}
 	}
-	return "", false
+	s.mu.Lock()
+	s.live[next.rec.ID] = &next
+	s.mu.Unlock()
+	return nil
 }
 
 // checkSpec validates a manifest.
@@ -197,15 +186,55 @@ func summarize(spec *LongformSpec) RenderSummary {
 }
 
 // submit queues the render's jobs: its chapters, then the assembly.
-func (s *Longform) submit(ctx context.Context, id string) error {
+func (s *Longform) submit(ctx context.Context, id string) (core.Render, error) {
 	s.mu.Lock()
 	lr := s.live[id]
 	if lr == nil {
 		s.mu.Unlock()
-		return fmt.Errorf("render %s: %w", id, core.ErrNotFound)
+		return core.Render{}, fmt.Errorf("render %s: %w", id, core.ErrNotFound)
 	}
 	spec, dir, title, run := lr.body.Spec, lr.body.Dir, lr.rec.Title, lr.body.Runs
 	s.mu.Unlock()
+	ids, err := s.submitGraph(ctx, id, spec, dir, title, run)
+	// Once submitted, jobs run even if the caller has gone away. Save
+	// their IDs (or the submission failure) unless overtaken by a later
+	// run or a deletion while SubmitGraph was publishing updates.
+	ctx = context.WithoutCancel(ctx)
+	unlock, _ := s.lockRender(ctx, id)
+	s.mu.Lock()
+	lr = s.live[id]
+	if lr == nil || lr.body.Runs != run {
+		s.mu.Unlock()
+		unlock()
+		return core.Render{}, fmt.Errorf("render %s: %w", id, core.ErrNotFound)
+	}
+	next := *lr
+	if err != nil {
+		next.rec.State, next.body.Error = core.RenderFailed, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
+	} else {
+		for i := range next.body.Chapters {
+			if j := ids["c"+strconv.Itoa(i)]; j != "" && next.body.Chapters[i].Job == "" {
+				next.body.Chapters[i].Job = j
+			}
+		}
+		if next.body.AssembleJob == "" {
+			next.body.AssembleJob = ids["book"]
+		}
+	}
+	s.mu.Unlock()
+	saveErr := s.save(ctx, next)
+	out, _ := s.snapshot(id)
+	unlock()
+	if saveErr != nil {
+		s.logf("render %s: %v", id, saveErr)
+	}
+	if err != nil {
+		return core.Render{}, err
+	}
+	return out, saveErr
+}
+
+func (s *Longform) submitGraph(ctx context.Context, id string, spec LongformSpec, dir, title string, run int) (map[string]string, error) {
 	priority := jobs.PriorityNormal
 	loud := spec.Book.Loudness
 	if spec.Audition {
@@ -224,7 +253,7 @@ func (s *Longform) submit(ctx context.Context, id string) error {
 		}
 		params, err := json.Marshal(p)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		label := ch.Title
 		if label == "" {
@@ -244,32 +273,21 @@ func (s *Longform) submit(ctx context.Context, id string) error {
 		nodes = append(nodes, jobs.Node{Key: "book", Spec: jobs.Spec{Kind: KindAssemble, Lane: jobs.LaneCPU, Priority: priority,
 			Params: params, Title: i18n.T("Assemble · %s", title), Owner: OwnerLongform + id, After: keys, Idempotent: true}})
 	}
-	ids, err := s.sched.SubmitGraph(ctx, nodes)
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	if lr := s.live[id]; lr != nil {
-		for i := range lr.body.Chapters {
-			if j := ids["c"+strconv.Itoa(i)]; j != "" && lr.body.Chapters[i].Job == "" {
-				lr.body.Chapters[i].Job = j
-			}
-		}
-		if lr.body.AssembleJob == "" {
-			lr.body.AssembleJob = ids["book"]
-		}
-	}
-	s.mu.Unlock()
-	return s.save(ctx, id)
+	return s.sched.SubmitGraph(ctx, nodes)
 }
 
 // Stop cancels a render's jobs; the chapters made are kept, and Resume
 // goes on from them.
 func (s *Longform) Stop(ctx context.Context, id string) error {
+	unlock, err := s.lockRender(ctx, id)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	lr := s.live[id]
 	if lr == nil || lr.rec.State != core.RenderRunning {
 		s.mu.Unlock()
+		unlock()
 		return nil
 	}
 	lr.body.Stopping = true
@@ -283,6 +301,7 @@ func (s *Longform) Stop(ctx context.Context, id string) error {
 		ids = append(ids, lr.body.AssembleJob)
 	}
 	s.mu.Unlock()
+	unlock()
 	var errs []error
 	for _, j := range ids {
 		if err := s.sched.Cancel(ctx, j); err != nil && !errors.Is(err, jobs.ErrNotFound) {
@@ -296,6 +315,19 @@ func (s *Longform) Stop(ctx context.Context, id string) error {
 // chapters made from the same program are kept, the rest (failed or not
 // yet made) are rendered, then the book is assembled.
 func (s *Longform) Resume(ctx context.Context, id string) (core.Render, error) {
+	unlock, err := s.lockRender(ctx, id)
+	if err != nil {
+		return core.Render{}, err
+	}
+	rec, err := s.prepareResume(ctx, id)
+	unlock()
+	if err != nil {
+		return rec, err
+	}
+	return s.submit(ctx, id)
+}
+
+func (s *Longform) prepareResume(ctx context.Context, id string) (core.Render, error) {
 	rec, body, err := s.load(ctx, id)
 	if err != nil {
 		return core.Render{}, err
@@ -303,30 +335,11 @@ func (s *Longform) Resume(ctx context.Context, id string) (core.Render, error) {
 	if rec.State == core.RenderRunning {
 		return rec, fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
 	}
-	if !rec.Audition {
-		if title, busy := s.busy(ctx, id); busy {
-			return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", title, core.ErrBusy)
-		}
-	}
 	if err := checkFree("the render", filepath.Dir(body.Dir), bookNeed(chaptersLeft(body), body.Spec.Stems)); err != nil {
 		return core.Render{}, err
 	}
-	now := s.now()
-	s.mu.Lock()
-	if !rec.Audition {
-		for _, l := range s.live {
-			if l.rec.ID != id && !l.rec.Audition && l.rec.State == core.RenderRunning {
-				s.mu.Unlock()
-				return core.Render{}, fmt.Errorf("longform: %q is rendering: %w", l.rec.Title, core.ErrBusy)
-			}
-		}
-	}
-	lr := s.live[id]
-	if lr == nil {
-		lr = &liveRender{rec: rec, body: body}
-		s.live[id] = lr
-	}
-	lr.rec.State, lr.rec.UpdatedAt = core.RenderRunning, now
+	lr := liveRender{rec: rec, body: body}
+	lr.rec.State, lr.rec.UpdatedAt = core.RenderRunning, s.now()
 	b := &lr.body
 	b.Runs++
 	b.Stopping, b.Error, b.Assembling, b.Assembled, b.Finished = false, nil, false, 0, time.Time{}
@@ -338,16 +351,7 @@ func (s *Longform) Resume(ctx context.Context, id string) (core.Render, error) {
 			c.State = ChapterPending
 		}
 	}
-	s.mu.Unlock()
-	if err := s.submit(ctx, id); err != nil {
-		s.mu.Lock()
-		lr.rec.State, lr.body.Error = core.RenderFailed, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
-		s.mu.Unlock()
-		s.save(context.WithoutCancel(ctx), id)
-		return core.Render{}, err
-	}
-	out, _ := s.snapshot(id)
-	return out, nil
+	return rec, s.reserveRun(ctx, lr)
 }
 
 // chaptersLeft are the chapters of a render Resume renders again: those

@@ -42,7 +42,10 @@ func (s *Longform) DropProject(ctx context.Context, project string) (int, error)
 	if project == "" {
 		return 0, nil
 	}
-	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: project, States: unfinished, Auditions: true})
+	// A terminal Put may still be in flight (or have failed). Include
+	// running records and check their live state under the writer lock.
+	states := []core.RenderState{core.RenderRunning, core.RenderFailed, core.RenderStopped}
+	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: project, States: states, Auditions: true})
 	if err != nil {
 		return 0, err
 	}
@@ -58,11 +61,11 @@ func (s *Longform) deleteAll(ctx context.Context, l []core.Render) (int, error) 
 	var errs []error
 	n := 0
 	for _, r := range l {
-		if err := s.Delete(ctx, r.ID); err != nil && !errors.Is(err, core.ErrNotFound) {
+		if deleted, err := s.delete(ctx, r.ID, true); deleted {
+			n++
+		} else if err != nil && !errors.Is(err, core.ErrNotFound) {
 			errs = append(errs, err)
-			continue
 		}
-		n++
 	}
 	return n, errors.Join(errs...)
 }
