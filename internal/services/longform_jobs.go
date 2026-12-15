@@ -63,28 +63,54 @@ func (lr *liveRender) published() core.Render {
 	return rec
 }
 
-// save writes a followed render's record.
-func (s *Longform) save(ctx context.Context, id string) error {
-	s.mu.Lock()
-	lr := s.live[id]
-	if lr == nil {
+// lockRender serializes writers of one render, including loading a cold
+// record for update. Put is an upsert: neither a late save nor a late
+// job may slip past Delete with an old record. Readers only need mu.
+// Release before publishing events or calling the scheduler.
+func (s *Longform) lockRender(ctx context.Context, id string) (func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		wait := s.writing[id]
+		if wait == nil {
+			if s.writing == nil {
+				s.writing = make(map[string]chan struct{})
+			}
+			s.writing[id] = make(chan struct{})
+			s.mu.Unlock()
+			return func() {
+				s.mu.Lock()
+				close(s.writing[id])
+				delete(s.writing, id)
+				s.mu.Unlock()
+			}, nil
+		}
 		s.mu.Unlock()
-		return nil
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
-	rec := lr.rec
-	rec.UpdatedAt = s.now()
-	lr.rec.UpdatedAt = rec.UpdatedAt
-	body, err := json.Marshal(lr.body)
+}
+
+// save runs under lockRender, not mu. Make a terminal state visible only
+// after Put returns. Even if the disk failed, keep the actual outcome in
+// memory so the user can still retry or delete the render.
+func (s *Longform) save(ctx context.Context, next liveRender) error {
+	next.rec.UpdatedAt = s.now()
+	rec := next.rec
+	body, err := json.Marshal(next.body)
+	if err == nil {
+		rec.Body = body
+		err = s.renders.Put(ctx, rec)
+	}
+	s.mu.Lock()
+	s.live[rec.ID] = &next
 	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	rec.Body = body
-	if err := s.renders.Put(ctx, rec); err != nil {
-		s.logf("render %s: %v", id, err)
-		return err
-	}
-	return nil
+	return err
 }
 
 func (s *Longform) publish(id string) {
@@ -135,35 +161,47 @@ func (s *Longform) drain() {
 func (s *Longform) apply(j jobs.Job) {
 	id := strings.TrimPrefix(j.Owner, OwnerLongform)
 	ctx := context.Background()
+	unlock, _ := s.lockRender(ctx, id)
+	changed, done, err := s.applyJob(ctx, id, j)
+	unlock()
+	if err != nil {
+		s.logf("render %s: %v", id, err)
+	}
+	if changed {
+		s.publish(id)
+	}
+	if done.ID != "" && err == nil {
+		s.dropSuperseded(ctx, done) // longform_sweep.go
+	}
+}
+
+// applyJob runs under lockRender and reports whether to publish an
+// update and whether a book just finished.
+func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, core.Render, error) {
+	now := s.now()
 	s.mu.Lock()
 	lr := s.live[id]
-	s.mu.Unlock()
 	if lr == nil {
+		s.mu.Unlock()
 		rec, err := s.renders.Get(ctx, id)
 		if err != nil {
-			return // a render deleted meanwhile
+			return false, core.Render{}, nil // a render deleted meanwhile
 		}
 		body, err := DecodeRender(rec)
 		if err != nil {
-			s.logf("render %s: %v", id, err)
-			return
+			return false, core.Render{}, err
 		}
+		lr = &liveRender{rec: rec, body: body}
 		s.mu.Lock()
-		if lr = s.live[id]; lr == nil {
-			lr = &liveRender{rec: rec, body: body}
-			s.live[id] = lr
-		}
-		s.mu.Unlock()
+		s.live[id] = lr
 	}
-
-	s.mu.Lock()
 	b := &lr.body
 	if run := runOf(j); run != 0 && run != b.Runs {
 		// A late update of an earlier run (Resume came before it): taken
 		// for the new run's, it would claim a chapter or the assembly
 		// and hide the new job's updates.
 		s.mu.Unlock()
-		return
+		return false, core.Render{}, nil
 	}
 	before := lr.rec.State
 	durable := false
@@ -179,17 +217,17 @@ func (s *Longform) apply(j jobs.Job) {
 		i := s.chapterOf(b, j)
 		if i < 0 {
 			s.mu.Unlock()
-			return
+			return false, core.Render{}, nil
 		}
 		revive()
-		durable = applyChapter(&b.Chapters[i], j, s.now())
+		durable = applyChapter(&b.Chapters[i], j, now)
 	case KindAssemble:
 		if b.AssembleJob == "" {
 			b.AssembleJob = j.ID
 		}
 		if b.AssembleJob != j.ID {
 			s.mu.Unlock()
-			return
+			return false, core.Render{}, nil
 		}
 		revive()
 		switch j.State {
@@ -214,22 +252,21 @@ func (s *Longform) apply(j jobs.Job) {
 		}
 	default:
 		s.mu.Unlock()
-		return
+		return false, core.Render{}, nil
 	}
-	s.settle(lr)
-	if lr.rec.State != before {
-		durable = true
-	}
-	done := lr.rec.State == core.RenderDone && before != core.RenderDone
-	rec := lr.rec
+	// Only settle changes the terminal fields; stage them without
+	// copying the chapter list on every progress update.
+	next := *lr
 	s.mu.Unlock()
-	if durable {
-		s.save(ctx, id)
+	settle(&next, now)
+	var done core.Render
+	if next.rec.State == core.RenderDone && before != core.RenderDone {
+		done = next.rec
 	}
-	s.publish(id)
-	if done {
-		s.dropSuperseded(ctx, rec) // longform_sweep.go
+	if durable || next.rec.State != before {
+		return true, done, s.save(ctx, next)
 	}
+	return true, done, nil
 }
 
 // runOf is the run a longform job was submitted for (0: unknown, a job
@@ -310,8 +347,8 @@ func applyChapter(c *RenderChapter, j jobs.Job, now time.Time) bool {
 	return c.State != old
 }
 
-// settle decides a render's state from its jobs. Caller holds mu.
-func (s *Longform) settle(lr *liveRender) {
+// settle decides a render's state from its jobs. Caller holds lockRender.
+func settle(lr *liveRender, now time.Time) {
 	b := &lr.body
 	if lr.rec.State != core.RenderRunning {
 		return
@@ -337,7 +374,7 @@ func (s *Longform) settle(lr *liveRender) {
 		lr.rec.State = core.RenderFailed
 	}
 	if lr.rec.State != core.RenderRunning {
-		b.Finished = s.now()
+		b.Finished = now
 		b.Stopping = false
 		if lr.rec.State == core.RenderDone && lr.rec.Audition {
 			for _, c := range b.Chapters {

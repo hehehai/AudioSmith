@@ -42,15 +42,16 @@ func (s *Longform) DropProject(ctx context.Context, project string) (int, error)
 	if project == "" {
 		return 0, nil
 	}
-	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: project, States: unfinished, Auditions: true})
+	// A terminal Put may still be in flight (or have failed). Include
+	// running records and check their live state under the writer lock.
+	states := []core.RenderState{core.RenderRunning, core.RenderFailed, core.RenderStopped}
+	l, err := s.renders.List(ctx, store.RenderQuery{Headers: true, ProjectID: project, States: states, Auditions: true})
 	if err != nil {
 		return 0, err
 	}
 	n, err := s.deleteAll(ctx, l)
 	if n > 0 {
-		if _, busy, rerr := s.rendering(ctx, "", true); rerr == nil && !busy {
-			s.render.pruneLongformChunks()
-		}
+		s.pruneIdle(ctx, "")
 	}
 	return n, err
 }
@@ -60,11 +61,11 @@ func (s *Longform) deleteAll(ctx context.Context, l []core.Render) (int, error) 
 	var errs []error
 	n := 0
 	for _, r := range l {
-		if err := s.Delete(ctx, r.ID); err != nil && !errors.Is(err, core.ErrNotFound) {
+		if deleted, err := s.delete(ctx, r.ID, true); deleted {
+			n++
+		} else if err != nil && !errors.Is(err, core.ErrNotFound) {
 			errs = append(errs, err)
-			continue
 		}
-		n++
 	}
 	return n, errors.Join(errs...)
 }
@@ -103,7 +104,6 @@ func (s *Longform) Sweep(ctx context.Context) (int, error) {
 	}
 	known := map[string]bool{}
 	var orphans []core.Render
-	running := false
 	for _, r := range all {
 		known[r.ID] = true
 		state := r.State
@@ -112,9 +112,6 @@ func (s *Longform) Sweep(ctx context.Context) (int, error) {
 			state = lr.rec.State
 		}
 		s.mu.Unlock()
-		if state == core.RenderRunning {
-			running = true
-		}
 		if r.ProjectID == "" && !r.Audition && (state == core.RenderFailed || state == core.RenderStopped) &&
 			s.now().Sub(r.UpdatedAt) > orphanRenderAge {
 			// Only these candidates need their manifests. Leave a changed
@@ -138,9 +135,7 @@ func (s *Longform) Sweep(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	if !running {
-		s.render.pruneLongformChunks()
-	}
+	s.pruneIdle(ctx, "")
 	if n > 0 {
 		s.logf("longform: swept %d unfinished renders and stray folders", n)
 	}
@@ -184,10 +179,24 @@ func (s *Longform) rendering(ctx context.Context, except string, auditions bool)
 	return "", false, nil
 }
 
+// pruneIdle checks again at deletion time, not when the sweep listed the
+// records. Assembly no longer reads its own chunks but must still leave
+// other renders (including auditions) alone. New runs reserve their slot
+// under the same lock; never hold the live-state mutex during file I/O.
+func (s *Longform) pruneIdle(ctx context.Context, assembled string) {
+	s.render.pruneChunksMu.Lock()
+	defer s.render.pruneChunksMu.Unlock()
+	if _, busy, err := s.rendering(ctx, assembled, true); err == nil && !busy && ctx.Err() == nil {
+		s.render.pruneLongformChunks()
+	}
+}
+
 // ClearChunks empties the longform chunk cache and returns the bytes it
 // freed; it refuses (core.ErrBusy) while a render runs: its chapters
 // read and write chunks.
 func (s *Longform) ClearChunks(ctx context.Context) (int64, error) {
+	s.render.pruneChunksMu.Lock()
+	defer s.render.pruneChunksMu.Unlock()
 	title, busy, err := s.rendering(ctx, "", true)
 	if err != nil {
 		return 0, err

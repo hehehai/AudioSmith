@@ -197,7 +197,7 @@ type renderer struct {
 	// (longformChunkDir); "" = the cache folder (tests).
 	dataDir   string
 	chunksDir sync.Once // the longform chunks moved out of the cache folder
-	// pruneChunksMu: one pruning of the longform chunks at a time.
+	// pruneChunksMu serializes cache deletion with new render reservations.
 	pruneChunksMu sync.Mutex
 	bus           *core.Bus
 	logf          func(string, ...any)

@@ -36,6 +36,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -159,8 +160,9 @@ type Longform struct {
 	encode   func() jobs.Executor
 	render   *renderer
 
-	mu   sync.Mutex
-	live map[string]*liveRender // renders followed in memory, by id
+	mu      sync.Mutex
+	live    map[string]*liveRender   // renders followed in memory, by id
+	writing map[string]chan struct{} // see lockRender
 
 	qmu      sync.Mutex
 	queue    []jobs.Job
@@ -250,26 +252,38 @@ func (s *Longform) Active() (core.Render, bool) {
 
 // Delete removes a render's record and files; a running render is refused.
 func (s *Longform) Delete(ctx context.Context, id string) error {
-	err := s.delete(ctx, id)
-	logDelete(ctx, "render", id, "", err)
+	_, err := s.delete(ctx, id, false)
 	return err
 }
 
-func (s *Longform) delete(ctx context.Context, id string) error {
-	rec, body, err := s.load(ctx, id)
+// A project's list is only a set of candidates: the render may have
+// stopped, resumed or even finished between List and our turn to delete.
+func (s *Longform) delete(ctx context.Context, id string, unfinishedOnly bool) (bool, error) {
+	unlock, err := s.lockRender(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if rec.State == core.RenderRunning {
-		return fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
+	rec, body, err := s.load(ctx, id)
+	if err == nil {
+		switch {
+		case unfinishedOnly && !slices.Contains(unfinished, rec.State):
+			unlock()
+			return false, nil
+		case rec.State == core.RenderRunning:
+			err = fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
+		default:
+			if err = s.renders.Delete(ctx, id); err == nil {
+				s.forget(id)
+			}
+		}
 	}
-	if err := s.renders.Delete(ctx, id); err != nil {
-		return err
+	unlock()
+	if err == nil {
+		s.removeDir(body.Dir)
+		s.bus.Publish(core.RenderChanged{Render: rec, Deleted: true})
 	}
-	s.forget(id)
-	s.removeDir(body.Dir)
-	s.bus.Publish(core.RenderChanged{Render: rec, Deleted: true})
-	return nil
+	logDelete(ctx, "render", id, "", err)
+	return err == nil, err
 }
 
 // removeDir deletes a render's folder if it is one of ours.
@@ -326,24 +340,29 @@ func (s *Longform) Reconcile(ctx context.Context) error {
 		if alive {
 			continue
 		}
-		s.mu.Lock()
-		lr := s.live[r.ID]
-		changed := lr != nil && lr.rec.State == core.RenderRunning
-		if changed {
-			lr.rec.State = core.RenderFailed
-			if lr.body.Error == nil {
-				lr.body.Error = &jobs.Error{Code: jobs.CodeInterrupted, Message: "AudioSmith stopped while the book rendered"}
-			}
-			for i := range lr.body.Chapters {
-				if c := &lr.body.Chapters[i]; c.State == ChapterPending || c.State == ChapterRendering {
-					c.State = ChapterStopped
-				}
+		unlock, err := s.lockRender(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		rec, current, err := s.load(ctx, r.ID)
+		if err != nil || rec.State != core.RenderRunning || current.Runs != body.Runs {
+			unlock()
+			continue
+		}
+		rec.State = core.RenderFailed
+		if current.Error == nil {
+			current.Error = &jobs.Error{Code: jobs.CodeInterrupted, Message: "AudioSmith stopped while the book rendered"}
+		}
+		for i := range current.Chapters {
+			if c := &current.Chapters[i]; c.State == ChapterPending || c.State == ChapterRendering {
+				c.State = ChapterStopped
 			}
 		}
-		s.mu.Unlock()
-		if changed {
-			s.save(ctx, r.ID)
-			s.publish(r.ID)
+		err = s.save(ctx, liveRender{rec: rec, body: current})
+		unlock()
+		s.publish(r.ID)
+		if err != nil {
+			return err
 		}
 	}
 	return nil
