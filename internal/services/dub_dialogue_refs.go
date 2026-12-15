@@ -185,7 +185,11 @@ func cutJoin(src, dst string, spans []dsp.Range, gap float64) error {
 		b := dsp.Buffer{Rate: rate, Channels: 1, Samples: buf[:got]}
 		dsp.FadeIn(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
 		dsp.FadeOut(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
-		out = append(out, b.Samples...)
+		if k == 0 {
+			out = b.Samples
+		} else {
+			out = append(out, b.Samples...)
+		}
 	}
 	return wav.WriteFile(dst, dsp.Buffer{Rate: rate, Channels: 1, Samples: out}, wav.PCM24, wav.Options{})
 }

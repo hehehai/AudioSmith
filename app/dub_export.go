@@ -349,23 +349,34 @@ func (a *app) dubDoExport() {
 	} else if lang == dub.OrigTrack {
 		lang = "orig"
 	}
-	name := dub.ExportName(p.Title, lang, ex.format)
+	a.queueDubExport(req, dub.ExportName(p.Title, lang, ex.format), false)
+}
+
+// queueDubExport shares the save dialog and scheduler submission. Batch
+// exports are tracked by ID; the editor also follows early job updates.
+func (a *app) queueDubExport(req services.ExportRequest, name string, batch bool) {
 	start := func(dst string) {
 		req.Output = dst
 		svc := a.dubSvc
 		a.background(func() {
 			id, err := svc.ExportJob(context.Background(), req)
 			a.post(func() {
-				if err != nil {
+				ex := &a.dubExport
+				switch {
+				case batch && err != nil:
+					a.toastWarn(err.Error())
+				case batch:
+					a.batch.exports[id] = req.Dub
+				case err != nil:
 					ex.err = err.Error()
-					return
-				}
-				if ex.job == "" {
+				case ex.job == "":
 					ex.job, ex.output = id, dst
 				}
 			})
 		})
-		ex.job = "pending"
+		if !batch {
+			a.dubExport.job = "pending"
+		}
 	}
 	if a.win == nil {
 		if dubExportDir != "" {
@@ -373,9 +384,12 @@ func (a *app) dubDoExport() {
 		}
 		return
 	}
-	ext := dub.ExportExt(ex.format)
-	a.saveFile(mygo.SaveDialogOptions{Title: i18n.T("Export the dub"), DefaultPath: name,
-		Filters: fileTypes(strings.ToUpper(ext), ext)}, start)
+	opts := mygo.SaveDialogOptions{Title: i18n.T("Export the dub"), DefaultPath: name}
+	if !batch {
+		ext := dub.ExportExt(req.Format)
+		opts.Filters = fileTypes(strings.ToUpper(ext), ext)
+	}
+	a.saveFile(opts, start)
 }
 
 // dubExportUpdated follows export jobs.

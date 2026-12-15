@@ -194,15 +194,7 @@ func (a *app) dubStatus() string {
 	if j.Kind == services.KindDubFetch && j.State == jobs.StateRunning {
 		return dubFetchStatus(j.Progress)
 	}
-	st := dubStageName(dubStageOfKind(j.Kind))
-	var p dubJobParams
-	dubJSON(j.Params, &p)
-	if p.Lang != "" {
-		st = dubLangName(p.Lang) + " · " + st
-	}
-	if j.Progress.Message != "" && strings.Contains(j.Progress.Message, "/") {
-		st += " " + j.Progress.Message
-	}
+	st := dubJobStage(j)
 	if f := determinate(j); f > 0 {
 		st += " · " + percent(f)
 	}
@@ -214,6 +206,20 @@ func (a *app) dubStatus() string {
 
 type dubJobParams struct {
 	Lang string `json:"lang"`
+}
+
+// dubJobStage is the stage, target language and line count in Dub and Batch.
+func dubJobStage(j jobs.Job) string {
+	st := dubStageName(dubStageOfKind(j.Kind))
+	var p dubJobParams
+	dubJSON(j.Params, &p)
+	if p.Lang != "" {
+		st = dubLangName(p.Lang) + " · " + st
+	}
+	if j.Progress.Message != "" && strings.Contains(j.Progress.Message, "/") {
+		st += " " + j.Progress.Message
+	}
+	return st
 }
 
 // dubStartLabel names the first run's button.

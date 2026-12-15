@@ -337,20 +337,10 @@ func (a *app) batchCard(r store.DubRecord) {
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 				// The stage and the bar are live (live.go); Cancel stays.
 				a.liveRegion(func() {
-					j := batchRunning(b.jobs[id])
+					j := currentDubJob(b.jobs[id], "")
 					stage := i18n.T("Queued")
 					if j.ID != "" && j.State == jobs.StateRunning {
-						stage = dubStageName(dubStageOfKind(j.Kind))
-						var pp dubJobParams
-						dubJSON(j.Params, &pp)
-						if pp.Lang != "" {
-							stage = dubLangName(pp.Lang) + " · " + stage
-						}
-						if j.Progress.Message != "" && strings.Contains(j.Progress.Message, "/") {
-							stage += " " + j.Progress.Message
-						}
-					}
-					if j.ID != "" && j.State == jobs.StateRunning {
+						stage = dubJobStage(j)
 						ui.Spinner()
 					} else {
 						statusDot(k.G[5])
@@ -400,20 +390,6 @@ func (a *app) batchCard(r store.DubRecord) {
 			})
 		}
 	})
-}
-
-// batchRunning is the running (else the oldest) job of a project.
-func batchRunning(m map[string]jobs.Job) jobs.Job {
-	var best jobs.Job
-	for _, j := range m {
-		if j.State == jobs.StateRunning {
-			return j
-		}
-		if best.ID == "" || j.Created.Before(best.Created) {
-			best = j
-		}
-	}
-	return best
 }
 
 // openDubAny opens a project (the batch's too) on the Dub page.

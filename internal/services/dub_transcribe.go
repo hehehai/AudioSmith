@@ -269,29 +269,7 @@ func (s *Dubs) references(ctx context.Context, sc *stageCtx) error {
 	})
 }
 
-// cutClip writes start–end of src (a WAV) to dst as mono.
+// cutClip is a single-span reference, with the same edge fades as a dialogue.
 func cutClip(src, dst string, start, end float64) error {
-	in, err := dub.OpenWAV(src, 0, 1)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	rate, _ := in.Format()
-	if err := in.SeekFrame(int64(start * float64(rate))); err != nil {
-		return err
-	}
-	n := max(int((end-start)*float64(rate)), 0)
-	buf := make([]float32, n)
-	got := 0
-	for got < n {
-		k, err := in.Read(buf[got:])
-		got += k
-		if err != nil || k == 0 {
-			break
-		}
-	}
-	b := dsp.Buffer{Rate: rate, Channels: 1, Samples: buf[:got]}
-	dsp.FadeIn(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
-	dsp.FadeOut(b, dsp.FramesAt(0.01, rate), dsp.EqualPower)
-	return wav.WriteFile(dst, b, wav.PCM24, wav.Options{})
+	return cutJoin(src, dst, []dsp.Range{{Start: start, End: end}}, 0)
 }

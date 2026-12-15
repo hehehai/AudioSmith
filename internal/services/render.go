@@ -255,48 +255,66 @@ func (r *renderer) Run(ctx context.Context, job jobs.Job, report func(jobs.Progr
 	if t.Render != nil {
 		opts = *t.Render
 	}
-	if p.Output == "" || !filepath.IsAbs(p.Output) {
-		return nil, &jobs.Error{Code: proto.CodeBadRequest, Message: "output: an absolute path is required"}
-	}
-	modelPath, err := r.modelReady(ctx, t.Model)
-	if err != nil {
-		return nil, err
-	}
-	info := r.model(t.Model)
-	if err := checkReference(t, info); err != nil {
-		data, _ := json.Marshal(map[string]string{"model": t.Model})
-		return nil, &jobs.Error{Code: core.CodeNeedsReference, Message: err.Error(), Data: data}
-	}
 	var seed *int64
 	if opts.SeedPinned && t.Seed != 0 {
 		seed = &t.Seed
 	}
-	// A chunk the engine finds too long (input_too_long: its own limit is
-	// lower than the catalogue says) plans the take again with smaller
-	// chunks; the chunks already made come from the cache.
-	for attempt := 0; ; attempt++ {
-		res, err := r.renderOnce(ctx, job, &p, opts, info, modelPath, &seed, started, report, chunkOut)
-		var je *jobs.Error
-		if attempt < 2 && errors.As(err, &je) && je.Code == proto.CodeInputTooLong {
-			var d struct{ Limit, Actual, Chars float64 }
-			json.Unmarshal(je.Data, &d)
-			// The failed chunk's length, scaled to the engine's limit.
-			f := 0.6
-			if d.Limit > 0 && d.Actual > d.Limit {
-				f = d.Limit / d.Actual * 0.9
-			}
-			chars := d.Chars
-			if chars <= 0 {
-				chars = float64(info.MaxChars)
-			}
-			ratio := float64(info.MaxCharsCJK) / float64(max(info.MaxChars, 1))
-			info.MaxChars = max(min(int(chars*f), info.MaxChars-1), 20)
-			info.MaxCharsCJK = max(int(float64(info.MaxChars)*ratio), 8)
-			r.logf("render %s: the engine wants shorter chunks (%s); planning again at %d characters", job.ID, je.Message, info.MaxChars)
-			continue
-		}
-		return res, err
+	return r.renderChunks(ctx, job.ID, p.Output, t.Model, &t, func(info ModelInfo, modelPath string) (json.RawMessage, error) {
+		return r.renderOnce(ctx, job, &p, opts, info, modelPath, &seed, started, report, chunkOut)
+	})
+}
+
+// renderChunks prepares the model once, then replans up to twice if the
+// engine's text limit is lower than advertised. Chapters (take == nil)
+// have their own per-voice references and fixed chunk reduction.
+func (r *renderer) renderChunks(ctx context.Context, id, output, model string, take *core.Take, once func(ModelInfo, string) (json.RawMessage, error)) (json.RawMessage, error) {
+	if !filepath.IsAbs(output) {
+		return nil, &jobs.Error{Code: proto.CodeBadRequest, Message: "output: an absolute path is required"}
 	}
+	path, err := r.modelReady(ctx, model)
+	if err != nil {
+		return nil, err
+	}
+	info := r.model(model)
+	if take != nil {
+		if err := checkReference(*take, info); err != nil {
+			data, _ := json.Marshal(map[string]string{"model": model})
+			return nil, &jobs.Error{Code: core.CodeNeedsReference, Message: err.Error(), Data: data}
+		}
+	}
+	for attempt := 0; ; attempt++ {
+		res, err := once(info, path)
+		var je *jobs.Error
+		if attempt >= 2 || !errors.As(err, &je) || je.Code != proto.CodeInputTooLong {
+			return res, err
+		}
+		kind := "render"
+		if take == nil {
+			kind = "chapter"
+			info.MaxChars = max(info.MaxChars*6/10, 20)
+			info.MaxCharsCJK = max(info.MaxCharsCJK*6/10, 8)
+		} else {
+			info.shortenChunk(je.Data)
+		}
+		r.logf("%s %s: the engine wants shorter chunks (%s); planning again at %d characters", kind, id, je.Message, info.MaxChars)
+	}
+}
+
+func (info *ModelInfo) shortenChunk(data json.RawMessage) {
+	var d struct{ Limit, Actual, Chars float64 }
+	json.Unmarshal(data, &d)
+	// The failed chunk's length, scaled to the engine's limit.
+	f := 0.6
+	if d.Limit > 0 && d.Actual > d.Limit {
+		f = d.Limit / d.Actual * 0.9
+	}
+	chars := d.Chars
+	if chars <= 0 {
+		chars = float64(info.MaxChars)
+	}
+	ratio := float64(info.MaxCharsCJK) / float64(max(info.MaxChars, 1))
+	info.MaxChars = max(min(int(chars*f), info.MaxChars-1), 20)
+	info.MaxCharsCJK = max(int(float64(info.MaxChars)*ratio), 8)
 }
 
 // renderOnce plans the take with info's chunk limits and renders it.

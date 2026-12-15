@@ -8,8 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"math"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/hehehai/AudioSmith/internal/dsp/loudness"
@@ -100,15 +98,10 @@ func (cx *chapterRun) levelGains() func() []lineGain {
 // true-peak limiter to target (nil: as joined), 16 bits with dither,
 // measured for the report.
 func (st *renderState) finishChapter(ctx context.Context, target *loudness.Target, level func() []lineGain) (finalAudio, LoudnessReport, error) {
-	if err := st.joiner.Close(); err != nil {
+	integrated, err := st.closeJoin()
+	if err != nil {
 		return finalAudio{}, LoudnessReport{}, err
 	}
-	integrated := st.meter.Integrated()
-	if err := st.tmp.Close(); err != nil {
-		return finalAudio{}, LoudnessReport{}, err
-	}
-	st.tmp = nil
-	st.files = append(st.files, st.tmpPath)
 	if level != nil {
 		if gains := level(); len(gains) > 0 {
 			lv, err := st.applyLevel(ctx, gains)
@@ -124,42 +117,15 @@ func (st *renderState) finishChapter(ctx context.Context, target *loudness.Targe
 		gain = target.Integrated - integrated
 		stage = loudness.NewStream(st.rate, st.channels, gain, target.TruePeak, true)
 	}
-	out, err := wav.Create(st.p.Output, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.PCM16}, wav.Options{Dither: true})
-	if err != nil {
-		return finalAudio{}, LoudnessReport{}, err
-	}
 	v := newVerifier(st.rate, st.channels)
-	write := func(s []float32) error {
-		v.Write(s)
-		return out.Write(s)
-	}
-	var buf []float32
-	err = eachBlock(ctx, st.tmpPath, func(s []float32) error {
-		if stage == nil {
-			return write(s)
-		}
-		buf = stage.Process(buf[:0], s)
-		return write(buf)
-	})
-	if err == nil && stage != nil {
-		err = write(stage.Flush(buf[:0]))
-	}
+	fa, err := st.writeFinal(ctx, wav.PCM16, stage, v.Write)
 	if err != nil {
-		out.Abort()
-		return finalAudio{}, LoudnessReport{}, err
-	}
-	frames := out.Frames()
-	if err := out.Close(); err != nil {
 		return finalAudio{}, LoudnessReport{}, err
 	}
 	rep := v.Report(target)
 	if stage != nil {
 		rep.GainDB = round2(gain)
 		rep.LimitDB = round2(stage.MaxReductionDB())
-	}
-	fa := finalAudio{rate: st.rate, channels: st.channels, frames: frames}
-	if fi, err := os.Stat(st.p.Output); err == nil {
-		fa.bytes = fi.Size()
 	}
 	return fa, rep, nil
 }
@@ -208,15 +174,8 @@ func (st *renderState) lineLoudness(ctx context.Context, places []LinePlace) ([]
 // applyLevel rewrites the joined audio with the levelling gains and
 // returns its new integrated loudness.
 func (st *renderState) applyLevel(ctx context.Context, gains []lineGain) (float64, error) {
-	path := filepath.Join(st.r.tmpDir(), st.job.ID+"-levelled.wav")
-	st.files = append(st.files, path)
-	w, err := wav.Create(path, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.Float32}, wav.Options{Large: true})
-	if err != nil {
-		return 0, err
-	}
-	m := loudness.NewMeter(st.rate, st.channels, loudness.Options{SkipTruePeak: true})
 	var at int64
-	err = eachBlock(ctx, st.tmpPath, func(s []float32) error {
+	m, err := st.processJoin(ctx, "-levelled.wav", loudness.Options{SkipTruePeak: true}, func(s []float32) {
 		for f := 0; f < len(s)/st.channels; f++ {
 			g := float32(gainAt(gains, float64(at+int64(f))/float64(st.rate)))
 			if g != 1 {
@@ -226,16 +185,9 @@ func (st *renderState) applyLevel(ctx context.Context, gains []lineGain) (float6
 			}
 		}
 		at += int64(len(s) / st.channels)
-		m.Write(s)
-		return w.Write(s)
 	})
 	if err != nil {
-		w.Abort()
 		return 0, err
 	}
-	if err := w.Close(); err != nil {
-		return 0, err
-	}
-	st.tmpPath = path
 	return m.Integrated(), nil
 }

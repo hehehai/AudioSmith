@@ -31,33 +31,44 @@ func (r *renderer) pruneCache() {
 	if limit <= 0 {
 		limit = 2 << 30
 	}
-	type file struct {
-		path string
-		size int64
-		at   time.Time
-	}
-	var files []file
-	var total int64
+	var files []cachedChunk
 	filepath.WalkDir(r.chunkDir(), func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".wav") {
 			return nil
 		}
 		if fi, err := d.Info(); err == nil {
-			files = append(files, file{path, fi.Size(), fi.ModTime()})
-			total += fi.Size()
+			files = append(files, cachedChunk{path, fi.Size(), fi.ModTime()})
 		}
 		return nil
 	})
+	trimChunks(files, limit, false)
+}
+
+type cachedChunk struct {
+	path string
+	size int64
+	at   time.Time
+}
+
+// trimChunks leaves ten percent headroom after exceeding the cache cap.
+func trimChunks(files []cachedChunk, limit int64, dialogue bool) {
+	var total int64
+	for _, f := range files {
+		total += f.size
+	}
 	if total <= limit {
 		return
 	}
-	slices.SortFunc(files, func(a, b file) int { return a.at.Compare(b.at) })
+	slices.SortFunc(files, func(a, b cachedChunk) int { return a.at.Compare(b.at) })
 	for _, f := range files {
 		if total <= limit*9/10 {
 			break
 		}
 		if os.Remove(f.path) == nil {
 			total -= f.size
+			if dialogue {
+				os.Remove(f.path + ".codes")
+			}
 		}
 	}
 }

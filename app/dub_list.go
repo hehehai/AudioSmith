@@ -250,19 +250,7 @@ func (a *app) dubRowJob(id string) jobs.Job {
 	if a.dub != nil && a.dub.ID == id {
 		return a.dubRunning()
 	}
-	var best jobs.Job
-	for _, j := range a.jobList {
-		if own, ok := strings.CutPrefix(j.Owner, services.DubOwner); !ok || own != id || j.State.Terminal() || j.State == jobs.StateInterrupted {
-			continue
-		}
-		if j.State == jobs.StateRunning {
-			return j
-		}
-		if best.ID == "" || j.Created.Before(best.Created) {
-			best = j
-		}
-	}
-	return best
+	return currentDubJob(a.jobList, services.DubOwner+id)
 }
 
 // dubListView is the page (head on top: the composer, notices) and the

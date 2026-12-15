@@ -23,10 +23,8 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -177,27 +175,9 @@ func (cr chapterRenderer) Run(ctx context.Context, job jobs.Job, report func(job
 	if err := json.Unmarshal(job.Params, &p); err != nil {
 		return nil, &jobs.Error{Code: proto.CodeBadRequest, Message: "params: " + err.Error()}
 	}
-	if p.Output == "" || !filepath.IsAbs(p.Output) {
-		return nil, &jobs.Error{Code: proto.CodeBadRequest, Message: "output: an absolute path is required"}
-	}
-	r := cr.r
-	modelPath, err := r.modelReady(ctx, p.Model)
-	if err != nil {
-		return nil, err
-	}
-	info := r.model(p.Model)
-	for attempt := 0; ; attempt++ {
-		res, err := cr.once(ctx, job, &p, info, modelPath, report)
-		var je *jobs.Error
-		if attempt < 2 && errors.As(err, &je) && je.Code == proto.CodeInputTooLong {
-			// As a take's render: plan again with shorter chunks.
-			info.MaxChars = max(info.MaxChars*6/10, 20)
-			info.MaxCharsCJK = max(info.MaxCharsCJK*6/10, 8)
-			r.logf("chapter %s: the engine wants shorter chunks (%s); planning again at %d characters", job.ID, je.Message, info.MaxChars)
-			continue
-		}
-		return res, err
-	}
+	return cr.r.renderChunks(ctx, job.ID, p.Output, p.Model, nil, func(info ModelInfo, modelPath string) (json.RawMessage, error) {
+		return cr.once(ctx, job, &p, info, modelPath, report)
+	})
 }
 
 // longformChunkDir holds the chunks of longform renders: kept apart from
@@ -251,20 +231,15 @@ func longformCapFor(dir string) int64 {
 func (r *renderer) pruneLongformChunks() {
 	r.pruneChunksMu.Lock()
 	defer r.pruneChunksMu.Unlock()
-	type file struct {
-		path string
-		size int64
-		at   time.Time
-	}
-	var files []file
-	var total int64
-	entries, _ := os.ReadDir(r.longformChunkDir())
+	var files []cachedChunk
+	dir := r.longformChunkDir()
+	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		fi, err := e.Info()
 		if err != nil || e.IsDir() {
 			continue
 		}
-		path := filepath.Join(r.longformChunkDir(), e.Name())
+		path := filepath.Join(dir, e.Name())
 		if !strings.HasSuffix(e.Name(), ".wav") {
 			// A dialogue line's sidecars (.codes, .fail, .segfail) go with age.
 			if time.Since(fi.ModTime()) > longformKeep && dialogueSidecar(e.Name()) {
@@ -276,23 +251,9 @@ func (r *renderer) pruneLongformChunks() {
 			os.Remove(path)
 			continue
 		}
-		files = append(files, file{path, fi.Size(), fi.ModTime()})
-		total += fi.Size()
+		files = append(files, cachedChunk{path, fi.Size(), fi.ModTime()})
 	}
-	limit := longformCapFor(r.longformChunkDir())
-	if total <= limit {
-		return
-	}
-	slices.SortFunc(files, func(a, b file) int { return a.at.Compare(b.at) })
-	for _, f := range files {
-		if total <= limit*9/10 {
-			break
-		}
-		if os.Remove(f.path) == nil {
-			total -= f.size
-			os.Remove(f.path + ".codes")
-		}
-	}
+	trimChunks(files, longformCapFor(dir), true)
 }
 
 // dialogueSidecar reports whether a cache file is a dialogue line's

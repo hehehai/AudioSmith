@@ -270,28 +270,7 @@ func (a *app) batchExport(id, lang string) {
 		format = dub.ExportWAV
 	}
 	req := services.ExportRequest{Dub: id, Format: format, Lang: lang, Tracks: []string{lang}, Default: lang, Bits: 24}
-	name := dub.ExportName(p.Title, lang, format)
-	start := func(dst string) {
-		req.Output = dst
-		svc := a.dubSvc
-		a.background(func() {
-			jid, err := svc.ExportJob(context.Background(), req)
-			a.post(func() {
-				if err != nil {
-					a.toastWarn(err.Error())
-					return
-				}
-				a.batch.exports[jid] = id
-			})
-		})
-	}
-	if a.win == nil {
-		if dubExportDir != "" {
-			start(filepath.Join(dubExportDir, name))
-		}
-		return
-	}
-	a.saveFile(mygo.SaveDialogOptions{Title: i18n.T("Export the dub"), DefaultPath: name}, start)
+	a.queueDubExport(req, dub.ExportName(p.Title, lang, format), true)
 }
 
 // batchWatchChoose picks a folder to watch.

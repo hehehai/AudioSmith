@@ -76,20 +76,54 @@ func encodingOf(bits int) wav.Encoding {
 	return wav.PCM16
 }
 
-// finish closes the joined audio, masters it if asked, and writes the
-// take's file with Check audio's findings.
-func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalAudio, error) {
+// closeJoin commits the metered float WAV before any further passes.
+func (st *renderState) closeJoin() (float64, error) {
 	if err := st.joiner.Close(); err != nil {
-		return finalAudio{}, err
+		return 0, err
 	}
 	st.flushStream(true)
 	integrated := st.meter.Integrated()
 	if err := st.tmp.Close(); err != nil {
-		return finalAudio{}, err
+		return 0, err
 	}
 	st.tmp = nil
 	st.files = append(st.files, st.tmpPath)
-	src := st.tmpPath
+	return integrated, nil
+}
+
+// processJoin rewrites the joined audio in place in the render pipeline:
+// one metered float pass for take mastering or chapter line levelling.
+func (st *renderState) processJoin(ctx context.Context, suffix string, opts loudness.Options, process func([]float32)) (*loudness.Meter, error) {
+	path := filepath.Join(st.r.tmpDir(), st.job.ID+suffix)
+	st.files = append(st.files, path)
+	w, err := wav.Create(path, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.Float32}, wav.Options{Large: true})
+	if err != nil {
+		return nil, err
+	}
+	defer w.Abort()
+	m := loudness.NewMeter(st.rate, st.channels, opts)
+	err = eachBlock(ctx, st.tmpPath, func(s []float32) error {
+		process(s)
+		m.Write(s)
+		return w.Write(s)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	st.tmpPath = path
+	return m, nil
+}
+
+// finish closes the joined audio, masters it if asked, and writes the
+// take's file with Check audio's findings.
+func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalAudio, error) {
+	integrated, err := st.closeJoin()
+	if err != nil {
+		return finalAudio{}, err
+	}
 
 	var gainStage *loudness.Stream
 	if opts.Master != "" && opts.Master != master.Raw.ID {
@@ -106,26 +140,10 @@ func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalA
 			return finalAudio{}, err
 		}
 		// Pass 2: filters and compressor, metered with true peak.
-		mid := filepath.Join(st.r.tmpDir(), st.job.ID+"-mastered.wav")
-		st.files = append(st.files, mid)
-		w, err := wav.Create(mid, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.Float32}, wav.Options{Large: true})
+		m, err := st.processJoin(ctx, "-mastered.wav", loudness.Options{}, pr.Process)
 		if err != nil {
 			return finalAudio{}, err
 		}
-		m := loudness.NewMeter(st.rate, st.channels, loudness.Options{})
-		err = eachBlock(ctx, src, func(s []float32) error {
-			pr.Process(s)
-			m.Write(s)
-			return w.Write(s)
-		})
-		if err != nil {
-			w.Abort()
-			return finalAudio{}, err
-		}
-		if err := w.Close(); err != nil {
-			return finalAudio{}, err
-		}
-		src = mid
 		if preset.Loudness != 0 {
 			target := loudness.Target{ID: preset.ID, Integrated: preset.Loudness, MinIntegrated: preset.Loudness - 1,
 				MaxIntegrated: preset.Loudness + 1, TruePeak: preset.TruePeak}
@@ -135,18 +153,29 @@ func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalA
 	}
 
 	// Last pass: gain and ceiling, the take's bit depth, Check audio.
-	enc := encodingOf(opts.Bits)
+	check := qc.NewChecker(st.rate, st.channels, qc.Options{MaxIssues: 20})
+	fa, err := st.writeFinal(ctx, encodingOf(opts.Bits), gainStage, check.Write)
+	if err != nil {
+		return finalAudio{}, err
+	}
+	fa.issues, fa.qcDone = Issues(check.Report()), true
+	return fa, nil
+}
+
+// writeFinal applies the optional gain and limiter. Measure the final
+// audio (including the limiter tail) before quantization and dither.
+func (st *renderState) writeFinal(ctx context.Context, enc wav.Encoding, gainStage *loudness.Stream, measure func([]float32)) (finalAudio, error) {
 	out, err := wav.Create(st.p.Output, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: enc}, wav.Options{Dither: enc == wav.PCM16})
 	if err != nil {
 		return finalAudio{}, err
 	}
-	check := qc.NewChecker(st.rate, st.channels, qc.Options{MaxIssues: 20})
+	defer out.Abort()
 	write := func(s []float32) error {
-		check.Write(s)
+		measure(s)
 		return out.Write(s)
 	}
 	var buf []float32
-	err = eachBlock(ctx, src, func(s []float32) error {
+	err = eachBlock(ctx, st.tmpPath, func(s []float32) error {
 		if gainStage == nil {
 			return write(s)
 		}
@@ -157,18 +186,16 @@ func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalA
 		err = write(gainStage.Flush(buf[:0]))
 	}
 	if err != nil {
-		out.Abort()
 		return finalAudio{}, err
 	}
 	frames := out.Frames()
 	if err := out.Close(); err != nil {
 		return finalAudio{}, err
 	}
-	fa := finalAudio{rate: st.rate, channels: st.channels, frames: frames, qcDone: true}
+	fa := finalAudio{rate: st.rate, channels: st.channels, frames: frames}
 	if fi, err := os.Stat(st.p.Output); err == nil {
 		fa.bytes = fi.Size()
 	}
-	fa.issues = Issues(check.Report())
 	return fa, nil
 }
 
@@ -184,15 +211,11 @@ func Issues(rep qc.Report) []core.TakeNotice {
 
 // CheckAudio runs Check audio over a WAV file.
 func CheckAudio(ctx context.Context, path string) ([]core.TakeNotice, error) {
-	f, err := os.Open(path)
+	rd, f, err := openWAVStream(path, false)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	rd, err := wav.NewReader(f)
-	if err != nil {
-		return nil, err
-	}
 	format := rd.Format()
 	check := qc.NewChecker(format.Rate, format.Channels, qc.Options{MaxIssues: 20})
 	buf := make([]float32, 8192*format.Channels)

@@ -34,28 +34,10 @@ func (a *app) startTake(t core.Take) {
 	a.jobError, a.needDownload = "", nil
 	a.awaitTake = t.ID
 	a.job = &job{owner: owner, kind: "synthesize", model: t.Model, started: time.Now(), status: status, fraction: -1, takeID: t.ID}
-	takes, post := a.lib.svc.Takes, a.enginePost
-	a.background(func() {
-		id, err := takes.Generate(context.Background(), core.TakeRequest{Recipe: t})
-		post(func() {
-			j := a.job
-			if j == nil || j.owner != owner {
-				return
-			}
-			if err != nil {
-				a.job = nil
-				if a.awaitTake == t.ID {
-					a.awaitTake = ""
-				}
-				a.generateRefused(t, err)
-				return
-			}
-			j.id = id
-			if j.cancelling {
-				a.cancelJob(id)
-			}
-		})
-	})
+	takes := a.lib.svc.Takes
+	a.queueStudio(func() (string, error) {
+		return takes.Generate(context.Background(), core.TakeRequest{Recipe: t})
+	}, func(err error) { a.generateRefused(t, err) })
 }
 
 // generateRefused explains why Generate did not queue the take, and
@@ -91,23 +73,29 @@ func (a *app) preload() {
 	a.jobError, a.needDownload = "", nil
 	a.job = &job{owner: studioOwner + "load:" + core.NewID(time.Now()), kind: "load", model: repo, started: time.Now(),
 		status: i18n.T("Loading model…"), fraction: -1}
-	a.submit(jobs.Spec{Kind: proto.MethodModelsLoad, Lane: jobs.LaneGPU, Priority: jobs.PriorityInteractive,
-		Params: params, Title: i18n.T("Load model"), Owner: a.job.owner})
+	sched := a.eng.sched
+	spec := jobs.Spec{Kind: proto.MethodModelsLoad, Lane: jobs.LaneGPU, Priority: jobs.PriorityInteractive,
+		Params: params, Title: i18n.T("Load model"), Owner: a.job.owner}
+	a.queueStudio(func() (string, error) {
+		return sched.Submit(context.Background(), spec)
+	}, func(err error) { a.jobError = err.Error() })
 }
 
-// submit queues the Studio's own job (a preload) in the background; its
-// id arrives with the result or with its first update, whichever is first.
-func (a *app) submit(spec jobs.Spec) {
-	sched, owner, post := a.eng.sched, spec.Owner, a.enginePost
+// queueStudio follows a take or preload even if an update or a request
+// to cancel arrives before submission returns the job ID.
+func (a *app) queueStudio(submit func() (string, error), refused func(error)) {
+	owner, post := a.job.owner, a.enginePost
 	a.background(func() {
-		id, err := sched.Submit(context.Background(), spec)
+		id, err := submit()
 		post(func() {
 			j := a.job
 			if j == nil || j.owner != owner {
 				return
 			}
 			if err != nil {
-				a.job, a.jobError = nil, err.Error()
+				a.job = nil
+				a.dropAwait(j)
+				refused(err)
 				return
 			}
 			j.id = id

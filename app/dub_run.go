@@ -56,9 +56,16 @@ func (a *app) dubFailed(e *jobs.Error) {
 func (a *app) dubBusy() bool { return len(a.dubJobs) > 0 }
 
 // dubRunning is the job of the open project running now (zero if none).
-func (a *app) dubRunning() jobs.Job {
+func (a *app) dubRunning() jobs.Job { return currentDubJob(a.dubJobs, "") }
+
+// currentDubJob shows a running stage first, then the oldest waiting one.
+// With an owner, filter the app-wide job list to this project's active jobs.
+func currentDubJob(active map[string]jobs.Job, owner string) jobs.Job {
 	var best jobs.Job
-	for _, j := range a.dubJobs {
+	for _, j := range active {
+		if owner != "" && (j.Owner != owner || j.State.Terminal() || j.State == jobs.StateInterrupted) {
+			continue
+		}
 		if j.State == jobs.StateRunning {
 			return j
 		}
@@ -127,10 +134,20 @@ func (a *app) dubRun(req services.RunRequest) {
 		a.dubSvc.SetCookies(p.ID, a.dubCookies)
 		a.dubCookies = ""
 	}
+	a.submitDub(p.ID, &req)
+}
+
+// submitDub follows the jobs of a new run or a resumed one (nil request).
+func (a *app) submitDub(id string, req *services.RunRequest) {
 	svc, sched := a.dubSvc, a.lib.sched
-	id := p.ID
 	a.background(func() {
-		ids, err := svc.Run(context.Background(), id, req)
+		var ids map[string]string
+		var err error
+		if req == nil {
+			ids, err = svc.Resume(context.Background(), id)
+		} else {
+			ids, err = svc.Run(context.Background(), id, *req)
+		}
 		active := dubUnfinished(sched, ids)
 		a.post(func() {
 			if err != nil {
@@ -138,11 +155,11 @@ func (a *app) dubRun(req services.RunRequest) {
 				return
 			}
 			for _, j := range active {
-				if _, ok := a.dubJobs[j.ID]; !ok {
+				if _, ok := a.dubJobs[j.ID]; !ok || req == nil {
 					a.dubJobs[j.ID] = j
 				}
 			}
-			if len(ids) == 0 {
+			if req != nil && len(ids) == 0 {
 				a.toast(i18n.T("Nothing to do: everything is up to date."))
 			}
 		})
@@ -220,23 +237,9 @@ func (a *app) dubCancel() {
 
 // dubResume continues an interrupted run.
 func (a *app) dubResume() {
-	if a.dub == nil {
-		return
+	if a.dub != nil {
+		a.submitDub(a.dub.ID, nil)
 	}
-	svc, id := a.dubSvc, a.dub.ID
-	a.background(func() {
-		ids, err := svc.Resume(context.Background(), id)
-		active := dubUnfinished(a.lib.sched, ids)
-		a.post(func() {
-			if err != nil {
-				a.dubErr = engineErrorText(err)
-				return
-			}
-			for _, j := range active {
-				a.dubJobs[j.ID] = j
-			}
-		})
-	})
 }
 
 // dubInterrupted reports whether the open project's last run stopped.
