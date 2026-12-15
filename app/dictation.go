@@ -323,7 +323,9 @@ func (a *app) dictEscape(on bool) {
 
 // dictRefresh redraws the pill after a change.
 func (a *app) dictRefresh() {
-	a.dictPill.touch()
+	if a.dictPill.visible && !a.dictPill.occluded {
+		a.dictPill.touch()
+	}
 }
 
 // dictStatus is a dictation's state as the pill says it.

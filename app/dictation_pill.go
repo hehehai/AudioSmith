@@ -35,9 +35,10 @@ const (
 
 // pillWindow is the pill's window, made at its first use.
 type pillWindow struct {
-	win     *mygo.Window
-	visible bool
-	rev     *ui.Signal[int]
+	win      *mygo.Window
+	visible  bool // requested by dictation
+	occluded bool // this window's WindowHidden, independent of the main window
+	rev      *ui.Signal[int]
 }
 
 func (p *pillWindow) sig() *ui.Signal[int] {
@@ -56,6 +57,7 @@ func (p *pillWindow) touch() {
 // showPill places the pill on the display under the pointer and shows it.
 func (a *app) showPill() {
 	a.dictPill.visible = true
+	a.dictRefresh() // refresh an existing pill even if Hide sent no occlusion event
 	if a.win == nil {
 		return // tests: the state is enough
 	}
@@ -73,7 +75,6 @@ func (a *app) showPill() {
 	wa := d.WorkArea
 	w.SetPosition(wa.X+(wa.Width-pillWinWidth)/2, wa.Y+wa.Height-pillHeight-pillLift-pillPad)
 	w.ShowInactive()
-	a.dictPill.touch()
 }
 
 // hidePill hides it.
@@ -95,12 +96,18 @@ func (a *app) pillView() {
 		c.DisableAnimations()
 	}
 	sig := a.dictPill.sig()
+	// Job updates run even between frames. Keep the session current but
+	// rebuild the pill just once when its own surface shows again.
+	ui.Watch(c.WindowHidden().Get, func(hidden, wasHidden bool) {
+		a.dictPill.occluded = hidden
+		if wasHidden && !hidden {
+			a.dictRefresh()
+		}
+	})
 	afterShownEffect(100*time.Millisecond, func() bool {
 		_ = sig.Get()
 		return a.dict != nil && a.dict.phase.live()
-	}, func() {
-		a.dictPill.touch()
-	})
+	}, a.dictRefresh)
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(pillPad)).Children(func() {
 		ui.Dynamic(func() {
 			_ = sig.Get()
