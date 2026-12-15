@@ -235,7 +235,6 @@ func (s *Longform) submit(ctx context.Context, id string) (core.Render, error) {
 	}
 	s.mu.Unlock()
 	saveErr := s.save(ctx, next)
-	out, _ := s.snapshot(id)
 	unlock()
 	if saveErr != nil {
 		s.logf("render %s: %v", id, saveErr)
@@ -244,11 +243,17 @@ func (s *Longform) submit(ctx context.Context, id string) (core.Render, error) {
 		return core.Render{}, err
 	}
 	if len(cancel) != 0 {
-		if err := s.cancelJobs(ctx, next.stop, cancel); err != nil {
-			return out, errors.Join(saveErr, err)
-		}
+		saveErr = errors.Join(saveErr, s.cancelJobs(ctx, next.stop, cancel))
 	}
-	return out, saveErr
+	// Cancel may itself have published the terminal update, leading
+	// to deletion or Resume. Return only this run's latest snapshot.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lr = s.live[id]
+	if lr == nil || lr.body.Runs != run {
+		return core.Render{}, errors.Join(saveErr, fmt.Errorf("render %s: %w", id, core.ErrNotFound))
+	}
+	return lr.published(), saveErr
 }
 
 func (s *Longform) submitGraph(ctx context.Context, id string, spec LongformSpec, dir, title string, run int) (map[string]string, error) {
