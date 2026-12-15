@@ -236,6 +236,7 @@ func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, c
 			return false, core.Render{}, nil
 		}
 		revive()
+		lr.bookEnded = j.State.Terminal()
 		switch j.State {
 		case jobs.StateRunning:
 			durable = !b.Assembling
@@ -360,7 +361,9 @@ func settle(lr *liveRender, now time.Time) {
 		return
 	}
 	for _, c := range b.Chapters {
-		if c.State == ChapterPending || c.State == ChapterRendering {
+		// Before its first update a resumed chapter can still carry
+		// the previous run's result, not this job's.
+		if c.State == ChapterPending || c.State == ChapterRendering || (lr.submitting && c.Job == "") {
 			return
 		}
 	}
@@ -370,10 +373,14 @@ func settle(lr *liveRender, now time.Time) {
 		lr.rec.State = core.RenderDone
 	case lr.rec.Audition:
 		lr.rec.State = core.RenderFailed
+	case !lr.bookEnded && (lr.submitting || b.AssembleJob != "") && (b.Stopping || allMade):
+		// The assembly may already be running, even before SubmitGraph
+		// returns or the first assembly update reaches us.
+		return
 	case b.Output != nil && allMade:
 		lr.rec.State = core.RenderDone
-	case b.Assembling || (allMade && b.Error == nil && !b.Stopping && b.AssembleJob != ""):
-		return // the book is being assembled (or about to be)
+	case b.Assembling:
+		return // the book is being assembled
 	case b.Stopping:
 		lr.rec.State = core.RenderStopped
 	default:
@@ -381,7 +388,7 @@ func settle(lr *liveRender, now time.Time) {
 	}
 	if lr.rec.State != core.RenderRunning {
 		b.Finished = now
-		b.Stopping = false
+		b.Stopping, lr.stop = false, nil
 		if lr.rec.State == core.RenderDone && lr.rec.Audition {
 			for _, c := range b.Chapters {
 				lr.rec.AudioSeconds += c.AudioSeconds
