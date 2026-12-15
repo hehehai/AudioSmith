@@ -191,7 +191,7 @@ func (a *app) trLanguageButton(e catalog.Entry) {
 			a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = code })
 		}
 		ui.Column().Key("tr-lang-picker").Style(style.Width(px(t, 300)), style.Gap(px(t, sp1)), style.Padding(px(t, sp1))).Children(func() {
-			ui.TextInput(usePtr(a, &p.query)).Placeholder(i18n.T("Search 650 languages")).Key("tr-lang-search").Label(i18n.T("Search languages")).Style(searchInputRadius(t))
+			uiTextInput(usePtr(a, &p.query)).Placeholder(i18n.T("Search 650 languages")).Key("tr-lang-search").Label(i18n.T("Search languages")).Style(searchInputRadius(t))
 			auto := ui.ButtonBase().Key("tr-lang-auto").Style(style.Padding(px(t, 5), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, sp2)), style.Align(style.Center)).Label(i18n.T("Auto-detect"))
 			auto.Style(style.Hover(style.Background(k.Hover)))
 			auto.OnClick(func() {

@@ -119,7 +119,7 @@ func (a *app) usageBody() {
 		return
 	}
 	stat := func(n, label string) {
-		ui.Column().Style(style.Gap(px(t, 2)), style.Padding(px(t, 10)), style.Radius(8), style.Background(style.Palette.Surface)).Children(func() {
+		ui.Column().Style(style.Gap(px(t, 2)), style.Padding(px(t, 10)), style.Radius(px(t, radiusCard)), style.Background(style.Palette.Surface)).Children(func() {
 			ui.Text(n).Style(style.FontSize(px(t, 20)), style.FontWeight(style.Bold))
 			ui.Text(label).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		})
@@ -183,7 +183,7 @@ func (a *app) usageBody() {
 	}
 	table("usage-models", i18n.T("Takes by model"), byModel)
 	table("usage-langs", i18n.T("Takes by language"), byLang)
-	ui.Button(i18n.T("Refresh")).Key("usage-refresh").OnClick(func() {
+	uiButton(i18n.T("Refresh")).Key("usage-refresh").OnClick(func() {
 		defer a.bump()
 		a.usage = nil
 		a.loadUsageStats()

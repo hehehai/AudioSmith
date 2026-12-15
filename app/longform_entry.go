@@ -176,7 +176,7 @@ func (a *app) lfComposer(p *lfPage) {
 		ph, create = i18n.T("Paste a manuscript, or drop a TXT, Markdown, EPUB or DOCX file…"), i18n.X("create", "New audiobook")
 	}
 	toolComposer("lf-composer", func(files []string) { a.lfCreateFrom(p, files[0]) }, func() {
-		box := ui.TextArea(usePtr(a, &p.entryText)).Placeholder(ph).Lines(3, 8).Key("lf-entry-text").Label(ph).Style(s.Width(s.Fill), s.MinHeight(0))
+		box := uiTextArea(usePtr(a, &p.entryText)).Placeholder(ph).Lines(3, 8).Key("lf-entry-text").Label(ph).Style(s.Width(s.Fill), s.MinHeight(0))
 		if p.entryFocus {
 			p.entryFocus = false
 			box.Focus()

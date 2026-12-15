@@ -279,7 +279,7 @@ func (a *app) characterAskBody(openSig *ui.Signal[bool]) {
 		})
 		ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
-			ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
+			uiButton(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
 				a.vvAsk = nil
 				openSig.Set(false)
 				a.bump()
@@ -330,7 +330,7 @@ func (a *app) charactersSettings() {
 				}
 				ui.Text(state).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(px(t, 120)))
 				addr := *url
-				in := ui.TextInput(localPtr(&addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
+				in := uiTextInput(localPtr(&addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
 				in.OnChange(func() {
 					v, kind := strings.TrimSpace(addr), en.Kind
 					a.updateSettings(func(s *settings.Settings) {

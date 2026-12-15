@@ -220,7 +220,7 @@ func (a *app) wfCard(n *workflow.Node, rep *workflow.Report) {
 		border, bw = style.Palette.Danger, 1.5
 	}
 	name := n.StepName(n.Kind.Label())
-	card := ui.Column().Key("wf-node-"+n.ID).Style(style.Position(style.Absolute), style.Left(float32(n.X)), style.Top(float32(n.Y)), style.Width(wfCardW), style.Height(wfCardH), style.Padding(8, 12), style.Gap(3), style.Radius(10), style.Background(tok(t).Bg), style.BorderWidth(bw), style.BorderColor(border), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: style.RGBA(0, 0, 0, 0.08)})).
+	card := ui.Column().Key("wf-node-"+n.ID).Style(style.Position(style.Absolute), style.Left(float32(n.X)), style.Top(float32(n.Y)), style.Width(wfCardW), style.Height(wfCardH), style.Padding(8, 12), style.Gap(3), style.Radius(radiusControl), style.Background(tok(t).Bg), style.BorderWidth(bw), style.BorderColor(border), style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: style.RGBA(0, 0, 0, 0.08)})).
 		Label(i18n.T("Step %s", name)).Role(ui.RoleGroup)
 	card.Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -369,7 +369,7 @@ func (a *app) wfMinimap() {
 	x1, y1 = math.Max(x1, v.X+vw), math.Max(y1, v.Y+vh)
 	s := math.Min((mw-12)/(x1-x0), (mh-12)/(y1-y0))
 	ox, oy := 6-x0*s, 6-y0*s
-	m := ui.Box().Key("wf-minimap").Style(style.Position(style.Absolute), style.Right(10), style.Bottom(10), style.Width(mw), style.Height(mh), style.Radius(8), style.Background(tok(t).Bg), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Opacity(0.95)).Label(i18n.T("Minimap"))
+	m := ui.Box().Key("wf-minimap").Style(style.Position(style.Absolute), style.Right(10), style.Bottom(10), style.Width(mw), style.Height(mh), style.Radius(px(t, radiusControl)), style.Background(tok(t).Bg), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Opacity(0.95)).Label(i18n.T("Minimap"))
 	m.OnPointer(func(ev ui.PointerEvent) {
 		center := func() {
 			cx, cy := (float64(ev.X)-ox)/s, (float64(ev.Y)-oy)/s

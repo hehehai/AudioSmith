@@ -219,7 +219,7 @@ func (a *app) updatePanelFooter() {
 			a.checkForUpdates()
 		})
 	default:
-		ui.Button(i18n.T("OK")).Key("upd-ok").OnClick(func() {
+		uiButton(i18n.T("OK")).Key("upd-ok").OnClick(func() {
 			defer a.bump()
 			u.panelOpen = false
 			if u.mgr != nil {
@@ -274,7 +274,7 @@ func (a *app) softwareUpdateSettings() {
 			note = i18n.T("Last checked %s.", i18n.DateTime(last))
 		}
 		settingRowNote("about-update", i18n.T("Check for updates"), note, func() {
-			ui.Button(i18n.T("Check for Updates")).Key("about-update").Disabled(st.Phase == akup.Checking).OnClick(func() {
+			uiButton(i18n.T("Check for Updates")).Key("about-update").Disabled(st.Phase == akup.Checking).OnClick(func() {
 				defer a.bump()
 				a.checkForUpdates()
 			})
@@ -312,7 +312,7 @@ func (a *app) softwareUpdateSettings() {
 			})
 		})
 		settingRow("about-changelog", i18n.T("Changelog"), i18n.T("What changed in each version, in AudioSmith's language."), func() {
-			ui.Button(i18n.T("Show Changelog")).Key("about-changelog").OnClick(func() {
+			uiButton(i18n.T("Show Changelog")).Key("about-changelog").OnClick(func() {
 				defer a.bump()
 				a.openHistory()
 			})
@@ -372,7 +372,7 @@ func (a *app) historyDialog() {
 		t := curTheme(c)
 		ui.Link(i18n.T("On actnow.dev"), releaseNotesURL).Style(style.FontSize(px(t, fsCaption)))
 		ui.Spacer()
-		ui.Button(i18n.T("Close")).Key("hist-close").OnClick(func() {
+		uiButton(i18n.T("Close")).Key("hist-close").OnClick(func() {
 			defer a.bump()
 			u.historyOpen = false
 		})

@@ -38,7 +38,7 @@ func (a *app) modelsList() {
 	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 		if a.pageWidth() < px(t, 520) {
 			cur := ui.NewSignal(labels[a.modelsKind])
-			ui.Select(cur, labels).Key("models-kind-select").Label(i18n.T("Kind of model")).Style(style.Width(px(t, 150)), style.NoShrink(true)).OnChange(func() {
+			uiSelect(cur, labels).Key("models-kind-select").Label(i18n.T("Kind of model")).Style(style.Width(px(t, 150)), style.NoShrink(true)).OnChange(func() {
 				a.modelsKind = max(slices.Index(labels, cur.Peek()), 0)
 				a.bump()
 			})
@@ -359,7 +359,7 @@ func (a *app) modelActions(e catalog.Entry, m *modelState, loaded bool) {
 		})
 	case a.installedBy(e, m) != "":
 		// Another app installed it: AudioSmith claims it to use it.
-		ui.Button(i18n.T("Use")).Key("use").Tooltip(i18n.T("Use it in AudioSmith too: nothing to download")).OnClick(func() {
+		uiButton(i18n.T("Use")).Key("use").Tooltip(i18n.T("Use it in AudioSmith too: nothing to download")).OnClick(func() {
 			defer a.bump()
 			a.useModel(e)
 		})

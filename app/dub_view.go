@@ -175,7 +175,7 @@ func (a *app) dubBanners() {
 	p := a.dub
 	if a.dubInterrupted() {
 		notice("b-recover", noticeWarn, i18n.T("The last run stopped before it finished (the app quit, or a step failed)."), "", func() {
-			ui.Button(i18n.T("Continue the run")).Key("b-resume").OnClick(func() {
+			uiButton(i18n.T("Continue the run")).Key("b-resume").OnClick(func() {
 				defer a.bump()
 				a.dubResume()
 			})
@@ -189,7 +189,7 @@ func (a *app) dubBanners() {
 		switch {
 		case len(p.Segments) > 0 && len(p.Tracks) == 0 && !dubAnyTranslated(p) && !a.dubDismissed["transcript"]:
 			notice("b-transcript", noticeInfo, i18n.T("Transcript ready — fix recognition errors now: every translation starts from it."), "", func() {
-				ui.Button(i18n.T("Translate →")).Key("b-go-translate").OnClick(func() {
+				uiButton(i18n.T("Translate →")).Key("b-go-translate").OnClick(func() {
 					defer a.bump()
 					a.dubStep = dubStepTranslate
 					a.dubTranslate(false)
@@ -197,7 +197,7 @@ func (a *app) dubBanners() {
 			}, func() { a.dubDismissed["transcript"] = true })
 		case p.AllTranslated() && !p.TracksReady() && !a.dubDismissed["translated"]:
 			notice("b-translated", noticeInfo, i18n.T("Translations ready — skim them before generating."), "", func() {
-				ui.Button(i18n.T("Generate dub →")).Key("b-go-generate").OnClick(func() {
+				uiButton(i18n.T("Generate dub →")).Key("b-go-generate").OnClick(func() {
 					defer a.bump()
 					a.dubStep = dubStepGenerate
 					a.dubGenerate()

@@ -114,7 +114,7 @@ func (a *app) lfSetup(p *lfPage, locked bool) {
 		placeholder = i18n.T("Untitled audiobook")
 	}
 	ui.Field(i18n.T("Title"), func() {
-		ui.TextInput(usePtr(a, &d.Title)).Placeholder(placeholder).Key("lf-title").Label(i18n.T("Title")).Disabled(locked)
+		uiTextInput(usePtr(a, &d.Title)).Placeholder(placeholder).Key("lf-title").Label(i18n.T("Title")).Disabled(locked)
 	})
 	e := entryFor(d.Model)
 	ui.Field(i18n.T("Model"), func() {
@@ -261,7 +261,7 @@ func (a *app) lfLanguage(d *services.LongformDoc, e catalog.Entry, locked bool) 
 	if i := slices.Index(values, d.Language); i >= 0 {
 		cur = labels[i]
 	}
-	ui.Select(localPtr(&cur), labels).Key("lf-lang").Label(i18n.T("Language")).Disabled(locked).OnChange(func() {
+	uiSelect(localPtr(&cur), labels).Key("lf-lang").Label(i18n.T("Language")).Disabled(locked).OnChange(func() {
 		a.pullPtr(&cur)
 		defer a.bump()
 		if i := slices.Index(labels, cur); i >= 0 {

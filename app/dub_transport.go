@@ -73,7 +73,7 @@ func (a *app) dubPlayControls(tl *tlModel) {
 			i := max(slices.Index(tracks, pl.track), 0)
 			if level != tpFull {
 				cur := names[i]
-				ui.Select(localPtr(&cur), names).Key("dub-ab-select").Label(i18n.T("Track")).Style(style.Shrink(1), style.MinWidth(px(t, 72))).OnChange(func() {
+				uiSelect(localPtr(&cur), names).Key("dub-ab-select").Label(i18n.T("Track")).Style(style.Shrink(1), style.MinWidth(px(t, 72))).OnChange(func() {
 					a.pullPtr(&cur)
 					defer a.bump()
 					a.dubSwitchTrack(tracks[slices.Index(names, cur)])
@@ -104,7 +104,7 @@ func (a *app) dubPlayControls(tl *tlModel) {
 		if p.Source.HasVideo {
 			showSig := usePtr(a, &a.dubVideo.show)
 			if level == tpFull {
-				ui.Toggle(showSig, i18n.T("Video")).Key("dub-video").Style(style.NoShrink(true)).OnChange(func() {
+				uiToggle(showSig, i18n.T("Video")).Key("dub-video").Style(style.NoShrink(true)).OnChange(func() {
 					if a.dubVideo.show {
 						a.dubEnsureVideo()
 					}

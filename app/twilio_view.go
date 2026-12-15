@@ -161,14 +161,14 @@ func (a *app) twStepAccount() {
 		} else {
 			ui.Text(i18n.T("Find both on the Twilio Console's home page, under Account Info.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 			ui.Field(i18n.T("Account SID"), func() {
-				ui.TextInput(usePtr(a, &w.sid)).Placeholder("AC…").Key("tw-sid").Label(i18n.T("Account SID")).Style(style.Font(monoFont))
+				uiTextInput(usePtr(a, &w.sid)).Placeholder("AC…").Key("tw-sid").Label(i18n.T("Account SID")).Style(style.Font(monoFont))
 			})
 			ui.Field(i18n.T("Auth token"), func() {
-				ui.TextInput(usePtr(a, &w.token)).Password(true).Key("tw-token").Label(i18n.T("Auth token"))
+				uiTextInput(usePtr(a, &w.token)).Password(true).Key("tw-token").Label(i18n.T("Auth token"))
 			})
 			ui.Text(i18n.T("The token is kept in your Mac's Keychain. It is never shown again or exported.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-				ui.Button(i18n.T("Save and check")).Key("tw-save").Disabled(w.checking || strings.TrimSpace(w.sid) == "").OnClick(func() {
+				uiButton(i18n.T("Save and check")).Key("tw-save").Disabled(w.checking || strings.TrimSpace(w.sid) == "").OnClick(func() {
 					defer a.bump()
 					a.saveTwilioAccount()
 				})
@@ -211,7 +211,7 @@ func (a *app) twStepTunnel() {
 			ui.Text(i18n.T("cloudflared prints an address ending in trycloudflare.com; it changes each time the tunnel starts.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		}
 		ui.Field(i18n.T("Public tunnel URL"), func() {
-			ui.TextInput(usePtr(a, &w.publicURL)).Placeholder("https://example.trycloudflare.com").Key("tw-url").Label(i18n.T("Public tunnel URL")).Style(style.Font(monoFont))
+			uiTextInput(usePtr(a, &w.publicURL)).Placeholder("https://example.trycloudflare.com").Key("tw-url").Label(i18n.T("Public tunnel URL")).Style(style.Font(monoFont))
 		})
 		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.End), style.Wrap(true)).Children(func() {
 			ui.Field(i18n.T("Gateway port"), func() {
@@ -222,7 +222,7 @@ func (a *app) twStepTunnel() {
 			})
 		})
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
-			ui.Button(i18n.T("Save")).Key("tw-url-save").OnClick(func() {
+			uiButton(i18n.T("Save")).Key("tw-url-save").OnClick(func() {
 				defer a.bump()
 				a.saveTunnel()
 			})
@@ -283,8 +283,8 @@ func (a *app) twStepNumber() {
 						}
 					}
 				}
-				ui.Select(usePtr(a, &w.numberSel), labels).Key("tw-numbers").Label(i18n.T("Your Twilio number")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(px(t, 160)))
-				ui.Button(i18n.T("Use this number")).Key("tw-use").Disabled(w.hooking).OnClick(func() {
+				uiSelect(usePtr(a, &w.numberSel), labels).Key("tw-numbers").Label(i18n.T("Your Twilio number")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(px(t, 160)))
+				uiButton(i18n.T("Use this number")).Key("tw-use").Disabled(w.hooking).OnClick(func() {
 					defer a.bump()
 					a.useTwilioNumber()
 				})
@@ -334,18 +334,18 @@ func (a *app) twStepBehaviour() {
 			if w.voice == "" {
 				w.voice = labels[0]
 			}
-			ui.Select(usePtr(a, &w.voice), labels).Key("tw-voice").Label(i18n.T("Voice")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(0))
+			uiSelect(usePtr(a, &w.voice), labels).Key("tw-voice").Label(i18n.T("Voice")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(0))
 		})
 		ui.Text(i18n.T("Calls speak only in designed voices, or in your own cloned voice once you record its consent statement.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		ml, _ := callModelOptions()
 		ui.Field(i18n.T("Speech model"), func() {
-			ui.Select(usePtr(a, &w.model), ml).Key("tw-model").Label(i18n.T("Speech model")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(0))
+			uiSelect(usePtr(a, &w.model), ml).Key("tw-model").Label(i18n.T("Speech model")).Style(style.Width(px(t, 300)), style.Shrink(1), style.MinWidth(0))
 		})
 		ui.Field(i18n.T("Your name"), func() {
-			ui.TextInput(usePtr(a, &w.userName)).Placeholder(i18n.T("Sam")).Key("tw-name").Label(i18n.T("Your name")).Style(style.Width(px(t, 240)))
+			uiTextInput(usePtr(a, &w.userName)).Placeholder(i18n.T("Sam")).Key("tw-name").Label(i18n.T("Your name")).Style(style.Width(px(t, 240)))
 		})
 		ui.Field(i18n.T("AI disclosure"), func() {
-			ui.TextArea(usePtr(a, &w.disclosure)).Placeholder(callDisclosureDefault(w.record)).Key("tw-disclosure").Style(style.Height(px(t, 56))).Label(i18n.T("AI disclosure"))
+			uiTextArea(usePtr(a, &w.disclosure)).Placeholder(callDisclosureDefault(w.record)).Key("tw-disclosure").Style(style.Height(px(t, 56))).Label(i18n.T("AI disclosure"))
 		})
 		ui.Text(i18n.T("Said first on every outgoing call. {name} becomes your name (or the voice's). Leave it empty for the default.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 		ui.Field(i18n.T("When someone calls"), func() {
@@ -355,7 +355,7 @@ func (a *app) twStepBehaviour() {
 		})
 		if w.inbound == 0 {
 			ui.Field(i18n.T("Greeting"), func() {
-				ui.TextArea(usePtr(a, &w.greeting)).Placeholder(i18n.T("Sam can't take your call right now. Please call back later.")).Key("tw-greeting").Style(style.Height(px(t, 64))).Label(i18n.T("Greeting"))
+				uiTextArea(usePtr(a, &w.greeting)).Placeholder(i18n.T("Sam can't take your call right now. Please call back later.")).Key("tw-greeting").Style(style.Height(px(t, 64))).Label(i18n.T("Greeting"))
 			})
 			n := utf8.RuneCountInString(w.greeting)
 			col := style.Palette.TextMuted
@@ -365,7 +365,7 @@ func (a *app) twStepBehaviour() {
 			ui.Text(i18n.T("%d of %d characters", n, settings.MaxGreeting)).Style(style.FontSize(px(t, 11)), style.TextColor(col))
 		} else {
 			ui.Field(i18n.T("What the agent should do"), func() {
-				ui.TextArea(usePtr(a, &w.brief)).Placeholder(i18n.T("Take a message: ask who is calling and why, and when to call back.")).Key("tw-brief").Style(style.Height(px(t, 64))).Label(i18n.T("What the agent should do"))
+				uiTextArea(usePtr(a, &w.brief)).Placeholder(i18n.T("Take a message: ask who is calling and why, and when to call back.")).Key("tw-brief").Style(style.Height(px(t, 64))).Label(i18n.T("What the agent should do"))
 			})
 		}
 		settingRow("tw-record", i18n.T("Record calls"), i18n.T("Keeps a stereo recording of each call (the caller left, the agent right), only when the disclosure says the call may be recorded. Recording laws differ by place."), func() {
@@ -379,7 +379,7 @@ func (a *app) twStepBehaviour() {
 		ui.Text(i18n.T("You are responsible for following the laws on automated calls, AI disclosure and recording where you and the people you call are.")).
 			Style(style.FontSize(px(t, 11)), style.TextColor(style.Palette.TextMuted))
 		ui.Row().Children(func() {
-			ui.Button(i18n.T("Save")).Key("tw-behaviour-save").OnClick(func() {
+			uiButton(i18n.T("Save")).Key("tw-behaviour-save").OnClick(func() {
 				defer a.bump()
 				a.saveTwilioBehaviour()
 			})

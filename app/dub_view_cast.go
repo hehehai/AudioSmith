@@ -158,7 +158,7 @@ func (a *app) dubGeneratePanel() {
 	tnames := []string{i18n.T("Concise"), i18n.T("Smart fit"), i18n.T("Stretch video"), i18n.T("Lip sync")}
 	tcur := tnames[max(slices.Index(timings, p.Settings.Timing), 0)]
 	fieldInfo(i18n.T("Timing"), dubTimingHelp(p.Settings.Timing), func() {
-		ui.Select(localPtr(&tcur), tnames).Key("gen-timing").Label(i18n.T("Timing")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&tcur), tnames).Key("gen-timing").Label(i18n.T("Timing")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&tcur)
 			defer a.bump()
 			tm := timings[slices.Index(tnames, tcur)]
@@ -251,7 +251,7 @@ func (a *app) dubVoiceControls(caps services.DubModelCaps, locked bool) {
 	if caps.Instruct {
 		style := p.Settings.Instruct
 		ui.Field(i18n.T("Voice style"), func() {
-			ui.TextInput(localPtr(&style)).Placeholder(i18n.T("e.g. calm documentary narrator")).Key("gen-style").Label(i18n.T("Voice style")).Disabled(locked).OnChange(func() {
+			uiTextInput(localPtr(&style)).Placeholder(i18n.T("e.g. calm documentary narrator")).Key("gen-style").Label(i18n.T("Voice style")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&style)
 				v := strings.TrimSpace(style)
 				a.dubSettings(func(s *dub.Settings) { s.Instruct = v })

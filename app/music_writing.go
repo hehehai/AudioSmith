@@ -219,26 +219,26 @@ func (a *app) musicWriterDialog() {
 		d := &w.drafts[w.task]
 		if d.ready {
 			caption(i18n.T("Edit the preview before applying it."))
-			keepTextAreaCaret(a, &d.text, ui.TextArea(usePtr(a, &d.text)).Lines(5, 10)).Key("music-draft").Label(i18n.T("Preview"))
+			keepTextAreaCaret(a, &d.text, uiTextArea(usePtr(a, &d.text)).Lines(5, 10)).Key("music-draft").Label(i18n.T("Preview"))
 			if d.source != a.composition() {
 				caption(i18n.T("The song changed. Request a new draft."))
 			}
 			return
 		}
 		caption(i18n.T("Uses the current song and your idea."))
-		keepTextInputCaret(a, &w.idea, ui.TextInput(usePtr(a, &w.idea)).Placeholder(i18n.T("Theme, section or rhyme word (optional)"))).Key("music-idea").Label(i18n.T("Song idea")).Disabled(w.cancel != nil)
+		keepTextInputCaret(a, &w.idea, uiTextInput(usePtr(a, &w.idea)).Placeholder(i18n.T("Theme, section or rhyme word (optional)"))).Key("music-idea").Label(i18n.T("Song idea")).Disabled(w.cancel != nil)
 		if w.err != "" {
 			caption(w.err).Style(style.TextColor(style.Palette.Danger))
 		}
 	}, func() {
 		if w.cancel != nil {
 			caption(i18n.T("Drafting locally…")).Style(style.Grow(1))
-			ui.Button(i18n.T("Cancel")).OnClick(func() { w.stop(); a.bump() })
+			uiButton(i18n.T("Cancel")).OnClick(func() { w.stop(); a.bump() })
 			return
 		}
 		if a.musicWriterBackend() == nil {
 			ui.Box().Style(style.Grow(1))
-			ui.Button(i18n.T("Writing help")).OnClick(func() { w.open = false; a.navigate("/settings/writing"); a.bump() })
+			uiButton(i18n.T("Writing help")).OnClick(func() { w.open = false; a.navigate("/settings/writing"); a.bump() })
 			return
 		}
 		d := &w.drafts[w.task]
@@ -246,12 +246,12 @@ func (a *app) musicWriterDialog() {
 			ghostButton(i18n.T("Discard")).OnClick(func() { *d = musicDraft{}; a.bump() })
 			ui.Box().Style(style.Grow(1))
 			draft := bindPtr(a, &d.text)
-			ui.Button(w.task.action()).Key("music-accept").Disabled(func() bool {
+			uiButton(w.task.action()).Key("music-accept").Disabled(func() bool {
 				return strings.TrimSpace(draft.Get()) == "" || d.source != a.composition() || a.musicRunning
 			}).OnClick(a.acceptMusicDraft)
 			return
 		}
 		ui.Box().Style(style.Grow(1))
-		ui.Button(i18n.T("Create draft")).Key("music-create-draft").Disabled(a.musicRunning).OnClick(a.startMusicDraft)
+		uiButton(i18n.T("Create draft")).Key("music-create-draft").Disabled(a.musicRunning).OnClick(a.startMusicDraft)
 	})
 }

@@ -243,13 +243,13 @@ func (a *app) projRename(it projItem) {
 				a.bump()
 			}
 		}
-		in := ui.TextInput(usePtr(a, &s.renameText)).OnSubmit(save)
+		in := uiTextInput(usePtr(a, &s.renameText)).OnSubmit(save)
 		in.Key("rename").Label(i18n.T("Project name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, func() {
 			s.renaming = ""
 			a.bump()
 		})
 		ok := strings.TrimSpace(s.renameText) != ""
-		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(save)
+		uiButton(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(save)
 		ghostButton(i18n.T("Cancel")).Key("rename-cancel").OnClick(func() {
 			s.renaming = ""
 			a.bump()

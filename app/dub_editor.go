@@ -53,7 +53,7 @@ func (a *app) dubToolbar() {
 				ids = append(ids, l)
 			}
 			cur := names[max(slices.Index(ids, a.dubLang), 0)]
-			ui.Select(localPtr(&cur), names).Key("dub-showlang").Label(i18n.T("Language shown")).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120))).OnChange(func() {
+			uiSelect(localPtr(&cur), names).Key("dub-showlang").Label(i18n.T("Language shown")).Tooltip(i18n.T("Language shown")).Style(style.Width(px(t, 180)), style.Shrink(1), style.MinWidth(px(t, 120))).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				a.dubCommitEdit()
@@ -268,12 +268,12 @@ func (a *app) dubLineText(s dub.Segment, locked bool, after *func()) {
 	if a.dubEdit == id {
 		commit := func() { a.dubCommitEdit(); a.dubEdFocus.Focus(); a.bump() }
 		cancel := func() { a.dubCancelEdit(); a.dubEdFocus.Focus(); a.bump() }
-		ui.TextArea(usePtr(a, &a.dubBuf)).Lines(1, 6).Key("edit").AutoFocus().Label(i18n.T("Line text")).
+		uiTextArea(usePtr(a, &a.dubBuf)).Lines(1, 6).Key("edit").AutoFocus().Label(i18n.T("Line text")).
 			OnShortcut(ui.Cmd, ui.KeyEnter, commit).
 			OnShortcut(0, ui.KeyEscape, cancel).
 			OnShortcut(ui.Cmd, ui.KeyD, func() { a.dubSplit(id, -1); a.bump() })
 		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
-			ui.Button(i18n.T("Done")).Key("edit-ok").Tooltip("⌘↩").OnClick(commit)
+			uiButton(i18n.T("Done")).Key("edit-ok").Tooltip("⌘↩").OnClick(commit)
 			ghostButton(i18n.T("Cancel")).Tooltip("Esc").OnClick(cancel)
 		})
 		return
@@ -334,7 +334,7 @@ func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
 			if len(names) > 0 {
 				who := p.SpeakerName(s.Speaker)
 				ui.Field(i18n.T("Speaker"), func() {
-					ui.Select(localPtr(&who), names).Key("speaker").Label(i18n.T("Speaker")).Disabled(locked).OnChange(func() {
+					uiSelect(localPtr(&who), names).Key("speaker").Label(i18n.T("Speaker")).Disabled(locked).OnChange(func() {
 						a.pullPtr(&who)
 						defer a.bump()
 						sp := speakers[slices.Index(names, who)]
@@ -372,7 +372,7 @@ func (a *app) dubLineOptions(s dub.Segment, locked bool, after *func()) {
 		})
 		dir := s.Direction
 		ui.Field(i18n.T("Direction"), func() {
-			in := ui.TextInput(localPtr(&dir)).Placeholder(i18n.T("e.g. whispered, excited, slow")).Key("direction").Label(i18n.T("Direction")).Disabled(locked)
+			in := uiTextInput(localPtr(&dir)).Placeholder(i18n.T("e.g. whispered, excited, slow")).Key("direction").Label(i18n.T("Direction")).Disabled(locked)
 			in.OnChange(func() {
 				d := strings.TrimSpace(dir)
 				a.dubSetLine(id, "direction", func(s *dub.Segment) { s.Direction = d })

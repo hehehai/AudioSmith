@@ -9,7 +9,6 @@ import (
 	"context"
 	"log"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/actnowkit/models"
@@ -59,7 +58,7 @@ func (a *app) familyStorage(r *storageReport) {
 	}
 	settingRow("st-orphans", i18n.N(r.orphans, "%d model (%s) is only used by apps that are no longer installed.",
 		"%d models (%s) are only used by apps that are no longer installed.", r.orphans, humanBytes(r.orphanBytes)), "", func() {
-		ui.Button(i18n.T("Clean up")).Key("st-orphans-clean").Disabled(a.stOrphansBusy).OnClick(func() {
+		uiButton(i18n.T("Clean up")).Key("st-orphans-clean").Disabled(a.stOrphansBusy).OnClick(func() {
 			defer a.bump()
 			a.cleanOrphans()
 		})

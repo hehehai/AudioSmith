@@ -103,7 +103,7 @@ func (a *app) dictationPage() {
 				})
 			})
 			sectionTitle(i18n.T("Try it"))
-			box := ui.TextArea(usePtr(a, &a.dictTry)).Lines(3, 6).Placeholder(i18n.T("Click here, then press the shortcut and speak…")).Key("dict-try").Label(i18n.T("Try it"))
+			box := uiTextArea(usePtr(a, &a.dictTry)).Lines(3, 6).Placeholder(i18n.T("Click here, then press the shortcut and speak…")).Key("dict-try").Label(i18n.T("Try it"))
 			if a.dictTryFocus {
 				a.dictTryFocus = false
 				box.Focus()
@@ -114,7 +114,7 @@ func (a *app) dictationPage() {
 				if live {
 					label = i18n.T("Stop dictation")
 				}
-				ui.Button(label).Key("dict-try-go").OnClick(func() {
+				uiButton(label).Key("dict-try-go").OnClick(func() {
 					defer a.bump()
 					a.dictTryFocus = true // the text goes where the focus is: the box
 					a.dictToggle()

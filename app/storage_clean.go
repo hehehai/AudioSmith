@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -168,7 +167,7 @@ func (a *app) stClearButton(cat storageCat) bool {
 		return false
 	}
 	busy := len(a.activeJobs()) > 0
-	b := ui.Button(i18n.T("Clear")).Key("st-clear-" + cat.id).Label(i18n.T("Clear %s", cat.title)).Disabled(busy || cat.bytes == 0)
+	b := uiButton(i18n.T("Clear")).Key("st-clear-" + cat.id).Label(i18n.T("Clear %s", cat.title)).Disabled(busy || cat.bytes == 0)
 	if busy {
 		b.Tooltip(i18n.T("Wait for the jobs in progress"))
 	}

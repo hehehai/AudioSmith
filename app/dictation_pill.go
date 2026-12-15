@@ -145,7 +145,7 @@ func (a *app) pill(s *dictSession) {
 			})
 		}
 		if s.need != nil && s.phase == dictError {
-			ui.Button(i18n.T("Open Models")).Key("pill-models").OnClick(func() {
+			uiButton(i18n.T("Open Models")).Key("pill-models").OnClick(func() {
 				defer a.bump()
 				a.dictHide()
 				a.showMainWindow()

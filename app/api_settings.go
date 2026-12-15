@@ -38,7 +38,7 @@ func (a *app) apiSettings() {
 		settingRow("api-port", i18n.T("Port"), i18n.T("Clients connect to 127.0.0.1 at this port. Changing it breaks the configurations you gave out."), func() {
 			numberInput(usePtr(a, &a.apiForm.port), 1024, 65535, 1, numOpts{Label: i18n.T("Port")})
 			p := int(a.apiForm.port)
-			ui.Button(i18n.T("Apply")).Key("api-port-apply").Disabled(p == cfg.LoopbackPort() || p < 1024).OnClick(func() {
+			uiButton(i18n.T("Apply")).Key("api-port-apply").Disabled(p == cfg.LoopbackPort() || p < 1024).OnClick(func() {
 				defer a.bump()
 				a.updateSettings(func(s *settings.Settings) { s.API.Port = p })
 				a.applyAPI()
@@ -66,7 +66,7 @@ func (a *app) apiStatusRow() {
 			ui.Badge(i18n.T("Running"))
 			ui.Text(a.apiBaseURL()).Style(style.Font(monoFont), style.Grow(1), style.SingleLine(true))
 		}
-		ui.Button(i18n.T("Copy base URL")).Key("api-copy-url").Tooltip(i18n.T("The OpenAI base URL: %s", a.apiBaseURL()+"/v1")).OnClick(func() {
+		uiButton(i18n.T("Copy base URL")).Key("api-copy-url").Tooltip(i18n.T("The OpenAI base URL: %s", a.apiBaseURL()+"/v1")).OnClick(func() {
 			defer a.bump()
 			c.WriteClipboard(a.apiBaseURL() + "/v1")
 			a.toast(i18n.T("Copied"))
@@ -90,11 +90,11 @@ func (a *app) apiAccessSettings() {
 			if a.apiHasKey {
 				label = i18n.T("Replace")
 			}
-			ui.Button(label).Key("api-key-gen").OnClick(func() {
+			uiButton(label).Key("api-key-gen").OnClick(func() {
 				defer a.bump()
 				a.generateAPIKey()
 			})
-			ui.Button(i18n.T("Revoke")).Key("api-key-revoke").Disabled(!a.apiHasKey).OnClick(func() {
+			uiButton(i18n.T("Revoke")).Key("api-key-revoke").Disabled(!a.apiHasKey).OnClick(func() {
 				defer a.bump()
 				a.revokeAPIKey()
 			})
@@ -113,10 +113,10 @@ func (a *app) apiAccessSettings() {
 		})
 		settingRow("api-origins-head", i18n.T("Browser origins allowed"), i18n.T("One per line, such as http://localhost:5173. Web pages from other origins cannot call the API."), func() {})
 		settingFoot("api-origins-foot", func() {
-			ui.TextArea(usePtr(a, &a.apiForm.origins)).Key("api-origins").Style(style.Height(px(t, 52)), style.Font(monoFont)).Label(i18n.T("Browser origins allowed"))
+			uiTextArea(usePtr(a, &a.apiForm.origins)).Key("api-origins").Style(style.Height(px(t, 52)), style.Font(monoFont)).Label(i18n.T("Browser origins allowed"))
 			ui.Row().Key("api-origins-row").Style(style.Justify(style.End)).Children(func() {
 				origins := splitLines(a.apiForm.origins)
-				ui.Button(i18n.T("Save")).Key("api-origins-save").Disabled(slices.Equal(origins, cfg.Origins)).OnClick(func() {
+				uiButton(i18n.T("Save")).Key("api-origins-save").Disabled(slices.Equal(origins, cfg.Origins)).OnClick(func() {
 					defer a.bump()
 					a.updateSettings(func(s *settings.Settings) { s.API.Origins = origins })
 				})
@@ -153,12 +153,12 @@ func (a *app) apiShareInfo(sh *api.Share) {
 	c := ui.Current()
 	t := curTheme(c)
 	muted := func(s string) { ui.Text(s).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted)) }
-	ui.Column().Key("api-share-info").Style(style.Gap(px(t, 6)), style.Padding(px(t, 12)), style.Radius(8), style.Background(style.Palette.Surface)).Children(func() {
+	ui.Column().Key("api-share-info").Style(style.Gap(px(t, 6)), style.Padding(px(t, 12)), style.Radius(px(t, radiusCard)), style.Background(style.Palette.Surface)).Children(func() {
 		ui.Row().Style(style.Gap(px(t, 12)), style.Align(style.Center)).Children(func() {
 			ui.Text(i18n.T("PIN")).Style(style.TextColor(style.Palette.TextMuted))
 			ui.Text(sh.PIN[:len(sh.PIN)/2]+" "+sh.PIN[len(sh.PIN)/2:]).Style(style.Font(monoFont), style.FontSize(px(t, 22)), style.FontWeight(style.Bold), style.Grow(1))
 			// Code review 11-03 M1: a new PIN, which also ends a lock.
-			ui.Button(i18n.T("New PIN")).Key("api-share-renew").OnClick(func() {
+			uiButton(i18n.T("New PIN")).Key("api-share-renew").OnClick(func() {
 				defer a.bump()
 				a.renewPIN()
 			})
@@ -176,7 +176,7 @@ func (a *app) apiShareInfo(sh *api.Share) {
 		for i, u := range sh.URLs {
 			ui.Row().Key("share-url-"+strconv.Itoa(i)).Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
 				ui.Text(u+"/v1").Style(style.Font(monoFont), style.Grow(1), style.SingleLine(true))
-				ui.Button(i18n.T("Copy")).Key("copy").OnClick(func() {
+				uiButton(i18n.T("Copy")).Key("copy").OnClick(func() {
 					defer a.bump()
 					c.WriteClipboard(u + "/v1")
 					a.toast(i18n.T("Copied"))
@@ -199,11 +199,11 @@ func (a *app) apiAgentSettings() {
 			})
 		})
 		settingRowNote("api-mcp-dir", i18n.T("Folder for agents' audio"), a.apiSandbox(), func() {
-			ui.Button(i18n.T("Choose")).Key("api-dir-choose").OnClick(func() {
+			uiButton(i18n.T("Choose")).Key("api-dir-choose").OnClick(func() {
 				defer a.bump()
 				a.chooseAPIDir()
 			})
-			ui.Button(i18n.T("Show in Finder")).Key("api-dir-reveal").OnClick(func() {
+			uiButton(i18n.T("Show in Finder")).Key("api-dir-reveal").OnClick(func() {
 				defer a.bump()
 				a.revealAPIDir()
 			})
@@ -214,11 +214,11 @@ func (a *app) apiAgentSettings() {
 	})
 	settingGroup(i18n.T("API reference"), func() {
 		settingRowNote("api-ref", i18n.T("OpenAPI description"), a.apiBaseURL()+"/openapi.json", func() {
-			ui.Button(i18n.T("Open the reference")).Key("api-ref-open").Disabled(a.apiPort == 0).OnClick(func() {
+			uiButton(i18n.T("Open the reference")).Key("api-ref-open").Disabled(a.apiPort == 0).OnClick(func() {
 				defer a.bump()
 				a.navigate("/api-reference")
 			})
-			ui.Button(i18n.T("Open in the browser")).Key("api-ref-browser").Disabled(a.apiPort == 0).OnClick(func() {
+			uiButton(i18n.T("Open in the browser")).Key("api-ref-browser").Disabled(a.apiPort == 0).OnClick(func() {
 				defer a.bump()
 				go mygo.Shell.OpenExternal(a.apiBaseURL() + "/docs")
 			})
@@ -231,7 +231,7 @@ func (a *app) apiAgentSettings() {
 func (a *app) apiOperations() {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.Collapsible(i18n.T("Endpoints"), usePtr(a, &a.apiForm.ops), func() {
+	collapsible(i18n.T("Endpoints"), usePtr(a, &a.apiForm.ops), nil, func() {
 		ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 			tag := ""
 			for i, op := range api.Operations() {
@@ -284,7 +284,7 @@ func (a *app) apiBindingList(labels, ids []string) {
 				name = labels[j]
 			}
 			ui.Text(name).Style(style.Grow(1), style.SingleLine(true))
-			ui.Button(i18n.T("Remove")).Key("remove").OnClick(func() {
+			uiButton(i18n.T("Remove")).Key("remove").OnClick(func() {
 				defer a.bump()
 				idx := i
 				a.updateSettings(func(s *settings.Settings) {
@@ -308,14 +308,14 @@ func (a *app) apiBindingList(labels, ids []string) {
 		}
 	}
 	ui.Row().Key("binding-new").Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-		ui.Combobox(usePtr(a, &f.newClient), seen).Key("binding-client").Style(style.Width(px(t, 160))).Label(i18n.T("Agent"))
+		uiCombobox(usePtr(a, &f.newClient), seen).Key("binding-client").Style(style.Width(px(t, 160))).Label(i18n.T("Agent"))
 		if f.newVoice == "" {
 			f.newVoice = labels[0]
 		}
-		ui.Select(usePtr(a, &f.newVoice), labels).Key("binding-voice").Style(style.Grow(1)).Label(i18n.T("Voice"))
+		uiSelect(usePtr(a, &f.newVoice), labels).Key("binding-voice").Style(style.Grow(1)).Label(i18n.T("Voice"))
 		client := strings.TrimSpace(f.newClient)
 		_, exists := cfg.Binding(client)
-		ui.Button(i18n.T("Add")).Key("binding-add").Disabled(client == "" || exists).OnClick(func() {
+		uiButton(i18n.T("Add")).Key("binding-add").Disabled(client == "" || exists).OnClick(func() {
 			defer a.bump()
 			voice := ""
 			if j := slices.Index(labels, f.newVoice); j >= 0 {
@@ -378,12 +378,12 @@ func (a *app) apiNewKeyRow() {
 	t := curTheme(c)
 	ui.Row().Key("api-new-key").Style(style.Gap(px(t, 8)), style.Align(style.Center), style.Padding(px(t, 8)), style.Radius(px(t, radiusControl)), style.Background(style.Palette.Surface)).Children(func() {
 		ui.Text(a.apiNewKey).Style(style.Font(monoFont), style.Grow(1), style.SingleLine(true))
-		ui.Button(i18n.T("Copy")).Key("api-key-copy").OnClick(func() {
+		uiButton(i18n.T("Copy")).Key("api-key-copy").OnClick(func() {
 			defer a.bump()
 			c.WriteClipboard(a.apiNewKey)
 			a.toast(i18n.T("Copied"))
 		})
-		ui.Button(i18n.T("Done")).Key("api-key-hide").OnClick(func() {
+		uiButton(i18n.T("Done")).Key("api-key-hide").OnClick(func() {
 			defer a.bump()
 			a.apiNewKey = ""
 		})

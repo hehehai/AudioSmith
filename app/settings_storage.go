@@ -316,7 +316,7 @@ func stMuted(s string) {
 // folder or a window).
 func (a *app) stOpen(key, dir string) {
 	if dir != "" && a.win != nil {
-		ui.Button(i18n.T("Open")).Key(key).OnClick(func() {
+		uiButton(i18n.T("Open")).Key(key).OnClick(func() {
 			defer a.bump()
 			mygo.Shell.OpenPath(dir)
 		})
@@ -329,14 +329,14 @@ func (a *app) stDataGroup() {
 	settingGroup(i18n.T("Data folder"), func() {
 		settingRow("st-data", shortPath(a.dataDir()), i18n.T("Your library: takes, voices, projects, dubs, transcripts and the database."), func() {
 			a.stOpen("st-open-data", a.dataDir())
-			ui.Button(i18n.T("Move")).Key("st-move").Disabled(a.moving).OnClick(func() {
+			uiButton(i18n.T("Move")).Key("st-move").Disabled(a.moving).OnClick(func() {
 				defer a.bump()
 				chooseMoveDir(a, a.startMove)
 			})
 		})
 		if l := a.stLoc; l.Previous != "" {
 			settingRowNote("st-prev", i18n.T("The previous data folder is still there"), shortPath(l.Previous), func() {
-				ui.Button(i18n.T("Remove it")).Key("st-prev-rm").OnClick(func() {
+				uiButton(i18n.T("Remove it")).Key("st-prev-rm").OnClick(func() {
 					defer a.bump()
 					a.removePrevious()
 				})
@@ -344,7 +344,7 @@ func (a *app) stDataGroup() {
 		}
 		if l := a.stLoc; l.Failed != "" {
 			settingRowNote("st-failed", i18n.T("The last move did not happen"), l.Failed, func() {
-				ui.Button(i18n.T("Dismiss")).Key("st-failed-ok").OnClick(func() {
+				uiButton(i18n.T("Dismiss")).Key("st-failed-ok").OnClick(func() {
 					defer a.bump()
 					a.dismissMoveFailure()
 				})
@@ -440,19 +440,19 @@ func (a *app) stModelsGroup(r *storageReport) {
 func (a *app) stResetGroup() {
 	settingGroup(i18n.T("Reset"), func() {
 		settingRow("st-reset-look", i18n.T("Reset the look"), i18n.T("Theme, colours, size, sidebar and language."), func() {
-			ui.Button(i18n.T("Reset")).Key("st-reset-look").OnClick(func() {
+			uiButton(i18n.T("Reset")).Key("st-reset-look").OnClick(func() {
 				defer a.bump()
 				a.resetLook()
 			})
 		})
 		settingRow("st-reset-settings", i18n.T("Reset all settings"), i18n.T("Every setting goes back to its default. Your library, models and saved keys stay."), func() {
-			ui.Button(i18n.T("Reset")).Key("st-reset-settings").OnClick(func() {
+			uiButton(i18n.T("Reset")).Key("st-reset-settings").OnClick(func() {
 				defer a.bump()
 				a.resetAsk = "settings"
 			})
 		})
 		settingRow("st-erase", i18n.T("Erase everything"), i18n.T("Deletes your library (takes, voices, projects, dubs, transcripts), settings, caches and logs, then restarts AudioSmith as new."), func() {
-			ui.Button(i18n.T("Erase")).Key("st-erase").OnClick(func() {
+			uiButton(i18n.T("Erase")).Key("st-erase").OnClick(func() {
 				defer a.bump()
 				a.resetAsk, a.resetText = "everything", ""
 				a.eraseKeeps()
@@ -483,12 +483,12 @@ func (a *app) storageDialogs() {
 			ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
 			ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
+				uiButton(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
 					a.resetAsk = ""
 					openSig.Set(false)
 					a.bump()
 				})
-				ui.Button(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
+				uiButton(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
 					a.resetAsk = ""
 					openSig.Set(false)
 					a.resetSettings()
@@ -520,14 +520,14 @@ func (a *app) storageDialogs() {
 			ui.Checkbox(usePtr(a, &a.resetKeys), i18n.T("Also delete the tokens and keys saved in the Keychain")).Key("st-erase-keys")
 			ui.Text(i18n.T("Type DELETE to confirm.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 			eraseText := usePtr(a, &a.resetText)
-			ui.TextInput(eraseText).Placeholder("DELETE").Key("st-erase-text").Style(style.Width(px(t, 200))).Label(i18n.T("Type DELETE to confirm."))
+			uiTextInput(eraseText).Placeholder("DELETE").Key("st-erase-text").Style(style.Width(px(t, 200))).Label(i18n.T("Type DELETE to confirm."))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("st-erase-cancel").AutoFocus().OnClick(func() {
+				uiButton(i18n.T("Cancel")).Key("st-erase-cancel").AutoFocus().OnClick(func() {
 					a.resetAsk = ""
 					eraseSig.Set(false)
 					a.bump()
 				})
-				ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(func() bool {
+				uiButton(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(func() bool {
 					return strings.TrimSpace(eraseText.Get()) != "DELETE"
 				}).OnClick(func() {
 					defer a.bump()
@@ -569,7 +569,7 @@ func (a *app) storageDialogs() {
 				}
 				ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 				ui.Row().Style(style.Justify(style.End)).Children(func() {
-					ui.Button(i18n.T("Cancel")).Key("st-move-cancel").Disabled(a.moveCancel == nil).OnClick(func() {
+					uiButton(i18n.T("Cancel")).Key("st-move-cancel").Disabled(a.moveCancel == nil).OnClick(func() {
 						defer a.bump()
 						if a.moveCancel != nil {
 							a.moveCancel()

@@ -259,7 +259,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 		styleArea := func(e ui.Element) ui.Element {
 			return e.Style(
 				style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line),
-				style.Radius(px(t, 10)), style.Padding(px(t, sp3)), style.FontSize(px(t, 14)),
+				style.Radius(px(t, radiusControl)), style.Padding(px(t, sp3)), style.FontSize(px(t, 14)),
 			)
 		}
 		// Writing canvas: Prompt + (in Vocal mode) expanding Lyrics, with
@@ -279,7 +279,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 			}
 			promptBox.Children(func() {
 				a.musicPromptHeading()
-				promptArea := keepTextAreaCaret(a, &a.musicPrompt, ui.TextArea(usePtr(a, &a.musicPrompt)).
+				promptArea := keepTextAreaCaret(a, &a.musicPrompt, uiTextArea(usePtr(a, &a.musicPrompt)).
 					Placeholder(i18n.T("Describe genre, mood, instruments, vocal style")))
 				if !instrumental {
 					promptArea.Lines(3, 5)
@@ -297,7 +297,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 						for _, tag := range []string{"[Verse]", "[Chorus]", "[Bridge]"} {
 							tag := tag
 							pill := ui.ButtonBase().Key("music-tag-"+tag).Style(
-								style.Padding(px(t, 2), px(t, 8)), style.Radius(px(t, 6)),
+								style.Padding(px(t, 2), px(t, 8)), style.Radius(px(t, radiusTag)),
 								style.BorderWidth(1), style.BorderColor(k.Line), style.Background(k.Bg),
 								style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)),
 								style.NoShrink(true),
@@ -311,7 +311,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 							})
 						}
 					})
-					styleArea(keepTextAreaCaret(a, &a.musicLyrics, ui.TextArea(usePtr(a, &a.musicLyrics)).
+					styleArea(keepTextAreaCaret(a, &a.musicLyrics, uiTextArea(usePtr(a, &a.musicLyrics)).
 						Placeholder(i18n.T("[Verse]\nWrite your lyrics here\n\n[Chorus]\nSing the hook here"))).
 						Key("music-lyrics").
 						Label(i18n.T("Lyrics"))).
@@ -392,7 +392,7 @@ func (a *app) musicErrorView() {
 		ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
 		ui.Text(a.musicErr).Style(style.TextColor(style.Palette.Danger), style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
 		if e := a.musicNeedLic; e != nil {
-			ui.Button(i18n.T("Review licence")).Key("music-review-lic").OnClick(func() {
+			uiButton(i18n.T("Review licence")).Key("music-review-lic").OnClick(func() {
 				defer a.bump()
 				a.askMusicLicence(*e)
 			})

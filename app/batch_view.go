@@ -212,7 +212,7 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	}
 	cur := labels[max(slices.Index(refs, s.Voice), 0)]
 	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(localPtr(&cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			ref := refs[slices.Index(labels, cur)]
@@ -228,7 +228,7 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	}
 	mcur := mnames[max(slices.Index(mrepos, s.Model), 0)]
 	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(localPtr(&mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
+		uiSelect(localPtr(&mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
 			a.pullPtr(&mcur)
 			defer a.bump()
 			repo := mrepos[slices.Index(mnames, mcur)]
@@ -272,12 +272,12 @@ func (a *app) batchWatchPanel() {
 		}
 		ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
 			if w.Paused {
-				ui.Button(i18n.T("Resume watching")).Key("watch-resume").OnClick(func() {
+				uiButton(i18n.T("Resume watching")).Key("watch-resume").OnClick(func() {
 					defer a.bump()
 					a.batchWatchPause(false)
 				})
 			} else {
-				ui.Button(i18n.T("Pause")).Key("watch-pause").OnClick(func() {
+				uiButton(i18n.T("Pause")).Key("watch-pause").OnClick(func() {
 					a.batchWatchPause(true)
 					a.bump()
 				})
@@ -435,7 +435,7 @@ func (a *app) batchCard(r store.DubRecord) {
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 				iconMark(icons.DangerCircle, style.Palette.Danger, "")
 				caption(why).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Tooltip(why)
-				ui.Button(i18n.T("Retry")).Key("retry").OnClick(func() {
+				uiButton(i18n.T("Retry")).Key("retry").OnClick(func() {
 					defer a.bump()
 					a.batchRetry(id)
 				})

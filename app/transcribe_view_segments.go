@@ -82,7 +82,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 				}
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 6))).Children(func() {
 					if a.trEdit == i {
-						ui.TextArea(usePtr(a, &a.trEditBuf)).Lines(1, 6).Key("edit").Label(i18n.T("Segment text")).AutoFocus().
+						uiTextArea(usePtr(a, &a.trEditBuf)).Lines(1, 6).Key("edit").Label(i18n.T("Segment text")).AutoFocus().
 							OnShortcut(0, ui.KeyEscape, func() {
 								a.trEdit = -1
 								a.bump()
@@ -92,7 +92,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 								a.bump()
 							})
 						ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
-							ui.Button(i18n.T("Save")).Key("edit-save").Tooltip("⌘↩").OnClick(func() {
+							uiButton(i18n.T("Save")).Key("edit-save").Tooltip("⌘↩").OnClick(func() {
 								defer a.bump()
 								a.saveSegmentEdit()
 							})
@@ -189,7 +189,7 @@ func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
 				panel.Style(popoverMotion())
 				ui.Column().Key("tr-spk-rename").Style(style.Width(px(t, 240)), style.Gap(px(t, sp2)), style.Padding(px(t, sp2))).Children(func() {
 					ui.Text(i18n.T("Name of %s", spk)).Style(style.FontSize(px(t, fsCaption)), style.FontWeight(600))
-					ui.TextInput(usePtr(a, &a.trRenBuf)).Placeholder(spk).OnSubmit(func() {
+					uiTextInput(usePtr(a, &a.trRenBuf)).Placeholder(spk).OnSubmit(func() {
 						a.renameSpeaker(spk, a.trRenBuf)
 						a.bump()
 					}).Key("tr-spk-name").Label(i18n.T("Name of %s", spk)).AutoFocus()
@@ -199,7 +199,7 @@ func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
 							openSig.Set(false)
 							a.bump()
 						})
-						ui.Button(i18n.T("Save")).Key("tr-spk-save").OnClick(func() {
+						uiButton(i18n.T("Save")).Key("tr-spk-save").OnClick(func() {
 							a.renameSpeaker(spk, a.trRenBuf)
 							openSig.Set(false)
 							a.bump()

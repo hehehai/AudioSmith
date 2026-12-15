@@ -229,7 +229,7 @@ func (a *app) dubExportFormatField(ex *dubExportState) {
 	}
 	cur := labels[max(slices.Index(formats, ex.format), 0)]
 	ui.Field(i18n.T("Format"), func() {
-		ui.Select(localPtr(&cur), labels).Key("dx-format").Label(i18n.T("Format")).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("dx-format").Label(i18n.T("Format")).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			ex.format = formats[slices.Index(labels, cur)]
@@ -275,7 +275,7 @@ func dubExportTracks(p *dub.Project, ex *dubExportState) {
 		i := max(slices.Index(defIDs, ex.def), 0)
 		d := defs[i]
 		ui.Field(i18n.T("Default audio track"), func() {
-			ui.Select(localPtr(&d), defs).Key("dx-default").Label(i18n.T("Default audio track")).OnChange(func() {
+			uiSelect(localPtr(&d), defs).Key("dx-default").Label(i18n.T("Default audio track")).OnChange(func() {
 				ex.def = defIDs[slices.Index(defs, d)]
 			})
 		})
@@ -301,7 +301,7 @@ func dubExportLang(p *dub.Project, ex *dubExportState, subtitle bool) {
 	if len(names) > 0 {
 		n := names[max(slices.Index(langs, ex.lang), 0)]
 		ui.Field(i18n.T("Language"), func() {
-			ui.Select(localPtr(&n), names).Key("dx-lang").Label(i18n.T("Language")).OnChange(func() {
+			uiSelect(localPtr(&n), names).Key("dx-lang").Label(i18n.T("Language")).OnChange(func() {
 				ex.lang = langs[slices.Index(names, n)]
 			})
 		})

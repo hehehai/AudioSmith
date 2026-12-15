@@ -109,7 +109,7 @@ func (a *app) storyPerformance(p *lfPage, locked bool) {
 	labels := pacingLabels()
 	cur := pacingLabel(d.Production.Pacing)
 	fieldInfo(i18n.T("Pacing"), i18n.T("How long the silences between lines are: shorter when a character goes on or answers a question, a little longer after a statement, shortest when a line is cut off (… —). Fixed gap: one gap for every line, as stories made before pacing have. A line's own pause after it wins."), func() {
-		ui.Select(localPtr(&cur), labels).Key("perf-pacing").Label(i18n.T("Pacing")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("perf-pacing").Label(i18n.T("Pacing")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(labels, cur); i >= 0 {
@@ -123,7 +123,7 @@ func (a *app) storyPerformance(p *lfPage, locked bool) {
 		return
 	}
 	fieldInfo(i18n.T("Scene"), i18n.T("Where and when, who these people are to each other, the mood. Models that take instructions hear it with every line; it is never spoken."), func() {
-		ui.TextArea(usePtr(a, &d.Scene)).Placeholder(i18n.T("Evening at home: the child wants a kitten, the mother hesitates but softens")).
+		uiTextArea(usePtr(a, &d.Scene)).Placeholder(i18n.T("Evening at home: the child wants a kitten, the mother hesitates but softens")).
 			Lines(2, 5).Key("perf-scene").
 			Label(i18n.T("Scene")).Style(s.MinHeight(0)).Disabled(locked)
 	})
@@ -246,7 +246,7 @@ func directionChip(l *services.StoryLine, heard bool) ui.Element {
 		col, bg = k.Text3, k.Hover
 		tip = i18n.T("Direction: %s (this model does not hear it)", text)
 	}
-	return ui.Text(text).Style(s.FontSize(px(t, fsMicro)), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.Padding(px(t, 1), px(t, 6)), s.Radius(px(t, 4)), s.Background(bg), s.Shrink(1), s.MinWidth(0), s.MaxWidth(px(t, 180))).Tooltip(tip)
+	return ui.Text(text).Style(s.FontSize(px(t, fsMicro)), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.Padding(px(t, 1), px(t, 6)), s.Radius(px(t, radiusTag)), s.Background(bg), s.Shrink(1), s.MinWidth(0), s.MaxWidth(px(t, 180))).Tooltip(tip)
 }
 
 // lineDirection is the direction row of a line's options: its emotion,
@@ -261,12 +261,12 @@ func (a *app) lineDirection(p *lfPage, l *services.StoryLine, locked bool) {
 		return
 	}
 	formRow("opt-direction", i18n.X("story", "Direction"), i18n.T("How this line is said: “pleading”, “softly, holding back tears”. Models that take instructions hear it; it is never spoken."), func() {
-		ui.TextInput(usePtr(a, &l.Direction)).Placeholder(i18n.T("e.g. pleading")).Key("line-direction").Label(i18n.X("story", "Direction")).
+		uiTextInput(usePtr(a, &l.Direction)).Placeholder(i18n.T("e.g. pleading")).Key("line-direction").Label(i18n.X("story", "Direction")).
 			Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked)
 		labels := intensityLabels()
 		cur := labels[min(max(l.Intensity, 0), len(labels)-1)]
 		curSig := ui.NewSignal(cur)
-		ui.Select(curSig, labels).Key("line-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 110)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked || l.Direction == "").OnChange(func() {
+		uiSelect(curSig, labels).Key("line-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 110)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked || l.Direction == "").OnChange(func() {
 			l.Intensity = slices.Index(labels, curSig.Peek())
 			a.bump()
 		})
@@ -298,7 +298,7 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 		if i := slices.Index(services.Emotions, l.Emotion); i >= 0 {
 			cur = labels[i+1]
 		}
-		ui.Select(localPtr(&cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			l.Emotion, l.EmotionByUser = "", true
@@ -309,7 +309,7 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 		il := emotionIntensityLabels()
 		ci := il[min(max(l.Intensity, 0), 3)]
 		ciSig := ui.NewSignal(ci)
-		ui.Select(ciSig, il).Key("line-emotion-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 100)), s.Shrink(1), s.MinWidth(px(t, 70))).
+		uiSelect(ciSig, il).Key("line-emotion-intensity").Label(i18n.T("Intensity")).Style(s.Width(px(t, 100)), s.Shrink(1), s.MinWidth(px(t, 70))).
 			Disabled(locked || l.Emotion == "").OnChange(func() {
 			l.Intensity, l.EmotionByUser = slices.Index(il, ciSig.Peek()), true
 			a.bump()
@@ -325,7 +325,7 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 		return
 	}
 	formRow("opt-own-words", i18n.T("Own words"), i18n.T("Say how the line is delivered in your own words (“撒娇”, “softly”) in place of the emotion's wording; at most about ten characters."), func() {
-		ui.TextInput(usePtr(a, &l.Direction)).Placeholder(services.EmotionInstruct(l.Emotion, l.Intensity, "", false, i18n.Locale() == "zh-Hans")).Key("line-direction").
+		uiTextInput(usePtr(a, &l.Direction)).Placeholder(services.EmotionInstruct(l.Emotion, l.Intensity, "", false, i18n.Locale() == "zh-Hans")).Key("line-direction").
 			Label(i18n.T("Own words")).Style(s.Width(px(t, 180)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 			a.pullPtr(&l.Direction)
 			l.EmotionByUser = true
@@ -349,7 +349,7 @@ func baselineSelect(m *services.CastMember, locked bool) {
 	ui.Row().Key("baseline-row").Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
 		caption(i18n.T("Usual mood")).Style(s.TextColor(k.Text2), s.NoShrink(true))
 		curSig := ui.NewSignal(cur)
-		ui.Select(curSig, labels).Key("baseline").Label(i18n.T("Baseline mood of %s", m.Name)).
+		uiSelect(curSig, labels).Key("baseline").Label(i18n.T("Baseline mood of %s", m.Name)).
 			Tooltip(i18n.T("The character's usual feeling in this story: their steady lines are said in it, faintly.")).
 			Style(s.Grow(1), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 			m.Baseline = ""

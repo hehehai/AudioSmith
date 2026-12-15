@@ -366,7 +366,7 @@ func (a *app) dictationSettings() {
 				if m.downloading {
 					label = i18n.T("Downloading…")
 				}
-				ui.Button(label).Key("dict-model-download").Disabled(m.downloading).OnClick(func() {
+				uiButton(label).Key("dict-model-download").Disabled(m.downloading).OnClick(func() {
 					defer a.bump()
 					a.download(e)
 				})
@@ -374,7 +374,7 @@ func (a *app) dictationSettings() {
 		})
 		settingRow("dict-lang", i18n.T("Language"), i18n.T("Choosing your language makes short dictations more accurate."), func() {
 			labels, codes := dictLanguages()
-			ui.Select(usePtr(a, &f.language), labels).Key("dict-lang-select").Label(i18n.T("Language")).Style(style.Width(px(t, 260))).OnChange(func() {
+			uiSelect(usePtr(a, &f.language), labels).Key("dict-lang-select").Label(i18n.T("Language")).Style(style.Width(px(t, 260))).OnChange(func() {
 				a.pullPtr(&f.language)
 				code := codes[max(slices.Index(labels, f.language), 0)]
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Language = code })
@@ -389,7 +389,7 @@ func (a *app) dictationSettings() {
 			if !slices.Contains(labels, f.device) {
 				f.device = labels[max(slices.Index(ids, d.Device), 0)]
 			}
-			ui.Select(usePtr(a, &f.device), labels).Key("dict-device-select").Label(i18n.T("Microphone")).Style(style.Width(px(t, 260))).OnChange(func() {
+			uiSelect(usePtr(a, &f.device), labels).Key("dict-device-select").Label(i18n.T("Microphone")).Style(style.Width(px(t, 260))).OnChange(func() {
 				a.pullPtr(&f.device)
 				id := ids[max(slices.Index(labels, f.device), 0)]
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Device = id })
@@ -412,14 +412,14 @@ func (a *app) vocabField(n int) {
 	t := curTheme(c)
 	f := &a.dictSet
 	d := a.prefs.Dictation
-	ui.TextArea(usePtr(a, &f.vocab)).Lines(2, 5).Placeholder(i18n.T("AudioSmith, MLX, Kubernetes, Ana Lucía")).Key("dict-vocab-area").Label(i18n.T("Vocabulary"))
+	uiTextArea(usePtr(a, &f.vocab)).Lines(2, 5).Placeholder(i18n.T("AudioSmith, MLX, Kubernetes, Ana Lucía")).Key("dict-vocab-area").Label(i18n.T("Vocabulary"))
 	ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
 		color := style.Palette.TextMuted
 		if n > settings.MaxVocabulary {
 			color = style.Palette.Danger
 		}
 		ui.Text(i18n.T("%d / %d characters", n, settings.MaxVocabulary)).Style(style.FontSize(px(t, 11)), style.TextColor(color), style.Grow(1))
-		ui.Button(i18n.T("Save")).Key("dict-vocab-save").Disabled(f.vocab == d.Vocabulary || n > settings.MaxVocabulary).OnClick(func() {
+		uiButton(i18n.T("Save")).Key("dict-vocab-save").Disabled(f.vocab == d.Vocabulary || n > settings.MaxVocabulary).OnClick(func() {
 			defer a.bump()
 			v := f.vocab
 			a.updateSettings(func(s *settings.Settings) { s.Dictation.Vocabulary = v })
@@ -450,7 +450,7 @@ func (a *app) dictTextSettings() {
 				}
 			})
 			if !ok {
-				ui.Button(i18n.T("Writing help")).Key("dict-writing").OnClick(func() {
+				uiButton(i18n.T("Writing help")).Key("dict-writing").OnClick(func() {
 					defer a.bump()
 					a.navigate("/settings/writing")
 				})
@@ -485,7 +485,7 @@ func (a *app) dictTextSettings() {
 			if s := a.dict; s != nil && (s.phase == dictStarting || s.phase == dictListening) {
 				label = i18n.T("Stop dictation")
 			}
-			ui.Button(label).Key("dict-try-button").OnClick(func() {
+			uiButton(label).Key("dict-try-button").OnClick(func() {
 				defer a.bump()
 				a.dictToggle()
 			})
@@ -543,12 +543,12 @@ func (a *app) shortcutRow() {
 				a.saveShortcut(f.pending)
 				a.bump()
 			})
-			ui.Button(i18n.T("Cancel")).Key("dict-record-cancel").OnClick(func() {
+			uiButton(i18n.T("Cancel")).Key("dict-record-cancel").OnClick(func() {
 				a.stopShortcutRecording()
 				a.bump()
 			})
 		} else {
-			ui.Button(i18n.T("Reset")).Key("dict-reset").Tooltip(dictation.GlyphsOf(settings.DefaultShortcut)).
+			uiButton(i18n.T("Reset")).Key("dict-reset").Tooltip(dictation.GlyphsOf(settings.DefaultShortcut)).
 				Disabled(d.Shortcut == settings.DefaultShortcut).OnClick(func() {
 				a.saveShortcut(settings.DefaultShortcut)
 				a.bump()

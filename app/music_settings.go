@@ -73,7 +73,7 @@ func (a *app) aceMusicSettings() {
 				}
 			}
 			ui.Text(stateText).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(px(t, 110)))
-			in := ui.TextInput(usePtr(a, &a.aceMusicURLDraft)).
+			in := uiTextInput(usePtr(a, &a.aceMusicURLDraft)).
 				Placeholder(music.DefaultACEMusicURL).
 				Key("acemusic-url").
 				Label(i18n.T("ACE Music address")).
@@ -84,7 +84,7 @@ func (a *app) aceMusicSettings() {
 					s.Music.ACEMusicURL = v
 				})
 			})
-			ui.Button(i18n.T("Test")).Key("acemusic-test").Disabled(a.aceMusicProbing).OnClick(func() {
+			uiButton(i18n.T("Test")).Key("acemusic-test").Disabled(a.aceMusicProbing).OnClick(func() {
 				defer a.bump()
 				a.probeACEMusic(true)
 			})

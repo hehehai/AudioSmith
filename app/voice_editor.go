@@ -213,11 +213,11 @@ func (a *app) voiceEditor() {
 				a.useVoiceInStudio(v)
 			})
 		}, func() {
-			ui.Button(i18n.T("Use as a story character")).Key("editor-stories").OnClick(func() {
+			uiButton(i18n.T("Use as a story character")).Key("editor-stories").OnClick(func() {
 				defer a.bump()
 				a.useVoiceInStories(v)
 			})
-			ui.Button(i18n.T("Narrate an audiobook")).Key("editor-book").OnClick(func() {
+			uiButton(i18n.T("Narrate an audiobook")).Key("editor-book").OnClick(func() {
 				defer a.bump()
 				a.useVoiceInAudiobook(v)
 			})
@@ -240,7 +240,7 @@ func (a *app) voiceEditor() {
 						a.saveVoiceEdit()
 					})
 				} else {
-					ui.Button(i18n.T("Save")).Key("editor-save").Disabled(true)
+					uiButton(i18n.T("Save")).Key("editor-save").Disabled(true)
 				}
 			})
 		})
@@ -308,11 +308,11 @@ func (a *app) editorFields(v *core.Voice) {
 	c := ui.Current()
 	e := a.edit
 	ui.Field(i18n.T("Profile name"), func() {
-		ui.TextInput(usePtr(a, &e.name)).Key("editor-name").Label(i18n.T("Profile name"))
+		uiTextInput(usePtr(a, &e.name)).Key("editor-name").Label(i18n.T("Profile name"))
 	})
 	if v.Kind == core.VoiceCloned {
 		ui.Field(i18n.T("Transcript"), func() {
-			ui.TextArea(usePtr(a, &e.transcript)).Lines(2, 5).
+			uiTextArea(usePtr(a, &e.transcript)).Lines(2, 5).
 				Placeholder(i18n.T("(Optional) What the clip says. Leave it empty to let the engine listen.")).Key("editor-transcript").
 				Label(i18n.T("Transcript"))
 		})
@@ -323,10 +323,10 @@ func (a *app) editorFields(v *core.Voice) {
 		})
 	}
 	ui.Field(i18n.T("Language"), func() {
-		ui.Autocomplete(usePtr(a, &e.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("editor-language").Label(i18n.T("Language"))
+		uiAutocomplete(usePtr(a, &e.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("editor-language").Label(i18n.T("Language"))
 	})
 	ui.Field(i18n.T("Tags"), func() {
-		ui.TextInput(usePtr(a, &e.tags)).Placeholder(i18n.T("e.g. narration, warm")).Key("editor-tags").Label(i18n.T("Tags"))
+		uiTextInput(usePtr(a, &e.tags)).Placeholder(i18n.T("e.g. narration, warm")).Key("editor-tags").Label(i18n.T("Tags"))
 	})
 }
 
@@ -373,9 +373,9 @@ func (a *app) editorTry(v *core.Voice) {
 		}
 		pick := names[slices.Index(labels, e.tryModel)]
 		ui.Column().Style(s.Gap(px(t, 8))).Children(func() {
-			ui.TextArea(usePtr(a, &e.tryText)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
+			uiTextArea(usePtr(a, &e.tryText)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
 			ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-				ui.Select(localPtr(&pick), names).Key("try-model").Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Style(s.Grow(1), s.MinWidth(0)).OnChange(func() {
+				uiSelect(localPtr(&pick), names).Key("try-model").Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Style(s.Grow(1), s.MinWidth(0)).OnChange(func() {
 					a.pullPtr(&pick)
 					defer a.bump()
 					if i := slices.Index(names, pick); i >= 0 {
@@ -383,7 +383,7 @@ func (a *app) editorTry(v *core.Voice) {
 					}
 				})
 				j := a.voiceJob("try", v.ID)
-				ui.Button(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(e.tryText) == "").OnClick(func() {
+				uiButton(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(e.tryText) == "").OnClick(func() {
 					defer a.bump()
 					a.tryVoice(v.ID)
 				})
@@ -532,7 +532,7 @@ func (a *app) editorExport(v *core.Voice) {
 				cur = labels[i]
 			}
 			ui.Field(i18n.T("Licence"), func() {
-				ui.Select(localPtr(&cur), labels).Key("export-licence").Label(i18n.T("Licence")).OnChange(func() {
+				uiSelect(localPtr(&cur), labels).Key("export-licence").Label(i18n.T("Licence")).OnChange(func() {
 					a.pullPtr(&cur)
 					defer a.bump()
 					e.exportLicence = ids[slices.Index(labels, cur)]

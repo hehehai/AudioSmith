@@ -98,7 +98,7 @@ func (a *app) dubbingSettings() {
 					}
 					ui.ProgressBar(frac).Style(style.Grow(1))
 					caption(i18n.T("%.0f of %.0f MB", float64(y.done)/1e6, float64(y.size)/1e6)).Style(style.SingleLine(true))
-					ui.Button(i18n.T("Cancel")).Key("ytdlp-cancel").OnClick(func() {
+					uiButton(i18n.T("Cancel")).Key("ytdlp-cancel").OnClick(func() {
 						defer a.bump()
 						if y.cancel != nil {
 							y.cancel()
@@ -108,7 +108,7 @@ func (a *app) dubbingSettings() {
 			})
 		case d.URLImport && d.YtDlp != "":
 			settingRowNote("ytdlp-on", i18n.T("Importing from links is on"), i18n.T("yt-dlp %s · %s", dub.YtDlpVersion, shortPath(d.YtDlp)), func() {
-				ui.Button(i18n.T("Turn off and remove")).Key("ytdlp-remove").OnClick(func() {
+				uiButton(i18n.T("Turn off and remove")).Key("ytdlp-remove").OnClick(func() {
 					defer a.bump()
 					a.removeYtDlp()
 				})
@@ -149,7 +149,7 @@ func (a *app) dubbingSettings() {
 		}
 		cur := names[max(slices.Index(repos, d.Model), 0)]
 		settingRow("dub-model", i18n.T("Voice model"), i18n.T("Automatic uses a downloaded model that clones voices."), func() {
-			ui.Select(localPtr(&cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
+			uiSelect(localPtr(&cur), names).Key("dub-model").Label(i18n.T("Voice model")).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				repo := repos[slices.Index(names, cur)]
@@ -173,7 +173,7 @@ func (a *app) dubbingSettings() {
 		}
 		tcur := langNames[max(slices.Index(langs, target), 0)]
 		settingRow("dub-target", i18n.T("Dub into"), dubAutoTargetHint(), func() {
-			ui.Select(localPtr(&tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
+			uiSelect(localPtr(&tcur), langNames).Key("dub-target").Label(i18n.T("Dub into")).OnChange(func() {
 				a.pullPtr(&tcur)
 				defer a.bump()
 				l := langs[slices.Index(langNames, tcur)]

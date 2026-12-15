@@ -109,7 +109,7 @@ func (a *app) abTool() {
 	toolIntro(i18n.T("The same phrase in two voices, to compare them. Nothing is kept in the History."))
 	abText := usePtr(a, &a.ab.text)
 	ui.Field(i18n.T("Phrase"), func() {
-		keepTextAreaCaret(a, &a.ab.text, ui.TextArea(abText)).Key("ab-text").Style(s.Height(px(t, 64))).Label(i18n.T("Phrase"))
+		keepTextAreaCaret(a, &a.ab.text, uiTextArea(abText)).Key("ab-text").Style(s.Height(px(t, 64))).Label(i18n.T("Phrase"))
 	})
 	labels := toolLabels(a.toolChoices())
 	if a.ab.a == "" || !contains(labels, a.ab.a) {
@@ -120,10 +120,10 @@ func (a *app) abTool() {
 	}
 	ui.Row().Style(s.Gap(px(t, sp3)), s.Wrap(true)).Children(func() {
 		ui.Field(i18n.T("Voice A"), func() {
-			ui.Select(usePtr(a, &a.ab.a), labels).Key("ab-a").Label(i18n.T("Voice A")).Style(s.Width(px(t, 240))).OnChange(a.bump)
+			uiSelect(usePtr(a, &a.ab.a), labels).Key("ab-a").Label(i18n.T("Voice A")).Style(s.Width(px(t, 240))).OnChange(a.bump)
 		})
 		ui.Field(i18n.T("Voice B"), func() {
-			ui.Select(usePtr(a, &a.ab.b), labels).Key("ab-b").Label(i18n.T("Voice B")).Style(s.Width(px(t, 240))).OnChange(a.bump)
+			uiSelect(usePtr(a, &a.ab.b), labels).Key("ab-b").Label(i18n.T("Voice B")).Style(s.Width(px(t, 240))).OnChange(a.bump)
 		})
 	})
 	busy := a.ab.runs[0] != nil && a.ab.runs[0].busy || a.ab.runs[1] != nil && a.ab.runs[1].busy
@@ -156,7 +156,7 @@ func (a *app) convertTool() {
 		cv.voice = labels[0]
 	}
 	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(usePtr(a, &cv.voice), labels).Key("cv-voice").Label(i18n.T("Voice")).Style(s.Width(px(t, 280)), s.Shrink(1), s.MinWidth(0)).OnChange(a.bump)
+		uiSelect(usePtr(a, &cv.voice), labels).Key("cv-voice").Label(i18n.T("Voice")).Style(s.Width(px(t, 280)), s.Shrink(1), s.MinWidth(0)).OnChange(a.bump)
 	})
 	settingRow("cv-match", i18n.T("Match the recording's length"), i18n.T("%s aims at the length as it speaks; other models' takes are time-stretched to it, at the same pitch (up to twice as fast or slow).", modelRefID(idOmniVoice)), func() {
 		ui.Switch(usePtr(a, &cv.match), "").Key("cv-match-switch").Label(i18n.T("Match the recording's length"))
@@ -207,7 +207,7 @@ func (a *app) rateFitTool() {
 	rf := &a.rf
 	toolIntro(i18n.T("Will a line fit its slot when spoken? A prediction from the language's speaking rate; a language model can propose a shorter version."))
 	ui.Field(i18n.T("Line"), func() {
-		keepTextAreaCaret(a, &rf.text, ui.TextArea(usePtr(a, &rf.text))).Key("rf-text").Style(s.Height(px(t, 64))).Label(i18n.T("Line")).OnChange(a.bump)
+		keepTextAreaCaret(a, &rf.text, uiTextArea(usePtr(a, &rf.text))).Key("rf-text").Style(s.Height(px(t, 64))).Label(i18n.T("Line")).OnChange(a.bump)
 	})
 	labels, _ := rateFitLangs()
 	if rf.lang == "" {
@@ -215,7 +215,7 @@ func (a *app) rateFitTool() {
 	}
 	ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.End), s.Wrap(true)).Children(func() {
 		ui.Field(i18n.T("Language"), func() {
-			ui.Select(usePtr(a, &rf.lang), labels).Key("rf-lang").Label(i18n.T("Language")).Style(s.Width(px(t, 200))).OnChange(a.bump)
+			uiSelect(usePtr(a, &rf.lang), labels).Key("rf-lang").Label(i18n.T("Language")).Style(s.Width(px(t, 200))).OnChange(a.bump)
 		})
 		ui.Field(i18n.T("Slot (seconds)"), func() {
 			numberInput(usePtr(a, &rf.slot), 0.1, 600, 0.1, numOpts{Label: i18n.T("Slot (seconds)")})
@@ -283,7 +283,7 @@ func (a *app) directionTool() {
 	toolIntro(i18n.T("Direct a line as you would an actor: “more urgent, a little scared”. AudioSmith turns the note into emotions, an instruction for models that take one, and rate, pitch and energy."))
 	dirNote := usePtr(a, &d.note)
 	ui.Field(i18n.T("Note"), func() {
-		keepTextInputCaret(a, &d.note, ui.TextInput(dirNote).Placeholder(i18n.T("warm and slow, like a bedtime story"))).Key("dir-note").Label(i18n.T("Note"))
+		keepTextInputCaret(a, &d.note, uiTextInput(dirNote).Placeholder(i18n.T("warm and slow, like a bedtime story"))).Key("dir-note").Label(i18n.T("Note"))
 	})
 	if strings.TrimSpace(d.note) != "" {
 		a.warmLocalLLM(llm.SkillDirectionParse) // a note is being written: load the model meanwhile (local_llm_warm.go)

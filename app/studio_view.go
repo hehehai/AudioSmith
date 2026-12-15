@@ -350,7 +350,7 @@ func (a *app) generateBar(st scriptStats, panelShown bool) {
 				}
 			})
 			if a.job != nil {
-				ui.Button(i18n.T("Cancel")).Key("cancel").OnClick(func() {
+				uiButton(i18n.T("Cancel")).Key("cancel").OnClick(func() {
 					defer a.bump()
 					a.cancel()
 				})
@@ -398,7 +398,7 @@ func (a *app) jobProblem() {
 				}
 				return i18n.T("Downloading %s", modelRef(*e))
 			}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
-			ui.Button(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
+			uiButton(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
 				defer a.bump()
 				a.cancelDownload(*e)
 			})

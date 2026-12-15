@@ -116,11 +116,11 @@ func (a *app) lfBookCard(p *lfPage, locked bool) {
 		{"year", i18n.T("Year"), &b.Year}, {"genre", i18n.T("Genre"), &b.Genre},
 	} {
 		ui.Field(f.label, func() {
-			ui.TextInput(usePtr(a, f.v)).Key("book-" + f.key).Label(f.label).Disabled(locked)
+			uiTextInput(usePtr(a, f.v)).Key("book-" + f.key).Label(f.label).Disabled(locked)
 		})
 	}
 	ui.Field(i18n.T("Description"), func() {
-		ui.TextArea(usePtr(a, &b.Description)).Lines(2, 6).Key("book-desc").Label(i18n.T("Description")).Style(s.MinHeight(0)).Disabled(locked)
+		uiTextArea(usePtr(a, &b.Description)).Lines(2, 6).Key("book-desc").Label(i18n.T("Description")).Style(s.MinHeight(0)).Disabled(locked)
 	})
 	ui.Row().Key("book-cover").Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 		if bmp := a.coverBitmap(b.Cover); bmp != nil {

@@ -384,7 +384,7 @@ func (a *app) licenceModalBody(openSig, agreeSig *ui.Signal[bool]) {
 			ui.Checkbox(agreeSig, i18n.T("I have read the licence and will use this model only as it allows.")).Key("licence-agree")
 		}
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
-			ui.Button(i18n.T("Cancel")).Key("licence-cancel").OnClick(func() {
+			uiButton(i18n.T("Cancel")).Key("licence-cancel").OnClick(func() {
 				a.licenceOpen, a.licenceThen = false, nil
 				openSig.Set(false)
 				a.bump()

@@ -206,7 +206,7 @@ func (a *app) polishActions(d *musicPolishDialog, ready *ui.Signal[bool]) {
 	ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		if cancel := d.cancel; cancel != nil {
 			caption(d.status).Style(s.Grow(1))
-			ui.Button(i18n.T("Cancel")).OnClick(cancel)
+			uiButton(i18n.T("Cancel")).OnClick(cancel)
 			return
 		}
 		if m := d.source.Music; m != nil && m.Polish != nil && a.findTake(m.Polish.SourceID) != nil {
@@ -214,7 +214,7 @@ func (a *app) polishActions(d *musicPolishDialog, ready *ui.Signal[bool]) {
 		}
 		ui.Box().Style(s.Grow(1))
 		ui.Show(ready, func() {
-			ui.Button(i18n.T("Save and export")).Key("music-polish-export").OnClick(func() { a.savePolish(d, true) })
+			uiButton(i18n.T("Save and export")).Key("music-polish-export").OnClick(func() { a.savePolish(d, true) })
 			primaryButton(i18n.T("Save a copy")).Key("music-polish-save").OnClick(func() { a.savePolish(d, false) })
 		}, func() { primaryButton(i18n.T("Preview")).Key("music-preview").OnClick(func() { a.previewPolish(d) }) })
 	})

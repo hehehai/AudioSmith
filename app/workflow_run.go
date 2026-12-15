@@ -82,7 +82,7 @@ func (a *app) wfRunPanel() {
 	upToDate := run != nil && run.State == workflow.RunDone && !a.wfStale()
 	ui.Row().Key("wf-run-buttons").Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
 		if busy {
-			ui.Button(i18n.T("Cancel")).Key("wf-run-cancel").OnClick(func() {
+			uiButton(i18n.T("Cancel")).Key("wf-run-cancel").OnClick(func() {
 				defer a.bump()
 				a.wfCancel()
 			})
@@ -90,7 +90,7 @@ func (a *app) wfRunPanel() {
 		}
 		if upToDate {
 			// Every result is made: only a new run makes anything.
-			ui.Button(i18n.T("Start a new run")).Key("wf-run-again").
+			uiButton(i18n.T("Start a new run")).Key("wf-run-again").
 				Tooltip(i18n.T("Make every result again, even those that are up to date")).Disabled(rep.Errors() > 0).OnClick(func() {
 				defer a.bump()
 				a.wfStart(true)
@@ -104,7 +104,7 @@ func (a *app) wfRunPanel() {
 		case run != nil && run.State == workflow.RunFailed && !a.wfStale():
 			label = i18n.T("Retry")
 		}
-		ui.Button(label).Key("wf-run-go").Disabled(rep.Errors() > 0).OnClick(func() {
+		uiButton(label).Key("wf-run-go").Disabled(rep.Errors() > 0).OnClick(func() {
 			defer a.bump()
 			a.wfStart(false)
 		})

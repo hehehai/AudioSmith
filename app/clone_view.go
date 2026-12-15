@@ -142,7 +142,7 @@ func (a *app) micControls(m *micState, done func(path string)) {
 			labels, ids = append(labels, d.Name), append(ids, d.ID)
 		}
 		dev := labels[max(slices.Index(ids, m.device), 0)]
-		ui.Select(localPtr(&dev), labels).Key("mic-device").Label(i18n.T("Input device")).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220))).OnChange(func() {
+		uiSelect(localPtr(&dev), labels).Key("mic-device").Label(i18n.T("Input device")).Disabled(busy).Style(mygostyle.MaxWidth(px(t, 220))).OnChange(func() {
 			a.pullPtr(&dev)
 			defer a.bump()
 			if i := slices.Index(labels, dev); i >= 0 {
@@ -281,7 +281,7 @@ func (a *app) cloneTranscript() {
 	t := curTheme(c)
 	s := &a.clone
 	ui.Field(i18n.T("Transcript"), func() {
-		ui.TextArea(usePtr(a, &s.transcript)).Lines(2, 6).
+		uiTextArea(usePtr(a, &s.transcript)).Lines(2, 6).
 			Placeholder(i18n.T("(Optional) What the clip says. Leave it empty to let the engine listen.")).Key("clone-transcript").
 			Label(i18n.T("Transcript"))
 	})
@@ -329,7 +329,7 @@ func (a *app) cloneAdvanced() {
 	a.advancedSection("clone", changes, false, func() { s.style, s.language = "", "" }, func() {
 		a.styleField("clone-style", &s.style)
 		ui.Field(i18n.T("Language"), func() {
-			ui.Autocomplete(usePtr(a, &s.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("clone-language").Label(i18n.T("Language"))
+			uiAutocomplete(usePtr(a, &s.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("clone-language").Label(i18n.T("Language"))
 		})
 	})
 }
@@ -341,7 +341,7 @@ func (a *app) styleField(key string, style *string) {
 	ui.Field(i18n.T("Style"), func() {
 		ui.Row().Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			styleSig := localPtr(style)
-			ui.TextInput(styleSig).Placeholder(i18n.T("e.g. whisper, or calm and slow")).Key(key).Label(i18n.T("Style")).Style(mygostyle.Grow(1))
+			uiTextInput(styleSig).Placeholder(i18n.T("e.g. whisper, or calm and slow")).Key(key).Label(i18n.T("Style")).Style(mygostyle.Grow(1))
 			loc := i18n.Locale()
 			dropButton(icons.Tuning2, i18n.T("Presets")).Style(mygostyle.NoShrink(true)).Menu(func(m *ui.Menu) {
 				for _, p := range gallery.Presets() {
@@ -392,7 +392,7 @@ func (a *app) cloneSaveForm() {
 	ui.Row().Style(mygostyle.Gap(px(t, sp4)), mygostyle.Align(mygostyle.Center)).Children(func() {
 		a.portraitPicker("clone-portrait", s.name, 64, s.portraitBmp, a.clonePortrait, func() { s.portrait, s.portraitBmp = nil, nil })
 		ui.Field(i18n.T("Profile name"), func() {
-			ui.TextInput(usePtr(a, &s.name)).Placeholder(i18n.T("e.g. My narrator voice")).Key("clone-name").Label(i18n.T("Profile name")).AutoFocus()
+			uiTextInput(usePtr(a, &s.name)).Placeholder(i18n.T("e.g. My narrator voice")).Key("clone-name").Label(i18n.T("Profile name")).AutoFocus()
 		}).Style(mygostyle.Grow(1))
 	})
 	a.cloneAdvanced()
@@ -402,7 +402,7 @@ func (a *app) cloneSaveForm() {
 		if problem != "" {
 			caption(problem).Style(mygostyle.Shrink(1), mygostyle.MinWidth(0))
 		}
-		ui.Button(i18n.T("Use without saving")).Key("clone-once").Disabled(problem != "").
+		uiButton(i18n.T("Use without saving")).Key("clone-once").Disabled(problem != "").
 			Tooltip(i18n.T("Use the clip in the Studio once, without adding it to your voices")).OnClick(func() {
 			defer a.bump()
 			a.cloneUseOnce()

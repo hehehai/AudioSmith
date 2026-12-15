@@ -227,7 +227,7 @@ func (a *app) watermarkSettings() { // M7a: a section of Settings → Privacy (s
 		ui.Row().Key("privacy-watermark-model").Style(style.Gap(px(t, groupCtrlGap)), style.Align(style.Center)).Children(func() {
 			ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Grow(1))
 			if m.local.State != hub.Downloaded && !m.downloading {
-				ui.Button(i18n.T("Download")).Key("privacy-watermark-download").OnClick(func() {
+				uiButton(i18n.T("Download")).Key("privacy-watermark-download").OnClick(func() {
 					defer a.bump()
 					a.download(e)
 				})
@@ -246,7 +246,7 @@ func (a *app) watermarkTool() {
 	zone := ui.Column().Key("wm-drop").Style(
 		style.Padding(px(t, 12)),
 		style.Gap(px(t, 6)),
-		style.Radius(8),
+		style.Radius(px(t, radiusCard)),
 		style.Dynamic(func() style.Attr {
 			if over.Get() {
 				return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
@@ -268,7 +268,7 @@ func (a *app) watermarkTool() {
 				name = i18n.T("No file chosen")
 			}
 			ui.Text(name).Style(style.Grow(1), style.SingleLine(true))
-			ui.Button(i18n.T("Choose")).Key("wm-choose").Disabled(w.busy).OnClick(func() {
+			uiButton(i18n.T("Choose")).Key("wm-choose").Disabled(w.busy).OnClick(func() {
 				defer a.bump()
 				a.openFile(mygo.OpenDialogOptions{Title: i18n.T("An audio or video file")}, a.checkWatermark)
 			})

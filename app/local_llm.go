@@ -218,7 +218,7 @@ func (a *app) localLLMSettings() {
 				ui.Text(labels[0]).Tooltip(cur.TechnicalSummary()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			} else {
 				pickSig := usePtr(a, &f.localPick)
-				ui.Select(pickSig, labels).Key("llm-engine-select").Label(i18n.T("Language model")).Style(style.Width(px(t, 260))).OnChange(func() {
+				uiSelect(pickSig, labels).Key("llm-engine-select").Label(i18n.T("Language model")).Style(style.Width(px(t, 260))).OnChange(func() {
 					f.localPick = pickSig.Peek()
 					e := opts[max(slices.Index(labels, f.localPick), 0)]
 					id := e.ID
@@ -233,7 +233,7 @@ func (a *app) localLLMSettings() {
 				})
 			}
 			if !(m.known && m.local.State == hub.Downloaded) && !m.downloading {
-				ui.Button(i18n.T("Download")).Key("llm-engine-download").OnClick(func() {
+				uiButton(i18n.T("Download")).Key("llm-engine-download").OnClick(func() {
 					defer a.bump()
 					a.download(cur)
 				})

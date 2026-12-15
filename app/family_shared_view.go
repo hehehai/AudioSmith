@@ -51,7 +51,7 @@ func (a *app) sharedScopeLine(key string) {
 			}
 			theirs := sharedValueText(key, fv)
 			caption(a.otherValueText(key)).Tooltip(theirs)
-			ui.Button(i18n.T("Use theirs")).Key("scope-theirs").Tooltip(theirs).OnClick(func() {
+			uiButton(i18n.T("Use theirs")).Key("scope-theirs").Tooltip(theirs).OnClick(func() {
 				defer a.bump()
 				a.followFamily(key)
 			})
@@ -108,7 +108,7 @@ func (a *app) moveModelsBanner() {
 		text = i18n.T("%s keeps models in %s. Move AudioSmith's models there to share them?", by, path)
 	}
 	notice("move-models", noticeInfo, text, "", func() {
-		ui.Button(i18n.T("Move models")).Key("move-models").Disabled(a.modelsMoveLoading).OnClick(func() {
+		uiButton(i18n.T("Move models")).Key("move-models").Disabled(a.modelsMoveLoading).OnClick(func() {
 			defer a.bump()
 			a.planModelsMove()
 		})
@@ -154,7 +154,7 @@ func (a *app) modelsMoveProgress(j jobs.Job) {
 		if p.Fraction >= 0 {
 			ui.ProgressBar(p.Fraction).Style(s.Width(px(t, 120))).Label(i18n.T("Move models"))
 		}
-		ui.Button(i18n.T("Cancel")).Key("move-cancel").OnClick(func() {
+		uiButton(i18n.T("Cancel")).Key("move-cancel").OnClick(func() {
 			defer a.bump()
 			a.cancelModelsMove()
 		})

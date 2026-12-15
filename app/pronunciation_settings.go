@@ -276,12 +276,12 @@ func (a *app) pronTestGroup() {
 	p := &a.pron
 	settingGroupBlock(i18n.T("Test a sentence"), "pron-test-block", func() {
 		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-			ui.TextInput(usePtr(a, &p.test)).Placeholder(i18n.T("A sentence with your terms")).Key("pron-test").Label(i18n.T("Test sentence")).Style(style.Grow(1))
+			uiTextInput(usePtr(a, &p.test)).Placeholder(i18n.T("A sentence with your terms")).Key("pron-test").Label(i18n.T("Test sentence")).Style(style.Grow(1))
 			label := i18n.T("Listen")
 			if p.previewJob != "" {
 				label = i18n.T("Rendering…")
 			}
-			ui.Button(label).Key("pron-listen").Disabled(strings.TrimSpace(p.test) == "" || p.previewJob != "" || a.engState != engineReady).
+			uiButton(label).Key("pron-listen").Disabled(strings.TrimSpace(p.test) == "" || p.previewJob != "" || a.engState != engineReady).
 				Tooltip(i18n.T("Render it with the Studio's model and voice")).OnClick(func() {
 				defer a.bump()
 				a.previewPronunciation()
@@ -320,15 +320,15 @@ func (a *app) pronEntryRow(i int, e *lexicon.Entry, labels []string, issues []le
 	p := &a.pron
 	ui.Column().Key(fmt.Sprintf("pron-%d", i)).Style(style.Gap(px(t, 2))).Children(func() {
 		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-			ui.TextInput(usePtr(a, &e.Term)).Placeholder(i18n.T("Term")).Key("term").Label(i18n.T("Term")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
+			uiTextInput(usePtr(a, &e.Term)).Placeholder(i18n.T("Term")).Key("term").Label(i18n.T("Term")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
 				a.pullPtr(&e.Term)
 				a.savePronunciation()
 			})
-			ui.TextInput(usePtr(a, &e.Replacement)).Placeholder(i18n.T("Say it as")).Key("say").Label(i18n.T("Say it as")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
+			uiTextInput(usePtr(a, &e.Replacement)).Placeholder(i18n.T("Say it as")).Key("say").Label(i18n.T("Say it as")).Style(style.Grow(1), style.MinWidth(0), style.Width(0)).OnChange(func() {
 				a.pullPtr(&e.Replacement)
 				a.savePronunciation()
 			})
-			ui.Select(usePtr(a, &p.types[i]), labels).Key("type").Label(i18n.T("Type")).Style(style.Width(px(t, 130)), style.NoShrink(true)).OnChange(func() {
+			uiSelect(usePtr(a, &p.types[i]), labels).Key("type").Label(i18n.T("Type")).Style(style.Width(px(t, 130)), style.NoShrink(true)).OnChange(func() {
 				a.pullPtr(&p.types[i])
 				defer a.bump()
 				for k, l := range labels {
@@ -338,7 +338,7 @@ func (a *app) pronEntryRow(i int, e *lexicon.Entry, labels []string, issues []le
 				}
 				a.savePronunciation()
 			})
-			ui.TextInput(usePtr(a, &e.Scope)).Placeholder(lexicon.Global).Key("scope").Label(i18n.T("Languages")).Style(style.Width(px(t, 90)), style.NoShrink(true)).
+			uiTextInput(usePtr(a, &e.Scope)).Placeholder(lexicon.Global).Key("scope").Label(i18n.T("Languages")).Style(style.Width(px(t, 90)), style.NoShrink(true)).
 				Tooltip(i18n.T("“global”, or a language code such as en or zh")).OnChange(func() {
 				a.pullPtr(&e.Scope)
 				a.savePronunciation()
@@ -369,13 +369,13 @@ func (a *app) pronFooter() {
 	t := curTheme(c)
 	p := &a.pron
 	ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
-		ui.Button(i18n.T("Add an entry")).Key("pron-add").OnClick(func() {
+		uiButton(i18n.T("Add an entry")).Key("pron-add").OnClick(func() {
 			defer a.bump()
 			p.entries = append(p.entries, lexicon.Entry{Type: lexicon.Respelling, Scope: lexicon.Global, Enabled: true})
 			p.types = nil
 			a.savePronunciation()
 		})
-		ui.MenuButton(i18n.T("Import"), func(m *ui.Menu) {
+		uiMenuButton(i18n.T("Import"), func(m *ui.Menu) {
 			styleMenu(m)
 			m.Item(i18n.T("Add to the dictionary")).OnClick(func() {
 				defer a.bump()
@@ -387,7 +387,7 @@ func (a *app) pronFooter() {
 			})
 		}).Key("pron-import")
 
-		ui.Button(i18n.T("Export")).Key("pron-export").Disabled(len(p.entries) == 0).OnClick(func() {
+		uiButton(i18n.T("Export")).Key("pron-export").Disabled(len(p.entries) == 0).OnClick(func() {
 			defer a.bump()
 			a.exportPronunciation()
 		})

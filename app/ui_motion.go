@@ -215,9 +215,9 @@ func modalAlertDialogDynamic(open *ui.Signal[bool], build func() (title, message
 					btn := b
 					var el ui.Element
 					if i == def {
-						el = ui.PrimaryButton(btn.Label).AutoFocus()
+						el = uiPrimaryButton(btn.Label).AutoFocus()
 					} else {
-						el = ui.Button(btn.Label)
+						el = uiButton(btn.Label)
 					}
 					el.Style(style.MaxWidth(style.Fill))
 					if btn.Destructive {

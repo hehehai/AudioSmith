@@ -31,7 +31,7 @@ func (a *app) integrationsSettings() {
 			})
 		})
 		settingRow("integ-api", i18n.T("Local API"), i18n.T("Port, key, origins and sharing on the network."), func() {
-			ui.Button(i18n.T("Open")).Key("integ-open-api").OnClick(func() {
+			uiButton(i18n.T("Open")).Key("integ-open-api").OnClick(func() {
 				defer a.bump()
 				a.navigate("/developers/api")
 			})

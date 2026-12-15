@@ -264,7 +264,7 @@ func (a *app) shortcutSheet() {
 			}
 		})
 		ui.Row().Style(style.Justify(style.End)).Children(func() {
-			ui.Button(i18n.T("Close")).Key("sheet-close").OnClick(func() {
+			uiButton(i18n.T("Close")).Key("sheet-close").OnClick(func() {
 				defer a.bump()
 				a.sheetOpen = false
 			})

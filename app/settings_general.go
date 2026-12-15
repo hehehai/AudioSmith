@@ -24,7 +24,7 @@ func (a *app) generalSettings() {
 	settingGroup("", func() {
 		settingRow("language", i18n.T("Language"), i18n.T("Following the system uses English if its language is not supported."), func() {
 			opts := languageOptions()
-			ui.Select(usePtr(a, &a.settingsForm.language), opts).Key("language-select").Label(i18n.T("Language")).Style(style.Width(px(t, 200))).OnChange(func() {
+			uiSelect(usePtr(a, &a.settingsForm.language), opts).Key("language-select").Label(i18n.T("Language")).Style(style.Width(px(t, 200))).OnChange(func() {
 				a.pullPtr(&a.settingsForm.language)
 				defer a.bump()
 				tag := ""
@@ -38,7 +38,7 @@ func (a *app) generalSettings() {
 		a.m2GeneralSettings()             // M2: dictation_settings.go
 		a.onboardingRow()                 // M7a: onboarding.go
 		settingRow("intros-reset", i18n.T("Show the feature introductions again"), i18n.T("Dub, Speech to text, Voice isolator, New voice, Stories and Audiobook introduce themselves on the next visit."), func() {
-			ui.Button(i18n.T("Show again")).Key("intros-reset-btn").Disabled(len(a.prefs.Setup.Intros) == 0).OnClick(func() {
+			uiButton(i18n.T("Show again")).Key("intros-reset-btn").Disabled(len(a.prefs.Setup.Intros) == 0).OnClick(func() {
 				defer a.bump()
 				a.resetIntros() // intro.go
 			})
@@ -88,11 +88,11 @@ func (a *app) modelSettings() {
 			shown = hub.CacheDir()
 		}
 		settingRowNote("cache-dir", i18n.T("Model folder"), shown, func() {
-			ui.Button(i18n.T("Choose")).Key("cache-choose").OnClick(func() {
+			uiButton(i18n.T("Choose")).Key("cache-choose").OnClick(func() {
 				defer a.bump()
 				a.chooseCacheDir()
 			})
-			ui.Button(i18n.T("Use the default")).Key("cache-default").Disabled(dir == "").
+			uiButton(i18n.T("Use the default")).Key("cache-default").Disabled(dir == "").
 				Tooltip(i18n.T("The ActNow model folder in Application Support")).OnClick(func() {
 				defer a.bump()
 				a.updateSettings(func(s *settings.Settings) { s.Models.CacheDir = "" })
@@ -106,12 +106,12 @@ func (a *app) modelSettings() {
 			if a.keyOffer(hf, true) { // family_keys_view.go: another ActNow app's token
 				return
 			}
-			ui.TextInput(usePtr(a, &a.token)).Password(true).Placeholder("hf_…").Key("token-input").Style(style.Width(px(t, 200))).Label(i18n.T("Access token"))
-			ui.Button(i18n.T("Save")).Key("token-save").Disabled(strings.TrimSpace(a.token) == "").OnClick(func() {
+			uiTextInput(usePtr(a, &a.token)).Password(true).Placeholder("hf_…").Key("token-input").Style(style.Width(px(t, 200))).Label(i18n.T("Access token"))
+			uiButton(i18n.T("Save")).Key("token-save").Disabled(strings.TrimSpace(a.token) == "").OnClick(func() {
 				defer a.bump()
 				a.saveToken(a.token)
 			})
-			ui.Button(i18n.T("Remove")).Key("token-remove").Tooltip(i18n.T("Remove the token saved in the Keychain")).OnClick(func() {
+			uiButton(i18n.T("Remove")).Key("token-remove").Tooltip(i18n.T("Remove the token saved in the Keychain")).OnClick(func() {
 				defer a.bump()
 				a.saveToken("")
 			})
@@ -139,7 +139,7 @@ func (a *app) licenceSettings() {
 				}
 			}
 			settingRowNote("acc-"+acc.Licence+"-"+acc.Model, licenceName(acc.Licence), i18n.T("Accepted for %s on %s", who, i18n.Date(acc.AcceptedAt)), func() {
-				ui.Button(i18n.T("Withdraw")).Key("revoke").OnClick(func() {
+				uiButton(i18n.T("Withdraw")).Key("revoke").OnClick(func() {
 					defer a.bump()
 					a.revokeLicence(acc)
 				})
@@ -175,7 +175,7 @@ func (a *app) engineSettings() {
 		settingRow("unload", i18n.T("Unload idle models"), i18n.T("Frees memory; a model loads again when next used (the first dictation may take about a second longer)."), func() {
 			labels, mins := unloadChoices(a.prefs.Models.AutoUnload)
 			cur := labels[slices.Index(mins, a.prefs.Models.AutoUnload)]
-			ui.Select(localPtr(&cur), labels).Key("unload-select").Label(i18n.T("Unload idle models")).Style(style.Width(px(t, 160))).OnChange(func() {
+			uiSelect(localPtr(&cur), labels).Key("unload-select").Label(i18n.T("Unload idle models")).Style(style.Width(px(t, 160))).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				if i := slices.Index(labels, cur); i >= 0 {

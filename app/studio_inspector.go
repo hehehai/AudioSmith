@@ -38,7 +38,7 @@ func (a *app) inspector() {
 	}
 	if studioNeedsDescription(p) && !a.studioUsesSavedVoice(p) {
 		ui.Field(i18n.T("Voice description"), func() {
-			ui.TextArea(usePtr(a, &a.voice)).Lines(2, 5).Placeholder(i18n.T("e.g. a calm, warm female narrator, mid-thirties")).Key("description").
+			uiTextArea(usePtr(a, &a.voice)).Lines(2, 5).Placeholder(i18n.T("e.g. a calm, warm female narrator, mid-thirties")).Key("description").
 				Label(i18n.T("Voice description"))
 		})
 	}
@@ -62,7 +62,7 @@ func (a *app) inspector() {
 			a.modelChanged()
 		}, pickerOpts{Custom: true, Row: true, Langs: []string{a.studioScriptLang()}, Characters: true})
 		if custom {
-			ui.TextInput(usePtr(a, &a.customRepo)).Placeholder("owner/model-name").Key("repo").Label(i18n.T("Repo"))
+			uiTextInput(usePtr(a, &a.customRepo)).Placeholder("owner/model-name").Key("repo").Label(i18n.T("Repo"))
 		}
 		if !p.Licence.Commercial {
 			caption(i18n.T("Non-commercial use only")).Style(mygostyle.TextColor(mygostyle.Palette.Warning)).Tooltip(p.Licence.Name)
@@ -192,31 +192,31 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 		// VoxCPM2 (thread #165): the clone keeps its voice and takes how to
 		// say this take; cloneDelivery adds it after the voice's own style.
 		fieldInfo(i18n.T("Delivery"), i18n.T("How the cloned voice says this take, in a few words: “a little faster, cheerful”, “whispering”."), func() {
-			ui.TextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("e.g. a little faster, cheerful")).Key("clone-delivery").Label(i18n.T("Delivery"))
+			uiTextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("e.g. a little faster, cheerful")).Key("clone-delivery").Label(i18n.T("Delivery"))
 		})
 	} else if p.Has(catalog.CapVoiceStyle) && !studioNeedsDescription(p) && !saved {
 		if ids := p.AllVoiceIDs(); len(ids) > 0 {
 			speaker, style := splitVoice(a.voice, ids)
 			fieldInfo(i18n.T("Style"), i18n.T("How the speaker sounds, in a few words: “calm and warm”, “excited”."), func() {
-				ui.TextInput(localPtr(&style)).Placeholder(i18n.T("e.g. calm and warm")).Key("style").Label(i18n.T("Style")).OnChange(func() {
+				uiTextInput(localPtr(&style)).Placeholder(i18n.T("e.g. calm and warm")).Key("style").Label(i18n.T("Style")).OnChange(func() {
 					a.pullPtr(&style)
 					a.voice = joinVoice(speaker, style)
 				})
 			})
 		} else {
 			ui.Field(i18n.T("Voice description"), func() {
-				ui.TextArea(usePtr(a, &a.voice)).Lines(1, 4).Placeholder(i18n.T("Optional: describe the voice to make")).Key("description").Label(i18n.T("Voice description"))
+				uiTextArea(usePtr(a, &a.voice)).Lines(1, 4).Placeholder(i18n.T("Optional: describe the voice to make")).Key("description").Label(i18n.T("Voice description"))
 			})
 		}
 	}
 	if p.ID == "custom" && !saved {
 		ui.Field(i18n.T("Voice"), func() {
-			ui.TextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("Model default")).Key("custom-voice").Label(i18n.T("Voice"))
+			uiTextInput(usePtr(a, &a.voice)).Placeholder(i18n.T("Model default")).Key("custom-voice").Label(i18n.T("Voice"))
 		})
 	}
 	if p.Has(catalog.CapClone) && strings.TrimSpace(a.refAudio) != "" && !saved && a.studioClip == nil {
 		ui.Field(i18n.T("Reference transcript"), func() {
-			ui.TextArea(usePtr(a, &a.refText)).Lines(2, 4).Placeholder(i18n.T("What the reference clip says")).Key("ref-text").Label(i18n.T("Reference transcript"))
+			uiTextArea(usePtr(a, &a.refText)).Lines(2, 4).Placeholder(i18n.T("What the reference clip says")).Key("ref-text").Label(i18n.T("Reference transcript"))
 		})
 	}
 	if p.Has(catalog.CapDuration) {

@@ -120,7 +120,7 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 				})
 			}
 		})
-		box := ui.TextArea(usePtr(a, &p.doc.ImportText)).Placeholder(i18n.T("Paste a story. Auto-cast finds who speaks — [Name] tags, NAME: lines, or quoted dialogue — and casts a voice for each; Split makes one line per sentence, paragraph or chapter.")).
+		box := uiTextArea(usePtr(a, &p.doc.ImportText)).Placeholder(i18n.T("Paste a story. Auto-cast finds who speaks — [Name] tags, NAME: lines, or quoted dialogue — and casts a voice for each; Split makes one line per sentence, paragraph or chapter.")).
 			Lines(3, 10).Key("st-buffer").
 			Label(i18n.T("Text to review")).Style(s.MinHeight(0)).Disabled(locked)
 		box.OnFileDrop(func(files []string) {
@@ -135,7 +135,7 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 				i = 1
 			}
 			cur := labels[i]
-			ui.Select(localPtr(&cur), labels).Key("st-splitby").Label(i18n.T("Split by")).Tooltip(i18n.T("Split by")).Disabled(locked).OnChange(func() {
+			uiSelect(localPtr(&cur), labels).Key("st-splitby").Label(i18n.T("Split by")).Tooltip(i18n.T("Split by")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				p.doc.SplitBy = splitModes[slices.Index(labels, cur)]
@@ -151,7 +151,7 @@ func (a *app) reviewBuffer(p *lfPage, locked bool) {
 				}})
 			}
 			ui.Spacer()
-			ui.Button(i18n.T("Split into lines")).Key("st-split").Disabled(locked || empty).OnClick(func() {
+			uiButton(i18n.T("Split into lines")).Key("st-split").Disabled(locked || empty).OnClick(func() {
 				defer a.bump()
 				a.splitStory(p)
 			})
@@ -172,7 +172,7 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 	heard := storyContinuity(p.doc.Model) != services.ContinuityLines
 	if len(lines) == 0 {
 		emptyState(icons.Dialog2, i18n.T("New story"), i18n.T("Start your story with dialogue and narration lines, and give each character a voice in the Cast."), func() {
-			ui.Button(i18n.T("Load sample")).Key("st-empty-sample").Disabled(locked).OnClick(func() {
+			uiButton(i18n.T("Load sample")).Key("st-empty-sample").Disabled(locked).OnClick(func() {
 				defer a.bump()
 				a.loadSampleStory(p)
 			})
@@ -249,7 +249,7 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 			if l.Chapter {
 				iconMark(icons.NotebookMinimalistic, k.Text3, "")
-				ui.TextInput(usePtr(a, &l.Text)).Placeholder(i18n.T("Chapter")).Key("title").Label(i18n.T("Chapter title")).
+				uiTextInput(usePtr(a, &l.Text)).Placeholder(i18n.T("Chapter")).Key("title").Label(i18n.T("Chapter title")).
 					Style(s.FontSize(px(t, fsSection)), s.FontWeight(600), s.Grow(1), s.MinWidth(0)).Disabled(locked)
 			} else {
 				ui.Text(strconv.Itoa(a.lineNumber(p, i))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.Width(px(t, 20)), s.NoShrink(true))
@@ -298,7 +298,7 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 		if l.Chapter {
 			return
 		}
-		ui.TextArea(usePtr(a, &l.Text)).Placeholder(i18n.T("Dialogue or narration… [pause 500ms] for a silent break")).
+		uiTextArea(usePtr(a, &l.Text)).Placeholder(i18n.T("Dialogue or narration… [pause 500ms] for a silent break")).
 			Lines(1, 10).Key("text").
 			Label(i18n.T("Line %d", a.lineNumber(p, i))).Style(s.MinHeight(0)).Disabled(locked)
 		if sel {
@@ -335,7 +335,7 @@ func (a *app) characterSelect(p *lfPage, l *services.StoryLine, locked bool) {
 	if i := slices.Index(ids, l.Character); i >= 0 {
 		cur = labels[i]
 	}
-	ui.Select(localPtr(&cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
+	uiSelect(localPtr(&cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 		a.pullPtr(&cur)
 		defer a.bump()
 		if i := slices.Index(labels, cur); i >= 0 {
@@ -419,7 +419,7 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 		m := &p.doc.Cast[i]
 		fillCard().Style(s.Padding(px(t, sp2)), s.Gap(px(t, 6))).Children(func() {
 			ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
-				ui.TextInput(usePtr(a, &m.Name)).Placeholder(i18n.T("Character name")).Key("name").Label(i18n.T("Character name")).Style(s.Grow(1), s.MinWidth(0)).Disabled(locked)
+				uiTextInput(usePtr(a, &m.Name)).Placeholder(i18n.T("Character name")).Key("name").Label(i18n.T("Character name")).Style(s.Grow(1), s.MinWidth(0)).Disabled(locked)
 				n := 0
 				for _, l := range p.doc.Lines {
 					if l.Character == m.ID {
@@ -440,7 +440,7 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 			if level != services.ContinuityInstruct {
 				return // a persona is an instruction: only models that take one hear it
 			}
-			ui.TextInput(usePtr(a, &m.Persona)).Placeholder(i18n.T("Persona: age, temperament, way of speaking")).Key("persona").
+			uiTextInput(usePtr(a, &m.Persona)).Placeholder(i18n.T("Persona: age, temperament, way of speaking")).Key("persona").
 				Label(i18n.T("Persona of %s", m.Name)).Tooltip(i18n.T("How this character speaks, for models that take instructions: “seven, lively, coaxing”. Never spoken.")).Disabled(locked)
 		})
 	}

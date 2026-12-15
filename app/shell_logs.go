@@ -34,7 +34,7 @@ func (a *app) logsSettings() {
 		if a.logsPanel {
 			label = i18n.T("Hide the logs panel")
 		}
-		ui.Button(label).Key("logs-panel-toggle").Tooltip(tip(i18n.T("Show or hide the logs panel"), "⇧⌘L")).Style(style.NoShrink(true)).OnClick(func() {
+		uiButton(label).Key("logs-panel-toggle").Tooltip(tip(i18n.T("Show or hide the logs panel"), "⇧⌘L")).Style(style.NoShrink(true)).OnClick(func() {
 			a.logsPanel = !a.logsPanel
 			a.bump()
 		})
@@ -95,7 +95,7 @@ func (a *app) logsView(panel bool) {
 			labels = append(labels, logSourceLabel(s))
 		}
 		chosenSig := ui.NewSignal(logSourceLabel(a.logsSource))
-		ui.Select(chosenSig, labels).Key("logs-source").Label(i18n.T("Source")).Style(style.MinWidth(px(t, 110)), style.Shrink(1)).OnChange(func() {
+		uiSelect(chosenSig, labels).Key("logs-source").Label(i18n.T("Source")).Style(style.MinWidth(px(t, 110)), style.Shrink(1)).OnChange(func() {
 			chosen := chosenSig.Peek()
 			for _, s := range logSources {
 				if logSourceLabel(s) == chosen {
@@ -104,7 +104,7 @@ func (a *app) logsView(panel bool) {
 			}
 			a.bump()
 		})
-		ui.TextInput(usePtr(a, &a.logsQuery)).Placeholder(i18n.T("Filter")).Key("logs-search").Style(style.Width(px(t, 200)), style.Shrink(1), style.MinWidth(px(t, 80)), searchInputRadius(t)).Label(i18n.T("Filter the logs"))
+		uiTextInput(usePtr(a, &a.logsQuery)).Placeholder(i18n.T("Filter")).Key("logs-search").Style(style.Width(px(t, 200)), style.Shrink(1), style.MinWidth(px(t, 80)), searchInputRadius(t)).Label(i18n.T("Filter the logs"))
 		ui.Spacer()
 		selSig := a.logSel.sig()
 		ui.Dynamic(func() {

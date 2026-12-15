@@ -51,7 +51,7 @@ func (a *app) dubPrimaryPick(p *dub.Project, locked bool) {
 	v := names[max(slices.Index(ids, cur), 0)]
 	label := i18n.T("Dub into")
 	ui.Field(label, func() {
-		ui.Select(localPtr(&v), names).Key("tl-primary").Label(label).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&v), names).Key("tl-primary").Label(label).Disabled(locked).OnChange(func() {
 			a.pullPtr(&v)
 			defer a.bump()
 			l := ids[slices.Index(names, v)]
@@ -87,7 +87,7 @@ func (a *app) dubDialectPick(p *dub.Project, locked bool) {
 	}
 	cur := labels[max(slices.Index(opts, p.Primary()), 0)]
 	ui.Field(i18n.T("Dialect"), func() {
-		ui.Select(localPtr(&cur), labels).Key("tl-dialect").Label(i18n.T("Dialect")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("tl-dialect").Label(i18n.T("Dialect")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			dd := opts[slices.Index(labels, cur)]
@@ -107,7 +107,7 @@ func (a *app) translatorNeededCard(key, setupKey string) {
 			iconMark(icons.DangerTriangle, mygostyle.Palette.Warning, "")
 			caption(i18n.T("Translating needs a translation engine: a local model (Ollama, LM Studio) or a provider in Settings → Writing help.")).Style(mygostyle.TextColor(tok(t).Text), mygostyle.Grow(1), mygostyle.MinWidth(0))
 		})
-		ui.Button(i18n.T("Set up writing help")).Key(setupKey).OnClick(func() {
+		uiButton(i18n.T("Set up writing help")).Key(setupKey).OnClick(func() {
 			defer a.bump()
 			a.navigate("/settings/writing")
 		})
@@ -164,7 +164,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	names := []string{i18n.T("Language model"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
 	cur := names[max(slices.Index(engines, p.Settings.Translator), 0)]
 	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(localPtr(&cur), names).Key("tl-engine").Label(i18n.T("Translator")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), names).Key("tl-engine").Label(i18n.T("Translator")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			e := engines[slices.Index(names, cur)]
@@ -202,7 +202,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	fnames := []string{i18n.T("Automatic"), i18n.T("Formal"), i18n.T("Informal")}
 	fcur := fnames[max(slices.Index(forms, p.Settings.Formality), 0)]
 	ui.Field(i18n.T("Register"), func() {
-		ui.Select(localPtr(&fcur), fnames).Key("tl-formality").Label(i18n.T("Register")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&fcur), fnames).Key("tl-formality").Label(i18n.T("Register")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&fcur)
 			defer a.bump()
 			f := forms[slices.Index(fnames, fcur)]
@@ -211,7 +211,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	})
 	style := p.Settings.Style
 	ui.Field(i18n.T("Style notes"), func() {
-		ui.TextArea(localPtr(&style)).Lines(2, 6).Placeholder(i18n.T("Tone, audience, how freely to adapt…")).Key("tl-style").Label(i18n.T("Style notes")).Disabled(locked).OnChange(func() {
+		uiTextArea(localPtr(&style)).Lines(2, 6).Placeholder(i18n.T("Tone, audience, how freely to adapt…")).Key("tl-style").Label(i18n.T("Style notes")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&style)
 			v := []rune(style)
 			v = v[:min(len(v), translate.MaxStyle)]
@@ -248,10 +248,10 @@ func (a *app) dubGlossaryPanel() {
 			ii := i
 			ui.Row().Key("term-"+strconv.Itoa(i)).Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
 				if g.editing == ii {
-					ui.TextInput(usePtr(a, &g.eSrc)).Key("es").Label(i18n.T("Source term")).Style(mygostyle.Grow(1))
-					ui.TextInput(usePtr(a, &g.eTgt)).Key("et").Label(i18n.T("Translation")).Style(mygostyle.Grow(1))
-					ui.TextInput(usePtr(a, &g.eNot)).Key("en").Label(i18n.T("Note")).Style(mygostyle.Grow(1))
-					ui.Button(i18n.T("Save")).Key("save").OnClick(func() {
+					uiTextInput(usePtr(a, &g.eSrc)).Key("es").Label(i18n.T("Source term")).Style(mygostyle.Grow(1))
+					uiTextInput(usePtr(a, &g.eTgt)).Key("et").Label(i18n.T("Translation")).Style(mygostyle.Grow(1))
+					uiTextInput(usePtr(a, &g.eNot)).Key("en").Label(i18n.T("Note")).Style(mygostyle.Grow(1))
+					uiButton(i18n.T("Save")).Key("save").OnClick(func() {
 						defer a.bump()
 						a.dubSaveTerm(ii)
 					})
@@ -280,9 +280,9 @@ func (a *app) dubGlossaryPanel() {
 			})
 		}
 		ui.Row().Key("g-add").Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
-			ui.TextInput(usePtr(a, &g.src)).Placeholder(i18n.T("Source")).Key("src").Label(i18n.T("Source term")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
-			ui.TextInput(usePtr(a, &g.tgt)).Placeholder(i18n.T("Translation")).Key("tgt").Label(i18n.T("Translation")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
-			ui.TextInput(usePtr(a, &g.note)).Placeholder(i18n.T("Note (optional)")).Key("note").Label(i18n.T("Note")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+			uiTextInput(usePtr(a, &g.src)).Placeholder(i18n.T("Source")).Key("src").Label(i18n.T("Source term")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+			uiTextInput(usePtr(a, &g.tgt)).Placeholder(i18n.T("Translation")).Key("tgt").Label(i18n.T("Translation")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+			uiTextInput(usePtr(a, &g.note)).Placeholder(i18n.T("Note (optional)")).Key("note").Label(i18n.T("Note")).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
 			primaryButton(i18n.T("Add term")).Disabled(strings.TrimSpace(g.src) == "" || strings.TrimSpace(g.tgt) == "").OnClick(func() {
 				defer a.bump()
 				a.dubAddTerm()
@@ -309,7 +309,7 @@ func (a *app) dubPastePanel() {
 				ps.open = false
 			})
 		})
-		box := ui.TextArea(usePtr(a, &ps.text)).Lines(3, 10).
+		box := uiTextArea(usePtr(a, &ps.text)).Lines(3, 10).
 			Placeholder(i18n.T("Paste subtitles (SRT/VTT), numbered lines (1. …), or one line per segment.")).Key("p-text").Label(i18n.T("Translation to paste"))
 		box.OnFileDrop(func(files []string) {
 			if len(files) > 0 {

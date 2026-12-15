@@ -50,7 +50,7 @@ func (a *app) keyOffer(ks keySlot, primary bool) bool {
 	t := curTheme(c)
 	ui.Row().Key("key-offer").Style(s.Wrap(true), s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 		ui.Text(i18n.T("Use the %s key from %s (%s)", vendorName(in.Vendor), in.From, in.Offer.Hint)).Style(s.Grow(1), s.MinWidth(px(t, 160)))
-		use := func(label string) ui.Element { return ui.Button(label) }
+		use := func(label string) ui.Element { return uiButton(label) }
 		if primary {
 			use = primaryButton
 		}
@@ -58,7 +58,7 @@ func (a *app) keyOffer(ks keySlot, primary bool) bool {
 			defer a.bump()
 			a.useFamilyKey(ks)
 		})
-		ui.Button(i18n.T("Enter another key")).Key("key-another").OnClick(func() {
+		uiButton(i18n.T("Enter another key")).Key("key-another").OnClick(func() {
 			defer a.bump()
 			v.another = true
 		})
@@ -129,7 +129,7 @@ func (a *app) keyNoteLines(ks keySlot, v *keyView, typed string) {
 	if in.Different && in.From != "" {
 		ui.Row().Key("key-different").Style(s.Wrap(true), s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 			caption(i18n.T("%s has a different %s key.", in.From, vendorName(in.Vendor)))
-			ui.Button(i18n.T("Use this key")).Key("key-use-theirs").Disabled(v.busy).OnClick(func() {
+			uiButton(i18n.T("Use this key")).Key("key-use-theirs").Disabled(v.busy).OnClick(func() {
 				defer a.bump()
 				a.useFamilyKey(ks)
 			})
@@ -175,8 +175,8 @@ func (a *app) mtKeyRow(svc string) {
 	}
 	input := a.mtKeyInput(svc)
 	ui.Row().Key("mt-key").Style(s.Wrap(true), s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-		ui.TextInput(usePtr(a, input)).Password(true).Placeholder(i18n.T("API key")).Key("mt-key-input").Label(i18n.T("API key")).Style(s.Width(px(t, 220)))
-		ui.Button(i18n.T("Save")).Key("mt-key-save").Disabled(strings.TrimSpace(*input) == "" || v.busy).OnClick(func() {
+		uiTextInput(usePtr(a, input)).Password(true).Placeholder(i18n.T("API key")).Key("mt-key-input").Label(i18n.T("API key")).Style(s.Width(px(t, 220)))
+		uiButton(i18n.T("Save")).Key("mt-key-save").Disabled(strings.TrimSpace(*input) == "" || v.busy).OnClick(func() {
 			defer a.bump()
 			key := *input
 			*input = ""
@@ -184,7 +184,7 @@ func (a *app) mtKeyRow(svc string) {
 		})
 		if v.info.Own || v.info.Shared {
 			caption(i18n.T("A key is saved in the Keychain.")).Style(s.TextColor(s.Palette.Success))
-			ui.Button(i18n.T("Remove the key")).Key("mt-key-remove").Disabled(v.busy).OnClick(func() {
+			uiButton(i18n.T("Remove the key")).Key("mt-key-remove").Disabled(v.busy).OnClick(func() {
 				defer a.bump()
 				a.removeFamilyKey(ks)
 			})

@@ -232,16 +232,16 @@ func (a *app) archetypeDetail(arch gallery.Archetype) {
 				a.useArchetype(arch, true)
 			})
 		}, func() {
-			ui.Button(i18n.T("Use as a story character")).Key("detail-stories").Disabled(g.using).OnClick(func() {
+			uiButton(i18n.T("Use as a story character")).Key("detail-stories").Disabled(g.using).OnClick(func() {
 				defer a.bump()
 				a.useArchetypeThen(arch, a.useVoiceInStories)
 			})
-			ui.Button(i18n.T("Narrate an audiobook")).Key("detail-book").Disabled(g.using).OnClick(func() {
+			uiButton(i18n.T("Narrate an audiobook")).Key("detail-book").Disabled(g.using).OnClick(func() {
 				defer a.bump()
 				a.useArchetypeThen(arch, a.useVoiceInAudiobook)
 			})
 			if saved == nil {
-				ui.Button(i18n.T("Save to My voices")).Key("detail-save").Disabled(g.using).OnClick(func() {
+				uiButton(i18n.T("Save to My voices")).Key("detail-save").Disabled(g.using).OnClick(func() {
 					defer a.bump()
 					a.saveArchetype(arch)
 				})
@@ -281,12 +281,12 @@ func (a *app) archetypeTry(arch gallery.Archetype) {
 			caption(i18n.T("No model can speak with this voice."))
 			return
 		}
-		ui.TextArea(usePtr(a, &g.try.text)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
+		uiTextArea(usePtr(a, &g.try.text)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
 		key := "arch:" + arch.ID
 		j := a.voiceJob("try", key)
 		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 			caption(i18n.T("Said by %s", e.DisplayName())).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-			ui.Button(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(g.try.text) == "").OnClick(func() {
+			uiButton(i18n.T("Generate")).Key("try-go").Disabled(j.running() || strings.TrimSpace(g.try.text) == "").OnClick(func() {
 				defer a.bump()
 				a.tryArchetype(arch)
 			})

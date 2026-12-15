@@ -175,7 +175,7 @@ func (a *app) wfHeaderActions() {
 		return
 	}
 	if a.wfBusy() {
-		headerFit(ui.Button(i18n.T("Cancel run")).Key("wf-cancel")).OnClick(func() {
+		headerFit(uiButton(i18n.T("Cancel run")).Key("wf-cancel")).OnClick(func() {
 			defer a.bump()
 			a.wfCancel()
 		})
@@ -225,7 +225,7 @@ func (a *app) wfEmpty() {
 				a.wfNew("")
 			})
 			for _, tp := range workflow.Templates {
-				ui.Button(workflow.TemplateName(tp.ID)).Key("wf-empty-" + tp.ID).Tooltip(workflow.TemplateAbout(tp.ID)).OnClick(func() {
+				uiButton(workflow.TemplateName(tp.ID)).Key("wf-empty-" + tp.ID).Tooltip(workflow.TemplateAbout(tp.ID)).OnClick(func() {
 					defer a.bump()
 					a.wfNew(tp.ID)
 				})
@@ -296,7 +296,7 @@ func (a *app) wfListRow(r store.WorkflowRecord) {
 	id := r.ID
 	open := a.wf != nil && a.wf.ID == id
 	if a.wfRenaming == id {
-		ui.TextInput(usePtr(a, &a.wfRenameTx)).OnSubmit(func() {
+		uiTextInput(usePtr(a, &a.wfRenameTx)).OnSubmit(func() {
 			a.wfRename(id, a.wfRenameTx)
 			a.bump()
 		}).Key("wf-rename-"+id).Label(i18n.T("Name")).AutoFocus().OnShortcut(0, ui.KeyEscape, func() {

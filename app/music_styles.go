@@ -170,8 +170,8 @@ func (a *app) musicStyleLibrary() {
 			return
 		}
 		name := usePtr(a, &b.name)
-		keepTextInputCaret(a, &b.name, ui.TextInput(name).Placeholder(i18n.T("Recipe name"))).Key("music-book-name").Label(i18n.T("Recipe name")).Style(style.Grow(1), style.MinWidth(0))
-		ui.Button(i18n.T("Save recipe")).Key("music-book-save").Tooltip(i18n.T("Save the prompt, mode, duration, tempo, key and metre without lyrics.")).Disabled(func() bool { return a.musicRunning || strings.TrimSpace(name.Get()) == "" }).OnClick(a.saveMusicStyle)
+		keepTextInputCaret(a, &b.name, uiTextInput(name).Placeholder(i18n.T("Recipe name"))).Key("music-book-name").Label(i18n.T("Recipe name")).Style(style.Grow(1), style.MinWidth(0))
+		uiButton(i18n.T("Save recipe")).Key("music-book-save").Tooltip(i18n.T("Save the prompt, mode, duration, tempo, key and metre without lyrics.")).Disabled(func() bool { return a.musicRunning || strings.TrimSpace(name.Get()) == "" }).OnClick(a.saveMusicStyle)
 	})
 }
 
@@ -218,7 +218,7 @@ func (a *app) musicStyleRow(r settings.MusicRecipe, sample string, custom, fav b
 		})
 		card.OnClick(func() { a.applyMusicStyle(r, sample) })
 		if b.deleting == r.ID && custom {
-			ui.Button(i18n.T("Delete")).OnClick(func() {
+			uiButton(i18n.T("Delete")).OnClick(func() {
 				b.deleting = ""
 				a.updateSettings(func(s *settings.Settings) {
 					s.Music.Recipes = slices.DeleteFunc(s.Music.Recipes, func(recipe settings.MusicRecipe) bool { return recipe.ID == r.ID })

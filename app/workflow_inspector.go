@@ -40,7 +40,7 @@ func (a *app) wfInspector() {
 	})
 	a.wfDiagnostics(a.wfReport().For(id))
 	ui.Field(i18n.T("Step name"), func() {
-		ui.TextInput(usePtr(a, &n.Name)).Placeholder(n.Kind.Label()).Key("wf-step-name-" + id).Label(i18n.T("Step name")).Disabled(locked).OnChange(func() {
+		uiTextInput(usePtr(a, &n.Name)).Placeholder(n.Kind.Label()).Key("wf-step-name-" + id).Label(i18n.T("Step name")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&n.Name)
 			changed()
 		})
@@ -71,7 +71,7 @@ func (a *app) wfInspector() {
 		}
 		cur := n.P.Match.Label()
 		ui.Field(i18n.T("Match"), func() {
-			ui.Select(localPtr(&cur), labels).Key("wf-cond-match-" + id).Label(i18n.T("Match")).Disabled(locked).OnChange(func() {
+			uiSelect(localPtr(&cur), labels).Key("wf-cond-match-" + id).Label(i18n.T("Match")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				if i := slices.Index(labels, cur); i >= 0 {
@@ -81,7 +81,7 @@ func (a *app) wfInspector() {
 			})
 		})
 		ui.Field(i18n.T("Text to look for"), func() {
-			ui.TextInput(usePtr(a, &n.P.Text)).Key("wf-cond-text-" + id).Label(i18n.T("Text to look for")).Disabled(locked).OnChange(func() {
+			uiTextInput(usePtr(a, &n.P.Text)).Key("wf-cond-text-" + id).Label(i18n.T("Text to look for")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&n.P.Text)
 				changed()
 			})
@@ -105,7 +105,7 @@ func (a *app) wfWorkflowDetails() {
 	c := ui.Current()
 	t := curTheme(c)
 	ui.Field(i18n.T("Workflow name"), func() {
-		ui.TextInput(usePtr(a, &a.wf.Name)).Key("wf-name").Label(i18n.T("Workflow name")).Disabled(a.wfLocked()).OnChange(func() {
+		uiTextInput(usePtr(a, &a.wf.Name)).Key("wf-name").Label(i18n.T("Workflow name")).Disabled(a.wfLocked()).OnChange(func() {
 			a.pullPtr(&a.wf.Name)
 			a.wfEdit(func(*workflow.Workflow) {})
 		})
@@ -134,7 +134,7 @@ func (a *app) wfDiagnostics(ds []workflow.Diagnostic) {
 		ui.Row().Key(fmt.Sprintf("wf-diag-%d", i)).Style(style.Gap(px(t, 6)), style.Padding(px(t, 6), px(t, 8)), style.Radius(px(t, radiusTag)), style.BorderWidth(1), style.BorderColor(col)).Children(func() {
 			ui.Text(d.Text()).Style(style.FontSize(px(t, 12)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
 			if d.Code == wfCodeNotDownloaded {
-				ui.Button(i18n.T("Models")).Key("wf-diag-models").OnClick(func() {
+				uiButton(i18n.T("Models")).Key("wf-diag-models").OnClick(func() {
 					defer a.bump()
 					a.navigate("/models")
 				})
@@ -186,7 +186,7 @@ func (a *app) wfScriptsPanel(n *workflow.Node) {
 					})
 				}
 			})
-			ui.TextArea(usePtr(a, &s.Text)).Lines(3, 10).
+			uiTextArea(usePtr(a, &s.Text)).Lines(3, 10).
 				Placeholder(i18n.T("Welcome to this lesson. Let's get started.")).Key("text").Label(i18n.T("Script %d", jj+1)).
 				Disabled(locked).OnChange(func() {
 				a.pullPtr(&s.Text)
@@ -195,14 +195,14 @@ func (a *app) wfScriptsPanel(n *workflow.Node) {
 		})
 	}
 	ui.Row().Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
-		ui.Button(i18n.T("Add script")).Key("wf-script-add-" + id).Disabled(locked || len(n.P.Scripts) >= workflow.MaxScripts).OnClick(func() {
+		uiButton(i18n.T("Add script")).Key("wf-script-add-" + id).Disabled(locked || len(n.P.Scripts) >= workflow.MaxScripts).OnClick(func() {
 			defer a.bump()
 			a.wfEdit(func(w *workflow.Workflow) {
 				p := &w.Node(id).P
 				p.Scripts = append(p.Scripts, workflow.Script{})
 			})
 		})
-		ui.Button(i18n.T("Import scripts")).Key("wf-script-import-" + id).Tooltip(i18n.T("TXT, Markdown, DOCX or EPUB: one script per file")).
+		uiButton(i18n.T("Import scripts")).Key("wf-script-import-" + id).Tooltip(i18n.T("TXT, Markdown, DOCX or EPUB: one script per file")).
 			Disabled(locked).OnClick(func() {
 			defer a.bump()
 			a.wfImportScripts(id)
@@ -238,7 +238,7 @@ func (a *app) wfClipsPanel(n *workflow.Node) {
 	}
 	overSig := ui.NewSignal(false)
 	zone := ui.Column().Key("wf-clip-drop-"+id).Style(
-		style.Gap(px(t, 6)), style.Padding(px(t, 12)), style.Radius(8), style.Align(style.Center),
+		style.Gap(px(t, 6)), style.Padding(px(t, 12)), style.Radius(px(t, radiusCard)), style.Align(style.Center),
 		style.BorderWidth(func() float32 {
 			if overSig.Get() {
 				return 2
@@ -259,7 +259,7 @@ func (a *app) wfClipsPanel(n *workflow.Node) {
 	})
 	zone.Children(func() {
 		ui.Text(i18n.T("Drop audio files here, up to 50 clips of 64 MiB each.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center))
-		ui.Button(i18n.T("Add audio")).Key("wf-clip-add-" + id).Disabled(locked || len(n.P.Clips) >= workflow.MaxClips).OnClick(func() {
+		uiButton(i18n.T("Add audio")).Key("wf-clip-add-" + id).Disabled(locked || len(n.P.Clips) >= workflow.MaxClips).OnClick(func() {
 			defer a.bump()
 			a.wfAddClips(id)
 		})
@@ -288,7 +288,7 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	}
 	cur := labels[max(slices.Index(repos, n.P.Model), 0)]
 	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(localPtr(&cur), labels).Key("wf-model-" + id).Label(i18n.T("Voice model")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), labels).Key("wf-model-" + id).Label(i18n.T("Voice model")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(labels, cur); i >= 0 && repos[i] != "" {
@@ -307,7 +307,7 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 			if ready, known := a.modelOnDisk(e); known && !ready {
 				ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 					ui.Text(i18n.T("%s is not downloaded yet.", modelRef(e))).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.Warning), style.Grow(1))
-					ui.Button(i18n.T("Download")).Key("wf-download-" + id).OnClick(func() {
+					uiButton(i18n.T("Download")).Key("wf-download-" + id).OnClick(func() {
 						defer a.bump()
 						a.askLicence(e, func() { a.download(e) })
 					})
@@ -328,7 +328,7 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	}
 	vcurSig := ui.NewSignal(vl[vi])
 	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(vcurSig, vl).Key("wf-voice-" + id).Label(i18n.T("Voice")).Disabled(locked || n.P.Model == "").OnChange(func() {
+		uiSelect(vcurSig, vl).Key("wf-voice-" + id).Label(i18n.T("Voice")).Disabled(locked || n.P.Model == "").OnChange(func() {
 			if i := slices.Index(vl, vcurSig.Peek()); i >= 0 {
 				ref := choices[i].ref
 				a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Voice = ref })
@@ -419,7 +419,7 @@ func (a *app) wfLangSelect(key, label string, v *string, auto bool) {
 	}
 	cur := names[max(slices.Index(ids, *v), 0)]
 	ui.Field(label, func() {
-		ui.Select(localPtr(&cur), names).Key(key).Label(label).Disabled(a.wfLocked()).OnChange(func() {
+		uiSelect(localPtr(&cur), names).Key(key).Label(label).Disabled(a.wfLocked()).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {
@@ -439,7 +439,7 @@ func (a *app) wfTranslatorSelect(n *workflow.Node) {
 	names := []string{i18n.T("Language model (Settings → Writing help)"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
 	cur := names[max(slices.Index(ids, n.P.Translator), 0)]
 	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(localPtr(&cur), names).Key("wf-translator-" + id).Label(i18n.T("Translator")).Disabled(a.wfLocked()).OnChange(func() {
+		uiSelect(localPtr(&cur), names).Key("wf-translator-" + id).Label(i18n.T("Translator")).Disabled(a.wfLocked()).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {
@@ -451,7 +451,7 @@ func (a *app) wfTranslatorSelect(n *workflow.Node) {
 	if ok, name := a.dubTranslatorReady(dub.Settings{Translator: n.P.Translator}); ok && name != "" {
 		ui.Text(i18n.T("Translates with %s.", name)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
 	} else if n.P.Translator == "" {
-		ui.Button(i18n.T("Set up a language model")).Key("wf-llm-settings").OnClick(func() {
+		uiButton(i18n.T("Set up a language model")).Key("wf-llm-settings").OnClick(func() {
 			defer a.bump()
 			a.navigate("/settings/writing")
 		})
@@ -517,12 +517,12 @@ func (a *app) wfExportPanel(n *workflow.Node) {
 				ui.Text(n.P.Folder).Style(style.FontSize(px(t, 12)), style.MaxLines(2), style.Ellipsis("…"))
 			}
 			ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
-				ui.Button(i18n.T("Choose")).Key("wf-folder-" + id).Disabled(locked).OnClick(func() {
+				uiButton(i18n.T("Choose")).Key("wf-folder-" + id).Disabled(locked).OnClick(func() {
 					defer a.bump()
 					a.wfChooseFolder(id)
 				})
 				if n.P.Folder != "" {
-					ui.Button(i18n.T("Clear")).Key("wf-folder-clear-" + id).Disabled(locked).OnClick(func() {
+					uiButton(i18n.T("Clear")).Key("wf-folder-clear-" + id).Disabled(locked).OnClick(func() {
 						defer a.bump()
 						a.wfEdit(func(w *workflow.Workflow) { w.Node(id).P.Folder = "" })
 					})
@@ -531,7 +531,7 @@ func (a *app) wfExportPanel(n *workflow.Node) {
 		})
 	})
 	ui.Field(i18n.T("File names"), func() {
-		ui.TextInput(usePtr(a, &n.P.Template)).Key("wf-template-" + id).Label(i18n.T("File names")).Disabled(locked).OnChange(func() {
+		uiTextInput(usePtr(a, &n.P.Template)).Key("wf-template-" + id).Label(i18n.T("File names")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&n.P.Template)
 			a.wfEdit(func(*workflow.Workflow) {})
 		})
@@ -549,7 +549,7 @@ func (a *app) wfExportPanel(n *workflow.Node) {
 	}
 	cur := names[max(slices.Index(formats, workflow.ExportFormat(n.P.Format, in)), 0)]
 	ui.Field(i18n.T("Format"), func() {
-		ui.Select(localPtr(&cur), names).Key("wf-format-" + id).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
+		uiSelect(localPtr(&cur), names).Key("wf-format-" + id).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {

@@ -145,8 +145,8 @@ func (a *app) callLiveControls(call *services.Call) {
 						a.bump()
 					}
 				}
-				ui.TextInput(usePtr(a, &a.callSay)).Placeholder(i18n.T("What to say next")).OnSubmit(say).Key("cv-say-text").Label(i18n.T("What to say next")).Style(style.Grow(1)).AutoFocus()
-				ui.Button(i18n.T("Say")).Key("cv-say-go").Disabled(strings.TrimSpace(a.callSay) == "").OnClick(say)
+				uiTextInput(usePtr(a, &a.callSay)).Placeholder(i18n.T("What to say next")).OnSubmit(say).Key("cv-say-text").Label(i18n.T("What to say next")).Style(style.Grow(1)).AutoFocus()
+				uiButton(i18n.T("Say")).Key("cv-say-go").Disabled(strings.TrimSpace(a.callSay) == "").OnClick(say)
 			})
 		}
 	})

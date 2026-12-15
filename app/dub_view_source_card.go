@@ -216,7 +216,7 @@ func (a *app) dubSourceDetails() {
 	}
 	if m != nil && m.NeedsFFmpeg && p.Source.Path == "" && a.mediaTool() == nil {
 		notice("dub-src-ffmpeg", noticeWarn, dubURLErrorText(&dub.URLError{Code: dub.CodeYtDlp, Detail: "Requested format is not available"}), "", func() {
-			ui.Button(i18n.T("Open Settings → Audio tools")).Key("dub-src-ffmpeg-go").OnClick(func() {
+			uiButton(i18n.T("Open Settings → Audio tools")).Key("dub-src-ffmpeg-go").OnClick(func() {
 				defer a.bump()
 				a.navigate("/settings/audio-tools")
 			})

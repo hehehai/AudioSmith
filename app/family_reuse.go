@@ -290,7 +290,7 @@ func (a *app) reuseCard() {
 			case reuseChoose:
 				caption(i18n.T("Models lists them after the setup: use the ones you want."))
 			}
-			ui.Button(i18n.T("Use them")).Key("ob-reuse-use").OnClick(func() {
+			uiButton(i18n.T("Use them")).Key("ob-reuse-use").OnClick(func() {
 				defer a.bump()
 				pack := a.obPack
 				a.reusePack(pack, func() { a.obReuse = reuseUsed })

@@ -138,7 +138,7 @@ func (a *app) newVoicePage() {
 				flowCard("nv-design", designIcon, i18n.T("Design a voice"),
 					i18n.T("Describe a voice — gender, age, accent, style — or start from a preset. Listen to a few candidates and keep the one you like."),
 					i18n.T("A description or a preset; no recording needed"), func() {
-						ui.Button(i18n.T("Start designing")).Key("nv-design-go").Style(s.Width(s.Fill)).OnClick(func() {
+						uiButton(i18n.T("Start designing")).Key("nv-design-go").Style(s.Width(s.Fill)).OnClick(func() {
 							defer a.bump()
 							a.startDesign()
 						})

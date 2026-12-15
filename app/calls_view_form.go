@@ -22,7 +22,7 @@ func (a *app) newCallForm() {
 	sectionHeading(i18n.T("New call"))
 	num := a.callNumberField()
 	ui.Field(i18n.T("What should it do?"), func() {
-		ui.TextArea(usePtr(a, &f.brief)).Placeholder(i18n.T("Book a table for two this Friday at 7 pm under the name Sam. If 7 is taken, anything between 6 and 8 is fine.")).Key("nc-brief").Style(s.Height(px(t, 96))).
+		uiTextArea(usePtr(a, &f.brief)).Placeholder(i18n.T("Book a table for two this Friday at 7 pm under the name Sam. If 7 is taken, anything between 6 and 8 is fine.")).Key("nc-brief").Style(s.Height(px(t, 96))).
 			Label(i18n.T("What should it do?"))
 	})
 	ui.Row().Key("nc-chips").Style(s.Gap(px(t, sp1)), s.Wrap(true)).Children(func() {
@@ -45,7 +45,7 @@ func (a *app) newCallForm() {
 		mins[i] = minutesLabel(n)
 	}
 	ui.Field(i18n.T("Maximum length"), func() {
-		ui.Select(usePtr(a, &f.minutes), mins).Key("nc-minutes").Label(i18n.T("Maximum length")).Style(s.Width(px(t, 140)))
+		uiSelect(usePtr(a, &f.minutes), mins).Key("nc-minutes").Label(i18n.T("Maximum length")).Style(s.Width(px(t, 140)))
 	})
 	a.callPlanCard()
 	ready, _ := callsReady(a.callChecks())
@@ -85,7 +85,7 @@ func (a *app) callNumberField() string {
 	k := tok(t)
 	f := &a.callForm
 	ui.Field(i18n.T("Phone number"), func() {
-		ui.TextInput(usePtr(a, &f.number)).Placeholder("+1 555 010 0199").Key("nc-number").Label(i18n.T("Phone number"))
+		uiTextInput(usePtr(a, &f.number)).Placeholder("+1 555 010 0199").Key("nc-number").Label(i18n.T("Phone number"))
 	})
 	num := telephony.NormalizeNumber(f.number)
 	hint, bad := i18n.T("Include the country code, like +44 for the UK or +86 for China."), false
@@ -140,7 +140,7 @@ func (a *app) callVoiceField() {
 			return
 		}
 		a.formVoice()
-		ui.Select(usePtr(a, &f.voice), labels).Key("nc-voice").Label(i18n.T("Voice")).Style(s.Width(px(t, 300)), s.Shrink(1), s.MinWidth(0))
+		uiSelect(usePtr(a, &f.voice), labels).Key("nc-voice").Label(i18n.T("Voice")).Style(s.Width(px(t, 300)), s.Shrink(1), s.MinWidth(0))
 	})
 }
 
@@ -157,7 +157,7 @@ func (a *app) callDisclosureFields() {
 		if !f.edited {
 			f.disclosure, _ = a.formDisclosure()
 		}
-		ui.TextArea(usePtr(a, &f.disclosure)).Key("nc-disclosure").Style(s.Height(px(t, 56))).Label(i18n.T("What it will say first")).OnChange(func() {
+		uiTextArea(usePtr(a, &f.disclosure)).Key("nc-disclosure").Style(s.Height(px(t, 56))).Label(i18n.T("What it will say first")).OnChange(func() {
 			a.pullPtr(&f.disclosure)
 			f.edited = true
 		})
@@ -228,7 +228,7 @@ func (a *app) callDialogs() {
 				})
 				ui.Row().Style(s.Gap(px(t, 8))).Children(func() {
 					ui.Spacer()
-					ui.Button(i18n.T("Cancel")).Key("cc-cancel").AutoFocus().OnClick(func() {
+					uiButton(i18n.T("Cancel")).Key("cc-cancel").AutoFocus().OnClick(func() {
 						a.callAsk = false
 						a.bump()
 					})
@@ -253,7 +253,7 @@ func (a *app) callDialogs() {
 				} else {
 					ui.Text(i18n.T("Talk with the caller in your voice, following the brief below.")).Style(s.FontSize(px(t, 12)))
 					ui.Field(i18n.T("What the agent should do"), func() {
-						ui.TextArea(usePtr(a, &a.callInBrief)).
+						uiTextArea(usePtr(a, &a.callInBrief)).
 							Placeholder(i18n.T("Take a message: ask who is calling and why, and when to call back.")).Key("ci-brief").Style(s.Height(px(t, 80))).
 							Label(i18n.T("What the agent should do"))
 					})
@@ -266,7 +266,7 @@ func (a *app) callDialogs() {
 						a.navigate("/calls/setup")
 					})
 					ui.Spacer()
-					ui.Button(i18n.T("Cancel")).Key("ci-cancel").OnClick(func() {
+					uiButton(i18n.T("Cancel")).Key("ci-cancel").OnClick(func() {
 						a.callInOpen = false
 						a.bump()
 					})

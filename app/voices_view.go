@@ -184,7 +184,7 @@ func (a *app) voicesEmpty() {
 		ghostRows(4, icons.UserSpeakRounded, i18n.T("No saved voices yet"),
 			i18n.T("Clone a voice from a recording, design one from a description, or save one from Discover."))
 		ui.Row().Key("voices-empty-acts").Style(style.Gap(px(t, sp2)), style.Justify(style.Center)).Children(func() {
-			ui.Button(i18n.T("New voice")).Key("empty-new").OnClick(func() {
+			uiButton(i18n.T("New voice")).Key("empty-new").OnClick(func() {
 				defer a.bump()
 				a.navigate("/voices/new")
 			})
@@ -316,8 +316,8 @@ func (a *app) renameRow(v *core.Voice) {
 			a.bump()
 		}
 		renameSig := usePtr(a, &s.renameText)
-		ui.TextInput(renameSig).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
-		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(func() bool { return strings.TrimSpace(renameSig.Get()) == "" }).OnClick(saveRename)
+		uiTextInput(renameSig).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
+		uiButton(i18n.T("Save name")).Key("rename-ok").Disabled(func() bool { return strings.TrimSpace(renameSig.Get()) == "" }).OnClick(saveRename)
 		ghostButton(i18n.T("Cancel")).OnClick(cancelRename)
 	})
 }

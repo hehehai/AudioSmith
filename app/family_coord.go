@@ -264,13 +264,13 @@ func (a *app) shortcutConflictCard() {
 							a.famPrompt = nil
 						})
 						if link := family.ShortcutLink(p.Other); link != "" {
-							ui.Button(i18n.T("Open %s settings", p.Other.Name)).Key("family-conflict-open").OnClick(func() {
+							uiButton(i18n.T("Open %s settings", p.Other.Name)).Key("family-conflict-open").OnClick(func() {
 								defer a.bump()
 								a.famPrompt = nil
 								c.OpenURL(link)
 							})
 						}
-						ui.Button(i18n.T("Change shortcut")).Key("family-conflict-change").OnClick(func() {
+						uiButton(i18n.T("Change shortcut")).Key("family-conflict-change").OnClick(func() {
 							defer a.bump()
 							a.famPrompt = nil
 							a.navigate("/settings/dictation")

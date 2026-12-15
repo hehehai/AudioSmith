@@ -457,17 +457,17 @@ func (a *app) diagnosticsSettings() {
 			model = i18n.T("In memory: %s", catalog.Builtin().DisplayName(eng.Loaded[0]))
 		}
 		settingRowNote("diag-engine", i18n.T("Speech engine"), state+"\n"+model, func() {
-			ui.Button(i18n.T("Restart engine")).Key("diag-engine-restart").OnClick(func() {
+			uiButton(i18n.T("Restart engine")).Key("diag-engine-restart").OnClick(func() {
 				defer a.bump()
 				a.restartEngine()
 			})
-			ui.Button(i18n.T("Details")).Key("diag-engine-details").OnClick(func() {
+			uiButton(i18n.T("Details")).Key("diag-engine-details").OnClick(func() {
 				defer a.bump()
 				a.navigate("/engine")
 			})
 		})
 		settingRow("diag-logs", i18n.T("Logs"), i18n.T("What AudioSmith and the engine wrote: open them when something fails without a clear error."), func() {
-			ui.Button(i18n.T("Show the logs")).Key("diag-logs-open").OnClick(func() {
+			uiButton(i18n.T("Show the logs")).Key("diag-logs-open").OnClick(func() {
 				defer a.bump()
 				a.navigate("/logs")
 			})
@@ -479,7 +479,7 @@ func (a *app) diagnosticsSettings() {
 			if a.selfChecking {
 				ui.Spinner()
 			}
-			ui.Button(i18n.T("Run the check")).Key("about-check").Disabled(a.selfChecking).OnClick(func() {
+			uiButton(i18n.T("Run the check")).Key("about-check").Disabled(a.selfChecking).OnClick(func() {
 				defer a.bump()
 				a.runSelfCheck()
 			})
@@ -516,20 +516,20 @@ func (a *app) reportSettings() {
 	c := ui.Current()
 	settingGroup(i18n.T("Report a problem"), func() {
 		settingRow("about-copy", i18n.T("Copy diagnostics"), i18n.T("Versions, the machine, folders and the self-check: no text, audio or keys."), func() {
-			ui.Button(i18n.T("Copy")).Key("about-copy").OnClick(func() {
+			uiButton(i18n.T("Copy")).Key("about-copy").OnClick(func() {
 				defer a.bump()
 				c.WriteClipboard(a.diagnosticsText())
 				a.toast(i18n.T("Diagnostics copied"))
 			})
 		})
 		settingRow("about-bundle", i18n.T("Save a diagnostic bundle"), i18n.T("A ZIP of the diagnostics, the logs and the settings (without keys), to attach to a report."), func() {
-			ui.Button(i18n.T("Save")).Key("about-bundle").OnClick(func() {
+			uiButton(i18n.T("Save")).Key("about-bundle").OnClick(func() {
 				defer a.bump()
 				a.saveBundle()
 			})
 		})
 		settingRow("about-bug", i18n.T("Report a bug"), i18n.T("Opens a new issue on GitHub in your browser, with the diagnostics filled in. Nothing is sent until you submit it."), func() {
-			ui.Button(i18n.T("Report")).Key("about-bug").OnClick(func() {
+			uiButton(i18n.T("Report")).Key("about-bug").OnClick(func() {
 				defer a.bump()
 				u := a.bugReportURL()
 				if a.win == nil {

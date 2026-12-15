@@ -14,7 +14,6 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -302,7 +301,7 @@ func (a *app) maybeFirstSound() {
 // onboardingRow is Settings → General's way back to the wizard.
 func (a *app) onboardingRow() {
 	settingRow("setup-again", i18n.T("Setup"), i18n.T("Check this Mac, choose a model pack, privacy and dictation, as on the first day."), func() {
-		ui.Button(i18n.T("Run the setup again")).Key("setup-again").OnClick(func() {
+		uiButton(i18n.T("Run the setup again")).Key("setup-again").OnClick(func() {
 			defer a.bump()
 			a.openOnboarding()
 		})

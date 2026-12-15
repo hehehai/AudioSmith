@@ -102,7 +102,7 @@ func (a *app) networkSettings() {
 		settingRow("source", i18n.T("Download from"), sourceNote, func() {
 			opts := sourceOptions()
 			srcSig := usePtr(a, &a.source)
-			ui.Select(srcSig, opts).Key("source-select").Label(i18n.T("Download from")).Style(style.Width(px(t, 440)), style.Shrink(1), style.MinWidth(px(t, 200))).OnChange(func() {
+			uiSelect(srcSig, opts).Key("source-select").Label(i18n.T("Download from")).Style(style.Width(px(t, 440)), style.Shrink(1), style.MinWidth(px(t, 200))).OnChange(func() {
 				a.source = srcSig.Peek()
 				var eps []string
 				switch slices.Index(opts, a.source) {
@@ -123,7 +123,7 @@ func (a *app) networkSettings() {
 		})
 		if slices.Index(sourceOptions(), a.source) == 3 {
 			settingRow("endpoint", i18n.T("Endpoint"), i18n.T("One or more Hugging Face URLs, separated by spaces; the fastest answers. ffmpeg and yt-dlp come from the faster of github.com and mirror.actnow.dev."), func() {
-				in := ui.TextInput(usePtr(a, &a.endpoint)).Placeholder("https://hf-mirror.com").OnSubmit(func() {
+				in := uiTextInput(usePtr(a, &a.endpoint)).Placeholder("https://hf-mirror.com").OnSubmit(func() {
 					eps := strings.Fields(a.endpoint)
 					a.updateSettings(func(s *settings.Settings) { s.Models.Endpoints = eps })
 				})
@@ -134,7 +134,7 @@ func (a *app) networkSettings() {
 		settingRowNote("proxy", i18n.T("Proxy"), a.proxyInfo, func() {
 			opts := proxyOptions()
 			pmSig := usePtr(a, &a.proxyMode)
-			ui.Select(pmSig, opts).Key("proxy-select").Label(i18n.T("Proxy")).Style(style.Width(px(t, 240))).OnChange(func() {
+			uiSelect(pmSig, opts).Key("proxy-select").Label(i18n.T("Proxy")).Style(style.Width(px(t, 240))).OnChange(func() {
 				a.proxyMode = pmSig.Peek()
 				mode := ""
 				switch slices.Index(opts, a.proxyMode) {
@@ -153,7 +153,7 @@ func (a *app) networkSettings() {
 		})
 		if slices.Index(proxyOptions(), a.proxyMode) == 2 {
 			settingRow("proxy-url", i18n.T("Proxy URL"), i18n.T("http://, https:// or socks5://host:port"), func() {
-				in := ui.TextInput(usePtr(a, &a.proxy)).Placeholder("http://127.0.0.1:7890").OnSubmit(func() {
+				in := uiTextInput(usePtr(a, &a.proxy)).Placeholder("http://127.0.0.1:7890").OnSubmit(func() {
 					mode := strings.TrimSpace(a.proxy)
 					a.updateSettings(func(s *settings.Settings) { s.Models.Proxy = mode })
 				})
@@ -168,7 +168,7 @@ func (a *app) networkSettings() {
 			if a.netTesting {
 				ui.Spinner()
 			}
-			ui.Button(i18n.T("Test")).Key("net-test").Disabled(a.netTesting).OnClick(func() {
+			uiButton(i18n.T("Test")).Key("net-test").Disabled(a.netTesting).OnClick(func() {
 				defer a.bump()
 				a.testNetwork(nil)
 			})

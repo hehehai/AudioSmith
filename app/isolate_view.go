@@ -299,7 +299,7 @@ func (a *app) isoDetailBody(x services.Isolation) {
 			text = i18n.T("Stopped before it finished.")
 		}
 		notice("iso-failed", noticeError, text, "", func() {
-			ui.Button(i18n.T("Retry")).Key("iso-retry").OnClick(func() {
+			uiButton(i18n.T("Retry")).Key("iso-retry").OnClick(func() {
 				defer a.bump()
 				a.isoRetry(x)
 				a.navigate("/isolate")

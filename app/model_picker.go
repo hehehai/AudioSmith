@@ -490,7 +490,7 @@ func modelSelect(key string, cur catalog.Entry, models []catalog.Entry, label st
 		sel = names[0]
 	}
 	selSig := ui.NewSignal(sel)
-	ui.Select(selSig, names).Key(key).Label(label).Style(s.Width(w)).Tooltip(modelTip(cur)).OnChange(func() {
+	uiSelect(selSig, names).Key(key).Label(label).Style(s.Width(w)).Tooltip(modelTip(cur)).OnChange(func() {
 		if i := slices.Index(names, selSig.Peek()); i >= 0 && models[i].ID != cur.ID && onChange != nil {
 			onChange(models[i])
 		}

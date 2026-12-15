@@ -64,7 +64,7 @@ func (a *app) lfRenderBar(p *lfPage) {
 					txt.Style(style.TextColor(style.Palette.Warning))
 				}
 				if r != nil && (r.rec.State == core.RenderFailed || r.rec.State == core.RenderStopped) {
-					ui.Button(i18n.X("render", "Resume")).Key("lf-resume").Tooltip(i18n.T("Render what is missing: finished chapters are kept")).
+					uiButton(i18n.X("render", "Resume")).Key("lf-resume").Tooltip(i18n.T("Render what is missing: finished chapters are kept")).
 						Disabled(a.activeRender() != nil).OnClick(func() {
 						defer a.bump()
 						a.resumeLf(p, r.rec.ID)
@@ -268,7 +268,7 @@ func (a *app) interruptedRenders(p *lfPage) {
 				defer a.bump()
 				p.render = r.rec.ID
 			})
-			ui.Button(i18n.X("render", "Resume")).Key("resume").Disabled(a.activeRender() != nil).OnClick(func() {
+			uiButton(i18n.X("render", "Resume")).Key("resume").Disabled(a.activeRender() != nil).OnClick(func() {
 				defer a.bump()
 				a.resumeLf(p, r.rec.ID)
 			})

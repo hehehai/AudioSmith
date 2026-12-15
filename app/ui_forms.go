@@ -67,7 +67,7 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 		if o.Width > 0 {
 			w = max(o.Width-px(t, 4+28*2+3), px(t, 56))
 		}
-		in := ui.TextInput(text)
+		in := uiTextInput(text)
 		in.Key("field").Label(o.Label).Disabled(o.Disabled).Style(
 			style.Grow(1),
 			style.Shrink(1),

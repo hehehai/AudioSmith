@@ -394,9 +394,9 @@ func (a *app) lexiconCard(p *lfPage, locked bool) {
 	for i := range p.doc.Lexicon {
 		e := &p.doc.Lexicon[i]
 		ui.Row().Key("lex-"+strconv.Itoa(i)).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-			ui.TextInput(usePtr(a, &e.Word)).Placeholder(i18n.T("Word")).Key("w").Label(i18n.T("Word")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
+			uiTextInput(usePtr(a, &e.Word)).Placeholder(i18n.T("Word")).Key("w").Label(i18n.T("Word")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
 			iconMark(icons.AltArrowRight, tok(t).Text3, "")
-			ui.TextInput(usePtr(a, &e.Say)).Placeholder(i18n.T("Say it as…")).Key("s").Label(i18n.T("Say it as…")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
+			uiTextInput(usePtr(a, &e.Say)).Placeholder(i18n.T("Say it as…")).Key("s").Label(i18n.T("Say it as…")).Style(style.Grow(1), style.MinWidth(0)).Disabled(locked)
 			iconButton(icons.Close, i18n.T("Remove")).Disabled(locked).OnClick(func() {
 				defer a.bump()
 				remove = i

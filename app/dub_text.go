@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -276,7 +275,7 @@ func (a *app) dubRetranscribeHint(key string) {
 		return
 	}
 	notice(key, noticeInfo, i18n.T("%s is ready: transcribe again to tell the speakers apart with it.", modelRef(e)), "", func() {
-		ui.Button(i18n.T("Transcribe again")).Key(key + "-again").OnClick(func() {
+		uiButton(i18n.T("Transcribe again")).Key(key + "-again").OnClick(func() {
 			defer a.bump()
 			a.dubConfirm, a.dubConfirmOpen = "transcribe", true
 		})

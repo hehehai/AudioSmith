@@ -190,7 +190,7 @@ func (a *app) exportDialog() {
 		ef := f.fmt_()
 		size := humanBytes(f.estimate())
 		ui.Text(i18n.T("About %s · %s", size, i18n.T("%.1f s", f.seconds()))).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
-		ui.Button(i18n.T("Cancel")).Key("ex-cancel").OnClick(func() {
+		uiButton(i18n.T("Cancel")).Key("ex-cancel").OnClick(func() {
 			defer a.bump()
 			f.open = false
 		})
@@ -229,7 +229,7 @@ func (a *app) exportAudioRows(f *exportForm) {
 		if f.info != nil && f.info.Integrated > -70 {
 			caption(i18n.T("Now %s LUFS", signedDB(f.info.Integrated))).Style(s.SingleLine(true))
 		}
-		ui.Select(localPtr(&f.loud), opts).Key("ex-loud-select").Label(i18n.T("Loudness")).Style(s.Width(px(t, 200)), s.Shrink(1), s.MinWidth(px(t, 120))).OnChange(a.bumpLater)
+		uiSelect(localPtr(&f.loud), opts).Key("ex-loud-select").Label(i18n.T("Loudness")).Style(s.Width(px(t, 200)), s.Shrink(1), s.MinWidth(px(t, 120))).OnChange(a.bumpLater)
 	})
 }
 
@@ -240,15 +240,15 @@ func (a *app) exportFileRows(f *exportForm, ef exportFormat) {
 	k := tok(t)
 	sectionTitle(i18n.T("File"))
 	formRow("ex-name", i18n.T("File name"), "", func() {
-		keepTextInputCaret(a, &f.name, ui.TextInput(localPtr(&f.name))).Key("ex-name-input").Label(i18n.T("File name")).Style(s.Width(px(t, 220)), s.Shrink(1), s.MinWidth(px(t, 120)))
+		keepTextInputCaret(a, &f.name, uiTextInput(localPtr(&f.name))).Key("ex-name-input").Label(i18n.T("File name")).Style(s.Width(px(t, 220)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		ui.Text("."+ef.ext).Style(s.TextColor(k.Text2), s.SingleLine(true))
 	})
 	if ef.tags && f.kind.tags {
 		formRow("ex-title", i18n.T("Title"), i18n.T("Written into the file, for players and libraries."), func() {
-			keepTextInputCaret(a, &f.title, ui.TextInput(localPtr(&f.title))).Key("ex-title-input").Label(i18n.T("Title")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
+			keepTextInputCaret(a, &f.title, uiTextInput(localPtr(&f.title))).Key("ex-title-input").Label(i18n.T("Title")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		})
 		formRow("ex-artist", i18n.T("Artist"), "", func() {
-			keepTextInputCaret(a, &f.artist, ui.TextInput(localPtr(&f.artist))).Key("ex-artist-input").Label(i18n.T("Artist")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
+			keepTextInputCaret(a, &f.artist, uiTextInput(localPtr(&f.artist))).Key("ex-artist-input").Label(i18n.T("Artist")).Style(s.Width(px(t, 240)), s.Shrink(1), s.MinWidth(px(t, 120)))
 		})
 	}
 	if extras := f.extrasShown(); len(extras) > 0 {

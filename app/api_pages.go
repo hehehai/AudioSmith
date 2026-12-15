@@ -56,7 +56,7 @@ func (a *app) apiReferencePage() {
 	}})
 	if a.apiPort == 0 {
 		emptyState(icons.Programming, i18n.T("The Local API is not running."), "", func() {
-			ui.Button(i18n.T("Settings")).Key("ref-settings-empty").OnClick(func() {
+			uiButton(i18n.T("Settings")).Key("ref-settings-empty").OnClick(func() {
 				defer a.bump()
 				a.navigate("/developers/api")
 			})

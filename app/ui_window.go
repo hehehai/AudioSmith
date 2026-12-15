@@ -42,7 +42,7 @@ func tooltipBelow(e ui.Element, tipText string) ui.Element {
 		box.Style(
 			style.MaxWidth(t.Space(80)),
 			style.Padding(t.Space(1.25), t.Space(2)),
-			style.Radius(t.Space(1.25)),
+			style.Radius(px(t, radiusTag)),
 			style.Background(style.Palette.Inverse),
 			style.TextColor(style.Palette.InverseText),
 			style.FontSize(t.FontSize-1),

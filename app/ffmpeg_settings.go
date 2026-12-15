@@ -198,7 +198,7 @@ func (a *app) audioToolsSettings() {
 			settingRowNote("ff-checking", i18n.T("Checking ffmpeg…"), shortPath(m.FFmpeg), func() { ui.Spinner() })
 		case tool == nil:
 			settingRowNote("ff-broken", i18n.T("ffmpeg does not run"), orDash(a.ffErr), func() {
-				ui.Button(i18n.T("Try again")).Key("ff-retry").OnClick(func() {
+				uiButton(i18n.T("Try again")).Key("ff-retry").OnClick(func() {
 					defer a.bump()
 					a.ffPath = ""
 					a.loadMediaTool()
@@ -214,7 +214,7 @@ func (a *app) audioToolsSettings() {
 				if m.Origin == settings.MediaDownloaded {
 					label = i18n.T("Remove")
 				}
-				ui.Button(label).Key("ff-remove").OnClick(func() {
+				uiButton(label).Key("ff-remove").OnClick(func() {
 					defer a.bump()
 					a.removeFFmpeg()
 				})
@@ -245,7 +245,7 @@ func (a *app) audioToolsSettings() {
 		for _, p := range a.ffSystem {
 			settingRow("ff-sys-"+p, shortPath(p), "", func() {
 				inUse := m.FFmpeg == p
-				ui.Button(i18n.T("Use this one")).Key("ff-use").Disabled(inUse).OnClick(func() {
+				uiButton(i18n.T("Use this one")).Key("ff-use").Disabled(inUse).OnClick(func() {
 					defer a.bump()
 					a.useFFmpeg(p, settings.MediaSystem)
 				})
@@ -253,12 +253,12 @@ func (a *app) audioToolsSettings() {
 		}
 		settingBlock("ff-sys-actions", func() {
 			ui.Row().Style(style.Gap(px(t, 8))).Children(func() {
-				ui.Button(i18n.T("Look again")).Key("ff-rescan").OnClick(func() {
+				uiButton(i18n.T("Look again")).Key("ff-rescan").OnClick(func() {
 					defer a.bump()
 					a.scanFFmpeg()
 				})
 				if a.win != nil {
-					ui.Button(i18n.T("Choose a file")).Key("ff-choose").OnClick(func() {
+					uiButton(i18n.T("Choose a file")).Key("ff-choose").OnClick(func() {
 						defer a.bump()
 						a.chooseFFmpeg()
 					})
@@ -292,7 +292,7 @@ func (a *app) ffmpegDownloadRows() {
 				}
 				ui.ProgressBar(frac).Style(style.Grow(1))
 				ui.Text(i18n.T("%.0f of %.0f MB", float64(st.done)/1e6, float64(st.size)/1e6)).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
-				ui.Button(i18n.T("Cancel")).Key("ff-cancel").OnClick(func() {
+				uiButton(i18n.T("Cancel")).Key("ff-cancel").OnClick(func() {
 					defer a.bump()
 					if st.cancel != nil {
 						st.cancel()
@@ -303,7 +303,7 @@ func (a *app) ffmpegDownloadRows() {
 	default:
 		settingRowNote("ff-download", i18n.T("Download ffmpeg"), desc, func() {
 			disabled := m.Origin == settings.MediaDownloaded && tool != nil
-			ui.Button(i18n.T("Download")).Key("ff-install").Disabled(disabled).OnClick(func() {
+			uiButton(i18n.T("Download")).Key("ff-install").Disabled(disabled).OnClick(func() {
 				defer a.bump()
 				a.installFFmpeg()
 			})

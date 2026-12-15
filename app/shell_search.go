@@ -50,7 +50,7 @@ func (a *app) sideSearch() {
 		box := ui.Row().Key("side-search-box").Style(s.Grow(1), s.MinWidth(0), s.Align(s.Stretch))
 		box.Children(func() {
 			qSig := usePtr(a, &a.sideQuery)
-			in := keepTextInputCaret(a, &a.sideQuery, ui.TextInput(qSig).Placeholder(i18n.T("Search")+"  ⌘F"))
+			in := keepTextInputCaret(a, &a.sideQuery, uiTextInput(qSig).Placeholder(i18n.T("Search")+"  ⌘F"))
 			el := in.Key("side-search-in").Label(label).Style(s.Grow(1), s.MinWidth(0), searchInputRadius(t), s.Padding(t.Space(1.5), px(t, 34), t.Space(1.5), px(t, 28)))
 			ui.Effect(func() {
 				_ = a.rev.Get()

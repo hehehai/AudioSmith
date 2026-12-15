@@ -152,7 +152,7 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 						style.FontSize(px(t, fsMicro)),
 						style.TextColor(k.Text2),
 						style.Padding(px(t, 1), px(t, 5)),
-						style.Radius(px(t, 4)),
+						style.Radius(px(t, radiusTag)),
 						style.Background(k.BadgeFill),
 						style.SingleLine(true),
 						style.NoShrink(true),
@@ -212,7 +212,7 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 									style.TextColor(k.Text2),
 									style.Background(k.BadgeFill),
 									style.Padding(px(t, 1), px(t, 5)),
-									style.Radius(px(t, 4)),
+									style.Radius(px(t, radiusTag)),
 									style.NoShrink(true),
 								)
 							}
@@ -432,10 +432,10 @@ func (a *app) musicAdvancedSection() {
 	a.advancedSection("music", changes, a.musicRunning, reset, func() {
 		if entry.Has(catalog.CapMusicMeta) {
 			formRow("music-bpm-row", i18n.T("BPM"), i18n.T("Optional tempo (beats per minute); leave empty for auto."), func() {
-				ui.TextInput(usePtr(a, &a.musicBPM)).Placeholder(i18n.T("Auto")).Key("music-bpm").Label(i18n.T("BPM")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning)
+				uiTextInput(usePtr(a, &a.musicBPM)).Placeholder(i18n.T("Auto")).Key("music-bpm").Label(i18n.T("BPM")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning)
 			})
 			formRow("music-key-row", i18n.T("Key"), i18n.T("Optional musical key, e.g. C major or A minor."), func() {
-				ui.TextInput(usePtr(a, &a.musicKey)).Placeholder(i18n.T("Auto")).Key("music-key").Label(i18n.T("Key")).Style(style.Width(px(t, 120))).Disabled(a.musicRunning)
+				uiTextInput(usePtr(a, &a.musicKey)).Placeholder(i18n.T("Auto")).Key("music-key").Label(i18n.T("Key")).Style(style.Width(px(t, 120))).Disabled(a.musicRunning)
 			})
 			formRow("music-ts-row", i18n.T("Time signature"), i18n.T("Optional metre; Auto lets the model choose."), func() {
 				auto := i18n.T("Auto")
@@ -446,7 +446,7 @@ func (a *app) musicAdvancedSection() {
 					cur = opts[idx]
 				}
 				sel := ui.NewSignal(cur)
-				ui.Select(sel, opts).Key("music-ts").Label(i18n.T("Time signature")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning).OnChange(func() {
+				uiSelect(sel, opts).Key("music-ts").Label(i18n.T("Time signature")).Style(style.Width(px(t, 100))).Disabled(a.musicRunning).OnChange(func() {
 					if idx := slices.Index(opts, sel.Peek()); idx >= 0 {
 						a.musicTimeSig = vals[idx]
 					}
@@ -477,7 +477,7 @@ func (a *app) musicAdvancedSection() {
 			seedHint = i18n.T("Use a seed between 0 and 4294967295, or leave it blank.")
 		}
 		formRow("music-seed-row", i18n.T("Seed"), seedHint, func() {
-			ui.TextInput(usePtr(a, &a.musicSeed)).Placeholder(i18n.T("Random")).Key("music-seed").Label(i18n.T("Seed")).Style(style.Width(px(t, 110))).Disabled(a.musicRunning)
+			uiTextInput(usePtr(a, &a.musicSeed)).Placeholder(i18n.T("Random")).Key("music-seed").Label(i18n.T("Seed")).Style(style.Width(px(t, 110))).Disabled(a.musicRunning)
 		})
 		formRow("music-norm-row", i18n.T("Loudness normalise"), i18n.T("Normalise stereo output to −16 LUFS."), func() {
 			ui.Switch(usePtr(a, &a.musicNormalize), "").Key("music-norm").Label(i18n.T("Loudness normalise")).Disabled(a.musicRunning).OnChange(a.bump)

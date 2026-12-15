@@ -232,11 +232,11 @@ func (a *app) designScript(step int) {
 	t := curTheme(c)
 	d := &a.design
 	ui.Field(i18n.T("Line to hear"), func() {
-		ui.TextArea(usePtr(a, &d.script)).Lines(1, 4).Placeholder(i18n.T("What should this voice say?")).Key("design-script").Label(i18n.T("Script"))
+		uiTextArea(usePtr(a, &d.script)).Lines(1, 4).Placeholder(i18n.T("What should this voice say?")).Key("design-script").Label(i18n.T("Script"))
 	})
 	ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
 		ui.Icon(icons.Global.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(tok(t).Text2))
-		ui.Autocomplete(usePtr(a, &d.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("design-language").Label(i18n.T("Language")).
+		uiAutocomplete(usePtr(a, &d.language), voiceLanguages()).Placeholder(i18n.T("Auto")).Key("design-language").Label(i18n.T("Language")).
 			Tooltip(i18n.T("Language")).Style(s.Width(px(t, 140)), s.Shrink(1), s.MinWidth(px(t, 80)))
 		ui.Spacer()
 		_, ok := voiceCatalog().ByLabel(d.model)
@@ -246,7 +246,7 @@ func (a *app) designScript(step int) {
 			genBtn = primaryButton(label)
 		} else {
 			label = i18n.T("Generate again")
-			genBtn = ui.Button(label)
+			genBtn = uiButton(label)
 		}
 		genBtn.Key("design-generate").Disabled(!ok || a.candsRunning() || strings.TrimSpace(d.script) == "").
 			Tooltip(i18n.T("Three takes of this description, each with its own seed")).OnClick(func() {
@@ -308,7 +308,7 @@ func (a *app) designCandidatesView() {
 						statusMark(icons.CheckCircle, k.AccentInk, i18n.T("Picked"))
 					} else {
 						idx := i
-						ui.Button(i18n.T("Pick this one")).Key("pick").OnClick(func() {
+						uiButton(i18n.T("Pick this one")).Key("pick").OnClick(func() {
 							a.pickCandidate(idx)
 							a.bump()
 						})
@@ -325,7 +325,7 @@ func (a *app) designSaveForm() {
 	t := curTheme(c)
 	d := &a.design
 	ui.Row().Key("design-save-row").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		ui.TextInput(usePtr(a, &d.saveName)).Placeholder(i18n.T("Name")).Key("design-name").Label(i18n.T("Profile name")).Style(s.Grow(1), s.Basis(px(t, 200)), s.MinWidth(0), s.MaxWidth(px(t, 360)))
+		uiTextInput(usePtr(a, &d.saveName)).Placeholder(i18n.T("Name")).Key("design-name").Label(i18n.T("Profile name")).Style(s.Grow(1), s.Basis(px(t, 200)), s.MinWidth(0), s.MaxWidth(px(t, 360)))
 		label := i18n.T("Save voice")
 		if v := a.findVoice(d.linked); v != nil && v.Name == strings.TrimSpace(d.saveName) {
 			label = i18n.T("Update voice")

@@ -69,7 +69,7 @@ func (a *app) dubComposer() {
 		}
 		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center), s.Width(s.Fill), s.MaxWidth(px(t, 520))).Children(func() {
 			ui.Icon(icons.Link.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text3), s.NoShrink(true))
-			ui.TextInput(usePtr(a, &a.dubURL)).Placeholder(i18n.T("…or paste a YouTube or video link")).OnSubmit(func() {
+			uiTextInput(usePtr(a, &a.dubURL)).Placeholder(i18n.T("…or paste a YouTube or video link")).OnSubmit(func() {
 				if ready {
 					a.dubSubmit()
 					a.bump()
@@ -111,7 +111,7 @@ func (a *app) dubLinkOptions() {
 			if a.dubCookies != "" {
 				label = shortPath(a.dubCookies)
 			}
-			ui.Button(label).Key("dub-cookies").Style(s.Shrink(1), s.MinWidth(0)).OnClick(func() {
+			uiButton(label).Key("dub-cookies").Style(s.Shrink(1), s.MinWidth(0)).OnClick(func() {
 				defer a.bump()
 				a.dubChooseCookies()
 			})
@@ -481,12 +481,12 @@ func (a *app) dubErrorNotice() {
 		}
 		switch a.dubErrCode {
 		case services.DubCodeNoTranslator:
-			ui.Button(i18n.T("Set up writing help")).Key("b-llm").OnClick(func() {
+			uiButton(i18n.T("Set up writing help")).Key("b-llm").OnClick(func() {
 				defer a.bump()
 				a.navigate("/settings/writing")
 			})
 		case dub.CodeNoYtDlp:
-			ui.Button(i18n.T("Open Settings → Dubbing")).Key("b-ytdlp").OnClick(func() {
+			uiButton(i18n.T("Open Settings → Dubbing")).Key("b-ytdlp").OnClick(func() {
 				defer a.bump()
 				a.navigate("/settings/dubbing")
 			})

@@ -49,7 +49,7 @@ func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogu
 				names[i] = x.DisplayName()
 			}
 			cur := e.DisplayName()
-			ui.Select(localPtr(&cur), names).Key(key + "-dialogue-model").Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).OnChange(func() {
+			uiSelect(localPtr(&cur), names).Key(key + "-dialogue-model").Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				if i := slices.Index(names, cur); i >= 0 {
