@@ -10,6 +10,8 @@ type mainRefresh struct {
 	hidden  ui.Reader[bool]
 	paused  bool
 	pending refreshKind
+	frame   *ui.FrameLoop
+	posting bool
 }
 
 type mainAway uint8
@@ -55,6 +57,16 @@ func (a *app) setMainAway(reason mainAway, away bool) {
 // from a tray or another window. Its writes settle together before paint.
 func (a *app) watchMainRefresh(c *ui.Context) {
 	r := &a.refresh
+	// A burst can also arrive before the host reports that a window is
+	// hidden. Only apply posted redraws on the next actual frame. Unlike
+	// an always-running animation this loop sleeps until requested.
+	r.frame = ui.OnFrame(func(ui.Frame) bool {
+		if a.uiCtx == c && !r.paused {
+			a.flushMainRefresh()
+		}
+		return false
+	})
+	r.frame.Stop()
 	surface := c.WindowHidden()
 	r.hidden = ui.NewMemo(func() bool { return r.native.Get() != 0 || surface.Get() })
 	ui.Watch(r.hidden.Get, func(hidden, _ bool) {
@@ -63,28 +75,57 @@ func (a *app) watchMainRefresh(c *ui.Context) {
 		}
 		r.paused = hidden
 		if hidden {
+			r.frame.Stop()
 			if a.bumpQueued {
 				a.bumpQueued = false
 				r.pending = refreshAll
 			}
 			return
 		}
-		pending := r.pending
-		r.pending = 0
-		switch pending {
-		case refreshAll:
-			a.bump()
-		case refreshLive:
-			a.bumpLive()
-		}
+		a.flushMainRefresh()
 		a.flushToasts()
 	})
+}
+
+func (a *app) flushMainRefresh() {
+	pending := a.refresh.pending
+	a.refresh.pending = 0
+	switch pending {
+	case refreshAll:
+		a.bump()
+	case refreshLive:
+		a.bumpLive()
+	}
+}
+
+// The data mutations (including tray/recording actions) are never delayed.
+// Only rebuilding the main view waits for paint. A full refresh wins over
+// a later live-only update, and a nested post cannot clear its parent's mark.
+func (a *app) posted(fn func()) {
+	r := &a.refresh
+	wasPosting, wasLive := r.posting, a.liveOnly
+	r.posting, a.liveOnly = true, false
+	defer func() { r.posting, a.liveOnly = wasPosting, wasLive }()
+	fn()
+	kind := refreshAll
+	if a.liveOnly {
+		kind = refreshLive
+	}
+	a.queueRefresh(kind)
+}
+
+func (a *app) queueRefresh(kind refreshKind) {
+	r := &a.refresh
+	r.pending = max(r.pending, kind)
+	if r.frame != nil && !r.paused {
+		r.frame.Start()
+	}
 }
 
 // holdRefresh records only what needs updating. A full rebuild also
 // makes its live regions, and both paths sync the latest pointer values.
 func (a *app) holdRefresh(kind refreshKind) bool {
-	if !a.refresh.paused {
+	if !a.refresh.paused && !a.refresh.posting {
 		return false
 	}
 	a.refresh.pending = max(a.refresh.pending, kind)

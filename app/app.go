@@ -104,53 +104,27 @@ func newApp(eng *engineHost, lib *library) *app {
 // probes must enqueue the redraw itself, not reset post's main-thread-only
 // live flags on their caller (notably in a windowless Tester).
 func (a *app) requestRedraw() {
-	if a.win != nil {
-		a.win.Update(a.bump)
-	} else if a.uiCtx != nil {
-		a.uiCtx.Post(a.bump)
+	if c := a.postCtx.Load(); c != nil {
+		c.Post(func() { a.queueRefresh(refreshAll) })
 	}
 }
 
-// post runs fn on the main thread and redraws; directly in tests. When fn
-// changed only live parts (markLive, live.go), only they are made again.
+// post runs fn on the main thread; a windowless tester runs it inline.
+// Context.Post batches mutations without Window.Update's unconditional
+// frame request. Until the first view, only the window can reach the UI.
 func (a *app) post(fn func()) {
-	pick := func() func() {
-		if a.takeLive() {
-			return a.bumpLive
-		}
-		return a.bump
-	}
+	run := func() { a.posted(fn) }
 	if a.win == nil {
-		run := func() {
-			a.liveOnly = false
-			fn()
-			if b := pick(); a.uiCtx != nil {
-				if a.refresh.paused {
-					b()
-				} else {
-					a.uiCtx.Post(b)
-				}
-			}
-		}
 		if a.postQueue != nil {
 			a.postQueue(run)
-			return
+		} else {
+			run()
 		}
-		run()
-		return
+	} else if c := a.postCtx.Load(); c != nil {
+		c.Post(run)
+	} else {
+		a.win.Update(run)
 	}
-	// Context.Post batches the same way as Window.Update, but does not
-	// unconditionally request a frame after fn. Before the first view
-	// the window is the only way to reach the main thread.
-	post := a.win.Update
-	if c := a.postCtx.Load(); c != nil {
-		post = c.Post
-	}
-	post(func() {
-		a.liveOnly = false
-		fn()
-		pick()()
-	})
 }
 
 // async runs fn on a goroutine; in tests (no window) at once, so that

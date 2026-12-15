@@ -138,3 +138,30 @@ func TestMainRefreshHiddenActionToast(t *testing.T) {
 		t.Fatalf("clicked %d, closed %d", clicked, closed)
 	}
 }
+
+// Several worker callbacks may run before AppKit paints again, even
+// before the first occlusion notification. Don't let them rebuild a
+// retained page per event. The last callback must not demote a full update.
+func TestMainRefreshWaitsForFrame(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	frames(tt)
+	builds, callbacks := 0, 0
+	a.onPageBuild = func() { builds++ }
+	before := tt.Stats().Made
+	for i := range 512 {
+		a.post(func() {
+			callbacks++
+			if i == 0 {
+				a.bump()
+			}
+			a.markLive()
+		})
+	}
+	if callbacks != 512 || builds != 0 || tt.Stats().Made != before {
+		t.Fatalf("before paint: callbacks=%d builds=%d made=%d", callbacks, builds, tt.Stats().Made-before)
+	}
+	tt.Frame()
+	if builds != 1 || a.refresh.frame.Running() {
+		t.Fatalf("after one frame: builds=%d, still running=%t", builds, a.refresh.frame.Running())
+	}
+}

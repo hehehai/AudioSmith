@@ -73,13 +73,6 @@ func (a *app) liveTick() {
 // markLive tells post that the function it runs changed only live parts.
 func (a *app) markLive() { a.liveOnly = true }
 
-// takeLive reads and clears markLive's mark.
-func (a *app) takeLive() bool {
-	live := a.liveOnly
-	a.liveOnly = false
-	return live
-}
-
 // jobLive records j and says whether it changed no more than its progress
 // since the last update seen of it: the fraction, the audio made, the
 // bytes and the time left, while it runs. Several observers may see the
