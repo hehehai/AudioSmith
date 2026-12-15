@@ -179,6 +179,14 @@ func page(sql string, args []any, limit, offset int) (string, []any) {
 	return sql + ` LIMIT ? OFFSET ?`, append(args, limit, max(offset, 0))
 }
 
+func (r *takeRepo) Prunable(ctx context.Context, keep int) ([]string, error) {
+	if keep <= 0 {
+		return nil, nil
+	}
+	return queryList(ctx, r.db, "prunable takes", func(row []any) string { return asString(row[0]) },
+		`SELECT id FROM takes WHERE starred = 0 AND project_id IS NULL ORDER BY created_at DESC, id DESC LIMIT -1 OFFSET ?`, keep)
+}
+
 // Delete removes the row, then the audio file (a missing file is fine).
 func (r *takeRepo) Delete(ctx context.Context, id string) error {
 	rows, err := r.db.Query(ctx, `DELETE FROM takes WHERE id = ? RETURNING file`, id)
