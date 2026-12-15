@@ -11,6 +11,7 @@ package main
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -27,7 +28,8 @@ type paletteRow struct {
 	key, group string // group: translated
 	icon       icons.Icon
 	title, sub string
-	keys       string // a shortcut, "" none
+	subAt      *time.Time // format when shown, not when caching the search
+	keys       string     // a shortcut, "" none
 	run        func()
 }
 
@@ -92,7 +94,7 @@ func (a *app) paletteRecent() []paletteRow {
 	var out []paletteRow
 	for _, it := range a.homeItems(5) {
 		out = append(out, paletteRow{key: "r-" + it.key, group: i18n.T("Recent"), icon: it.icon, title: orDash(oneLine(it.title)),
-			sub: it.kind + " · " + ago(it.at), run: it.open})
+			sub: it.kind, subAt: new(it.at), run: it.open})
 	}
 	return out
 }
@@ -146,8 +148,8 @@ func (a *app) paletteSamples(q string) []paletteRow {
 func (a *app) paletteProjects(q string) []paletteRow {
 	var out []paletteRow
 	for _, it := range a.projItems("", q) {
-		sub := projKindLabel(it.kind) + " · " + ago(it.updated)
-		out = append(out, paletteRow{key: "p-" + it.key(), group: i18n.T("Projects"), icon: projKindIcon(it.kind), title: it.title, sub: sub,
+		sub := projKindLabel(it.kind)
+		out = append(out, paletteRow{key: "p-" + it.key(), group: i18n.T("Projects"), icon: projKindIcon(it.kind), title: it.title, sub: sub, subAt: new(it.updated),
 			run: func() { a.openProj(it) }})
 		if len(out) == paletteGroupMax {
 			break
@@ -227,7 +229,7 @@ func (a *app) paletteTakes(q string) []paletteRow {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
-			sub: modelName(tk.Model) + " · " + ago(tk.CreatedAt), run: func() {
+			sub: modelName(tk.Model), subAt: new(tk.CreatedAt), run: func() {
 				a.history.selected, a.takePages.detail = tk.ID, *tk
 				a.navigate("/assets")
 			}})
@@ -375,8 +377,14 @@ func (a *app) paletteRowView(r paletteRow, chosen, jump bool) {
 			})
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
 				ui.Text(r.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				if r.sub != "" {
-					ui.Text(r.sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+				if r.subAt != nil || r.sub != "" {
+					var sub ui.Element
+					if r.subAt != nil {
+						sub = ui.Text(a.agoLabel(r.sub, *r.subAt, ""))
+					} else {
+						sub = ui.Text(r.sub)
+					}
+					sub.Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				}
 			})
 			if r.keys != "" {

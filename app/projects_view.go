@@ -160,7 +160,7 @@ func (a *app) projRow(it projItem, withType, narrow bool) {
 					}})
 				})
 			}
-			metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.updated), 112)
+			a.agoCell(i18n.T("Updated"), it.updated, 112)
 			metaCell(icons.ClockCircle, i18n.T("Length"), it.length, 104)
 		}
 		a.projStatus(it, 130)
@@ -254,10 +254,7 @@ func (a *app) projCardRow(items []projItem, cols int) {
 					moreMenu(i18n.T("Project actions"), func(m *ui.Menu) { a.projMenuItems(m, it) })
 				})
 				ui.Text(orDash(it.title)).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				meta := projKindLabel(it.kind) + " · " + ago(it.updated)
-				if it.length != "" {
-					meta += " · " + it.length
-				}
+				meta := a.agoLabel(projKindLabel(it.kind), it.updated, it.length)
 				ui.Text(meta).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				a.projStatus(it, 160)
 			})

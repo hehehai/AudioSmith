@@ -34,7 +34,7 @@ func infoTip(text string) ui.Element {
 
 // truncText is a line of text that ends in "…" when it does not fit, and
 // shows all of itself as a tooltip.
-func truncText(s string) ui.Element {
+func truncText[V ui.StringValue](s V) ui.Element {
 	return ui.Text(s).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(s)
 }
 

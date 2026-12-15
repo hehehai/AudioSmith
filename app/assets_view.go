@@ -269,7 +269,7 @@ func (a *app) assetRow(as asset, narrow bool) {
 					}
 				})
 				metaCell(icons.ClockCircle, i18n.T("Length"), durText(as.dur), 72)
-				metaCell(icons.CalendarMinimalistic, i18n.T("Date"), ago(as.at), 120)
+				a.agoCell(i18n.T("Date"), as.at, 120)
 			}
 		}, func() {
 			if as.take != nil {

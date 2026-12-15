@@ -373,11 +373,7 @@ func (a *app) dubListRow(r store.DubRecord, narrow bool) {
 			ic = icons.Soundwave // sound alone
 		}
 		listThumb(ic, a.coverBitmap(a.dubCovers[id]))
-		sub := ago(r.UpdatedAt)
-		if src := dubSourceLabel(r.Source); src != "" {
-			sub = src + " · " + sub
-		}
-		listTitle(title, sub)
+		listTitle(title, a.agoLabel(dubSourceLabel(r.Source), r.UpdatedAt, ""))
 		if !narrow {
 			a.dubLangBadges(r.Languages)
 			d := ""

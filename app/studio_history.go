@@ -107,10 +107,7 @@ func (a *app) studioHistoryRow(tk *core.Take) {
 		a.bump()
 	}
 	listRow(spec, func() {
-		meta := a.takeVoiceName(tk) + " · " + i18n.T("%.1f s", tk.AudioSeconds) + " · " + ago(tk.CreatedAt)
-		if tk.Credit != "" {
-			meta += " · " + tk.Credit
-		}
+		meta := a.takeAge(tk, tk.Credit)
 		listTitleMarks(text, meta, playing, nil)
 	}, nil)
 }

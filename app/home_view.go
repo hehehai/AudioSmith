@@ -383,7 +383,7 @@ func (a *app) homeRecent() {
 			listRow(spec, func() {
 				listThumb(it.icon, nil)
 				listTitle(it.title, it.kind)
-				metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.at), 120)
+				a.agoCell(i18n.T("Updated"), it.at, 120)
 			}, nil)
 		}
 	})

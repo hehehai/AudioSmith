@@ -185,7 +185,7 @@ func (a *app) isoRow(x services.Isolation, narrow bool) {
 				d = clock(x.Duration)
 			}
 			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
-			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(x.CreatedAt), 120)
+			a.agoCell(i18n.T("Created"), x.CreatedAt, 120)
 		}
 		// Live (live.go): the running job's stage and bar follow its progress.
 		a.liveRegion(func() {
