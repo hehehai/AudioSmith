@@ -37,8 +37,6 @@ type library struct {
 	sched    jobs.Scheduler
 	svc      *services.Services
 	peaks    audio.PeakCache
-	// peakSlots bounds how many waveforms decode at once.
-	peakSlots chan struct{}
 
 	hubMu  sync.Mutex
 	hubCli *hub.Client    // for the current settings; nil until needed
@@ -93,10 +91,9 @@ func openLibrary(dataDir, cacheDir string, opts ...libraryOptions) (*library, er
 	bus := core.NewBus()
 	logJobFailures(bus)
 	l := &library{
-		store:     st,
-		bus:       bus,
-		peaks:     audio.PeakCache{Dir: filepath.Join(cacheDir, "peaks"), N: peakCount},
-		peakSlots: make(chan struct{}, 2),
+		store: st,
+		bus:   bus,
+		peaks: audio.PeakCache{Dir: filepath.Join(cacheDir, "peaks"), N: peakCount},
 	}
 	l.vv = l.newCharacterEngines(cacheDir)
 	l.settings, err = settings.Open(ctx, st.Documents(), func(ev settings.Changed) { bus.Publish(ev) })

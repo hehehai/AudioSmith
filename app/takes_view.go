@@ -224,13 +224,8 @@ func (a *app) historySettings() {
 func (a *app) waveform(cl *core.Take) {
 	c := ui.Current()
 	t := curTheme(c)
+	a.requestPeaks(cl)
 	peaks, ready := a.peaks[cl.ID]
-	if !ready {
-		// Computed (or read from the disk cache) in the background; a
-		// placeholder is drawn until then. Guarded: requested once.
-		a.requestPeaks(cl)
-		peaks, ready = a.peaks[cl.ID]
-	}
 	w := ui.ButtonBase().Key("wave").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 44))).Label(i18n.T("Waveform")).Tooltip(i18n.T("Click to seek"))
 	w.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerPress && ev.Button == 0 {

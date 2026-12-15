@@ -261,6 +261,7 @@ func (a *app) goForward() {
 // leavePage keeps what the page shown has open for editing before
 // another shows: a dub's line being edited.
 func (a *app) leavePage() {
+	a.stopPeaks()
 	if strings.HasPrefix(a.router.Path(), "/dub/") {
 		a.dubCommitEdit()
 	}

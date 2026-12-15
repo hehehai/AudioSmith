@@ -6,9 +6,11 @@
 package audio
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"math/bits"
@@ -24,6 +26,13 @@ import (
 // file, streaming when the decoder knows its length: call it off the UI
 // thread, or use a PeakCache.
 func Peaks(path string, n int) ([]float32, error) {
+	return readPeaks(context.Background(), path, n)
+}
+
+func readPeaks(ctx context.Context, path string, n int) ([]float32, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -46,6 +55,9 @@ func Peaks(path string, n int) ([]float32, error) {
 	var frame int64
 	bucket := 0
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		k, err := d.Read(buf)
 		for block := buf[:k-k%ch]; len(block) > 0; {
 			if total < int64(n) {
@@ -58,7 +70,7 @@ func Peaks(path string, n int) ([]float32, error) {
 			// once per bucket instead of dividing for every input frame.
 			count := len(block) / ch
 			if bucket < n-1 {
-				end := (int64(bucket+1)*total-1)/int64(n) + 1
+				end := bucketEnd(bucket, n, total)
 				if frame == end {
 					bucket++
 					continue
@@ -158,18 +170,31 @@ func (c PeakCache) path(id string) (string, error) {
 // Get returns id's peaks from the cache, or computes them from audioPath
 // and stores them. Silent or empty audio gives an empty, non-nil slice.
 func (c PeakCache) Get(id, audioPath string) ([]float32, error) {
+	return c.GetContext(context.Background(), id, audioPath)
+}
+
+// GetContext stops decoding between blocks when the panel was dismissed.
+func (c PeakCache) GetContext(ctx context.Context, id, audioPath string) ([]float32, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	path, err := c.path(id)
 	if err != nil {
 		return nil, err
 	}
-	if data, err := os.ReadFile(path); err == nil && (len(data) == 4*c.N || len(data) == 0) {
-		p := make([]float32, len(data)/4)
-		for i := range p {
-			p[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[4*i:]))
+	if f, err := os.Open(path); err == nil {
+		// Never allocate the size of an untrusted or damaged cache file.
+		data, err := io.ReadAll(io.LimitReader(f, 4*int64(c.N)+1))
+		f.Close()
+		if err == nil && (len(data) == 4*c.N || len(data) == 0) {
+			p := make([]float32, len(data)/4)
+			for i := range p {
+				p[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[4*i:]))
+			}
+			return p, nil
 		}
-		return p, nil
 	}
-	p, err := Peaks(audioPath, c.N)
+	p, err := readPeaks(ctx, audioPath, c.N)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +209,7 @@ func (c PeakCache) Get(id, audioPath string) ([]float32, error) {
 	if err := os.MkdirAll(c.Dir, 0o755); err == nil {
 		if tmp, err := os.CreateTemp(c.Dir, ".peaks-*"); err == nil {
 			_, werr := tmp.Write(data)
-			if cerr := tmp.Close(); werr == nil && cerr == nil {
+			if cerr := tmp.Close(); werr == nil && cerr == nil && ctx.Err() == nil {
 				if os.Rename(tmp.Name(), path) != nil {
 					os.Remove(tmp.Name())
 				}

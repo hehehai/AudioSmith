@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"context"
 	"encoding/binary"
 	"math"
 	"os"
@@ -195,5 +196,22 @@ func TestBucketBoundaries(t *testing.T) {
 	}
 	if bucketEnd(1, 4, math.MaxInt64) != 1<<62 {
 		t.Fatal("bucket end overflowed")
+	}
+}
+
+func TestPeakCacheCancelled(t *testing.T) {
+	dir := t.TempDir()
+	cache := PeakCache{Dir: dir, N: 160}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := cache.GetContext(ctx, "clip", "not-a-file"); err != context.Canceled {
+		t.Fatal(err)
+	}
+	// Oversized entries must not be mistaken for valid audio.
+	if err := os.WriteFile(filepath.Join(dir, "clip.f32"), make([]byte, 4*cache.N+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.Get("clip", "not-a-file"); err == nil {
+		t.Fatal("oversized cache accepted")
 	}
 }

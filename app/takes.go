@@ -29,17 +29,16 @@ type takesState struct {
 	lib *library
 	// takeStore is the store's take repository, for its pure AudioDir and
 	// AudioPath (the Engine page shows the directory).
-	takeStore    store.Takes
-	takes        []core.Take          // snapshot, newest first
-	peaks        map[string][]float32 // waveform by take id; empty when there is none
-	peaksPending map[string]bool      // waveforms being computed
-	pl           audio.Player
-	lastClipID   string          // the Studio's "Latest take"
-	awaitTake    string          // id of the take the Studio's job makes; "" when none
-	checkOpen    map[string]bool // takes whose Check audio findings show
-	checking     map[string]bool // takes being checked
-	history      historyView
-	scripts      scriptSearch
+	takeStore store.Takes
+	takes     []core.Take // snapshot, newest first
+	waveformState
+	pl         audio.Player
+	lastClipID string          // the Studio's "Latest take"
+	awaitTake  string          // id of the take the Studio's job makes; "" when none
+	checkOpen  map[string]bool // takes whose Check audio findings show
+	checking   map[string]bool // takes being checked
+	history    historyView
+	scripts    scriptSearch
 }
 
 // openTakes connects the take pages to the library: it subscribes to take
@@ -58,8 +57,7 @@ func (a *app) openTakes(lib *library) {
 	lib.useEngineFor(executor)
 	lib.useEngine(func() jobs.Executor { return executor(proto.MethodTTSSynthesize) })
 	a.takeStore = lib.store.Takes()
-	a.peaks = map[string][]float32{}
-	a.peaksPending = map[string]bool{}
+	a.waveformState = waveformState{peaks: make(map[string][]float32)}
 	a.checkOpen, a.checking = map[string]bool{}, map[string]bool{}
 	lib.bus.Subscribe(func(ev core.Event) {
 		// On the publisher's goroutine: hand the event to the main thread.
@@ -160,7 +158,7 @@ func (a *app) takeDeleted(id string) {
 	if a.pl.Current() == id {
 		a.pl.Stop()
 	}
-	delete(a.peaks, id)
+	a.dropPeaks(id)
 	if a.lastClipID == id {
 		a.lastClipID = ""
 	}
@@ -223,31 +221,6 @@ func (a *app) deleteClip(t *core.Take) {
 		if err := svc.Delete(context.Background(), id); err != nil {
 			a.post(func() { a.toastWarn(i18n.T("Could not delete: %v", err)) })
 		}
-	})
-}
-
-// requestPeaks computes a take's waveform in the background, once at a
-// time per take; the view draws a placeholder until it arrives.
-func (a *app) requestPeaks(t *core.Take) {
-	id := t.ID
-	if a.peaksPending[id] {
-		return
-	}
-	a.peaksPending[id] = true
-	lib, path := a.lib, a.takeStore.AudioPath(*t)
-	a.background(func() {
-		lib.peakSlots <- struct{}{}
-		p, err := lib.peaks.Get(id, path)
-		<-lib.peakSlots
-		if err != nil {
-			p = []float32{} // drawn as a flat line
-		}
-		a.post(func() {
-			delete(a.peaksPending, id)
-			if a.findTake(id) != nil {
-				a.peaks[id] = p
-			}
-		})
 	})
 }
 
