@@ -112,7 +112,7 @@ func (g *stopGraph) Cancel(ctx context.Context, id string) error {
 }
 
 func TestLongformStopDuringSubmitUpdates(t *testing.T) {
-	for _, mode := range []string{"partial", "cached", "assembled", "error"} {
+	for _, mode := range []string{"partial", "cached", "assembled", "error", "resumed"} {
 		t.Run(mode, func(t *testing.T) {
 			s := newEnv(t, nil).svc.Longform
 			g := &stopGraph{Scheduler: s.sched}
@@ -170,11 +170,28 @@ func TestLongformStopDuringSubmitUpdates(t *testing.T) {
 					return cancelErr
 				}
 				apply(strings.TrimPrefix(job, "job-"), jobs.StateCancelled)
+				if mode == "resumed" && job == "job-book" {
+					g.submit = func([]jobs.Node) (map[string]string, error) {
+						return map[string]string{"c0": "new-0", "c1": "new-1", "book": "new-book"}, nil
+					}
+					if _, err := s.Resume(ctx, id); err != nil {
+						t.Fatal(err)
+					}
+				}
 				return nil
 			}
-			_, err := s.Start(ctx, storySpec())
+			out, err := s.Start(ctx, storySpec())
 			r, b, getErr := s.Get(ctx, id)
 			want := []string{"job-c0", "job-c1", "job-book"}
+			if mode == "resumed" {
+				if !errors.Is(err, core.ErrNotFound) || out.ID != "" || getErr != nil || b.Runs != 2 || b.Stopping || !slices.Equal(cancelled, want) {
+					t.Fatalf("resumed in Cancel: %s, %v, %v; run %d; cancelled %v", out.ID, err, getErr, b.Runs, cancelled)
+				}
+				return
+			}
+			if out.State != r.State {
+				t.Errorf("Start returned stale state %q, want %q", out.State, r.State)
+			}
 			state := core.RenderStopped
 			switch mode {
 			case "error":
