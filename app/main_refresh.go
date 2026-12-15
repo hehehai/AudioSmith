@@ -32,6 +32,14 @@ func (a *app) connectMainRefresh() {
 	w.OnShow(func() { a.setMainAway(inTray, false) })
 	w.OnMinimize(func() { a.setMainAway(minimized, true) })
 	w.OnRestore(func() { a.setMainAway(minimized, false) })
+	// A window created Hidden (or hidden before the deferred first
+	// Show) need not get OnHide or SurfaceHidden. WindowHidden starts
+	// false before the first frame. Sample once when that frame is
+	// ready: IsVisible immediately after NewWindow would force Show.
+	w.OnReadyToShow(func() {
+		a.setMainAway(inTray, !w.IsVisible())
+		a.setMainAway(minimized, w.IsMinimized())
+	})
 }
 
 func (a *app) setMainAway(reason mainAway, away bool) {
