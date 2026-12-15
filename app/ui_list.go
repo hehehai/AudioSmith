@@ -130,6 +130,7 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 	}
 	if s.menu != nil {
 		row.ContextMenu(func(m *ui.Menu) {
+			styleMenu(m)
 			body.Focus()
 			s.menu(m)
 		})
@@ -142,6 +143,7 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 // menu; the card takes the focus as it opens, as a row does.
 func cardMenu(card ui.Element, build func(m *ui.Menu)) {
 	card.ContextMenu(func(m *ui.Menu) {
+		styleMenu(m)
 		card.Focus()
 		build(m)
 	})

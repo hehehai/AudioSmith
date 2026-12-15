@@ -293,16 +293,18 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 					a.pickerAllToggle(key, len(others), all)
 				}
 				ui.Show(all, func() {
-					for _, e := range others {
-						a.pickerEntryRow(e, cur, w, pick)
-					}
-					if o.Characters {
-						a.characterPickerRows(cur, "", pick)
-					}
-					if o.Custom {
-						custom := catalog.Custom("")
-						a.pickerRow(custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
-					}
+					ui.Column().Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a)).Children(func() {
+						for _, e := range others {
+							a.pickerEntryRow(e, cur, w, pick)
+						}
+						if o.Characters {
+							a.characterPickerRows(cur, "", pick)
+						}
+						if o.Custom {
+							custom := catalog.Custom("")
+							a.pickerRow(custom, cur, i18n.T("Any speech model on Hugging Face that the engine can load (type its repo)."), "", true, pick)
+						}
+					})
 				})
 			})
 		})
@@ -361,13 +363,18 @@ func (a *app) pickerAllToggle(key string, n int, all *ui.Signal[bool]) {
 		all.Set(a.pickerAll[key])
 	})
 	tg.Children(func() {
-		ui.Dynamic(func() {
-			ic := icons.AltArrowRight
-			if all.Get() {
-				ic = icons.AltArrowDown
-			}
-			ui.Icon(ic.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2))
-		})
+		ui.Icon(icons.AltArrowRight.Linear).Style(
+			s.Width(px(t, 14)),
+			s.Height(px(t, 14)),
+			s.TextColor(k.Text2),
+			s.Rotate(func() float32 {
+				if all.Get() {
+					return 90
+				}
+				return 0
+			}),
+			chevronMotion(),
+		)
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 	})
 }

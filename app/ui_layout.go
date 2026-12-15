@@ -72,6 +72,7 @@ func collapsible(title string, open *ui.Signal[bool], trailing, fn func()) ui.El
 					}
 					return 0
 				}),
+				chevronMotion(),
 			)
 			ui.Text(title).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
 			if trailing != nil {
@@ -79,7 +80,7 @@ func collapsible(title string, open *ui.Signal[bool], trailing, fn func()) ui.El
 			}
 		})
 		parts.Panel(func(p ui.Element) {
-			p.Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp2), px(t, 4), px(t, 4)))
+			p.Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp2), px(t, 4), px(t, 4)), collapseMotion(nil))
 			fn()
 		})
 	})

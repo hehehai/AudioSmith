@@ -11,7 +11,8 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// underlineTabs is a row of tabs, of which selected is the chosen one.
+// underlineTabs is a row of tabs, of which selected is the chosen one,
+// with a sliding indicator underline powered by MyGo Transition.Match.
 func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
@@ -24,6 +25,9 @@ func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 		s.BorderWidth(0, 0, 1, 0),
 		s.BorderColor(k.Line),
 	)
+	barAnim := tabIndicatorAnim(defaultUnderlineMatchKey(selected, labels))
+	colorAnim := tabColorMotion()
+	barH := px(t, 3)
 	list.Children(func() {
 		for i, label := range labels {
 			idx := i
@@ -36,17 +40,8 @@ func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 					return k.Text2
 				}),
 				s.Hover(s.TextColor(k.Text)),
+				colorAnim,
 			).Label(label)
-			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if selected.Peek() == idx {
-					h := px(t, 3)
-					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}, k.Ink, h/2)
-				}
-			})
-			ui.Effect(func() {
-				_ = selected.Get()
-				tab.Repaint()
-			})
 			tab.Children(func() {
 				ui.Text(label).Style(
 					s.SingleLine(true),
@@ -57,6 +52,18 @@ func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 						return 400
 					}),
 				)
+				ui.Show(func() bool { return selected.Get() == idx }, func() {
+					ui.Box().Style(
+						s.Position(s.Absolute),
+						s.Left(0),
+						s.Right(0),
+						s.Bottom(0),
+						s.Height(barH),
+						s.Radius(barH/2),
+						s.Background(k.Ink),
+						barAnim,
+					).PassThrough(true)
+				})
 			})
 		}
 	})

@@ -47,7 +47,7 @@ func (a *app) studioPanel(drawer bool) {
 	t := c.Theme()
 	ui.Row().Style(style.Padding(px(t, panelPad), px(t, panelPad), 0), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		// A segmented control, not underlined tabs (user, 10-31).
-		segmentedStyle(usePtr(a, &a.ttsUI.tab), i18n.T("Settings"), i18n.T("History")).Key("studio-tabs").Label(i18n.T("Text to speech panel")).Style(style.NoShrink(true))
+		segmentedTabs("studio-tabs", usePtr(a, &a.ttsUI.tab), i18n.T("Settings"), i18n.T("History")).Label(i18n.T("Text to speech panel")).Style(style.NoShrink(true))
 		ui.Box().Style(style.Grow(1))
 		if drawer {
 			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
@@ -57,12 +57,14 @@ func (a *app) studioPanel(drawer bool) {
 		}
 	})
 	scrollView(a, "studio-panel-"+[]string{"settings", "history"}[a.ttsUI.tab]).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
-			if a.ttsUI.tab == studioTabHistory {
-				a.studioHistory()
-				return
-			}
-			a.inspector()
+		animatedTabContent("studio-panel", a.ttsUI.tab, func() {
+			ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
+				if a.ttsUI.tab == studioTabHistory {
+					a.studioHistory()
+					return
+				}
+				a.inspector()
+			})
 		})
 	})
 }

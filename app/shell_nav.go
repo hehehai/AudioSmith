@@ -103,13 +103,15 @@ func (a *app) sidebarFrame(page func()) {
 			// the pages' headers move over to keep clear of them.
 			headerInset = max(0, c.TitleBar().Get().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
 			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg), sidebarMotion(a)).Children(func() {
-					ui.Dynamic(func() {
-						_ = a.rev.Get()
-						if a.uiCtx != c {
-							return
-						}
-						a.navRail()
+				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg), sidebarShellMotion(a)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
+						ui.Dynamic(func() {
+							_ = a.rev.Get()
+							if a.uiCtx != c {
+								return
+							}
+							a.navRail()
+						})
 					})
 				})
 				ui.Box().Style(style.Width(1), style.Background(line))
@@ -128,22 +130,24 @@ func (a *app) sidebarFrame(page func()) {
 		sideSig := usePtr(a, &a.sideW)
 		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
 		split := ui.Split(sideSig, func() {
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg), sidebarMotion(a)).Children(func() {
-				ui.Dynamic(func() {
-					_ = a.rev.Get()
-					_ = c.Theme()
-					if a.uiCtx != c {
-						return
-					}
-					a.saveClosedSections()
-					if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
-						a.sideWAt = time.Time{}
-						sw := float64(a.sideW / scale)
-						if sw != a.prefs.Appearance.SidebarWidth {
-							a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg), sidebarShellMotion(a)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
+					ui.Dynamic(func() {
+						_ = a.rev.Get()
+						_ = c.Theme()
+						if a.uiCtx != c {
+							return
 						}
-					}
-					a.sidebar()
+						a.saveClosedSections()
+						if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
+							a.sideWAt = time.Time{}
+							sw := float64(a.sideW / scale)
+							if sw != a.prefs.Appearance.SidebarWidth {
+								a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+							}
+						}
+						a.sidebar()
+					})
 				})
 			})
 		}, func() {
@@ -319,11 +323,10 @@ func (a *app) sidebar() {
 				open := a.sectionOpen(g.id)
 				openSig := usePtr(a, open)
 				ui.SidebarSection(groupTitle(g.id), openSig, func() {
-					for _, p := range g.pages {
-						item(p, a.navBadge(p.path))
-					}
-					ui.Dynamic(func() {
-						_ = a.rev.Get()
+					ui.Column().Key("nav-sec-body-"+g.id).Style(style.Gap(px(t, 2)), style.NoShrink(true), collapseMotion(a)).Children(func() {
+						for _, p := range g.pages {
+							item(p, a.navBadge(p.path))
+						}
 						a.moreFold(item)
 					})
 				}).Key("nav-"+g.id).
@@ -332,6 +335,15 @@ func (a *app) sidebar() {
 			}
 		}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
 			a.pullPtr(&a.nav)
+			if a.nav == "/more" {
+				// Toggle More reactively via its signal so ui.Show plays its
+				// enter/exit collapse transition without rebuilding the sidebar.
+				a.moreExpanded = !a.moreExpanded
+				usePtr(a, &a.moreExpanded).Set(a.moreExpanded)
+				a.nav = a.navShown
+				navSig.Set(a.navShown)
+				return
+			}
 			defer a.bump()
 			a.navClicked()
 		})

@@ -33,7 +33,7 @@ func (a *app) developersPage(slug string) {
 		// The sections as a segmented control in the header, after the
 		// title, as Voices' 发现 | 我的 (user, 10-31: not underlined tabs).
 		headerHost.inline = func() {
-			headerFit(segmentedStyle(usePtr(a, &a.devTab), i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools")).Key("dev-tab")).
+			headerFit(segmentedTabs("dev-tab", usePtr(a, &a.devTab), i18n.T("Overview"), i18n.T("Local API"), i18n.T("Tools"))).
 				Label(i18n.T("Developer sections")).Style(s.NoShrink(true)).OnChange(func() {
 				a.pullPtr(&a.devTab)
 				defer a.bump()
@@ -53,16 +53,20 @@ func (a *app) developersPage(slug string) {
 				a.integrationDetail(slug, "/developers")
 				return
 			}
-			switch a.devTab {
-			case 0:
-				a.devConnectCard()
-				a.devQuickLinks()
-				a.integrationList("/developers")
-			case 1:
-				a.apiSettings()
-			default:
-				a.toolsBody() // tools_view.go
-			}
+			animatedTabContent("dev-body", a.devTab, func() {
+				ui.Column().Style(s.Gap(px(t, sp4))).Children(func() {
+					switch a.devTab {
+					case 0:
+						a.devConnectCard()
+						a.devQuickLinks()
+						a.integrationList("/developers")
+					case 1:
+						a.apiSettings()
+					default:
+						a.toolsBody() // tools_view.go
+					}
+				})
+			})
 		})
 	})
 }

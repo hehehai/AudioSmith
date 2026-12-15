@@ -69,13 +69,15 @@ func (a *app) callsPage() {
 			ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), lead), s.Gap(px(t, sp3))).Children(func() {
 				a.callsBanner()
 				ui.Row().Children(func() {
-					segmentedStyle(usePtr(a, &a.callTab), i18n.T("New call"), i18n.T("Call")).Key("calls-tab").Label(i18n.T("Show"))
+					segmentedTabs("calls-tab", usePtr(a, &a.callTab), i18n.T("New call"), i18n.T("Call")).Label(i18n.T("Show"))
 				})
-				if a.callTab == 0 {
-					a.newCallForm()
-				} else {
-					a.callView()
-				}
+				animatedTabContent("calls-body-tab", a.callTab, func() {
+					if a.callTab == 0 {
+						a.newCallForm()
+					} else {
+						a.callView()
+					}
+				})
 			})
 		})
 	}

@@ -236,7 +236,7 @@ func (a *app) manuscriptDeco(p *lfPage) {
 	st.LineBackgrounds, st.GutterMarks = p.deco.backgrounds, p.deco.marks
 	if st.OnCompletion == nil {
 		st.OnCompletion = func(r editor.CompletionRequest) { a.completeName(p, r) }
-		st.ContextMenu = func(m *ui.Menu) { a.blockMenu(p, m) }
+		st.ContextMenu = func(m *ui.Menu) { styleMenu(m); a.blockMenu(p, m) }
 	}
 }
 

@@ -376,6 +376,7 @@ func (a *app) pronFooter() {
 			a.savePronunciation()
 		})
 		ui.MenuButton(i18n.T("Import"), func(m *ui.Menu) {
+			styleMenu(m)
 			m.Item(i18n.T("Add to the dictionary")).OnClick(func() {
 				defer a.bump()
 				a.importPronunciation(lexicon.Merge)

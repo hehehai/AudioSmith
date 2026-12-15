@@ -308,20 +308,25 @@ func (a *app) batchQueue(stacked bool) {
 		}
 	}
 	ui.Row().Children(func() {
-		segmentedStyle(usePtr(a, &b.tab), i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).Key("batch-tabs").
+		segmentedTabs("batch-tabs", usePtr(a, &b.tab), i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).
 			Label(i18n.T("Queue")).Style(style.Shrink(1), style.MinWidth(0))
 	})
-	list := tabs[min(max(b.tab, 0), 2)]
+	tabIdx := min(max(b.tab, 0), 2)
+	list := tabs[tabIdx]
 	if len(list) == 0 {
-		empty := []string{i18n.T("No active dubs. Add videos on the left."), i18n.T("Nothing has completed yet."), i18n.T("No failed dubs.")}[min(max(b.tab, 0), 2)]
-		emptyState(batchIcon, empty, "", nil).Style(style.MinHeight(px(t, 160)))
+		empty := []string{i18n.T("No active dubs. Add videos on the left."), i18n.T("Nothing has completed yet."), i18n.T("No failed dubs.")}[tabIdx]
+		animatedTabContent("batch-queue", tabIdx, func() {
+			emptyState(batchIcon, empty, "", nil).Style(style.MinHeight(px(t, 160)))
+		})
 		return
 	}
 	cards := func() {
-		ui.Column().Style(style.Gap(px(t, sp2))).Children(func() {
-			for _, r := range list {
-				a.batchCard(r)
-			}
+		animatedTabContent("batch-queue", tabIdx, func() {
+			ui.Column().Style(style.Gap(px(t, sp2))).Children(func() {
+				for _, r := range list {
+					a.batchCard(r)
+				}
+			})
 		})
 	}
 	if stacked {
@@ -342,6 +347,7 @@ func (a *app) batchCard(r store.DubRecord) {
 	id := r.ID
 	status := a.batchStatus(id)
 	menu := func(m *ui.Menu) {
+		styleMenu(m)
 		m.Item(i18n.T("Open in the Dub page")).OnClick(func() {
 			defer a.bump()
 			a.openDubAny(id)
