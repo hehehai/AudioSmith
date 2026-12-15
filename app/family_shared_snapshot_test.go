@@ -68,7 +68,7 @@ func snapshotsFamilyShared(t *testing.T, out string) {
 		shoot("s03-models-folder-own", func() { a.openSettings("/models") })
 		a.settingsOpen = false
 		tt.Frame()
-		a.shared.Wait()
+		tf.waitShared()
 		shoot("s04-models-move-banner", func() { a.navigate("/models") })
 		shoot("s05-move-confirm", func() {
 			a.modelsMovePlan = modelsMove{From: modelCache(a.prefs), To: "/Users/me/Models", Value: "/Users/me/Models", Models: 9, Bytes: 7_400_000_000}
