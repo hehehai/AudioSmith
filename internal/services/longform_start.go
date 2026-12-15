@@ -400,7 +400,25 @@ func (s *Longform) prepareResume(ctx context.Context, id string) (core.Render, e
 			c.State = ChapterPending
 		}
 	}
-	return rec, s.reserveRun(ctx, lr)
+	// Persist the generation before SubmitGraph can save even its first
+	// job. After a crash the scheduler will restart that job independently.
+	s.mu.Lock()
+	prev := s.live[id]
+	s.mu.Unlock()
+	if err := s.reserveRun(ctx, lr); err != nil {
+		return rec, err
+	}
+	if err := s.save(ctx, lr); err != nil {
+		s.mu.Lock()
+		if prev == nil {
+			delete(s.live, id)
+		} else {
+			s.live[id] = prev
+		}
+		s.mu.Unlock()
+		return rec, err
+	}
+	return rec, nil
 }
 
 // chaptersLeft are the chapters of a render Resume renders again: those

@@ -236,27 +236,7 @@ func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, c
 			return false, core.Render{}, nil
 		}
 		revive()
-		lr.bookEnded = j.State.Terminal()
-		switch j.State {
-		case jobs.StateRunning:
-			durable = !b.Assembling
-			b.Assembling = true
-			if j.Progress.Fraction >= 0 {
-				b.Assembled = j.Progress.Fraction
-			}
-		case jobs.StateSucceeded:
-			var res AssembleResult
-			if err := json.Unmarshal(j.Result, &res); err == nil {
-				b.Output = &res
-				lr.rec.AudioSeconds = res.Seconds
-			}
-			b.Assembling, b.Assembled, durable = false, 1, true
-		case jobs.StateFailed, jobs.StateCancelled:
-			b.Assembling, durable = false, true
-			if j.Err != nil && j.Err.Code != jobs.CodeDependency && j.Err.Code != jobs.CodeCancelled {
-				b.Error = j.Err
-			}
-		}
+		durable = lr.applyAssembly(j)
 	default:
 		s.mu.Unlock()
 		return false, core.Render{}, nil
@@ -274,6 +254,33 @@ func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, c
 		return true, done, s.save(ctx, next)
 	}
 	return true, done, nil
+}
+
+func (lr *liveRender) applyAssembly(j jobs.Job) bool {
+	b := &lr.body
+	durable := false
+	lr.bookEnded = j.State.Terminal()
+	switch j.State {
+	case jobs.StateRunning:
+		durable = !b.Assembling
+		b.Assembling = true
+		if j.Progress.Fraction >= 0 {
+			b.Assembled = j.Progress.Fraction
+		}
+	case jobs.StateSucceeded:
+		var res AssembleResult
+		if err := json.Unmarshal(j.Result, &res); err == nil {
+			b.Output = &res
+			lr.rec.AudioSeconds = res.Seconds
+		}
+		b.Assembling, b.Assembled, durable = false, 1, true
+	case jobs.StateFailed, jobs.StateCancelled:
+		b.Assembling, durable = false, true
+		if j.Err != nil && j.Err.Code != jobs.CodeDependency && j.Err.Code != jobs.CodeCancelled {
+			b.Error = j.Err
+		}
+	}
+	return durable
 }
 
 // runOf is the run a longform job was submitted for (0: unknown, a job
