@@ -221,65 +221,79 @@ func (a *app) characterAdvanced() {
 
 // characterAskModal confirms a character's terms before its first take.
 func (a *app) characterAskModal() {
-	c := ui.Current()
-	ask := a.vvAsk
-	if ask == nil {
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	openSig := ui.NewSignal(true)
+	openSig := ui.NewSignal(a.vvAsk != nil)
+	ui.Watch(func() bool {
+		_ = a.rev.Get()
+		return a.vvAsk != nil
+	}, func(want, _ bool) {
+		if openSig.Peek() != want {
+			openSig.Set(want)
+		}
+	})
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {
 			first = false
 			return
 		}
-		if !v && a.vvAsk == ask {
+		if !v && a.vvAsk != nil {
 			a.vvAsk = nil
 			a.bumpLater()
 		}
 	})
-	ui.Dialog(openSig, func(panel ui.Element) {
-		panel.Style(modalMotion())
-		ui.Column().Style(style.Width(px(t, 460)), style.Gap(px(t, sp3))).Children(func() {
-			sectionHeading(i18n.T("Terms of %s", ask.name))
-			fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
-				mark, _ := termsMark(ask.terms)
-				ui.Text(mark).Style(style.TextColor(style.Palette.Warning))
-				if note := termsNote(ask.terms); note != "" {
-					ui.Text(note).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
-				}
-				if ask.terms.Credit != "" {
-					ui.Text(i18n.T("Credit: %s", ask.terms.Credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
-				}
-				if p := strings.TrimSpace(ask.policy); p != "" {
-					ui.ScrollView().Key("vv-policy").Style(style.MaxHeight(px(t, 160))).Children(func() {
-						ui.Text(p).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
-					})
-				}
-				if ask.terms.URL != "" {
-					ui.Link(i18n.T("Read the terms"), ask.terms.URL)
-				}
+	modalDialog(openSig, func(panel ui.Element) {
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			a.characterAskBody(openSig)
+		})
+	})
+}
+
+func (a *app) characterAskBody(openSig *ui.Signal[bool]) {
+	c := ui.Current()
+	ask := a.vvAsk
+	if ask == nil {
+		return
+	}
+	t := curTheme(c)
+	k := tok(t)
+	ui.Column().Style(style.Width(px(t, 460)), style.Gap(px(t, sp3))).Children(func() {
+		sectionHeading(i18n.T("Terms of %s", ask.name))
+		fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
+			mark, _ := termsMark(ask.terms)
+			ui.Text(mark).Style(style.TextColor(style.Palette.Warning))
+			if note := termsNote(ask.terms); note != "" {
+				ui.Text(note).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			}
+			if ask.terms.Credit != "" {
+				ui.Text(i18n.T("Credit: %s", ask.terms.Credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			}
+			if p := strings.TrimSpace(ask.policy); p != "" {
+				ui.ScrollView().Key("vv-policy").Style(style.MaxHeight(px(t, 160))).Children(func() {
+					ui.Text(p).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
+				})
+			}
+			if ask.terms.URL != "" {
+				ui.Link(i18n.T("Read the terms"), ask.terms.URL)
+			}
+		})
+		ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
+			ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
+				a.vvAsk = nil
+				openSig.Set(false)
+				a.bump()
 			})
-			ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
-			ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
+			primaryButton(i18n.T("Continue")).Disabled(!ask.agree).OnClick(func() {
+				if ask.agree {
+					a.confirmCharacter(ask.voice)
 					a.vvAsk = nil
 					openSig.Set(false)
-					a.bump()
-				})
-				primaryButton(i18n.T("Continue")).Disabled(!ask.agree).OnClick(func() {
-					if ask.agree {
-						a.confirmCharacter(ask.voice)
-						a.vvAsk = nil
-						openSig.Set(false)
-						if ask.then != nil {
-							ask.then()
-						}
-						a.bump()
+					if ask.then != nil {
+						ask.then()
 					}
-				})
+					a.bump()
+				}
 			})
 		})
 	})

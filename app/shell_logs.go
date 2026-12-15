@@ -213,10 +213,15 @@ func (a *app) logRows(lines []core.LogEntry, v logView) {
 		if changed || edge {
 			a.refreshAfter(16 * time.Millisecond)
 		}
+		listSize := listEl.Size()
 		ui.Effect(func() {
+			_ = listSize.Get()
 			_ = st.Y()
 			if b := s.listEl.Bounds(); b.W > 0 || b.H > 0 {
 				s.origin = b
+			}
+			if h := measureRowH(s.rowEls); h > 0 {
+				o.rowH = h
 			}
 		})
 		c.Post(func() {

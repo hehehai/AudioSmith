@@ -406,14 +406,14 @@ func (a *app) useBuiltinSample(key string) {
 
 // sampleAskDialog asks what to do with a sample opened before.
 func (a *app) sampleAskDialog() {
-	if !a.sampleAskOpen {
-		return
-	}
-	key := a.sampleAsk
-	s, _ := a.sampleCardOf(key)
-	dialogFrame("sample-ask", usePtr(a, &a.sampleAskOpen), i18n.T("You opened this sample before"), s.title, 440, func() {
+	dialogFrameDynamic("sample-ask", usePtr(a, &a.sampleAskOpen), func() (string, string) {
+		s, _ := a.sampleCardOf(a.sampleAsk)
+		return i18n.T("You opened this sample before"), s.title
+	}, func(*ui.Theme) float32 { return 440 }, func() {
 		ui.Text(i18n.T("Open the copy you made then, or make a new copy of the sample?"))
 	}, func() {
+		key := a.sampleAsk
+		s, _ := a.sampleCardOf(key)
 		ui.Spacer()
 		ghostButton(i18n.T("Make a new copy")).OnClick(func() {
 			defer a.bump()

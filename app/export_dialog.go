@@ -135,19 +135,43 @@ func exportAvailable(f *exportForm, m4a bool, tool *ffmpeg.Tool) {
 // exportDialog is the dialog, while open (shell.go draws it over the page).
 func (a *app) exportDialog() {
 	c := ui.Current()
-	f := a.exp
-	if f == nil {
-		return
-	}
-	if !f.open {
-		a.exp = nil
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	ef := f.fmt_()
-	sub := kindLabel(&f.take) + " · " + fileDetails(&f.take)
-	dialogFrame("export-dialog", usePtr(a, &f.open), i18n.T("Export audio"), sub, px(t, 560), func() {
+	openSig := ui.NewSignal(a.exp != nil && a.exp.open)
+	ui.Watch(func() bool {
+		_ = a.rev.Get()
+		return a.exp != nil && a.exp.open
+	}, func(want, _ bool) {
+		if openSig.Peek() != want {
+			openSig.Set(want)
+		}
+		if a.exp != nil && !a.exp.open {
+			a.exp = nil
+		}
+	})
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
+		}
+		if !v && a.exp != nil && a.exp.open {
+			a.exp.open = false
+			a.exp = nil
+			a.bumpLater()
+		}
+	})
+	dialogFrameDynamic("export-dialog", openSig, func() (string, string) {
+		f := a.exp
+		if f == nil {
+			return i18n.T("Export audio"), ""
+		}
+		return i18n.T("Export audio"), kindLabel(&f.take) + " · " + fileDetails(&f.take)
+	}, func(t *ui.Theme) float32 { return px(t, 560) }, func() {
+		f := a.exp
+		if f == nil {
+			return
+		}
+		t := curTheme(c)
+		ef := f.fmt_()
 		a.exportAudioRows(f)
 		a.exportFileRows(f, ef)
 		if f.take.Credit != "" {
@@ -157,6 +181,13 @@ func (a *app) exportDialog() {
 		ui.Box().Style(s.Height(px(t, sp1)))
 		a.advancedSection("export", f.changes(), false, f.restore, func() { a.exportAdvancedRows(f, ef) })
 	}, func() {
+		f := a.exp
+		if f == nil {
+			return
+		}
+		t := curTheme(c)
+		k := tok(t)
+		ef := f.fmt_()
 		size := humanBytes(f.estimate())
 		ui.Text(i18n.T("About %s · %s", size, i18n.T("%.1f s", f.seconds()))).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
 		ui.Button(i18n.T("Cancel")).Key("ex-cancel").OnClick(func() {

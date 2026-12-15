@@ -132,18 +132,25 @@ func (a *app) resetIntros() {
 // and 「开始」.
 func (a *app) introDialog() {
 	c := ui.Current()
-	a.maybeIntro()
-	if !a.introOpen {
-		return
-	}
-	in, ok := introByID(a.introID)
-	if !ok {
-		a.introOpen = false
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	dialogFrame("intro", usePtr(a, &a.introOpen), in.title, i18n.T("What's here"), 440, func() {
+	ui.Effect(func() {
+		_ = a.rev.Get()
+		a.maybeIntro()
+		if a.introOpen {
+			if _, ok := introByID(a.introID); !ok {
+				a.introOpen = false
+			}
+		}
+	})
+	dialogFrameDynamic("intro", usePtr(a, &a.introOpen), func() (string, string) {
+		in, _ := introByID(a.introID)
+		return in.title, i18n.T("What's here")
+	}, func(*ui.Theme) float32 { return 440 }, func() {
+		in, ok := introByID(a.introID)
+		if !ok {
+			return
+		}
+		t := curTheme(c)
+		k := tok(t)
 		ui.Box().Key("intro-art").Style(style.Height(func() float32 { return max(px(t, 64), min(px(t, 96), c.Size().Get().Height*0.14)) }), style.Radius(px(t, radiusCard)), style.Background(k.Subtle), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			ui.Box().Style(style.Width(px(t, 52)), style.Height(px(t, 52)), style.Radius(px(t, radiusControl)), style.Background(k.Bg), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				ui.Icon(in.icon.Linear).Style(style.Width(px(t, 26)), style.Height(px(t, 26)), style.TextColor(k.Text))

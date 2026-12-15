@@ -44,8 +44,8 @@ func (a *app) musicPolishView() {
 			a.bump()
 		}
 	})
-	ui.Dialog(open, func(panel ui.Element) {
-		panel.Key("music-polish").Style(modalMotion())
+	modalDialog(open, func(panel ui.Element) {
+		panel.Key("music-polish")
 		ui.Column().Style(s.Width(func() float32 { return min(px(t, 510), size.Get().Width-px(t, 80)) }), s.Gap(px(t, sp3))).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(px(t, sp2))).Children(func() {
 				sectionHeading(i18n.T("Enhance sound"))

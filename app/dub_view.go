@@ -108,10 +108,10 @@ func (a *app) dubPage() {
 		})
 	})
 	if a.dubGloss.open {
-		ui.Dialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal").Style(modalMotion()); a.dubGlossaryPanel() })
+		modalDialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal"); a.dubGlossaryPanel() })
 	}
 	if a.dubPaste.open {
-		ui.Dialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal").Style(modalMotion()); a.dubPastePanel() })
+		modalDialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal"); a.dubPastePanel() })
 	}
 	a.dubConfirmDialog()
 }

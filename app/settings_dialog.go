@@ -162,114 +162,129 @@ func (a *app) syncLastSettings() {
 
 func (a *app) settingsDialog() {
 	c := ui.Current()
-	if !a.settingsOpen {
-		if len(a.otherShown) > 0 {
+	winSize := c.Size()
+	openSig := usePtr(a, &a.settingsOpen)
+	ui.Watch(openSig.Get, func(open, _ bool) {
+		if !open && len(a.otherShown) > 0 {
 			a.forgetOtherShown() // family_shared.go: "… uses a different …" says it once
 		}
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	sz := c.Size().Get()
-	w, h := sz.Width, sz.Height
-	margin := px(t, sp6)
-	openSig := usePtr(a, &a.settingsOpen)
-	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.32)))
-		dw := min(w-2*margin, px(t, settingsW))
+	})
+	modalDialogBase(openSig, func(backdrop, panel ui.Element) {
 		panel.Key("settings-dialog").Style(
-			style.Width(dw),
-			style.Height(min(h-2*margin, px(t, settingsH))),
-			style.Radius(px(t, radiusDialog)),
-			style.Background(k.Bg),
-			style.Overflow(style.Clip),
-			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+			style.Dynamic(func() style.Attr {
+				t := c.Theme()
+				k := tok(t)
+				sz := winSize.Get()
+				margin := px(t, sp6)
+				dw := min(sz.Width-2*margin, px(t, settingsW))
+				dh := min(sz.Height-2*margin, px(t, settingsH))
+				return style.Of(
+					style.Width(dw),
+					style.Height(dh),
+					style.Radius(px(t, radiusDialog)),
+					style.Background(k.Bg),
+					style.Overflow(style.Clip),
+					style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+				)
+			}),
 			modalMotion(),
 		).Label(i18n.T("Settings"))
 		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-			ui.Column().Style(style.Width(min(px(t, settingsNavW), dw*0.3)), style.NoShrink(true), style.Background(k.Sidebar)).Children(func() {
-				ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Gap(px(t, sp1)), style.Padding(0, px(t, sp2), 0, px(t, sp4))).Children(func() {
-					ui.Text(i18n.T("Settings")).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
-					ui.Row().Key("settings-history").Style(style.Gap(px(t, 2)), style.NoShrink(true)).Children(func() {
-						iconButton(icons.AltArrowLeft, tip(i18n.X("window history", "Back"), "⌘[")).Key("set-back").Disabled(func() bool { return !a.setRouter.CanGoBack() }).OnClick(func() {
-							a.setRouter.Back()
-							a.syncLastSettings()
-							a.bump()
-						})
-						iconButton(icons.AltArrowRight, tip(i18n.X("window history", "Forward"), "⌘]")).Key("set-fwd").Disabled(func() bool { return !a.setRouter.CanGoForward() }).OnClick(func() {
-							a.setRouter.Forward()
-							a.syncLastSettings()
-							a.bump()
+			ui.Column().Style(
+				style.NoShrink(true),
+				style.Dynamic(func() style.Attr {
+					t := c.Theme()
+					sz := winSize.Get()
+					margin := px(t, sp6)
+					dw := min(sz.Width-2*margin, px(t, settingsW))
+					return style.Of(
+						style.Width(min(px(t, settingsNavW), dw*0.3)),
+						style.Background(tok(t).Sidebar),
+					)
+				}),
+			).Children(func() {
+				ui.Dynamic(func() {
+					if a.uiCtx != c {
+						return
+					}
+					_ = a.rev.Get()
+					t := c.Theme()
+					ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Gap(px(t, sp1)), style.Padding(0, px(t, sp2), 0, px(t, sp4))).Children(func() {
+						ui.Text(i18n.T("Settings")).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+						ui.Row().Key("settings-history").Style(style.Gap(px(t, 2)), style.NoShrink(true)).Children(func() {
+							iconButton(icons.AltArrowLeft, tip(i18n.X("window history", "Back"), "⌘[")).Key("set-back").Disabled(func() bool { return !a.setRouter.CanGoBack() }).OnClick(func() {
+								a.setRouter.Back()
+								a.syncLastSettings()
+								a.bump()
+							})
+							iconButton(icons.AltArrowRight, tip(i18n.X("window history", "Forward"), "⌘]")).Key("set-fwd").Disabled(func() bool { return !a.setRouter.CanGoForward() }).OnClick(func() {
+								a.setRouter.Forward()
+								a.syncLastSettings()
+								a.bump()
+							})
 						})
 					})
 				})
 				scrollView(a, "settings-nav").Style(style.Grow(1)).Children(func() {
-					ui.Column().Style(style.Padding(0, px(t, sp2), px(t, sp2)), style.Gap(px(t, 2))).Children(func() {
-						cur := strings.TrimPrefix(ui.Untrack(a.setRouter.Path), "/")
-						cur, _, _ = strings.Cut(cur, "/")
-						for _, sec := range settingsSections() {
-							s := sec
-							sel := cur == s.id
-							b := ui.ButtonBase().Key("settings-"+s.id).Style(
-								style.Padding(px(t, 6), px(t, sp2)),
-								style.Gap(px(t, sp2)),
-								style.Radius(px(t, radiusControl)),
-								style.Justify(style.Start),
-								style.Hover(style.Background(k.Hover)),
-							).Label(s.title).Checked(sel)
-							if sel {
-								b.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
-							}
-							b.Children(func() {
-								col := k.Text2
-								if sel {
-									col = k.Text
-								}
-								ui.Icon(settingsSectionIcon(s.id).Get(sel)).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col))
-								txt := ui.Text(s.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
-								if sel {
-									txt.Style(style.FontWeight(600))
-								} else {
-									txt.Style(style.TextColor(k.G[8]))
-								}
-								if a.settingsDot(s.id) {
-									statusDot(k.Accent).Tooltip(i18n.T("New reply"))
-								}
-							})
-							b.OnClick(func() {
-								defer a.bump()
-								a.navigate("/settings/" + s.id)
-							})
+					ui.Dynamic(func() {
+						if a.uiCtx != c {
+							return
 						}
+						_ = a.rev.Get()
+						a.settingsNavItems()
 					})
 				})
 			})
-			ui.Box().Style(style.Width(1), style.Background(k.Line))
+			ui.Box().Style(style.Width(1), style.Dynamic(func() style.Attr { return style.Background(tok(c.Theme()).Line) }))
 			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 				a.setRouter.View(func(r *ui.Route) {
-					title := ""
-					for _, s := range settingsSections() {
-						if r.Match("/" + s.id) {
-							title = s.title
+					active := ui.NewMemo(func() bool { return a.setRouter.active(r) })
+					ui.Dynamic(func() {
+						if a.uiCtx != c || !active.Get() {
+							return
 						}
-					}
-					ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Padding(0, px(t, sp3), 0, px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
-						ui.Text(title).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
-						iconButton(icons.Close, i18n.T("Close")).Key("set-close").OnClick(func() {
-							a.settingsOpen = false
-							openSig.Set(false)
-							a.bump()
+						_ = a.rev.Get()
+						t := c.Theme()
+						title := ""
+						for _, s := range settingsSections() {
+							if r.Match("/" + s.id) {
+								title = s.title
+							}
+						}
+						r.Title(title)
+						ui.Row().Style(style.Height(px(t, 52)), style.NoShrink(true), style.Align(style.Center), style.Padding(0, px(t, sp3), 0, px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
+							ui.Text(title).Style(style.FontSize(px(t, fsSection)), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
+							iconButton(icons.Close, i18n.T("Close")).Key("set-close").OnClick(func() {
+								a.settingsOpen = false
+								openSig.Set(false)
+								a.bump()
+							})
 						})
 					})
-					r.Title(title)
 					body := func() {
-						a.sectionW = dw - min(px(t, settingsNavW), dw*0.3) - 1 - px(t, 2*sp6)
-						a.sectionH = min(h-2*margin, px(t, settingsH)) - px(t, 52)
-						defer func() { a.sectionW = 0 }()
-						a.settingsSection(r)
+						ui.Dynamic(func() {
+							if a.uiCtx != c || !active.Get() {
+								return
+							}
+							_ = a.rev.Get()
+							t := c.Theme()
+							sz := winSize.Get()
+							margin := px(t, sp6)
+							dw := min(sz.Width-2*margin, px(t, settingsW))
+							a.sectionW = dw - min(px(t, settingsNavW), dw*0.3) - 1 - px(t, 2*sp6)
+							a.sectionH = min(sz.Height-2*margin, px(t, settingsH)) - px(t, 52)
+							defer func() { a.sectionW = 0 }()
+							a.settingsSection(r)
+						})
 					}
 					if r.Match("/logs") {
-						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(px(t, sp3)), style.Padding(px(t, sp1), px(t, sp6), px(t, sp6))).Children(body)
+						ui.Column().Style(
+							style.Grow(1), style.MinHeight(0),
+							style.Dynamic(func() style.Attr {
+								t := c.Theme()
+								return style.Of(style.Gap(px(t, sp3)), style.Padding(px(t, sp1), px(t, sp6), px(t, sp6)))
+							}),
+						).Children(body)
 						return
 					}
 					if a.settingsScroll == nil {
@@ -282,13 +297,62 @@ func (a *app) settingsDialog() {
 						a.settingsScroll[scKey] = sc
 					}
 					ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).TrackScroll(sc).Children(func() {
-						ui.Column().Style(style.Padding(px(t, sp1), px(t, sp6), px(t, sp6)), style.Gap(px(t, settingsGap))).Children(body)
+						ui.Column().Style(
+							style.Dynamic(func() style.Attr {
+								t := c.Theme()
+								return style.Of(style.Padding(px(t, sp1), px(t, sp6), px(t, sp6)), style.Gap(px(t, settingsGap)))
+							}),
+						).Children(body)
 					})
 				}).Style(style.Grow(1), style.MinHeight(0))
 			})
 		})
 	})
+}
 
+// settingsNavItems builds the left-column section buttons of Settings.
+func (a *app) settingsNavItems() {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	ui.Column().Style(style.Padding(0, px(t, sp2), px(t, sp2)), style.Gap(px(t, 2))).Children(func() {
+		cur := strings.TrimPrefix(ui.Untrack(a.setRouter.Path), "/")
+		cur, _, _ = strings.Cut(cur, "/")
+		for _, sec := range settingsSections() {
+			s := sec
+			sel := cur == s.id
+			b := ui.ButtonBase().Key("settings-"+s.id).Style(
+				style.Padding(px(t, 6), px(t, sp2)),
+				style.Gap(px(t, sp2)),
+				style.Radius(px(t, radiusControl)),
+				style.Justify(style.Start),
+				style.Hover(style.Background(k.Hover)),
+			).Label(s.title).Checked(sel)
+			if sel {
+				b.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
+			}
+			b.Children(func() {
+				col := k.Text2
+				if sel {
+					col = k.Text
+				}
+				ui.Icon(settingsSectionIcon(s.id).Get(sel)).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(col))
+				txt := ui.Text(s.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
+				if sel {
+					txt.Style(style.FontWeight(600))
+				} else {
+					txt.Style(style.TextColor(k.G[8]))
+				}
+				if a.settingsDot(s.id) {
+					statusDot(k.Accent).Tooltip(i18n.T("New reply"))
+				}
+			})
+			b.OnClick(func() {
+				defer a.bump()
+				a.navigate("/settings/" + s.id)
+			})
+		}
+	})
 }
 
 // settingsSection builds the section of the settings dialog r shows:

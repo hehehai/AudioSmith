@@ -19,17 +19,19 @@ import (
 // Continue at the bottom right.
 func (a *app) onboarding() {
 	c := ui.Current()
-	a.maybeFirstSound()
-	if !a.obOpen {
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	openSig := ui.NewSignal(true)
+	winSize := c.Size()
+	ui.Effect(func() {
+		_ = a.rev.Get()
+		a.maybeFirstSound()
+	})
+	openSig := bindPtr(a, &a.obOpen)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {
 			first = false
+			return
+		}
+		if a.syncing {
 			return
 		}
 		if !v && a.obOpen {
@@ -37,37 +39,53 @@ func (a *app) onboarding() {
 			a.bumpLater()
 		}
 	})
-	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
+	modalDialogBase(openSig, func(backdrop, panel ui.Element) {
 		panel.Key("onboarding").Style(
-			style.Width(func() float32 { return min(px(t, 720), c.Size().Get().Width-px(t, sp6)) }),
-			style.Height(func() float32 { return min(px(t, 600), c.Size().Get().Height-px(t, sp6)) }),
-			style.Radius(px(t, radiusDialog)),
-			style.Background(k.Bg),
-			style.BorderWidth(1),
-			style.BorderColor(k.Line),
-			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
+			style.Dynamic(func() style.Attr {
+				t := c.Theme()
+				k := tok(t)
+				sz := winSize.Get()
+				return style.Of(
+					style.Width(min(px(t, 720), sz.Width-px(t, sp6))),
+					style.Height(min(px(t, 600), sz.Height-px(t, sp6))),
+					style.Radius(px(t, radiusDialog)),
+					style.Background(k.Bg),
+					style.BorderWidth(1),
+					style.BorderColor(k.Line),
+					style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
+				)
+			}),
 			modalMotion(),
 		).Label(i18n.T("Set up AudioSmith"))
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-			a.obHeader()
+			ui.Dynamic(func() {
+				_ = a.rev.Get()
+				a.obHeader()
+			})
 			scrollView(a, "ob-body").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-				ui.Column().Style(style.Padding(px(t, sp2), px(t, sp8), px(t, sp5)), style.Gap(px(t, sp3))).Children(func() {
-					a.obTitle()
-					switch a.obStep {
-					case 0:
-						a.obSystem()
-					case 1:
-						a.obModels()
-					case 2:
-						a.obPrivacy()
-					default:
-						a.obDictation()
-					}
+				ui.Dynamic(func() {
+					_ = a.rev.Get()
+					t := c.Theme()
+					ui.Column().Style(style.Padding(px(t, sp2), px(t, sp8), px(t, sp5)), style.Gap(px(t, sp3))).Children(func() {
+						a.obTitle()
+						switch a.obStep {
+						case 0:
+							a.obSystem()
+						case 1:
+							a.obModels()
+						case 2:
+							a.obPrivacy()
+						default:
+							a.obDictation()
+						}
+					})
 				})
 			})
-			ui.Box().Style(style.Height(1), style.Background(k.Line))
-			a.obFooter()
+			ui.Box().Style(style.Height(1), style.Dynamic(func() style.Attr { return style.Background(tok(c.Theme()).Line) }))
+			ui.Dynamic(func() {
+				_ = a.rev.Get()
+				a.obFooter()
+			})
 		})
 	})
 }
