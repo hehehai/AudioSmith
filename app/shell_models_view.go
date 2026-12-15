@@ -43,7 +43,7 @@ func (a *app) modelsList() {
 				a.bump()
 			})
 		} else {
-			ui.Segmented(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
+			segmentedStyle(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
 		}
 		ui.Spacer()
 		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(func() {
@@ -79,6 +79,10 @@ func (a *app) modelsList() {
 				a.charactersSettings() // voicevox_view.go: VOICEVOX / AivisSpeech
 			}
 			n := 0
+			if (a.modelsKind == 0 || a.modelsKind == modelKindMusic) && (find == "" || aceMusicEntry().Matches(find)) {
+				a.aceMusicSettings() // music_settings.go: ACE-Music-V1-Flash local HTTP connector
+				n++
+			}
 			for _, e := range entries {
 				if (a.modelsKind == 0 || modelKindOf(e) == a.modelsKind) && e.Matches(find) {
 					a.modelCard(e)
@@ -92,14 +96,18 @@ func (a *app) modelsList() {
 	})
 }
 
+// modelKindMusic is the index of Music in modelKinds.
+const modelKindMusic = 4
+
 // modelKinds are the Models page's tabs: all, then speech synthesis,
-// speech recognition (with word alignment), language models and the
-// rest (separation, speakers, VAD, enhancement, watermark).
+// speech recognition (with word alignment), language models, music
+// generation and the rest (separation, speakers, VAD, enhancement, watermark).
 var modelKinds = []func() string{
 	func() string { return i18n.T("All") },
 	func() string { return i18n.X("model kind", "Speech") },
 	func() string { return i18n.X("model kind", "Transcription") },
 	func() string { return i18n.X("model kind", "Writing") },
+	func() string { return i18n.X("model kind", "Music") },
 	func() string { return i18n.T("Other") },
 }
 
@@ -112,8 +120,10 @@ func modelKindOf(e catalog.Entry) int {
 		return 2
 	case slices.Contains(e.Tasks, catalog.TaskLLM):
 		return 3
+	case slices.Contains(e.Tasks, catalog.TaskMusic):
+		return modelKindMusic
 	}
-	return 4
+	return 5
 }
 
 func (a *app) modelCard(e catalog.Entry) {
@@ -226,13 +236,16 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 	if n := len(e.VoiceIDs()); n > 0 {
 		facts = append(facts, i18n.N(n, "%d voice", "%d voices", n))
 	}
-	if s := catalog.HumanSize(e.Size); s != "" {
+	if s := catalog.HumanSize(e.Size); s != "" && !a.flashUnavailable(e) {
 		facts = append(facts, i18n.T("%s download", s))
 	}
 	if e.MinMemoryGB > 0 {
 		facts = append(facts, i18n.T("needs %g GB of memory", e.MinMemoryGB))
 	}
 	truncText(strings.Join(facts, " · ")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+	if a.flashUnavailable(e) {
+		caption(flashUnavailableHint()).Style(style.TextColor(style.Palette.Warning))
+	}
 	if line := a.familyLine(e, m); line != "" {
 		truncText(line).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)) // family_reuse.go
 	}
@@ -242,7 +255,9 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 		lic := e.Licence
 		use := i18n.T("commercial use allowed")
 		color := style.Palette.Success
-		if !lic.Commercial {
+		if e.Family == "acemusic" {
+			use, color = i18n.T("Community licence"), k.Text2
+		} else if !lic.Commercial {
 			use, color = i18n.T("non-commercial use only"), style.Palette.Warning
 		}
 		statusDot(color)
@@ -266,7 +281,7 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 			style.Gap(px(t, 2)),
 			style.Align(style.Center),
 			style.Padding(px(t, 1), px(t, 4)),
-			style.Radius(px(t, 4)),
+			style.Radius(px(t, radiusTag)),
 			style.Hover(style.Background(k.Hover)),
 		).Label(label).Checked(open)
 		b.Children(func() {
@@ -297,7 +312,7 @@ func (a *app) modelDetails(e catalog.Entry) {
 		lic += " · " + i18n.T("non-commercial use only")
 	}
 	rows := [][2]string{
-		{i18n.T("Technical name"), e.Label},
+		{i18n.T("Technical name"), modelDetailLabel(e)},
 		{i18n.T("Family"), e.Family},
 		{i18n.T("Model ID"), e.ID},
 	}
@@ -331,6 +346,7 @@ func (a *app) modelActions(e catalog.Entry, m *modelState, loaded bool) {
 			defer a.bump()
 			a.cancelDownload(e)
 		})
+	case a.flashUnavailable(e): // No download, resume or use. Keep the file menu below.
 	case st == hub.Partial:
 		secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Resume")).Label(i18n.T("Resume")).OnClick(func() {
 			defer a.bump()
@@ -396,7 +412,7 @@ func (a *app) modelStateText(e catalog.Entry, m *modelState) string {
 	case m.local.State == hub.Partial:
 		return i18n.T("Incomplete · %s on disk", mb(m.local.Bytes))
 	}
-	if name := a.famDeleted[strings.ToLower(e.Repo)]; name != "" {
+	if name := a.famDeleted[strings.ToLower(e.Repo)]; name != "" && !a.flashUnavailable(e) {
 		return i18n.T("Deleted in %s · Download again", name) // family_app.go
 	}
 	return i18n.T("Not downloaded")

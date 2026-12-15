@@ -21,7 +21,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-AudioSmith 能把文字变成语音，克隆和设计音色，给故事配齐角色，把一本书读成 M4B，把视频配成另一种语言，转写录音并分清谁说了什么，把人声从音乐和噪声里分离出来，还能把你说的话直接打进任何应用。从首页的一个输入框开始，AI Agent 也能通过 MCP 操作这一切。所有模型都用 [MLX](https://github.com/ml-explore/mlx) 在 Mac 的 GPU 上运行：不用注册账号，不用云服务，不用装 Python。本机运行，模型下载后可离线使用。
+AudioSmith 能把文字变成语音，克隆和设计音色，给故事配齐角色，把一本书读成 M4B，把视频配成另一种语言，转写录音并分清谁说了什么，把人声从音乐和噪声里分离出来，还能把你说的话直接打进任何应用。从首页的一个输入框开始，AI Agent 也能通过 MCP 操作这一切。语音模型通过 [MLX](https://github.com/ml-explore/mlx) 在 Apple 芯片上运行，不用注册账号或使用云服务。本机运行，模型下载后可离线使用。
 
 [功能](#功能) · [安装](#安装) · [模型](#模型) · [隐私](#隐私) · [从源码构建](#从源码构建) · [许可证](#许可证与致谢)
 
@@ -115,6 +115,13 @@ AudioSmith 能把文字变成语音，克隆和设计音色，给故事配齐角
 - **拖入歌曲、视频或嘈杂的录音**，在本机分出单独的人声、音乐和音效，以及降噪后的人声（HTDemucs、DeepFilterNet）。
 - 每条音轨都能播放、保存，并交给语音转文字或视频配音。
 
+### 音乐生成
+
+- 输入曲风描述生成纯音乐，或配上自己的歌词创作歌曲。可以先用 ACE-Step 1.5 Turbo 试旋律，再用 SFT 试人声。两者通过 [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) 运行，共用语言模型、文本编码器和解码器。
+- [ACE Music](https://acemusic.ai) V1 Flash 可选，使用前请阅读[社区许可及可接受使用政策](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)。安装包不含模型权重。[本机 Flash](docs/music-flash.md) 分三阶段运行，需 Apple 芯片、至少 16 GB 内存及 7.75 GB 模型，支持生成 1–30 秒。在 16 GB 的 Mac 上，规划完成后仍可能因内存不足而中止。「本地服务」是另一个选项，连接你在这台 Mac 上启动的服务。
+- 从风格库选配方，用已下载的本地写作模型起草歌词，预览后再采用。生成后可检查静音和尖锐频段，用相同响度对比优化前后效果，另存新作品而不覆盖原曲。
+- Agent 可调用 `generate_music` 或 `POST /v1/audio/music`，详见[本地 API](docs/local-api.md)。
+
 ### 项目与素材
 
 | 项目 | 素材 |
@@ -130,7 +137,7 @@ AudioSmith 能把文字变成语音，克隆和设计音色，给故事配齐角
 <img src="docs/images/developers-zh.webp" alt="开发者页：接入你的 Agent，给编程代理的接入提示词" width="100%">
 
 - **开发者 → 接入你的 Agent**：选择编程代理、MCP 或 cURL，复制对应内容——让编程代理自己接入 AudioSmith 并安装技能的提示词、MCP 服务配置，或第一条请求——然后看着“等待第一次请求…”变成最近一次请求的时间。下面列出 Claude Code、Codex、Cursor、n8n 等的接入方法。
-- **MCP 服务**：HTTP（`/mcp`）和 stdio（`AudioSmith --mcp-stdio`）两种方式，共 57 个工具：应用能做的，Agent 都能做（听写、电话、麦克风、接受许可和修改设置除外）。已在 ChatGPT（Codex）和 WorkBuddy 上测试。
+- **MCP 服务**：HTTP（`/mcp`）和 stdio（`AudioSmith --mcp-stdio`）两种方式，共 58 个工具：应用能做的，Agent 都能做（听写、电话、麦克风、接受许可和修改设置除外）。已在 ChatGPT（Codex）和 WorkBuddy 上测试。
 - **删除或下载前 Agent 会先问你**：说明要删掉什么、要下载多大，等你同意再做。克隆需要确认授权，并且只能在本机（或带 API 密钥）调用。
 - **OpenAI 兼容 API**：`http://127.0.0.1:3901/v1`，支持语音合成、转写、翻译、模型和音色，任何 OpenAI SDK 都能直接指过来。**AudioSmith 原生 API**（`/api`）能驱动每个页面；任务进度走 SSE，`/ws/tts` 可以流式合成。
 
@@ -241,6 +248,7 @@ AudioSmith 用“能做什么”来给模型起名。技术名称、大小和许
 ```sh
 scripts/fetch-engine-deps.sh    # 上游 mlx-audio-swift + AudioSmith 的补丁
 scripts/build-engine.sh         # Swift 引擎（xcodebuild；首次约 4 分钟）
+scripts/build-music-resources.sh # 可选：ACE-Step 和本机 Flash 运行环境（需 CMake）
 go tool mygo dev                # 热重载运行
 go tool mygo build              # 生成 build/darwin-arm64/AudioSmith.app 和 DMG
 ```

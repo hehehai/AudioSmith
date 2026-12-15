@@ -66,7 +66,7 @@ func (a *app) scriptColumn(panelShown bool) {
 		ui.Column().Style(style.Padding(bodyTop(t), right, 0, gutterL(t)), style.NoShrink(true)).Children(func() {
 			a.composerToolbar()
 		})
-		sc := ui.ScrollView().Key("composer-scroll").Style(style.Grow(1), style.MinHeight(0))
+		sc := scrollView(a, "composer-scroll").Style(style.Grow(1), style.MinHeight(0))
 		// The script fills what the scroll shows; the column scrolls when
 		// the chips leave it too little.
 		fillSig := ui.NewSignal(a.ttsUI.scriptFill)

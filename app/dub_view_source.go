@@ -91,7 +91,7 @@ func (a *app) dubSourcePanel() {
 			names, ids = append(names, dubLangName(p.SourceLang)), append(ids, p.SourceLang)
 		}
 		cur := names[max(slices.Index(ids, p.SourceLang), 0)]
-		ui.Select(usePtr(a, &cur), names).Key("src-lang").Label(i18n.T("Spoken language")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), names).Key("src-lang").Label(i18n.T("Spoken language")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			l := ids[slices.Index(names, cur)]
@@ -126,7 +126,7 @@ func (a *app) dubSourcePanel() {
 				names = append(names, strconv.Itoa(i))
 			}
 			cur := names[min(max(p.Speakers, 0), dub.MaxSpeakers)]
-			ui.Select(usePtr(a, &cur), names).Key("src-speakers").Label(i18n.T("Speakers")).Disabled(locked).OnChange(func() {
+			ui.Select(localPtr(&cur), names).Key("src-speakers").Label(i18n.T("Speakers")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				n := slices.Index(names, cur)
@@ -201,7 +201,7 @@ func (a *app) dubTranscribePanel() {
 			}
 			ui.Row().Key("spk-"+sp).Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
 				ui.Text(sp).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text3), style.Width(px(t, 22)), style.NoShrink(true))
-				in := ui.TextInput(usePtr(a, &name)).Key("name").Label(i18n.T("Name of %s", sp)).Style(style.Grow(1), style.MinWidth(0))
+				in := ui.TextInput(localPtr(&name)).Key("name").Label(i18n.T("Name of %s", sp)).Style(style.Grow(1), style.MinWidth(0))
 				in.OnChange(func() {
 					a.dubRenameSpeaker(sp, name)
 				})

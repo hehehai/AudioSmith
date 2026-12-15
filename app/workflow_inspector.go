@@ -71,7 +71,7 @@ func (a *app) wfInspector() {
 		}
 		cur := n.P.Match.Label()
 		ui.Field(i18n.T("Match"), func() {
-			ui.Select(usePtr(a, &cur), labels).Key("wf-cond-match-" + id).Label(i18n.T("Match")).Disabled(locked).OnChange(func() {
+			ui.Select(localPtr(&cur), labels).Key("wf-cond-match-" + id).Label(i18n.T("Match")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				if i := slices.Index(labels, cur); i >= 0 {
@@ -131,7 +131,7 @@ func (a *app) wfDiagnostics(ds []workflow.Diagnostic) {
 		if d.Severity == workflow.Warning {
 			col = style.Palette.Warning
 		}
-		ui.Row().Key(fmt.Sprintf("wf-diag-%d", i)).Style(style.Gap(px(t, 6)), style.Padding(px(t, 6), px(t, 8)), style.Radius(6), style.BorderWidth(1), style.BorderColor(col)).Children(func() {
+		ui.Row().Key(fmt.Sprintf("wf-diag-%d", i)).Style(style.Gap(px(t, 6)), style.Padding(px(t, 6), px(t, 8)), style.Radius(px(t, radiusTag)), style.BorderWidth(1), style.BorderColor(col)).Children(func() {
 			ui.Text(d.Text()).Style(style.FontSize(px(t, 12)), style.TextColor(col), style.Grow(1), style.MinWidth(0))
 			if d.Code == wfCodeNotDownloaded {
 				ui.Button(i18n.T("Models")).Key("wf-diag-models").OnClick(func() {
@@ -288,7 +288,7 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	}
 	cur := labels[max(slices.Index(repos, n.P.Model), 0)]
 	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("wf-model-" + id).Label(i18n.T("Voice model")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("wf-model-" + id).Label(i18n.T("Voice model")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(labels, cur); i >= 0 && repos[i] != "" {
@@ -337,14 +337,13 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	})
 	a.wfLangSelect("wf-lang-"+id, i18n.T("Language"), &n.P.Language, true)
 	ui.Field(i18n.T("Speed"), func() {
+		speedSig := sliderPtr(a, &n.P.Speed)
 		ui.Row().Style(style.Gap(px(t, 8)), style.Align(style.Center)).Children(func() {
-			ui.Slider(usePtr(a, &n.P.Speed), workflow.MinSpeed, workflow.MaxSpeed).Key("wf-speed-" + id).Step(0.05).Label(i18n.T("Speed")).
+			ui.Slider(speedSig, workflow.MinSpeed, workflow.MaxSpeed).Key("wf-speed-" + id).Step(0.05).Label(i18n.T("Speed")).
 				Disabled(locked).Style(style.Grow(1)).OnChange(func() {
-				a.pullPtr(&n.P.Speed)
-				defer a.bump()
 				a.wfEdit(func(*workflow.Workflow) {})
 			})
-			ui.Textf("%.2f×", n.P.Speed).Style(style.FontSize(px(t, 12)), style.Width(px(t, 44)))
+			ui.Text(func() string { return fmt.Sprintf("%.2f×", speedSig.Get()) }).Style(style.FontSize(px(t, 12)), style.Width(px(t, 44)))
 		})
 	})
 	if n.Kind == workflow.KindConvert {
@@ -420,7 +419,7 @@ func (a *app) wfLangSelect(key, label string, v *string, auto bool) {
 	}
 	cur := names[max(slices.Index(ids, *v), 0)]
 	ui.Field(label, func() {
-		ui.Select(usePtr(a, &cur), names).Key(key).Label(label).Disabled(a.wfLocked()).OnChange(func() {
+		ui.Select(localPtr(&cur), names).Key(key).Label(label).Disabled(a.wfLocked()).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {
@@ -440,7 +439,7 @@ func (a *app) wfTranslatorSelect(n *workflow.Node) {
 	names := []string{i18n.T("Language model (Settings → Writing help)"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
 	cur := names[max(slices.Index(ids, n.P.Translator), 0)]
 	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("wf-translator-" + id).Label(i18n.T("Translator")).Disabled(a.wfLocked()).OnChange(func() {
+		ui.Select(localPtr(&cur), names).Key("wf-translator-" + id).Label(i18n.T("Translator")).Disabled(a.wfLocked()).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {
@@ -473,7 +472,7 @@ func (a *app) wfNormalizePanel(n *workflow.Node) {
 		mode = 1
 	}
 	ui.Field(i18n.T("Level"), func() {
-		segmentedFit(usePtr(a, &mode), i18n.T("Loudness"), i18n.T("Peak")).Label(i18n.T("Level")).Disabled(locked).OnChange(func() {
+		segmentedFit(localPtr(&mode), i18n.T("Loudness"), i18n.T("Peak")).Label(i18n.T("Level")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&mode)
 			defer a.bump()
 			m := mode
@@ -550,7 +549,7 @@ func (a *app) wfExportPanel(n *workflow.Node) {
 	}
 	cur := names[max(slices.Index(formats, workflow.ExportFormat(n.P.Format, in)), 0)]
 	ui.Field(i18n.T("Format"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("wf-format-" + id).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), names).Key("wf-format-" + id).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			if i := slices.Index(names, cur); i >= 0 {

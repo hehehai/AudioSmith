@@ -75,7 +75,7 @@ func metaBadge(s badgeSpec) ui.Element {
 		style.Padding(padY, padX),
 		style.Gap(px(t, 4)),
 		style.Align(style.Center),
-		style.Radius(px(t, 6)),
+		style.Radius(px(t, radiusTag)),
 		style.MinWidth(0),
 		shrink,
 		style.Background(bg),

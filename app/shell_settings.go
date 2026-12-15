@@ -173,18 +173,22 @@ func systemLanguage() string {
 // applyLocale switches the UI to the settings' language, or the system's,
 // and rebuilds the native menu in it.
 func (a *app) applyLocale() {
+	// MyGo's own strings (controls, dialogs), the text
+	// engine's glyphs and AppKit's texts follow MyGo's language: give it
+	// the one chosen, or "" to clear any sticky per-app AppleLanguages
+	// override and follow the system again.
+	if want := a.prefs.General.Language; a.hasMenu && (!a.appLocaleSet || want != a.appLocale) {
+		a.appLocale, a.appLocaleSet = want, true
+		mygo.App.SetLocale(want)
+		if want == "" {
+			a.systemLocale = systemLanguage()
+		}
+	}
 	tag := a.prefs.General.Language
 	if tag == "" {
 		tag = a.systemLocale
 	}
 	i18n.SetLocale(tag)
-	// MyGo's own strings (controls, dialogs), the text
-	// engine's glyphs and AppKit's texts follow MyGo's language: give it
-	// the one chosen, or none to follow the system as we do.
-	if want := a.prefs.General.Language; a.hasMenu && (!a.appLocaleSet || want != a.appLocale) {
-		a.appLocale, a.appLocaleSet = want, true
-		mygo.App.SetLocale(want)
-	}
 	if i18n.Locale() != a.menuLocale {
 		a.buildMenu()
 	}
@@ -222,6 +226,10 @@ func (a *app) applyTheme(textScale float32) {
 		c.SetTheme(themed(ui.DarkTheme()))
 	default:
 		c.SetThemes(themed(ui.LightTheme()), themed(ui.DarkTheme()))
+	}
+	a.applyRouterMotion()
+	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
+		c.DisableAnimations()
 	}
 }
 

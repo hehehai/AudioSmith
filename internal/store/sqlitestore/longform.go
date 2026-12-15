@@ -284,11 +284,17 @@ var libParts = []libPart{
 		category: func(c string) bool { return c == "" || c == store.LibVoice },
 	},
 	{
-		sql:      `SELECT 'take' AS src, id, 'take' AS cat, text AS title, model AS detail, created_at AS at FROM takes`,
+		sql:      `SELECT 'take' AS src, id, CASE WHEN json_extract(recipe, '$.origin') = 'music' THEN 'music' ELSE 'take' END AS cat, text AS title, model AS detail, created_at AS at FROM takes`,
 		fts:      `seq IN (SELECT rowid FROM takes_fts WHERE takes_fts MATCH ?)`,
 		like:     `text LIKE ? ESCAPE '\'`,
 		likeArgs: 1,
-		category: func(c string) bool { return c == "" || c == store.LibTake },
+		category: func(c string) bool { return c == "" || c == store.LibTake || c == store.LibMusic },
+		catWhere: func(c string) (string, []any) {
+			if c == store.LibMusic {
+				return `json_extract(recipe, '$.origin') = 'music'`, nil
+			}
+			return `COALESCE(json_extract(recipe, '$.origin'), '') != 'music'`, nil
+		},
 	},
 	{
 		sql:      `SELECT 'export' AS src, id, 'export' AS cat, title, path AS detail, created_at AS at FROM exports`,
@@ -345,10 +351,10 @@ func libQuery(category, search string, top int) (string, []any) {
 	return strings.Join(parts, "\nUNION ALL\n"), args
 }
 
-// libCategory files a row: projects and renders by kind, the rest by source.
+// libCategory files a row: projects, renders and takes by kind, the rest by source.
 func libCategory(source, kind string) string {
 	switch source {
-	case "project", "render":
+	case "project", "render", "take":
 		return kind
 	}
 	return source

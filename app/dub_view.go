@@ -71,7 +71,7 @@ func (a *app) dubPage() {
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		// The workspace fills the page; when the window is too short for
 		// its notices, player, timeline and some lines, it scrolls.
-		work := ui.ScrollView().Key("dub-work").Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX))
+		work := scrollView(a, "dub-work").Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX))
 		size := work.Size()
 		lines := len(a.dub.Segments) > 0 && !embed
 		avail := func() float32 {
@@ -108,10 +108,10 @@ func (a *app) dubPage() {
 		})
 	})
 	if a.dubGloss.open {
-		ui.Dialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal"); a.dubGlossaryPanel() })
+		ui.Dialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal").Style(modalMotion()); a.dubGlossaryPanel() })
 	}
 	if a.dubPaste.open {
-		ui.Dialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal"); a.dubPastePanel() })
+		ui.Dialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal").Style(modalMotion()); a.dubPastePanel() })
 	}
 	a.dubConfirmDialog()
 }

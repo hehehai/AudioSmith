@@ -41,8 +41,9 @@ func (a *app) storyDialogueRefs(p *lfPage, locked bool) {
 	if missing > 0 {
 		trailing = func() { caption(i18n.T("%d to make", missing)).Style(s.SingleLine(true), s.NoShrink(true)) }
 	}
-	open := p.open["dialogue-refs"]
-	collapsible(i18n.T("Character references"), usePtr(a, &open), trailing, func() {
+	openSig := ui.NewSignal(p.open["dialogue-refs"])
+	ui.Watch(openSig.Get, func(v, _ bool) { p.open["dialogue-refs"] = v })
+	collapsible(i18n.T("Character references"), openSig, trailing, func() {
 		for _, m := range cast {
 			ui.Row().Key("dref-"+m.ID).Style(s.Gap(px(t, sp2)), s.Align(s.Start)).Children(func() {
 				ui.Text(m.Name).Style(s.FontSize(px(t, fsCaption)), s.FontWeight(600), s.Width(px(t, 96)), s.SingleLine(true), s.Ellipsis("…"), s.NoShrink(true))
@@ -52,7 +53,6 @@ func (a *app) storyDialogueRefs(p *lfPage, locked bool) {
 			})
 		}
 	})
-	p.open["dialogue-refs"] = open
 }
 
 // dialogueRefStatus says where a voice's dialogue reference comes from.

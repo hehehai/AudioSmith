@@ -12,24 +12,37 @@ import (
 // c.Theme()).
 func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 
+// savedTextSel records a text input's caret/selection and text length
+// right before a ui.Dynamic rebuild so the newly mounted widget restores
+// the exact caret position instead of resetting to the end.
+type savedTextSel struct {
+	start, end int
+	textLen    int
+}
+
 // uiSync tracks pointer-backed signals so existing Go struct state and
 // MyGo 1.0 retained-mode widgets stay in sync without losing focus.
 type uiSync struct {
-	uiCtx          *ui.Context
-	postCtx        atomic.Pointer[ui.Context] // published to goroutines posting work
-	refresh        mainRefresh
-	rev            *ui.Signal[int]
-	toastRev       *ui.Signal[int]
-	ptrs           map[any]ptrBinding
-	syncing        bool
-	bumpQueued     bool
-	lastTimerAt    time.Time
-	settingsScroll map[string]*ui.ScrollState
-	revealAnchors  map[string]ui.Element
-	onPageBuild    func()
-	lastTheme      string
-	lastScale      float64
-	lastRedMot     bool
+	uiCtx            *ui.Context
+	rev              *ui.Signal[int]
+	toastRev         *ui.Signal[int]
+	textInputFocused *ui.Signal[bool]
+	ptrs             map[any]ptrBinding
+	localPulls       map[any]func()
+	textSels         map[any]savedTextSel
+	caretSavers      map[any]*func() savedTextSel
+	syncing          bool
+	bumpQueued       bool
+	lastTimerAt      time.Time
+	postCtx          atomic.Pointer[ui.Context] // published to goroutines posting work
+	refresh          mainRefresh
+	settingsScroll   map[string]*ui.ScrollState
+	scrollStates     map[string]*ui.ScrollState
+	revealAnchors    map[string]ui.Element
+	onPageBuild      func()
+	lastTheme        string
+	lastScale        float64
+	lastRedMot       bool
 }
 
 type ptrBinding struct {
@@ -51,9 +64,98 @@ func (a *app) initUI() {
 	if a.live == nil {
 		a.live = ui.NewSignal(0) // live.go
 	}
+	if a.textInputFocused == nil {
+		a.textInputFocused = ui.NewSignal(false)
+	}
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}
+	if a.textSels == nil {
+		a.textSels = make(map[any]savedTextSel)
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+}
+
+// saveCarets snapshots the live caret/selection of every tracked TextInput
+// and TextArea before a.rev triggers a ui.Dynamic rebuild.
+func (a *app) saveCarets() {
+	if a == nil || len(a.caretSavers) == 0 {
+		return
+	}
+	if a.textSels == nil {
+		a.textSels = make(map[any]savedTextSel)
+	}
+	for k, fn := range a.caretSavers {
+		if fn != nil && *fn != nil {
+			a.textSels[k] = (*fn)()
+		}
+	}
+}
+
+// keepTextAreaCaret preserves ta's caret and selection across ui.Dynamic
+// rebuilds (a.bump), preventing MyGo's newTextEdit from resetting the caret
+// to the end of the text.
+func keepTextAreaCaret(a *app, p *string, ta *ui.TextAreaElement) *ui.TextAreaElement {
+	if a == nil || p == nil || ta == nil {
+		return ta
+	}
+	if a.textSels != nil {
+		if sel, ok := a.textSels[p]; ok {
+			curLen := len(*p)
+			if !(sel.textLen == 0 && curLen > 0) {
+				ta.SetTextSelection(sel.start, sel.end)
+			}
+		}
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+	fn := func() savedTextSel {
+		s, e := ta.TextSelection()
+		return savedTextSel{start: s, end: e, textLen: len(*p)}
+	}
+	slot := &fn
+	a.caretSavers[p] = slot
+	ui.OnCleanup(func() {
+		if a.caretSavers[p] == slot {
+			delete(a.caretSavers, p)
+		}
+	})
+	return ta
+}
+
+// keepTextInputCaret preserves ti's caret and selection across ui.Dynamic
+// rebuilds (a.bump), preventing MyGo's newTextEdit from resetting the caret
+// to the end of the text.
+func keepTextInputCaret(a *app, p *string, ti *ui.TextInputElement) *ui.TextInputElement {
+	if a == nil || p == nil || ti == nil {
+		return ti
+	}
+	if a.textSels != nil {
+		if sel, ok := a.textSels[p]; ok {
+			curLen := len(*p)
+			if !(sel.textLen == 0 && curLen > 0) {
+				ti.SetTextSelection(sel.start, sel.end)
+			}
+		}
+	}
+	if a.caretSavers == nil {
+		a.caretSavers = make(map[any]*func() savedTextSel)
+	}
+	fn := func() savedTextSel {
+		s, e := ti.TextSelection()
+		return savedTextSel{start: s, end: e, textLen: len(*p)}
+	}
+	slot := &fn
+	a.caretSavers[p] = slot
+	ui.OnCleanup(func() {
+		if a.caretSavers[p] == slot {
+			delete(a.caretSavers, p)
+		}
+	})
+	return ti
 }
 
 func (a *app) pullPtr(p any) {
@@ -62,6 +164,10 @@ func (a *app) pullPtr(p any) {
 	}
 	if b, ok := a.ptrs[p]; ok && b.pull != nil {
 		b.pull()
+		return
+	}
+	if fn, ok := a.localPulls[p]; ok && fn != nil {
+		fn()
 	}
 }
 
@@ -80,6 +186,7 @@ func (a *app) bump() {
 	if a.rev == nil || a.holdRefresh(refreshAll) {
 		return
 	}
+	a.saveCarets()
 	a.syncPtrs()
 	a.rev.Set(a.rev.Peek() + 1)
 }
@@ -172,7 +279,7 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 		} else {
 			*p = v
 		}
-		if a != nil && a.uiCtx != nil {
+		if a != nil {
 			if _, isStr := any(v).(string); !isStr {
 				a.bumpLater()
 			}
@@ -181,13 +288,83 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
+// sliderPtr binds a persistent float64 field to a signal without
+// scheduling a whole-page a.bump() on each drag step (which would
+// rebuild the page and interrupt the slider drag). Pair with a reactive
+// label reading sig.Get().
+func sliderPtr(a *app, p *float64) *ui.Signal[float64] {
+	sig := bindPtr(a, p)
+	first := true
+	ui.Watch(sig.Get, func(v, _ float64) {
+		if first {
+			first = false
+			return
+		}
+		if a != nil && a.syncing {
+			return
+		}
+		if *p == v {
+			return
+		}
+		if a != nil {
+			a.pullPtr(p)
+		} else {
+			*p = v
+		}
+	})
+	return sig
+}
+
+// scrollState returns a persistent *ui.ScrollState cached by key on a so
+// ui.ScrollView preserves its scroll position across ui.Dynamic rebuilds.
+func (a *app) scrollState(key string) *ui.ScrollState {
+	if a == nil {
+		return nil
+	}
+	if a.scrollStates == nil {
+		a.scrollStates = make(map[string]*ui.ScrollState)
+	}
+	st, ok := a.scrollStates[key]
+	if !ok {
+		st = ui.NewScrollState()
+		a.scrollStates[key] = st
+	}
+	return st
+}
+
+// scrollView returns a ui.ScrollView with Key(key) and TrackScroll bound
+// to a persistent *ui.ScrollState on a, preventing jump-to-top on a.bump().
+func scrollView(a *app, key string) ui.Element {
+	sv := ui.ScrollView()
+	if key != "" {
+		sv.Key(key)
+	}
+	if st := a.scrollState(key); st != nil {
+		sv.TrackScroll(st)
+	}
+	return sv
+}
+
 // localPtr creates a component-local signal initialized from *p and
-// mirrors changes back to *p (for helpers that do not take *app).
+// mirrors changes back to *p (for helpers that do not take *app, or
+// function-local variables that must not be registered in a.ptrs).
+// While mounted, a.pullPtr(p) pulls sig.Peek() into *p synchronously
+// inside OnChange handlers; OnCleanup removes the entry on unmount so
+// local variables never leak across rebuilds.
 func localPtr[T comparable](p *T) *ui.Signal[T] {
 	sig := ui.NewSignal(*p)
 	ui.Effect(func() {
 		*p = sig.Get()
 	})
+	if a := headerNav.app; a != nil {
+		if a.localPulls == nil {
+			a.localPulls = make(map[any]func())
+		}
+		a.localPulls[p] = func() { *p = sig.Peek() }
+		ui.OnCleanup(func() {
+			delete(a.localPulls, p)
+		})
+	}
 	return sig
 }
 

@@ -329,6 +329,7 @@ func (a *app) view() {
 		a.actionToasts = nil
 	})
 	a.shortcuts()
+	a.playbackShortcuts()
 	a.buildActivity()
 	a.actShape = a.activityShape() // live.go
 	a.syncNav(ui.Untrack(a.router.Path))
@@ -352,7 +353,12 @@ func (a *app) view() {
 	headerNav.back, headerNav.forward = a.goBack, a.goForward
 	headerNav.open, headerNav.pageW = a.navigate, a.pageWidth
 
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).ObserveInput(func(ev ui.InputEvent) {
+		switch ev.Kind {
+		case ui.InputPointerDown, ui.InputPointerUp, ui.InputKeyDown, ui.InputKeyUp:
+			c.Post(func() { a.syncTextInputFocus(c) })
+		}
+	}).Children(func() {
 		a.sidebarFrame(func() {
 			a.pages()
 			ui.Show(func() bool {
@@ -459,7 +465,7 @@ func (a *app) toastsView() {
 		}
 		b := p.ActionButton().Label(p.Action).Style(
 			style.Padding(px(t, 3), px(t, 8)),
-			style.Radius(px(t, 6)),
+			style.Radius(px(t, radiusTag)),
 			style.TextColor(k.OnInk),
 			style.FontWeight(600),
 			style.Shrink(0),

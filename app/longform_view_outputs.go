@@ -108,10 +108,9 @@ func (a *app) lfOutputs(p *lfPage) {
 				a.refreshAfter(200 * time.Millisecond) // the slider follows
 			}
 			prog := float64(a.pl.Progress(id))
-			ui.Slider(usePtr(a, &prog), 0, 1).Key("out-seek").Label(i18n.T("Position")).OnChange(func() {
-				a.pullPtr(&prog)
-				defer a.bump()
-				a.pl.Seek(id, float32(prog))
+			progSig := localPtr(&prog)
+			ui.Slider(progSig, 0, 1).Key("out-seek").Label(i18n.T("Position")).OnChange(func() {
+				a.pl.Seek(id, float32(progSig.Peek()))
 			})
 		}
 		if out.EncodeError != "" {
@@ -157,7 +156,8 @@ func (a *app) loudnessReport(p *lfPage, r *lfRender) {
 			failed++
 		}
 	}
-	open := p.open["loudness"]
+	openSig := ui.NewSignal(p.open["loudness"])
+	ui.Watch(openSig.Get, func(v, _ bool) { p.open["loudness"] = v })
 	head := i18n.T("%s: every chapter passes", strings.ToUpper(rep.Target))
 	if failed > 0 {
 		head = i18n.N(failed, "%[2]s: %[1]d chapter fails a check", "%[2]s: %[1]d chapters fail a check", failed, strings.ToUpper(rep.Target))
@@ -168,7 +168,7 @@ func (a *app) loudnessReport(p *lfPage, r *lfRender) {
 			caption(line).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(line)
 		}
 	}
-	collapsible(head, usePtr(a, &open), summary, func() {
+	collapsible(head, openSig, summary, func() {
 		ui.Column().Style(style.Gap(px(t, 4))).Children(func() {
 			if p.narrow {
 				caption(line)
@@ -203,7 +203,6 @@ func (a *app) loudnessReport(p *lfPage, r *lfRender) {
 			}
 		})
 	})
-	p.open["loudness"] = open
 }
 
 // checkText names a loudness check.

@@ -103,7 +103,7 @@ func (a *app) sidebarFrame(page func()) {
 			// the pages' headers move over to keep clear of them.
 			headerInset = max(0, c.TitleBar().Get().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
 			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg)).Children(func() {
+				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg), sidebarMotion(a)).Children(func() {
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
 						if a.uiCtx != c {
@@ -128,7 +128,7 @@ func (a *app) sidebarFrame(page func()) {
 		sideSig := usePtr(a, &a.sideW)
 		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
 		split := ui.Split(sideSig, func() {
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg), sidebarMotion(a)).Children(func() {
 				ui.Dynamic(func() {
 					_ = a.rev.Get()
 					_ = c.Theme()
@@ -192,7 +192,7 @@ func (a *app) navRail() {
 			})
 		})
 	}
-	ui.ScrollView().Style(style.Grow(1)).Children(func() {
+	scrollView(a, "nav-rail").Style(style.Grow(1)).Children(func() {
 		ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, sp1), 0)).Children(func() {
 			a.railSearch() // shell_search.go
 			ui.Box().Style(style.Height(px(t, 4)), style.NoShrink(true))
@@ -457,7 +457,7 @@ func (a *app) unreadNotices() int {
 func navItem(id string, icon *ui.SVG, label string, chosen bool) ui.Element {
 	t := curTheme(ui.Current())
 	k := tok(t)
-	it := ui.SidebarItem(id, icon, label).Style(style.Padding(px(t, 5), px(t, sp2)))
+	it := ui.SidebarItem(id, icon, label).Style(style.Radius(px(t, radiusTag)), style.Padding(px(t, 5), px(t, sp2)))
 	if chosen {
 		return it.IconColor(k.Text).Style(style.Background(k.Pressed), style.FontWeight(600), style.TextColor(k.Text),
 			style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)))

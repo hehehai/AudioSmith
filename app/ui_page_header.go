@@ -243,7 +243,7 @@ func headerSearch(s *headSearch, narrow bool) {
 		w = px(t, 170)
 	}
 	ui.Row().Key(s.key+"-wrap").Style(style.Width(w), style.Shrink(1), style.MinWidth(px(t, 120))).Children(func() {
-		in := searchField(s.key, valSig, s.placeholder, 0)
+		in := keepTextInputCaret(headerNav.app, s.value, searchField(s.key, valSig, s.placeholder, 0))
 		el := headerFit(in.Label(label))
 		if wantFocus {
 			el.AutoFocus()
@@ -266,7 +266,7 @@ func headerSearch(s *headSearch, narrow bool) {
 				s.changed()
 			}
 			if headerNav.app != nil {
-				headerNav.app.bump()
+				headerNav.app.bumpLater()
 			}
 		})
 		el.OnFocus(func(focused bool) {
@@ -275,7 +275,7 @@ func headerSearch(s *headSearch, narrow bool) {
 			} else if valSig.Peek() == "" && !headSearchFocus[s.key] {
 				delete(headSearchOpen, s.key)
 				if headerNav.app != nil {
-					headerNav.app.bump()
+					headerNav.app.bumpLater()
 				}
 			}
 		})

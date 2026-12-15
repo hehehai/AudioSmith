@@ -219,7 +219,7 @@ func kbd(keys string) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	return ui.Text(keys).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.Padding(px(t, 1), px(t, 5)), style.Radius(px(t, 4)), style.Background(k.Subtle), style.BorderWidth(1), style.BorderColor(k.Line), style.SingleLine(true), style.NoShrink(true))
+	return ui.Text(keys).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.Padding(px(t, 1), px(t, 5)), style.Radius(px(t, radiusTag)), style.Background(k.Subtle), style.BorderWidth(1), style.BorderColor(k.Line), style.SingleLine(true), style.NoShrink(true))
 }
 
 // shortcutSheet lists the keyboard shortcuts ("?").
@@ -227,7 +227,8 @@ func (a *app) shortcutSheet() {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	ui.Dialog(usePtr(a, &a.sheetOpen), func(_ ui.Element) {
+	ui.Dialog(usePtr(a, &a.sheetOpen), func(panel ui.Element) {
+		panel.Style(modalMotion())
 		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			ui.Icon(icons.Keyboard.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text2))
 			sectionHeading(i18n.T("Keyboard shortcuts")).Style(style.Grow(1))

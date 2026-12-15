@@ -51,7 +51,7 @@ func (a *app) dubPrimaryPick(p *dub.Project, locked bool) {
 	v := names[max(slices.Index(ids, cur), 0)]
 	label := i18n.T("Dub into")
 	ui.Field(label, func() {
-		ui.Select(usePtr(a, &v), names).Key("tl-primary").Label(label).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&v), names).Key("tl-primary").Label(label).Disabled(locked).OnChange(func() {
 			a.pullPtr(&v)
 			defer a.bump()
 			l := ids[slices.Index(names, v)]
@@ -87,7 +87,7 @@ func (a *app) dubDialectPick(p *dub.Project, locked bool) {
 	}
 	cur := labels[max(slices.Index(opts, p.Primary()), 0)]
 	ui.Field(i18n.T("Dialect"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("tl-dialect").Label(i18n.T("Dialect")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("tl-dialect").Label(i18n.T("Dialect")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			dd := opts[slices.Index(labels, cur)]
@@ -164,7 +164,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	names := []string{i18n.T("Language model"), "DeepL", "Google Cloud Translation", "Microsoft Translator"}
 	cur := names[max(slices.Index(engines, p.Settings.Translator), 0)]
 	ui.Field(i18n.T("Translator"), func() {
-		ui.Select(usePtr(a, &cur), names).Key("tl-engine").Label(i18n.T("Translator")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&cur), names).Key("tl-engine").Label(i18n.T("Translator")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			e := engines[slices.Index(names, cur)]
@@ -182,7 +182,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 		quals := []translate.Quality{translate.Fast, translate.Autofit, translate.Cinematic}
 		qi := max(slices.Index(quals, p.Settings.Quality), 0)
 		fieldInfo(i18n.T("Quality"), i18n.T("Fast is one literal pass; Autofit rewrites lines that would not fit their time; Cinematic drafts, critiques and adapts for natural phrasing."), func() {
-			segmentedFit(usePtr(a, &qi), i18n.T("Fast"), i18n.T("Autofit"), i18n.T("Cinematic")).Label(i18n.T("Quality")).Disabled(locked).OnChange(func() {
+			segmentedFit(localPtr(&qi), i18n.T("Fast"), i18n.T("Autofit"), i18n.T("Cinematic")).Label(i18n.T("Quality")).Disabled(locked).OnChange(func() {
 				a.pullPtr(&qi)
 				defer a.bump()
 				q := quals[qi]
@@ -202,7 +202,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	fnames := []string{i18n.T("Automatic"), i18n.T("Formal"), i18n.T("Informal")}
 	fcur := fnames[max(slices.Index(forms, p.Settings.Formality), 0)]
 	ui.Field(i18n.T("Register"), func() {
-		ui.Select(usePtr(a, &fcur), fnames).Key("tl-formality").Label(i18n.T("Register")).Disabled(locked).OnChange(func() {
+		ui.Select(localPtr(&fcur), fnames).Key("tl-formality").Label(i18n.T("Register")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&fcur)
 			defer a.bump()
 			f := forms[slices.Index(fnames, fcur)]
@@ -211,7 +211,7 @@ func (a *app) dubTranslatorFields(p *dub.Project, ok bool, name string, locked b
 	})
 	style := p.Settings.Style
 	ui.Field(i18n.T("Style notes"), func() {
-		ui.TextArea(usePtr(a, &style)).Lines(2, 6).Placeholder(i18n.T("Tone, audience, how freely to adapt…")).Key("tl-style").Label(i18n.T("Style notes")).Disabled(locked).OnChange(func() {
+		ui.TextArea(localPtr(&style)).Lines(2, 6).Placeholder(i18n.T("Tone, audience, how freely to adapt…")).Key("tl-style").Label(i18n.T("Style notes")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&style)
 			v := []rune(style)
 			v = v[:min(len(v), translate.MaxStyle)]

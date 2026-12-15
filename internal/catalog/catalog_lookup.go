@@ -66,6 +66,32 @@ func (c *Catalog) ForTask(task Task) []Entry {
 	return out
 }
 
+// AllForTask returns both built-in downloadable entries and external
+// entries that do task, in catalogue order, without hidden ones.
+func (c *Catalog) AllForTask(task Task) []Entry {
+	out := c.ForTask(task)
+	for _, e := range c.External {
+		if !e.Hidden && slices.Contains(e.Tasks, task) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// RecommendedForTask returns the first non-hidden entry marked as
+// recommended for task, falling back to the first entry in ForTask.
+func (c *Catalog) RecommendedForTask(task Task) (Entry, bool) {
+	for _, e := range c.Entries {
+		if !e.Hidden && slices.Contains(e.RecommendedFor, task) {
+			return e, true
+		}
+	}
+	if list := c.ForTask(task); len(list) > 0 {
+		return list[0], true
+	}
+	return Entry{}, false
+}
+
 // Labels returns the labels of the entries that do task, then CustomLabel:
 // the options of a model picker.
 func (c *Catalog) Labels(task Task) []string {

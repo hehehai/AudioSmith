@@ -89,7 +89,7 @@ func (a *app) voicesPage() {
 		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices")},
 		tools: func(hn bool) {
 			if !hn {
-				headerFit(ui.Segmented(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
+				headerFit(segmentedStyle(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
 			}
 			iconButton(icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).OnClick(func() {
 				defer a.bump()
@@ -315,9 +315,9 @@ func (a *app) renameRow(v *core.Voice) {
 			s.renaming = ""
 			a.bump()
 		}
-		ui.TextInput(usePtr(a, &s.renameText)).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
-		ok := strings.TrimSpace(s.renameText) != ""
-		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(!ok).OnClick(saveRename)
+		renameSig := usePtr(a, &s.renameText)
+		ui.TextInput(renameSig).OnSubmit(saveRename).Key("rename").Label(i18n.T("Profile name")).Style(style.Grow(1), style.MinWidth(0)).AutoFocus().OnShortcut(0, ui.KeyEscape, cancelRename)
+		ui.Button(i18n.T("Save name")).Key("rename-ok").Disabled(func() bool { return strings.TrimSpace(renameSig.Get()) == "" }).OnClick(saveRename)
 		ghostButton(i18n.T("Cancel")).OnClick(cancelRename)
 	})
 }

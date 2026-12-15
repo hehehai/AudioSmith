@@ -39,7 +39,7 @@ func echoSettingHint() string {
 // echoSwitch is the setting's switch (key names it), off while busy.
 func (a *app) echoSwitch(key string, busy bool) {
 	on := a.echoOn()
-	ui.Switch(usePtr(a, &on), "").Key(key).Label(i18n.T("Echo cancellation")).Tooltip(echoHint()).Disabled(busy).OnChange(func() {
+	ui.Switch(localPtr(&on), "").Key(key).Label(i18n.T("Echo cancellation")).Tooltip(echoHint()).Disabled(busy).OnChange(func() {
 		a.pullPtr(&on)
 		defer a.bump()
 		a.setEcho(on)
@@ -53,7 +53,7 @@ func (a *app) echoControl(key string, busy bool) {
 	t := curTheme(c)
 	ui.Row().Key(key).Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 		on := a.echoOn()
-		ui.Checkbox(usePtr(a, &on), i18n.T("Echo cancellation")).Key("check").Tooltip(echoHint()).Disabled(busy).OnChange(func() {
+		ui.Checkbox(localPtr(&on), i18n.T("Echo cancellation")).Key("check").Tooltip(echoHint()).Disabled(busy).OnChange(func() {
 			a.pullPtr(&on)
 			defer a.bump()
 			a.setEcho(on)

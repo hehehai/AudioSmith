@@ -252,7 +252,7 @@ func (a *app) isolationPage(id string) {
 		}
 		return
 	}
-	ui.ScrollView().Key("iso-detail").Style(style.Grow(1)).Children(func() {
+	scrollView(a, "iso-detail").Style(style.Grow(1)).Children(func() {
 		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t))).Children(func() {
 			ui.Column().Style(style.Gap(px(t, sp3))).Children(func() {
 				ui.Column().Style(style.Gap(px(t, 2))).Children(func() {

@@ -53,12 +53,13 @@ func fitPopover(anchor ui.Element, open *ui.Signal[bool], want float32, fn func(
 		panel.Style(
 			popoverFit(anchor, want),
 			s.Padding(t.Space(1)),
-			s.Radius(t.Radius+2),
+			s.Radius(px(t, radiusMenu)),
 			s.Background(s.Palette.Background),
 			s.BorderWidth(1),
 			s.BorderColor(s.Palette.Border),
 			s.Overflow(s.Clip),
 			s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
+			popoverMotion(),
 		)
 		fn()
 	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: t.Space(1)})
@@ -76,15 +77,16 @@ func sidePopover(anchor ui.Element, open *ui.Signal[bool], fn func()) {
 	}, ui.Placement{Side: ui.SideRight, Align: s.Start, Offset: px(t, 6)})
 }
 
-// popoverShell gives a floating panel the kit's look: the card radius on
-// the background, a hairline and a soft shadow.
+// popoverShell gives a floating panel the kit's look: the menu radius on
+// the background, a hairline, a soft shadow, and pop-in motion.
 func popoverShell(t *ui.Theme, panel ui.Element) ui.Element {
 	k := tok(t)
 	return panel.Style(
-		s.Radius(px(t, radiusCard)),
+		s.Radius(px(t, radiusMenu)),
 		s.Background(k.Bg),
 		s.BorderWidth(1),
 		s.BorderColor(k.Line),
 		s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
+		popoverMotion(),
 	)
 }

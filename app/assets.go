@@ -26,6 +26,7 @@ type assetKind string
 
 const (
 	assetSpeech  assetKind = "speech"
+	assetMusic   assetKind = "music"
 	assetStory   assetKind = "story"
 	assetBook    assetKind = "audiobook"
 	assetDub     assetKind = "dub"
@@ -34,16 +35,18 @@ const (
 )
 
 // assetKinds are the type filter's kinds, in order ("" all).
-var assetKinds = []assetKind{"", assetSpeech, assetStory, assetBook, assetDub, assetIsolate, assetImport}
+var assetKinds = []assetKind{"", assetSpeech, assetMusic, assetStory, assetBook, assetDub, assetIsolate, assetImport}
 
 // assetSources are the source filter's tools, in order ("" all).
-var assetSources = []string{"", "/studio", "/stories", "/audiobook", "/dub", "/isolate", "/transcripts"}
+var assetSources = []string{"", "/studio", "/music", "/stories", "/audiobook", "/dub", "/isolate", "/transcripts"}
 
 // assetKindLabel names a kind.
 func assetKindLabel(k assetKind) string {
 	switch k {
 	case assetSpeech:
 		return i18n.X("asset kind", "Speech")
+	case assetMusic:
+		return i18n.X("asset kind", "Music")
 	case assetStory:
 		return i18n.T("Story")
 	case assetBook:
@@ -157,7 +160,18 @@ func (a *app) takeAssets() []asset {
 	out := make([]asset, 0, len(a.takes))
 	for i := range a.takes {
 		tk := &a.takes[i]
-		sub := modelName(tk.Model)
+		sub := takeModelName(tk)
+		if tk.Origin == core.TakeMusic || tk.Music != nil {
+			if tk.Music != nil && tk.Music.Instrumental {
+				sub += " · " + i18n.T("Instrumental")
+			} else {
+				sub += " · " + i18n.T("Vocal song")
+			}
+			out = append(out, asset{key: "take:" + tk.ID, kind: assetMusic, title: oneLine(textHead(tk.Text, 400)), sub: sub,
+				path: a.takeStore.AudioPath(*tk), dur: tk.AudioSeconds, at: tk.CreatedAt, tool: "/music", take: tk,
+				open: func() { a.reuseMusic(tk) }, del: func() { a.deleteClip(tk) }})
+			continue
+		}
 		if tk.Voice != "" {
 			sub += " · " + tk.Voice
 		}
@@ -244,6 +258,8 @@ func (a *app) exportAsset(e core.Export) (asset, bool) {
 	kind, tool := assetSpeech, "/studio"
 	switch e.Kind {
 	case "take":
+	case "music":
+		kind, tool = assetMusic, "/music"
 	case "dub":
 		kind, tool = assetDub, "/dub"
 	case "story": // a sample's audio (samples_copy.go)
@@ -266,6 +282,10 @@ func (a *app) exportAsset(e core.Export) (asset, bool) {
 	case assetSpeech:
 		if tk := a.findTake(e.SourceID); tk != nil {
 			as.open, as.text = func() { a.reuse(tk) }, tk.Text
+		}
+	case assetMusic:
+		if tk := a.findTake(e.SourceID); tk != nil {
+			as.open = func() { a.reuseMusic(tk) }
 		}
 	default:
 		if e.ProjectID != "" {
@@ -389,6 +409,8 @@ func (a *app) saveAssetCopy(as asset) {
 // assetIcon is a kind's icon.
 func assetIcon(k assetKind) icons.Icon {
 	switch k {
+	case assetMusic:
+		return musicIcon
 	case assetStory:
 		return storiesIcon
 	case assetBook:

@@ -130,7 +130,7 @@ func (a *app) callLiveControls(call *services.Call) {
 		}
 		on := call.Takeover
 		settingRow("cv-takeover", i18n.T("Take over"), i18n.T("Pause the agent and type what to say; the caller is still transcribed."), func() {
-			ui.Switch(usePtr(a, &on), "").Key("cv-takeover-switch").Label(i18n.T("Take over")).OnChange(func() {
+			ui.Switch(localPtr(&on), "").Key("cv-takeover-switch").Label(i18n.T("Take over")).OnChange(func() {
 				a.pullPtr(&on)
 				defer a.bump()
 				a.takeoverCall(call.ID, on)

@@ -49,6 +49,7 @@ var navGroups = []navGroup{
 		{"/dub", "Dub", dubIcon},                           // dub_pages.go
 		{"/transcripts", "Speech to text", transcribeIcon}, // transcribe*.go
 		{"/isolate", "Voice isolator", isolateIcon},        // tool_pages.go (F2 builds it)
+		{"/music", "Music", musicIcon},                     // music.go
 		{"/dictation", "Dictation", micIcon},               // tool_pages.go
 	}},
 }
@@ -128,6 +129,9 @@ func (a *app) navBadge(path string) string {
 	if b, ok := a.callsBadge(path); ok { // M6b: calls_pages.go
 		return b
 	}
+	if path == "/music" {
+		return a.musicBadge()
+	}
 	return ""
 }
 
@@ -146,6 +150,8 @@ func pageTitle(path string) string {
 		return i18n.T("Tasks")
 	case "/transcripts": // M2
 		return i18n.T("Speech to text")
+	case "/music":
+		return i18n.T("Music")
 	case "/more":
 		return i18n.T("More")
 	}
@@ -179,6 +185,7 @@ var (
 	historyIcon    = icons.History
 	assetsIcon     = icons.Archive
 	isolateIcon    = icons.MusicNotes
+	musicIcon      = icons.Vinyl
 	developersIcon = icons.CodeSquare
 	bellIcon       = icons.Bell
 	searchIcon     = icons.Magnifer
@@ -227,6 +234,11 @@ func (a *app) pages() {
 			render(func() {
 				r.Title(i18n.T("Tasks"))
 				a.tasksPage() // shell_tasks.go
+			})
+		case r.Match("/music"):
+			render(func() {
+				r.Title(i18n.T("Music"))
+				a.musicPage()
 			})
 		case r.Match("/transcripts"): // M2: transcribe_view.go
 			render(func() {

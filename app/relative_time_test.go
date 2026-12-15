@@ -75,3 +75,33 @@ func TestRelativeTimeCachedPalette(t *testing.T) {
 		t.Fatalf("cached subtitle: %q", tt.Texts())
 	}
 }
+
+// A music page requested in the background must use the same deferred
+// navigation and local age bindings as the other library pages.
+func TestMusicHistoryOnRestore(t *testing.T) {
+	a, tt := newMusicTestApp(t, &fakeMusicRunner{})
+	clock := useTestClock(a, tt)
+	a.takes = []core.Take{{ID: "song", Origin: core.TakeMusic, Text: "Night sky", File: "song.wav", CreatedAt: clock.now, Credit: "Artist"}}
+	a.musicPanelTab = musicTabHistory
+	a.musicPanelOpen, a.musicPanelSet = true, true
+	frames(tt)
+	tt.SetWindowHidden(true)
+	builds, made := 0, tt.Stats().Made
+	a.onPageBuild = func() { builds++ }
+	a.post(func() { a.navigate("/music") })
+	if builds != 0 || tt.Stats().Made != made {
+		t.Fatal("music page built while hidden")
+	}
+	tt.SetWindowHidden(false)
+	frames(tt)
+	if !tt.HasText("Just now · Artist") {
+		t.Fatalf("missing recent song: %q", tt.Texts())
+	}
+	builds = 0
+	tt.SetWindowHidden(true)
+	clock.advance(time.Minute)
+	tt.SetWindowHidden(false)
+	if builds != 0 || !tt.HasText("1 min ago · Artist") {
+		t.Fatalf("restore: builds=%d labels=%q", builds, tt.Texts())
+	}
+}

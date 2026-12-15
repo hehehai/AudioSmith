@@ -150,7 +150,7 @@ func (b *apiBackend) Assets(ctx context.Context, q api.AssetQuery) ([]api.AssetJ
 			return nil, err
 		}
 		for _, t := range takes {
-			add(api.AssetJSON{ID: "take:" + t.ID, Kind: "speech", Title: firstWords(oneLine(t.Text), 12), Detail: modelName(t.Model),
+			add(api.AssetJSON{ID: "take:" + t.ID, Kind: "speech", Title: firstWords(oneLine(t.Text), 12), Detail: takeModelName(&t),
 				File: b.TakeAudio(t), Seconds: round2(t.AudioSeconds), At: t.CreatedAt, Page: "/studio", Tool: "list_takes", Source: t.ID})
 		}
 	}

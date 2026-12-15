@@ -80,7 +80,7 @@ func (a *app) dictationPage() {
 			a.navigate("/settings/dictation")
 		})
 	})
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	scrollView(a, "tool-main").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
 			caption(i18n.T("Dictate into any app: press the shortcut, speak, and the text is typed where your cursor is. Speech stays on this Mac.")).Style(s.Wrap(true))
 			card().Children(func() {

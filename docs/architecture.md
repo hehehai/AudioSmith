@@ -10,7 +10,8 @@ github.com/hehehai/AudioSmith
 ├── assets/              package assets: the files the app embeds (tray icons, voice previews, curated voices) and the app icon
 ├── internal/
 │   ├── core/            domain types, service interfaces, event bus, sentinel errors   (leaf)
-│   ├── services/        TakeService, VoiceService, ProjectService, DraftService
+│   ├── services/        TakeService, VoiceService, ProjectService, DraftService, MusicService
+│   ├── music/           music generation runners: AceStepRunner (acestep.cpp GGML/Metal) and ACEMusicRunner (ACE-Music-V1-Flash local HTTP connector)
 │   ├── store/           persistence contract (repositories)
 │   │   ├── sqlitestore/ SQLite store: migrations, FTS5, jobs tables, history.json import
 │   │   └── historyjson/ the MVP history.json format (read by the importer)
@@ -53,7 +54,7 @@ github.com/hehehai/AudioSmith
 │   ├── archtest/        tests of the code's structure: file sizes, import layering ("Code structure rules")
 │   └── tools/           developer commands (standard library only): snapcmp (snapshot comparison), declhash (pure-move check)
 ├── engine/              the Swift helper (audiosmith-engine), Fixtures/, Tests/
-├── resources/           shipped as they are in the bundle's Resources (mygo); darwin-arm64/engine is staged by scripts/build-engine.sh
+├── resources/           shipped as they are in the bundle's Resources (mygo); darwin-arm64/engine is staged by scripts/build-engine.sh; darwin-arm64/music (ace-lm, ace-synth) is staged by scripts/build-music-engine.sh
 └── scripts/, docs/, third_party/ (licence texts; MyGo is ActNow's fork, github.com/hehehai/mygo, by go.mod's replace)
 ```
 

@@ -209,13 +209,10 @@ func (a *app) voicePicker(key, cur string, opts []voiceOption, o voicePickerOpts
 			vp.open[key] = false
 			vp.highlight[key] = -1
 			a.stopPickerPreview(key)
+			a.bumpLater()
 		}
 	})
 	a.voicePickerList(key, b, openSig, listRev, opts, chosen, o, pick)
-	if !open {
-		vp.highlight[key] = -1
-		a.stopPickerPreview(key)
-	}
 }
 
 // voicePickerTrigger is a picker's trigger, showing label (and voice's
@@ -277,9 +274,10 @@ func (a *app) voicePickerList(key string, b ui.Element, open *ui.Signal[bool], l
 	winSize := c.Size()
 	ui.PopoverBase(b, open, func(panel ui.Element) {
 		panel.Style(
-			s.Margin(px(t, 4), 0, 0, 0), s.Padding(px(t, 4)), s.Radius(px(t, radiusControl+2)),
+			s.Margin(px(t, 4), 0, 0, 0), s.Padding(px(t, 4)), s.Radius(px(t, radiusMenu)),
 			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.18)}),
+			popoverMotion(),
 			popoverFit(b, px(t, 160)),
 		)
 		width := o.width

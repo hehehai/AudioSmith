@@ -402,7 +402,7 @@ func timelineOverview(key string, s *timelineState, m tlModel) {
 	strip := ui.Box().Key(key).Style(
 		style.Height(px(t, 18)),
 		style.NoShrink(true),
-		style.Radius(px(t, 4)),
+		style.Radius(px(t, radiusTag)),
 		style.Background(k.Subtle),
 		style.BorderWidth(1),
 		style.BorderColor(k.Line),

@@ -60,6 +60,43 @@ type Settings struct {
 	Family Family `json:"family,omitzero"`
 	// Every microphone recording (thread #153).
 	Recording Recording `json:"recording,omitzero"`
+	// Music generation (M1-A, thread #190).
+	Music Music `json:"music,omitzero"`
+}
+
+// DefaultACEMusicURL is the default local address of the ACE-Music-V1-Flash
+// service when Music.ACEMusicURL is empty.
+const DefaultACEMusicURL = "http://127.0.0.1:23765"
+
+// Music holds preferences for the Music Generation module.
+type Music struct {
+	// Model is the default music model id ("" = catalogue recommended).
+	Model string `json:"model,omitempty"`
+	// ACEMusicURL is the address of a locally running ACE-Music-V1-Flash
+	// service ("" = DefaultACEMusicURL).
+	ACEMusicURL string        `json:"aceMusicURL,omitempty"`
+	StyleStars  []string      `json:"styleStars,omitempty"`
+	Recipes     []MusicRecipe `json:"recipes,omitempty"`
+}
+
+// MusicRecipe stores arrangement choices, not lyrics, model, or render settings.
+type MusicRecipe struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Prompt        string  `json:"prompt"`
+	Instrumental  bool    `json:"instrumental,omitempty"`
+	Duration      float64 `json:"duration"`
+	BPM           string  `json:"bpm,omitempty"`
+	Key           string  `json:"key,omitempty"`
+	TimeSignature string  `json:"timeSignature,omitempty"`
+}
+
+// URL returns the configured ACE-Music-V1-Flash address or DefaultACEMusicURL.
+func (m Music) URL() string {
+	if m.ACEMusicURL != "" {
+		return m.ACEMusicURL
+	}
+	return DefaultACEMusicURL
 }
 
 // Recording: what every microphone recording shares (the clone

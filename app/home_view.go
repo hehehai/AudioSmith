@@ -51,7 +51,7 @@ type homePage struct {
 
 // homeRecentKinds are the library's categories Recent shows: what the
 // tools make (voices and export records stay in their places).
-var homeRecentKinds = []string{store.LibTake, store.LibDub, store.LibStory, store.LibAudiobook}
+var homeRecentKinds = []string{store.LibTake, store.LibMusic, store.LibDub, store.LibStory, store.LibAudiobook}
 
 // homeItem is a row of Recent.
 type homeItem struct {
@@ -159,7 +159,7 @@ func (a *app) homeComposer() {
 			hp.send = false
 			a.homeSubmit()
 		}
-		in := ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n])
+		in := keepTextAreaCaret(a, &hp.text, ui.TextAreaBase(usePtr(a, &hp.text)).Lines(2, 8).Placeholder(ph[n]))
 		in.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEnter || (k.Mods != 0 && k.Mods != ui.Cmd) || in.Composing() {
 				return false
@@ -273,21 +273,40 @@ func (a *app) homeTiles() {
 		{"dub", i18n.X("tile", "Dub"), dubIcon, func() { a.navigate("/dub") }},
 		{"transcribe", i18n.X("tile", "Transcribe"), transcribeIcon, func() { a.navigate("/transcripts") }},
 		{"isolate", i18n.X("tile", "Isolate"), isolateIcon, func() { a.navigate("/isolate") }},
+		{"music", i18n.X("tile", "Music"), musicIcon, func() { a.navigate("/music") }},
 	}
-	ui.Row().Key("home-tiles").Style(s.Wrap(true), s.Justify(s.Center), s.GapX(px(t, sp3)), s.GapY(px(t, sp3))).Children(func() {
-		for _, tl := range tiles {
-			toolTile(tl.icon, tl.label).OnClick(func() {
-				defer a.bump()
-				tl.open()
-			})
-		}
+	renderMore := func() {
 		more := toolTile(icons.MenuDots, i18n.X("tile", "More"))
 		more.OnClick(func() {
 			defer a.bump()
 			a.homeUI.more = !a.homeUI.more
 		})
 		ui.Popover(more, usePtr(a, &a.homeUI.more), func(_ ui.Element) { a.moreMenu(&a.homeUI.more) })
-	})
+	}
+	renderRow := func(key string, row []homeTile, withMore bool) {
+		ui.Row().Key(key).Style(s.Wrap(true), s.Justify(s.Center), s.GapX(px(t, sp3)), s.GapY(px(t, sp3))).Children(func() {
+			for _, tl := range row {
+				tl := tl
+				toolTile(tl.icon, tl.label).OnClick(func() {
+					defer a.bump()
+					tl.open()
+				})
+			}
+			if withMore {
+				renderMore()
+			}
+		})
+	}
+	total := len(tiles) + 1 // + More
+	if total > 8 {
+		split := (total + 1) / 2
+		ui.Column().Key("home-tiles").Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
+			renderRow("home-tiles-row-1", tiles[:split], false)
+			renderRow("home-tiles-row-2", tiles[split:], true)
+		})
+		return
+	}
+	renderRow("home-tiles", tiles, true)
 }
 
 // homeReadRecent reads the library's latest items in the background
@@ -332,6 +351,14 @@ func (a *app) homeItems(n int) []homeItem {
 		del, note := a.homeLibDelete(it, title)
 		out = append(out, homeItem{key: libKey(it), title: title, kind: itemKind(it), icon: itemIcon(it), at: it.Updated, open: func() {
 			if it.Source == "take" {
+				if it.Category == store.LibMusic {
+					if tk := a.findTake(it.ID); tk != nil {
+						a.reuseMusic(tk)
+					} else {
+						a.navigate("/music")
+					}
+					return
+				}
 				a.navigate("/studio")
 			}
 			a.openItem(it)

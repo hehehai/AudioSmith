@@ -50,7 +50,7 @@ func (a *app) appearanceSettings() {
 	a.revealAnchor("appearance")
 	settingGroup(i18n.T("Appearance"), func() {
 		settingRow("theme", i18n.T("Theme"), "", func() {
-			ui.Segmented(usePtr(a, &a.theme), i18n.T("System"), i18n.T("Light"), i18n.T("Dark")).Key("theme-seg").Label(i18n.T("Theme")).OnChange(func() {
+			segmentedStyle(usePtr(a, &a.theme), i18n.T("System"), i18n.T("Light"), i18n.T("Dark")).Key("theme-seg").Label(i18n.T("Theme")).OnChange(func() {
 				a.pullPtr(&a.theme)
 				defer a.bump()
 				theme := settings.Themes[a.theme]
@@ -58,7 +58,7 @@ func (a *app) appearanceSettings() {
 			})
 		})
 		settingRow("scale", i18n.T("Interface size"), i18n.T("Scales text and spacing."), func() {
-			ui.Segmented(usePtr(a, &a.scale), scaleLabels...).Key("scale-seg").Label(i18n.T("Interface size")).OnChange(func() {
+			segmentedStyle(usePtr(a, &a.scale), scaleLabels...).Key("scale-seg").Label(i18n.T("Interface size")).OnChange(func() {
 				a.pullPtr(&a.scale)
 				defer a.bump()
 				scale := settings.Scales[a.scale]
@@ -133,6 +133,10 @@ func (a *app) licenceSettings() {
 			who := i18n.T("every model under it")
 			if acc.Model != "" {
 				who = catalog.Builtin().DisplayName(acc.Model)
+				// Both Flash variants share a single repo-scoped licence.
+				if ext := aceMusicEntry(); ext.Repo == acc.Model {
+					who += " / " + ext.DisplayName()
+				}
 			}
 			settingRowNote("acc-"+acc.Licence+"-"+acc.Model, licenceName(acc.Licence), i18n.T("Accepted for %s on %s", who, i18n.Date(acc.AcceptedAt)), func() {
 				ui.Button(i18n.T("Withdraw")).Key("revoke").OnClick(func() {
@@ -171,7 +175,7 @@ func (a *app) engineSettings() {
 		settingRow("unload", i18n.T("Unload idle models"), i18n.T("Frees memory; a model loads again when next used (the first dictation may take about a second longer)."), func() {
 			labels, mins := unloadChoices(a.prefs.Models.AutoUnload)
 			cur := labels[slices.Index(mins, a.prefs.Models.AutoUnload)]
-			ui.Select(usePtr(a, &cur), labels).Key("unload-select").Label(i18n.T("Unload idle models")).Style(style.Width(px(t, 160))).OnChange(func() {
+			ui.Select(localPtr(&cur), labels).Key("unload-select").Label(i18n.T("Unload idle models")).Style(style.Width(px(t, 160))).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()
 				if i := slices.Index(labels, cur); i >= 0 {

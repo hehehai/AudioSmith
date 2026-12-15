@@ -7,6 +7,7 @@
 # The release workflow and scripts/release-local.sh run it after the build.
 #
 #   scripts/verify-release.sh            # any build (ad hoc too)
+#   scripts/verify-release.sh --music    # also verify the staged music runtimes
 #   scripts/verify-release.sh --release  # a signed, notarized build with updates
 set -euo pipefail
 
@@ -14,8 +15,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build/darwin-arm64"
 APP="$OUT/AudioSmith.app"
 ENGINE="$APP/Contents/Resources/engine/audiosmith-engine"
-release=false
-[[ "${1:-}" == "--release" ]] && release=true
+release=false music=false
+case "${1:-}" in
+  --release) release=true; music=true ;;
+  --music) music=true ;;
+  "") ;;
+  *) echo "usage: $0 [--music|--release]" >&2; exit 2 ;;
+esac
 fail() { echo "verify-release: $*" >&2; exit 1; }
 
 version="$(jq -r .version "$ROOT/mygo.json")"
@@ -29,7 +35,9 @@ for code in "$APP" "$ENGINE"; do
   info="$(codesign -dvv "$code" 2>&1)"
   name="${code#$OUT/}"
   if grep -q "^Signature=adhoc" <<< "$info"; then
-    $release && fail "$name is signed ad hoc"
+    if $release || { $music && [[ ${MACOS_SIGNING_IDENTITY:--} != - ]]; }; then
+      fail "$name is signed ad hoc"
+    fi
     echo "$name: ad hoc"
     continue
   fi
@@ -40,6 +48,12 @@ for code in "$APP" "$ENGINE"; do
   grep -q "com.apple.security.device.audio-input" <<< "$ents" || fail "$name lacks com.apple.security.device.audio-input"
   echo "$name: $(grep -m1 "^Authority=" <<< "$info" | cut -d= -f2), hardened runtime, microphone entitlement"
 done
+
+if $music; then
+  # Use a host interpreter, never the app's own Python with a signing
+  # keychain still available. MyGo signed each nested image before the app.
+  env -i PATH="$PATH" python3 -I -S -B "$ROOT/scripts/verify-music-resources.py" "$APP"
+fi
 
 if $release; then
   spctl --assess --type execute --verbose=2 "$APP" 2>&1 | tail -2

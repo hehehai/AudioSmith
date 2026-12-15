@@ -471,6 +471,8 @@ func (s *Server) checkHealth(ctx context.Context, req *sdk.CallToolRequest, _ st
 func (s *Server) addTools() {
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "generate_speech", Title: "Generate speech",
 		Description: "Speak text with a voice on this Mac. Returns the audio (WAV) inline and/or as a file, and the take's details. Only to hear what a voice sounds like, preview_voice is instant."}, s.generateSpeech)
+	sdk.AddTool(s.srv, &sdk.Tool{Name: "generate_music", Title: "Generate music",
+		Description: "Generate a 48 kHz stereo song or instrumental track locally from a style prompt and optional lyrics. Returns the audio (WAV) inline and/or as a file, along with metadata and any licence attribution."}, s.generateMusic)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "clone_voice", Title: "Clone a voice",
 		Description: "Save a voice cloned from a recording (a path on this Mac, or base64). Only with the speaker's consent."}, s.cloneVoice)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "design_voice", Title: "Design a voice",

@@ -237,7 +237,7 @@ func (a *app) paletteTakes(q string) []paletteRow {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
-			sub: modelName(tk.Model), subAt: new(tk.CreatedAt), run: func() {
+			sub: takeModelName(tk), subAt: new(tk.CreatedAt), run: func() {
 				a.history.selected = tk.ID
 				a.navigate("/assets")
 			}})
@@ -300,6 +300,7 @@ func (a *app) palette() {
 			style.BorderColor(k.Line),
 			style.Overflow(style.Clip),
 			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
+			modalMotion(),
 		).Label(i18n.T("Command palette"))
 		ui.Row().Style(style.Padding(px(t, 10), px(t, 14)), style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 			ui.Icon(searchIcon.Linear).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(k.Text3))

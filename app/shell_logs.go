@@ -172,7 +172,7 @@ func (a *app) logRows(lines []core.LogEntry, v logView) {
 			case core.SeverityDebug:
 				color = k.Text3
 			}
-			row := ui.Row().Style(style.Gap(px(t, 8)), style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, 4)))
+			row := ui.Row().Style(style.Gap(px(t, 8)), style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, radiusTag)))
 			selSig := s.sig()
 			seq := e.Seq
 			row.Style(

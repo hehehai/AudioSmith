@@ -64,6 +64,10 @@ type Take struct {
 	// Library state (M1+).
 	Starred bool `json:"starred,omitempty"`
 
+	// Music carries music-generation metadata when Origin == TakeMusic
+	// (M1-A, thread #190). nil for speech takes.
+	Music *TakeMusicMeta `json:"music,omitempty"`
+
 	// Render is how the script became audio (M1 render pipeline): output
 	// options, chunks and findings. nil for takes made by one engine call
 	// (MVP, M0).
@@ -94,7 +98,32 @@ const (
 	TakeVoice   = "voice"
 	TakeConvert = "convert"
 	TakeAPI     = "api"
+	TakeMusic   = "music"
 )
+
+// TakeMusicMeta is the music-specific recipe and metadata stored on a
+// generated music take (Take.Music).
+type TakeMusicMeta struct {
+	ModelID       string       `json:"modelId,omitempty"` // precise variant; Take.Model is the shared repo
+	Prompt        string       `json:"prompt,omitempty"`
+	Lyrics        string       `json:"lyrics,omitempty"`
+	Instrumental  bool         `json:"instrumental,omitempty"`
+	BPM           int          `json:"bpm,omitempty"`
+	Key           string       `json:"key,omitempty"`
+	TimeSignature string       `json:"timeSignature,omitempty"`
+	ScoreABC      string       `json:"scoreABC,omitempty"`
+	Polish        *MusicPolish `json:"polish,omitempty"`
+}
+
+// MusicPolish describes a non-destructive mix derived from another music
+// take. SourceID points to the immediate input; controls are percentages.
+type MusicPolish struct {
+	SourceID  string `json:"sourceID"`
+	Preset    string `json:"preset"`
+	Resonance int    `json:"resonance"`
+	DeEss     int    `json:"deEss"`
+	Soften    int    `json:"soften"`
+}
 
 // TakeRender is a take's render: the output options of its recipe (which
 // Reuse restores) and what the render found.

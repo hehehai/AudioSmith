@@ -14,11 +14,44 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// segmentedFit is ui.Segmented as wide as its segments, for a form's
-// column: there a plain Segmented stretches across, its segments keeping
-// their width and leaving the rest of the track empty.
+// segmentedStyle returns a styled ui.Segmented without MyGo 1.0's outer
+// border, with unified larger corner radii and crisp active contrast.
+func segmentedStyle(selected *ui.Signal[int], labels ...string) *ui.ChoiceElement {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	ch := ui.Segmented(selected, labels...)
+	ch.Style(
+		style.BorderWidth(0),
+		style.Radius(px(t, radiusControl)),
+		style.Background(k.G[2]),
+		style.Padding(px(t, 2)),
+	)
+	activeBg := k.Bg
+	if t.Dark {
+		activeBg = k.G[3]
+	}
+	for i := range labels {
+		ch.Choice(i).Style(
+			style.Radius(px(t, radiusControl-2)),
+			style.TextColor(k.Text2),
+			style.Hover(style.TextColor(k.Text), style.Background(k.Hover)),
+			style.Checked(
+				style.Background(activeBg),
+				style.TextColor(k.Text),
+				style.FontWeight(500),
+				style.Shadow(style.BoxShadow{Y: 1, Blur: 3, Color: style.RGBA(0, 0, 0, 0.14)}),
+			),
+		)
+	}
+	return ch
+}
+
+// segmentedFit is a styled ui.Segmented as wide as its segments, for a
+// form's column: there a plain Segmented stretches across, its segments
+// keeping their width and leaving the rest of the track empty.
 func segmentedFit(selected *ui.Signal[int], labels ...string) ui.Element {
-	return ui.Segmented(selected, labels...).Style(style.AlignSelf(style.Start))
+	return segmentedStyle(selected, labels...).Style(style.AlignSelf(style.Start))
 }
 
 // numOpts configure numberInput (set before it is built: Disabled also
@@ -139,17 +172,16 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 func segmentedSome(selected *ui.Signal[int], labels []string, off []bool, tips []string) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
+	k := tok(t)
 	parts := ui.SegmentedBase(selected)
 	tr := parts.Group.Style(
 		style.AlignSelf(style.Start),
 		style.Shrink(0),
 		style.Align(style.Stretch),
-		style.Padding(t.Space(0.5)),
-		style.Gap(t.Space(0.5)),
-		style.Radius(t.Radius),
-		style.Background(style.Palette.Surface),
-		style.BorderWidth(1),
-		style.BorderColor(style.Palette.Border),
+		style.Padding(px(t, 2)),
+		style.Gap(px(t, 2)),
+		style.Radius(px(t, radiusControl)),
+		style.Background(k.G[2]),
 	)
 	tr.Children(func() {
 		for i, label := range labels {
@@ -157,18 +189,19 @@ func segmentedSome(selected *ui.Signal[int], labels []string, off []bool, tips [
 			dis := i < len(off) && off[i]
 			seg := parts.Segment().Style(
 				style.Padding(t.Space(1), t.Space(3)),
-				style.Radius(max(t.Radius-t.Space(0.5), 0)),
+				style.Radius(px(t, radiusControl-2)),
 				style.Align(style.Center),
 				style.Justify(style.Center),
 				style.Dynamic(func() style.Attr {
 					if selected.Get() == idx {
-						face := style.Palette.Background
+						face := tok(c.Theme()).Bg
 						if c.Theme().Dark {
-							face = style.Palette.SurfacePressed
+							face = tok(c.Theme()).G[3]
 						}
 						return style.Of(
 							style.Background(face),
-							style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 2, Spread: 0, Color: style.RGBA(0, 0, 0, 0.12)}),
+							style.FontWeight(500),
+							style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: style.RGBA(0, 0, 0, 0.14)}),
 						)
 					}
 					return style.Attr{}
@@ -216,6 +249,7 @@ func dialogFrame(key string, open *ui.Signal[bool], title, sub string, width flo
 			style.Background(k.Bg),
 			style.Overflow(style.Clip),
 			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+			modalMotion(),
 		).Label(title)
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(px(t, sp4), px(t, sp3), px(t, sp2), px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
@@ -229,7 +263,7 @@ func dialogFrame(key string, open *ui.Signal[bool], title, sub string, width flo
 					open.Set(false)
 				})
 			})
-			ui.ScrollView().Key(key+"-body").Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+			scrollView(headerNav.app, key+"-body").Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Padding(px(t, sp2), px(t, sp6), px(t, sp4)), style.Gap(px(t, sp2))).Children(body)
 			})
 			ui.Box().Style(style.Height(1), style.Background(k.Line), style.NoShrink(true))

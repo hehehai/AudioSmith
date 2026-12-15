@@ -154,8 +154,10 @@ func (a *app) lfSetup(p *lfPage, locked bool) {
 		if d.Speed <= 0 {
 			d.Speed = 1
 		}
-		ui.Field(i18n.T("Speed %.2f×", d.Speed), func() {
-			snapped(ui.Slider(usePtr(a, &d.Speed), 0.5, 2).Key("lf-speed").Label(i18n.T("Speed")).Disabled(locked), &d.Speed, 0.05)
+		speedSig := sliderPtr(a, &d.Speed)
+		ui.Column().Style(s.Gap(px(t, 4))).Children(func() {
+			ui.Text(func() string { return i18n.T("Speed %.2f×", speedSig.Get()) }).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+			snapped(ui.Slider(speedSig, 0.5, 2).Key("lf-speed").Label(i18n.T("Speed")).Disabled(locked), &d.Speed, 0.05)
 		})
 		if p.kind == core.ProjectStory {
 			n := 0
@@ -197,7 +199,7 @@ func (a *app) lfFormat(p *lfPage, locked bool) {
 		f = 1
 	}
 	ui.Field(i18n.T("Format"), func() {
-		segmentedFit(usePtr(a, &f), formats...).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
+		segmentedFit(localPtr(&f), formats...).Label(i18n.T("Format")).Disabled(locked).OnChange(func() {
 			a.pullPtr(&f)
 			defer a.bump()
 			d.Format = services.FormatWAV
@@ -259,7 +261,7 @@ func (a *app) lfLanguage(d *services.LongformDoc, e catalog.Entry, locked bool) 
 	if i := slices.Index(values, d.Language); i >= 0 {
 		cur = labels[i]
 	}
-	ui.Select(usePtr(a, &cur), labels).Key("lf-lang").Label(i18n.T("Language")).Disabled(locked).OnChange(func() {
+	ui.Select(localPtr(&cur), labels).Key("lf-lang").Label(i18n.T("Language")).Disabled(locked).OnChange(func() {
 		a.pullPtr(&cur)
 		defer a.bump()
 		if i := slices.Index(labels, cur); i >= 0 {

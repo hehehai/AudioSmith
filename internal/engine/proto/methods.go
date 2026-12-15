@@ -10,6 +10,7 @@ const (
 	RoleGPU    Role = "gpu"    // MLX models: TTS, STT, LLM, VAD, diarization, separation
 	RoleListen Role = "listen" // microphone capture + small streaming ASR (M2)
 	RoleMedia  Role = "media"  // AVFoundation/PDFKit/Vision, no MLX (M4)
+	RoleMusic  Role = "music"  // native GGML music generation worker (M1-A)
 )
 
 // Methods of protocol v2 implemented in M0. Requests marked "job" are
@@ -117,6 +118,8 @@ func RoleOf(method string) Role {
 		return RoleMedia
 	case MethodCaptureDevices, MethodCaptureStart, MethodCaptureStop:
 		return RoleListen
+	case MethodMusicGenerate:
+		return RoleMusic
 	}
 	return RoleGPU
 }
@@ -397,6 +400,10 @@ func ParamsFor(method string) any {
 		return new(DialogueParams)
 	case MethodTTSTurn:
 		return new(TurnParams)
+	case MethodMusicGenerate:
+		return new(MusicGenerateParams)
+	case MethodMusicChunk:
+		return new(MusicChunk)
 	case MethodEngineMemory:
 		return new(MemoryParams)
 	case MethodHello:
@@ -458,6 +465,8 @@ func ResultFor(method string) any {
 		return new(LLMGenerateResult)
 	case MethodTTSDialogue:
 		return new(DialogueResult)
+	case MethodMusicGenerate:
+		return new(MusicGenerateResult)
 	case MethodWatermarkEmbed:
 		return new(WatermarkEmbedResult)
 	case MethodWatermarkDetect:
@@ -495,7 +504,7 @@ func IsJob(method string) bool {
 		MethodSTTTranscribe, MethodSTTAlign, MethodVADDetect, MethodEnhanceRun,
 		MethodMediaDecode, MethodMediaEncode, MethodCaptureStart,
 		MethodSeparateRun, MethodDiarizeRun, MethodMediaMux, MethodMediaThumbnail, MethodMediaTranscode,
-		MethodLLMGenerate, MethodWatermarkEmbed, MethodWatermarkDetect, MethodTTSDialogue:
+		MethodLLMGenerate, MethodWatermarkEmbed, MethodWatermarkDetect, MethodTTSDialogue, MethodMusicGenerate:
 		return true
 	}
 	return false
@@ -507,5 +516,5 @@ var JobMethods = []string{
 	MethodSTTTranscribe, MethodSTTAlign, MethodVADDetect, MethodEnhanceRun,
 	MethodMediaDecode, MethodMediaEncode, MethodCaptureStart,
 	MethodSeparateRun, MethodDiarizeRun, MethodMediaMux, MethodMediaThumbnail, MethodMediaTranscode,
-	MethodLLMGenerate, MethodWatermarkEmbed, MethodWatermarkDetect, MethodTTSDialogue,
+	MethodLLMGenerate, MethodWatermarkEmbed, MethodWatermarkDetect, MethodTTSDialogue, MethodMusicGenerate,
 }

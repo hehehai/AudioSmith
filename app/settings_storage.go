@@ -407,7 +407,7 @@ func (a *app) stModelsGroup(r *storageReport) {
 				hint = i18n.T("Models can be downloaded again, so Time Machine leaves them out. Applies to all ActNow apps.")
 			}
 			settingRow("st-models-backup", i18n.T("Back up models with Time Machine"), hint, func() {
-				ui.Switch(usePtr(a, &on), "").Key("st-models-backup-switch").OnChange(func() {
+				ui.Switch(localPtr(&on), "").Key("st-models-backup-switch").OnChange(func() {
 					a.pullPtr(&on)
 					defer a.bump()
 					go func(on bool) {
@@ -466,92 +466,120 @@ func (a *app) stResetGroup() {
 func (a *app) storageDialogs() {
 	c := ui.Current()
 	t := c.Theme()
-	open := a.resetAsk == "settings"
-	ui.Dialog(usePtr(a, &open), func(_ ui.Element) {
-		ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
-		ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
-		ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
-			ui.Button(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
-				defer a.bump()
+	if a.resetAsk == "settings" {
+		openSig := ui.NewSignal(true)
+		first := true
+		ui.Watch(openSig.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if !v && a.resetAsk == "settings" {
 				a.resetAsk = ""
-			})
-			ui.Button(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
-				defer a.bump()
-				a.resetAsk = ""
-				a.resetSettings()
-			})
+				a.bumpLater()
+			}
 		})
-	})
-
-	if !open && a.resetAsk == "settings" {
-		a.resetAsk = ""
-	}
-	erase := a.resetAsk == "everything"
-	ui.Dialog(usePtr(a, &erase), func(_ ui.Element) {
-		ui.Text(i18n.T("Erase everything?")).Style(style.FontWeight(style.Bold))
-		ui.Text(i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Style(style.Width(px(t, 420)))
-		ui.Checkbox(usePtr(a, &a.resetModel), i18n.T("Also delete the models AudioSmith downloaded")).Key("st-erase-models")
-		if a.resetModel && a.resetKeeps != "" {
-			ui.Text(a.resetKeeps).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Width(px(t, 420)))
-		}
-		ui.Checkbox(usePtr(a, &a.resetKeys), i18n.T("Also delete the tokens and keys saved in the Keychain")).Key("st-erase-keys")
-		ui.Text(i18n.T("Type DELETE to confirm.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
-		ui.TextInput(usePtr(a, &a.resetText)).Placeholder("DELETE").Key("st-erase-text").Style(style.Width(px(t, 200))).Label(i18n.T("Type DELETE to confirm."))
-		ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
-			ui.Button(i18n.T("Cancel")).Key("st-erase-cancel").AutoFocus().OnClick(func() {
-				defer a.bump()
-				a.resetAsk = ""
-			})
-			ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(strings.TrimSpace(a.resetText) != "DELETE").OnClick(func() {
-				defer a.bump()
-				a.eraseAll()
-			})
-		})
-	})
-
-	if !erase && a.resetAsk == "everything" {
-		a.resetAsk = ""
-	}
-	moving := a.moving
-	ui.DialogBase(usePtr(a, &moving), func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.3)))
-		panel.Key("st-move-dialog").Style(
-			style.Width(px(t, 440)),
-			style.Radius(12),
-			style.Background(style.Palette.Background),
-			style.BorderWidth(1),
-			style.BorderColor(style.Palette.Border),
-			style.Padding(px(t, 20)),
-		).Label(i18n.T("Moving the data folder"))
-		ui.Column().Style(style.Gap(px(t, 10))).Children(func() {
-			ui.Text(i18n.T("Moving the data folder")).Style(style.FontWeight(style.Bold))
-			ui.Text(i18n.T("Copying to %s. AudioSmith restarts when the copy is checked, and finishes the move as it starts.", shortPath(a.moveTo))).Style(style.FontSize(px(t, 12)))
-			frac := 0.0
-			if a.moveTotal > 0 {
-				frac = float64(a.moveDone) / float64(a.moveTotal)
-			}
-			if a.moveStage == moveCopying || a.moveStage == "" {
-				ui.ProgressBar(frac)
-			} else {
-				ui.ProgressBar(-1)
-			}
-			status := fmt.Sprintf("%s / %s", humanBytes(a.moveDone), humanBytes(a.moveTotal))
-			switch a.moveStage {
-			case moveChecking:
-				status = i18n.T("Measuring the data folder…")
-			case moveRollingBack:
-				status = i18n.T("Removing the partial copy…")
-			}
-			ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
-			ui.Row().Style(style.Justify(style.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("st-move-cancel").Disabled(a.moveCancel == nil).OnClick(func() {
-					defer a.bump()
-					if a.moveCancel != nil {
-						a.moveCancel()
-					}
+		ui.Dialog(openSig, func(panel ui.Element) {
+			panel.Style(modalMotion())
+			ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
+			ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
+			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
+				ui.Button(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
+					a.resetAsk = ""
+					openSig.Set(false)
+					a.bump()
+				})
+				ui.Button(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
+					a.resetAsk = ""
+					openSig.Set(false)
+					a.resetSettings()
+					a.bump()
 				})
 			})
 		})
-	})
-
+	}
+	if a.resetAsk == "everything" {
+		eraseSig := ui.NewSignal(true)
+		first := true
+		ui.Watch(eraseSig.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if !v && a.resetAsk == "everything" {
+				a.resetAsk = ""
+				a.bumpLater()
+			}
+		})
+		ui.Dialog(eraseSig, func(panel ui.Element) {
+			panel.Style(modalMotion())
+			ui.Text(i18n.T("Erase everything?")).Style(style.FontWeight(style.Bold))
+			ui.Text(i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Style(style.Width(px(t, 420)))
+			ui.Checkbox(usePtr(a, &a.resetModel), i18n.T("Also delete the models AudioSmith downloaded")).Key("st-erase-models")
+			if a.resetModel && a.resetKeeps != "" {
+				ui.Text(a.resetKeeps).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted), style.Width(px(t, 420)))
+			}
+			ui.Checkbox(usePtr(a, &a.resetKeys), i18n.T("Also delete the tokens and keys saved in the Keychain")).Key("st-erase-keys")
+			ui.Text(i18n.T("Type DELETE to confirm.")).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+			eraseText := usePtr(a, &a.resetText)
+			ui.TextInput(eraseText).Placeholder("DELETE").Key("st-erase-text").Style(style.Width(px(t, 200))).Label(i18n.T("Type DELETE to confirm."))
+			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
+				ui.Button(i18n.T("Cancel")).Key("st-erase-cancel").AutoFocus().OnClick(func() {
+					a.resetAsk = ""
+					eraseSig.Set(false)
+					a.bump()
+				})
+				ui.Button(i18n.T("Erase and restart")).Key("st-erase-ok").Disabled(func() bool {
+					return strings.TrimSpace(eraseText.Get()) != "DELETE"
+				}).OnClick(func() {
+					defer a.bump()
+					a.eraseAll()
+				})
+			})
+		})
+	}
+	if a.moving {
+		movingSig := ui.NewSignal(true)
+		ui.DialogBase(movingSig, func(backdrop, panel ui.Element) {
+			backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.3)))
+			panel.Key("st-move-dialog").Style(
+				style.Width(px(t, 440)),
+				style.Radius(px(t, radiusDialog)),
+				style.Background(style.Palette.Background),
+				style.BorderWidth(1),
+				style.BorderColor(style.Palette.Border),
+				style.Padding(px(t, 20)),
+				modalMotion(),
+			).Label(i18n.T("Moving the data folder"))
+			ui.Column().Style(style.Gap(px(t, 10))).Children(func() {
+				ui.Text(i18n.T("Moving the data folder")).Style(style.FontWeight(style.Bold))
+				ui.Text(i18n.T("Copying to %s. AudioSmith restarts when the copy is checked, and finishes the move as it starts.", shortPath(a.moveTo))).Style(style.FontSize(px(t, 12)))
+				frac := 0.0
+				if a.moveTotal > 0 {
+					frac = float64(a.moveDone) / float64(a.moveTotal)
+				}
+				if a.moveStage == moveCopying || a.moveStage == "" {
+					ui.ProgressBar(frac)
+				} else {
+					ui.ProgressBar(-1)
+				}
+				status := fmt.Sprintf("%s / %s", humanBytes(a.moveDone), humanBytes(a.moveTotal))
+				switch a.moveStage {
+				case moveChecking:
+					status = i18n.T("Measuring the data folder…")
+				case moveRollingBack:
+					status = i18n.T("Removing the partial copy…")
+				}
+				ui.Text(status).Style(style.FontSize(px(t, 12)), style.TextColor(style.Palette.TextMuted))
+				ui.Row().Style(style.Justify(style.End)).Children(func() {
+					ui.Button(i18n.T("Cancel")).Key("st-move-cancel").Disabled(a.moveCancel == nil).OnClick(func() {
+						defer a.bump()
+						if a.moveCancel != nil {
+							a.moveCancel()
+						}
+					})
+				})
+			})
+		})
+	}
 }

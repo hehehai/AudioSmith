@@ -97,7 +97,8 @@ func (a *app) insertMenu(narrow bool) {
 		defer a.bump()
 		a.composer.insertOpen = !a.composer.insertOpen
 	})
-	ui.Popover(btn, usePtr(a, &a.composer.insertOpen), func(_ ui.Element) {
+	ui.Popover(btn, usePtr(a, &a.composer.insertOpen), func(panel ui.Element) {
+		panel.Style(popoverMotion())
 		ui.Column().Key("insert-menu").Style(style.Width(px(t, 260)), style.Gap(px(t, 2)), style.Padding(px(t, 4))).Children(func() {
 			section := func(title string) {
 				ui.Text(title).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, sp2), px(t, 2)))
@@ -229,7 +230,8 @@ func (a *app) languagePicker() {
 		defer a.bump()
 		a.composer.langOpen = !a.composer.langOpen
 	})
-	ui.Popover(btn, usePtr(a, &a.composer.langOpen), func(_ ui.Element) {
+	ui.Popover(btn, usePtr(a, &a.composer.langOpen), func(panel ui.Element) {
+		panel.Style(popoverMotion())
 		codes, valueOf, all := languageSupport(p)
 		var langs []lang.Language
 		if q := strings.TrimSpace(a.composer.langQuery); q != "" {
@@ -283,7 +285,7 @@ func (a *app) languagePicker() {
 				}
 			})
 			ui.List(opts, func(o lang.Option) string { return o.Code }, func(o lang.Option, _ ui.ListRow) {
-				row := ui.ButtonBase().Key("lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, 8)), style.Radius(5)).Disabled(!o.Supported).
+				row := ui.ButtonBase().Key("lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, 8)), style.Radius(px(t, radiusTag))).Disabled(!o.Supported).
 					Label(o.NameIn(i18n.Locale()))
 				if o.Supported {
 					row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))

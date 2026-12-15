@@ -375,7 +375,7 @@ func (a *app) editorTry(v *core.Voice) {
 		ui.Column().Style(s.Gap(px(t, 8))).Children(func() {
 			ui.TextArea(usePtr(a, &e.tryText)).Lines(2, 4).Key("try-text").Label(i18n.T("Test phrase"))
 			ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-				ui.Select(usePtr(a, &pick), names).Key("try-model").Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Style(s.Grow(1), s.MinWidth(0)).OnChange(func() {
+				ui.Select(localPtr(&pick), names).Key("try-model").Label(i18n.T("Model")).Tooltip(modelTip(ms[slices.Index(labels, e.tryModel)])).Style(s.Grow(1), s.MinWidth(0)).OnChange(func() {
 					a.pullPtr(&pick)
 					defer a.bump()
 					if i := slices.Index(names, pick); i >= 0 {
@@ -532,7 +532,7 @@ func (a *app) editorExport(v *core.Voice) {
 				cur = labels[i]
 			}
 			ui.Field(i18n.T("Licence"), func() {
-				ui.Select(usePtr(a, &cur), labels).Key("export-licence").Label(i18n.T("Licence")).OnChange(func() {
+				ui.Select(localPtr(&cur), labels).Key("export-licence").Label(i18n.T("Licence")).OnChange(func() {
 					a.pullPtr(&cur)
 					defer a.bump()
 					e.exportLicence = ids[slices.Index(labels, cur)]

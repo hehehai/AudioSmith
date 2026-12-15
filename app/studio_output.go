@@ -118,7 +118,7 @@ func (a *app) dragHandle(t *core.Take) {
 	c := ui.Current()
 	th := curTheme(c)
 	path := a.takeStore.AudioPath(*t)
-	h := ui.ButtonBase().Key("drag-out").Style(style.Width(px(th, 24)), style.Height(px(th, 28)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(th, 6)), style.Cursor(style.CursorGrab)).Label(i18n.T("Drag the file")).
+	h := ui.ButtonBase().Key("drag-out").Style(style.Width(px(th, 24)), style.Height(px(th, 28)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(th, radiusTag)), style.Cursor(style.CursorGrab)).Label(i18n.T("Drag the file")).
 		Tooltip(i18n.T("Drag to Finder or another app"))
 	h.DragDataFrom(func() transfer.Data {
 		d, _ := transfer.FileData(path)
@@ -142,7 +142,7 @@ func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice) {
 			} else if n.Severity == "info" {
 				color = style.Palette.TextMuted
 			}
-			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, 6))).Label(noticeText(n))
+			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, radiusTag))).Label(noticeText(n))
 			seek := n.Start > 0 || n.End > 0
 			if seek {
 				row.Style(style.Hover(style.Background(tok(th).Hover)))
@@ -198,6 +198,9 @@ func (a *app) outputPanel(t *core.Take, latest bool) {
 // takePanel is outputPanel; studio adds Text to speech's hand-offs (0.5
 // F3): 「换个音色」 beside the actions, and the rest in ⋯ (takeHandoffs).
 func (a *app) takePanel(t *core.Take, latest, studio bool) {
+	if t.Origin == core.TakeMusic || t.Music != nil {
+		studio = false
+	}
 	c := ui.Current()
 	th := curTheme(c)
 	k := tok(th)
@@ -254,17 +257,24 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 				})
 			}
 			a.starButton(t)
-			checked := t.Render != nil && t.Render.QCDone
-			check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
-				Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
-			check.OnClick(func() {
-				defer a.bump()
-				if checked {
-					a.checkOpen[t.ID] = !a.checkOpen[t.ID]
-				} else {
-					a.checkTake(t)
-				}
-			})
+			if t.Origin == core.TakeMusic || t.Music != nil {
+				ui.Dynamic(func() {
+					narrow := a.studioNarrow()
+					labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), narrow).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
+				})
+			} else {
+				checked := t.Render != nil && t.Render.QCDone
+				check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
+					Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
+				check.OnClick(func() {
+					defer a.bump()
+					if checked {
+						a.checkOpen[t.ID] = !a.checkOpen[t.ID]
+					} else {
+						a.checkTake(t)
+					}
+				})
+			}
 			iconButton(icons.Export, i18n.T("Export audio")).Tooltip(i18n.T("Export the audio: format, quality, loudness")).OnClick(func() {
 				defer a.bump()
 				a.openExport(t) // export_dialog.go
@@ -282,7 +292,7 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 			})
 		})
 		if t.Credit != "" {
-			a.creditLine(t.Credit) // voicevox_view.go (thread #171)
+			a.creditLine(t) // voicevox_view.go (thread #171)
 		}
 		if t.Render != nil && len(t.Render.Warnings) > 0 {
 			a.noticeList(t, "warn", t.Render.Warnings)

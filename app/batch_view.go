@@ -54,7 +54,7 @@ func (a *app) batchPage() {
 		})
 	}
 	if stacked {
-		ui.ScrollView().Key("batch-stack").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		scrollView(a, "batch-stack").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			setup()
 			ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp5), gutterL(t)), style.Gap(px(t, sp2)), style.MinHeight(px(t, 240))).Children(func() {
 				a.batchQueue(true)
@@ -62,7 +62,7 @@ func (a *app) batchPage() {
 		})
 	} else {
 		ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-			ui.ScrollView().Key("batch-side").Style(style.Width(side), style.NoShrink(true)).Children(setup)
+			scrollView(a, "batch-side").Style(style.Width(side), style.NoShrink(true)).Children(setup)
 			ui.Box().Style(style.Width(1), style.Background(k.Line))
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(bodyTop(t), gutterR(t), px(t, sp4), px(t, sp6)), style.Gap(px(t, sp3))).Children(func() {
 				a.batchQueue(false)
@@ -212,7 +212,7 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	}
 	cur := labels[max(slices.Index(refs, s.Voice), 0)]
 	ui.Field(i18n.T("Voice"), func() {
-		ui.Select(usePtr(a, &cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
+		ui.Select(localPtr(&cur), labels).Key("batch-voice").Label(i18n.T("Voice")).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
 			ref := refs[slices.Index(labels, cur)]
@@ -228,7 +228,7 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	}
 	mcur := mnames[max(slices.Index(mrepos, s.Model), 0)]
 	ui.Field(i18n.T("Voice model"), func() {
-		ui.Select(usePtr(a, &mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
+		ui.Select(localPtr(&mcur), mnames).Key("batch-model").Label(i18n.T("Voice model")).OnChange(func() {
 			a.pullPtr(&mcur)
 			defer a.bump()
 			repo := mrepos[slices.Index(mnames, mcur)]
@@ -308,7 +308,7 @@ func (a *app) batchQueue(stacked bool) {
 		}
 	}
 	ui.Row().Children(func() {
-		ui.Segmented(usePtr(a, &b.tab), i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).Key("batch-tabs").
+		segmentedStyle(usePtr(a, &b.tab), i18n.T("Active (%d)", len(tabs[0])), i18n.T("Completed (%d)", len(tabs[1])), i18n.T("Failed (%d)", len(tabs[2]))).Key("batch-tabs").
 			Label(i18n.T("Queue")).Style(style.Shrink(1), style.MinWidth(0))
 	})
 	list := tabs[min(max(b.tab, 0), 2)]
@@ -328,7 +328,7 @@ func (a *app) batchQueue(stacked bool) {
 		cards()
 		return
 	}
-	ui.ScrollView().Key("batch-list").Style(style.Grow(1)).Children(cards)
+	scrollView(a, "batch-list").Style(style.Grow(1)).Children(cards)
 }
 
 // batchCard is one video of the queue: a flat card with its title,

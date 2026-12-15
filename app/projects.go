@@ -97,6 +97,9 @@ func itemKind(it store.LibraryItem) string {
 	case "voice":
 		return i18n.T("Voice")
 	case "take":
+		if it.Category == store.LibMusic {
+			return i18n.T("Music")
+		}
 		return i18n.T("Take")
 	case "export":
 		return i18n.T("Export")
@@ -110,6 +113,9 @@ func itemIcon(it store.LibraryItem) icons.Icon {
 	case "voice":
 		return voicesIcon
 	case "take":
+		if it.Category == store.LibMusic {
+			return musicIcon
+		}
 		return historyIcon
 	case "export":
 		return exportIcon

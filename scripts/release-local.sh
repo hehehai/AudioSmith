@@ -50,9 +50,15 @@ if ! git diff --quiet HEAD 2> /dev/null; then
   echo "release-local: note: the working tree has changes; the build includes them" >&2
 fi
 
+if $dry && $upload; then fail "--dry-run does not upload"; fi
+# Fresh, ad-hoc inputs even for Developer ID builds; no keychain or key
+# files are needed here. --skip-engine reuses only the Swift engine.
+env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" CI="${CI:-}" \
+  MUSIC_ARTIFACTS="${MUSIC_ARTIFACTS:-}" FLASH_ARTIFACTS="${FLASH_ARTIFACTS:-}" \
+  MUSIC_ENGINE_JOBS="${MUSIC_ENGINE_JOBS:-6}" scripts/build-music-resources.sh
+
 if $dry; then
   unset MACOS_SIGNING_IDENTITY NOTARY_PROFILE MYGO_UPDATER_PRIVATE_KEY MYGO_UPDATER_PUBLIC_KEY
-  $upload && fail "--dry-run does not upload"
 else
   if [[ -z "${MACOS_SIGNING_IDENTITY:-}" ]]; then
     ids="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | sort -u)"
@@ -88,7 +94,13 @@ $ids"
 fi
 
 if $engine || [[ ! -x resources/darwin-arm64/engine/audiosmith-engine ]]; then
-  scripts/build-engine.sh Release
+  (
+    # Swift package builds also need no release secrets.
+    unset MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY \
+      APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER \
+      NOTARY_PROFILE NOTARY_KEYCHAIN MYGO_UPDATER_PRIVATE_KEY ACTNOW_INGEST_TOKEN GH_TOKEN
+    scripts/build-engine.sh Release
+  )
 fi
 
 # The family's cue sounds (never in this repository): fetched from the
@@ -107,7 +119,7 @@ go tool mygo build -platform darwin/arm64 ${flags[@]+"${flags[@]}"}
 scripts/dmg-name.sh
 
 if $dry || ! $notarize; then
-  scripts/verify-release.sh
+  scripts/verify-release.sh --music
 else
   scripts/verify-release.sh --release
 fi

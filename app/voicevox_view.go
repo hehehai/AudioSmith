@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/voicevox"
@@ -227,8 +228,20 @@ func (a *app) characterAskModal() {
 	}
 	t := c.Theme()
 	k := tok(t)
-	open := true
-	ui.Dialog(usePtr(a, &open), func(_ ui.Element) {
+	openSig := ui.NewSignal(true)
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
+		}
+		if !v && a.vvAsk == ask {
+			a.vvAsk = nil
+			a.bumpLater()
+		}
+	})
+	ui.Dialog(openSig, func(panel ui.Element) {
+		panel.Style(modalMotion())
 		ui.Column().Style(style.Width(px(t, 460)), style.Gap(px(t, sp3))).Children(func() {
 			sectionHeading(i18n.T("Terms of %s", ask.name))
 			fillCard().Style(style.Gap(px(t, sp2))).Children(func() {
@@ -252,13 +265,15 @@ func (a *app) characterAskModal() {
 			ui.Checkbox(usePtr(a, &ask.agree), i18n.T("I have read the terms and will use this character's audio only as they allow.")).Key("vv-agree")
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Justify(style.End)).Children(func() {
 				ui.Button(i18n.T("Cancel")).Key("vv-cancel").OnClick(func() {
-					defer a.bump()
-					open = false
+					a.vvAsk = nil
+					openSig.Set(false)
+					a.bump()
 				})
 				primaryButton(i18n.T("Continue")).Disabled(!ask.agree).OnClick(func() {
 					if ask.agree {
 						a.confirmCharacter(ask.voice)
 						a.vvAsk = nil
+						openSig.Set(false)
 						if ask.then != nil {
 							ask.then()
 						}
@@ -268,9 +283,6 @@ func (a *app) characterAskModal() {
 			})
 		})
 	})
-	if !open {
-		a.vvAsk = nil
-	}
 }
 
 // charactersSettings is Settings → Models' card of the engines: whether
@@ -304,7 +316,7 @@ func (a *app) charactersSettings() {
 				}
 				ui.Text(state).Style(style.FontSize(px(t, fsCaption)), style.TextColor(col), style.Grow(1), style.MinWidth(px(t, 120)))
 				addr := *url
-				in := ui.TextInput(usePtr(a, &addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
+				in := ui.TextInput(localPtr(&addr)).Placeholder(voicevox.DefaultURL(en.Kind)).Key("url").Label(i18n.T("%s address", en.Kind.Brand())).Style(style.Width(px(t, 220)))
 				in.OnChange(func() {
 					v, kind := strings.TrimSpace(addr), en.Kind
 					a.updateSettings(func(s *settings.Settings) {
@@ -339,13 +351,18 @@ func (a *app) charactersSettings() {
 
 // creditLine is a take's credit under it: the attribution its audio
 // must carry when published, and Copy.
-func (a *app) creditLine(credit string) {
+func (a *app) creditLine(tk *core.Take) {
+	credit := tk.Credit
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Key("credit").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("Credit: %s", credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2)).
-			Tooltip(i18n.T("Name this credit wherever you publish the audio."))
+		if text, url := musicTakeAttribution(tk); text != "" {
+			ui.Link(text, url).Style(style.FontSize(px(t, fsCaption)), style.Grow(1)).Tooltip(credit)
+		} else {
+			ui.Text(i18n.T("Credit: %s", credit)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.Grow(1), style.MinWidth(0), style.MaxLines(2)).
+				Tooltip(i18n.T("Name this credit wherever you publish the audio."))
+		}
 		linkButton(i18n.T("Copy")).OnClick(func() {
 			defer a.bump()
 			c.WriteClipboard(credit)
