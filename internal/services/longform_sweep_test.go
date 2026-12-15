@@ -244,3 +244,43 @@ func TestLongformChunkCap(t *testing.T) {
 		t.Errorf("cap %d of a %d disk", longformCapFor(t.TempDir()), size)
 	}
 }
+
+// A preview can reserve chunks before its first record reaches SQLite.
+// Even a completed book's assembly may only exempt its own run.
+func TestLongformCacheProtectsStartingAudition(t *testing.T) {
+	e := newLongformEnv(t, t.TempDir(), false)
+	defer e.close()
+	s := e.svc.Longform
+	stale := filepath.Join(s.ChunkDir(), "past-limit.wav")
+	if err := os.WriteFile(stale, []byte("shared"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-longformKeep - time.Hour)
+	if err := os.Chtimes(stale, past, past); err != nil {
+		t.Fatal(err)
+	}
+	// No scheduler activity here; model the interval between reserveRun and Put.
+	for _, c := range []core.Render{
+		{ID: "book", State: core.RenderRunning},
+		{ID: "preview", Audition: true, State: core.RenderRunning},
+	} {
+		if err := s.reserveRun(ctx, liveRender{rec: c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.pruneIdle(ctx, "book")
+	if _, err := os.Stat(stale); err != nil {
+		t.Fatalf("preview lost its chunk: %v", err)
+	}
+	s.forget("book")
+	if _, err := s.ClearChunks(ctx); !errors.Is(err, core.ErrBusy) {
+		t.Fatalf("clear during preview: %v", err)
+	}
+	s.forget("preview")
+	if n, err := s.ClearChunks(ctx); err != nil || n != 6 {
+		t.Fatalf("clear when idle: %d bytes, %v", n, err)
+	}
+}
