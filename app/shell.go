@@ -70,7 +70,7 @@ func px(t *ui.Theme, n float32) float32 { return n * t.FontSize / baseFontSize }
 
 // shellState is the shell's view state and the services it owns.
 type shellState struct {
-	router *ui.Router
+	router *shellRouter
 	// nav is the sidebar's choice; navShown the router path it was last
 	// synced from (see syncNav).
 	nav, navShown string
@@ -80,7 +80,7 @@ type shellState struct {
 	// The settings dialog (0.3): open, and the router of its sections
 	// ("/general"), which navigate drives from "/settings/…" paths.
 	settingsOpen bool
-	setRouter    *ui.Router
+	setRouter    *shellRouter
 	sectionW     float32 // while a section builds, its width (pageWidth)
 	sectionH     float32 // the height a section shows in
 	// settingsReveal is the part a section scrolls to (an old section's
@@ -134,8 +134,8 @@ type shellState struct {
 
 func newShellState() shellState {
 	return shellState{
-		router:       ui.NewRouter("/home"),
-		setRouter:    ui.NewRouter("/general"),
+		router:       newShellRouter("/home"),
+		setRouter:    newShellRouter("/general"),
 		lastSettings: "general",
 		logsHeight:   220,
 		prefs:        settings.Defaults(),
@@ -227,12 +227,13 @@ func (a *app) navigate(path string) {
 	}
 	a.settingsOpen = false
 	if path == a.router.Path() {
+		a.router.move = 0
 		a.bump()
 		return
 	}
 	a.leavePage()
-	a.router.Push(path)
-	a.syncNav()
+	a.router.stage(path, false)
+	a.syncNav(ui.Untrack(a.router.Path))
 	a.bump()
 }
 
@@ -246,14 +247,14 @@ func (a *app) showPage(name string) { a.navigate("/" + name) }
 func (a *app) goBack() {
 	a.settingsOpen = false
 	a.leavePage()
-	a.router.Back()
+	a.router.travel(-1)
 	a.bump()
 }
 
 func (a *app) goForward() {
 	a.settingsOpen = false
 	a.leavePage()
-	a.router.Forward()
+	a.router.travel(1)
 	a.bump()
 }
 
@@ -294,6 +295,7 @@ func (a *app) openWindow() {
 		TitleBarHeight: titleBarHeight,
 		Content:        ui.View(a.view),
 	})
+	a.connectMainRefresh()
 	a.refreshModels()
 	a.connectUpdates() // updates.go (thread #50)
 	a.maybeOnboard()   // M7a: a fresh install opens the setup (onboarding.go)
@@ -302,16 +304,19 @@ func (a *app) openWindow() {
 func (a *app) view() {
 	c := ui.Current()
 	a.uiCtx = c
+	a.postCtx.Store(c)
 	a.bumpQueued = false
 	a.initUI()
-	a.applyTheme()
+	a.watchMainRefresh(c)
+	textScale := ui.Untrack(c.Preferences).TextScale
+	a.applyTheme(textScale)
 	a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
 		c.DisableAnimations()
 	}
 	ui.Effect(func() {
 		_ = a.toastRev.Get()
-		if a.uiCtx != c {
+		if a.uiCtx != c || a.refresh.paused {
 			return
 		}
 		for _, m := range a.toasts {
@@ -327,19 +332,20 @@ func (a *app) view() {
 	a.playbackShortcuts()
 	a.buildActivity()
 	a.actShape = a.activityShape() // live.go
-	a.syncNav()
+	a.syncNav(ui.Untrack(a.router.Path))
 	ui.Effect(func() {
 		_ = a.rev.Get()
 		if a.uiCtx != c {
 			return
 		}
-		if a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
+		if scale := c.Preferences().TextScale; scale != textScale || a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
 			a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
-			a.applyTheme()
+			textScale = scale
+			a.applyTheme(scale)
 		}
 		a.buildActivity()
 		a.actShape = a.activityShape() // live.go
-		a.syncNav()
+		a.syncNav(a.router.Path())
 		headerNav.canBack, headerNav.canForward = a.router.CanGoBack(), a.router.CanGoForward()
 	})
 	headerNav.app = a

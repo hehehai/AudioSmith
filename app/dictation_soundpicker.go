@@ -401,7 +401,7 @@ func (a *app) dictSoundRows() {
 				if a.dictPlayer != nil {
 					var left time.Duration
 					if ch, left = a.dictPlayer.Previewing(); ch != "" {
-						afterShown(left, a.bump) // redraw when it ends
+						a.refreshAfter(left) // redraw when it ends
 					}
 				}
 				if ch != "" && ch == choice {

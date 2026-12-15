@@ -290,7 +290,7 @@ func (a *app) trListRow(tr core.Transcript, narrow bool) {
 			metaCell(noIcon, i18n.T("Language"), langName(tr.Language), 112)
 			metaCell(icons.ClockCircle, i18n.T("Length"), clock(tr.Duration), 76)
 		}
-		metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(tr.CreatedAt), 120)
+		a.agoCell(i18n.T("Created"), tr.CreatedAt, 120)
 	}, nil)
 }
 
@@ -369,7 +369,7 @@ func (a *app) trRecorder(busy bool) {
 	a.trRecEnded()
 	switch m.phase {
 	case "recording":
-		afterShown(100*time.Millisecond, a.bump)
+		a.refreshAfter(100 * time.Millisecond)
 		ui.Text(clock(time.Since(m.started).Seconds())).Style(style.FontSize(px(t, fsTitle)), style.FontWeight(600), style.Font(monoFont))
 		ui.Meter(float64(levelFraction(m.level)), 0, 1, nil).Style(style.Width(px(t, 180))).Label(i18n.T("Input level"))
 		if inputDetected(m.level) {

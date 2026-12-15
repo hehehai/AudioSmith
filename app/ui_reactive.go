@@ -1,6 +1,7 @@
 package main
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -33,7 +34,8 @@ type uiSync struct {
 	syncing          bool
 	bumpQueued       bool
 	lastTimerAt      time.Time
-	activeRoute      *ui.Route
+	postCtx          atomic.Pointer[ui.Context] // published to goroutines posting work
+	refresh          mainRefresh
 	settingsScroll   map[string]*ui.ScrollState
 	scrollStates     map[string]*ui.ScrollState
 	revealAnchors    map[string]ui.Element
@@ -52,6 +54,9 @@ type ptrBinding struct {
 func (a *app) initUI() {
 	if a.rev == nil {
 		a.rev = ui.NewSignal(0)
+	}
+	if a.refresh.native == nil {
+		a.refresh.native = ui.NewSignal(mainAway(0))
 	}
 	if a.toastRev == nil {
 		a.toastRev = ui.NewSignal(0)
@@ -178,7 +183,7 @@ func (a *app) syncPtrs() {
 // notifies dynamic view regions that observe a.rev. Call from handlers,
 // a.post, and state-mutating methods (never from inside a view body).
 func (a *app) bump() {
-	if a.rev == nil {
+	if a.rev == nil || a.holdRefresh(refreshAll) {
 		return
 	}
 	a.saveCarets()
@@ -187,7 +192,7 @@ func (a *app) bump() {
 }
 
 func (a *app) bumpLater() {
-	if a.bumpQueued {
+	if a.holdRefresh(refreshAll) || a.bumpQueued {
 		return
 	}
 	if a.uiCtx == nil {
@@ -196,6 +201,9 @@ func (a *app) bumpLater() {
 	}
 	a.bumpQueued = true
 	a.uiCtx.Post(func() {
+		if !a.bumpQueued {
+			return
+		}
 		a.bumpQueued = false
 		a.bump()
 	})

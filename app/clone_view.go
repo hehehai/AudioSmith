@@ -34,7 +34,7 @@ func (a *app) clonePage() {
 		}
 	}})
 	if s.busy != "" || s.mic.phase != "" {
-		afterShown(100*time.Millisecond, a.bump) // the timer, the level
+		a.refreshAfter(100 * time.Millisecond) // the timer, the level
 	}
 	s.syncStep()
 	page := scrollView(a, "clone-scroll").Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnFileDrop(func(files []string) {

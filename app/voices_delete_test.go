@@ -303,3 +303,125 @@ func TestOpLog(t *testing.T) {
 		}
 	}
 }
+
+// A hidden window may never hand its last toast to MyGo. It must still
+// be possible to Undo on return, but quitting must not leave its files.
+func TestVoiceDeleteHidden(t *testing.T) {
+	for _, end := range []string{"undo", "willQuit", "quit", "lostPost"} {
+		t.Run(end, func(t *testing.T) {
+			a, _, tt := newTestApp(t)
+			v := addVoice(t, a, core.Voice{Name: "Mara", Kind: core.VoiceCloned}, 3)
+			svc := a.lib.svc.Voices
+			trash := filepath.Join(filepath.Dir(a.lib.store.Voices().VoiceDir()), "trash", "voices", v.ID)
+			var posts []func()
+			a.postQueue = func(f func()) { posts = append(posts, f) }
+			a.deleteVoiceNow(v.ID)
+			a.postQueue = nil
+			tt.SetWindowHidden(true)
+			if end != "lostPost" {
+				for _, f := range posts {
+					f()
+				}
+				tt.Advance(undoTime + time.Second)
+				if len(a.actionToasts) != 1 {
+					t.Fatal("Undo wasn't queued while hidden")
+				}
+			}
+			if _, err := os.Stat(filepath.Join(trash, "files", v.RefAudio)); err != nil {
+				t.Fatalf("lost the reference before Undo: %v", err)
+			}
+			if end == "undo" {
+				tt.SetWindowHidden(false)
+				if err := tt.Click("Undo"); err != nil {
+					t.Fatal(err)
+				}
+				frames(tt)
+				if _, err := os.Stat(svc.FilePath(v, v.RefAudio)); err != nil {
+					t.Fatalf("reference not restored: %v", err)
+				}
+				// Delete again and quit with the toast already showing.
+				a.deleteVoiceNow(v.ID)
+				frames(tt)
+				if !tt.HasText("Undo") {
+					t.Fatal("missing second Undo")
+				}
+			}
+			a.postQueue = func(func()) {} // windows closed; even quit's parallel log posts are dropped
+			if end == "willQuit" {
+				a.willQuit(&engineHost{})
+			} else {
+				a.quit() // OnQuit alone, without OnWillQuit
+			}
+			if _, err := os.Stat(trash); !os.IsNotExist(err) {
+				t.Fatalf("trash after quit: %v", err)
+			}
+		})
+	}
+}
+
+// Hold Trash in its synchronous event delivery, after moving the files
+// but before it returns. Quit takes pending entries during that interval.
+func TestVoiceDeleteFinishesDuringQuit(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	v := addVoice(t, a, core.Voice{Name: "Mara", Kind: core.VoiceCloned}, 3)
+	trash := filepath.Join(filepath.Dir(a.lib.store.Voices().VoiceDir()), "trash", "voices", v.ID)
+	started, release := make(chan struct{}), make(chan struct{})
+	defer core.On(a.lib.bus, func(e core.VoiceChanged) {
+		if e.Deleted && e.Voice.ID == v.ID {
+			close(started)
+			<-release
+		}
+	})()
+	a.postQueue = func(func()) {} // the window is gone; no posts will run
+	go a.deleteVoiceNow(v.ID)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("Trash never published the deletion")
+	}
+	wait := a.drainVoiceDeletes()
+	close(release)
+	if !waitFor(wait, 5*time.Second) {
+		t.Fatal("quit still waiting for Trash")
+	}
+	if _, err := os.Stat(trash); !os.IsNotExist(err) {
+		t.Fatalf("trash after quit: %v", err)
+	}
+}
+
+// A failed delete does not own the files an earlier operation left. And
+// once Undo starts, even a failed Restore must not lead to a purge.
+func TestVoiceDeleteQuitOnlyOwnsPending(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	svc := a.lib.svc.Voices
+	other := addVoice(t, a, core.Voice{Name: "Other", Kind: core.VoiceCloned}, 3)
+	v := addVoice(t, a, core.Voice{Name: "Mara", Kind: core.VoiceCloned}, 3)
+	if err := svc.Trash(context.Background(), other.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.deleteVoiceNow(other.ID) // no such voice
+	a.deleteVoiceNow(v.ID)
+	frames(tt)
+	// Block Restore's rename, leaving the original files in the trash.
+	ref := svc.FilePath(v, v.RefAudio)
+	if err := os.MkdirAll(filepath.Dir(ref), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ref, []byte("occupied"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Undo"); err != nil {
+		t.Fatal(err)
+	}
+	frames(tt)
+	a.postQueue = func(func()) {} // windows closed
+	a.willQuit(&engineHost{})
+	a.quit()
+	for _, voice := range []core.Voice{other, v} {
+		trash := filepath.Join(filepath.Dir(a.lib.store.Voices().VoiceDir()), "trash", "voices", voice.ID)
+		if _, err := os.Stat(filepath.Join(trash, "files", voice.RefAudio)); err != nil {
+			t.Errorf("lost %s's reference: %v", voice.Name, err)
+		}
+	}
+}

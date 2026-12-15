@@ -105,7 +105,7 @@ func (a *app) lfOutputs(p *lfPage) {
 		})
 		if a.pl.Current() == id {
 			if a.pl.Playing(id) {
-				afterShown(200*time.Millisecond, a.bump) // the slider follows
+				a.refreshAfter(200 * time.Millisecond) // the slider follows
 			}
 			prog := float64(a.pl.Progress(id))
 			progSig := localPtr(&prog)

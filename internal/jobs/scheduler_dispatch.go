@@ -232,12 +232,12 @@ func (s *Sched) startLocked(e *entry) {
 	s.out(e, nil, true)
 	job := cloneJob(e.job)
 	run := e.run
-	s.executors.Add(1)
+	s.inflight.Add(1)
 	go s.execute(ctx, e, run, ex, job)
 }
 
 func (s *Sched) execute(ctx context.Context, e *entry, run int, ex Executor, job Job) {
-	defer s.executors.Done()
+	defer s.inflight.Done()
 	report := func(p Progress) {
 		s.mu.Lock()
 		defer s.mu.Unlock()

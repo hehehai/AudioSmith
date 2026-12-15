@@ -195,42 +195,37 @@ func (a *app) applyLocale() {
 	a.loadSettingsForm() // its labels are translated
 }
 
-// buildTheme constructs a fresh light or dark theme from MyGo's base
-// theme, applying text scale, UI scale, and AudioSmith's design tokens.
-// Starting from LightTheme/DarkTheme avoids compounding Scale across
-// repeated applyTheme calls.
-func (a *app) buildTheme(c *ui.Context, dark bool) *ui.Theme {
-	var th ui.Theme
-	if dark {
-		th = *ui.DarkTheme()
-	} else {
-		th = *ui.LightTheme()
-	}
-	if ts := c.Preferences().TextScale; ts > 0 {
-		th.FontSize *= ts
-	}
-	if s := float32(a.prefs.Appearance.Scale); s > 0 && s != 1 {
-		th.FontSize *= s
-		th.Spacing = th.Space(1) * s
-	}
-	styleTheme(&th)
-	return &th
-}
-
-// applyTheme sets the window's theme from the appearance settings:
-// "system" installs both light and dark themes via SetThemes so OS
-// appearance changes continue to follow automatically; "light" and
-// "dark" force that appearance. UI scale and tooltip timings are
-// applied fresh on every call without compounding.
-func (a *app) applyTheme() {
+// applyTheme sets the frame's theme from the appearance settings: a
+// forced light or dark theme, the UI scale, which grows the text and the
+// spacing (sizes of our own scale with px), and the design tokens
+// (ui_tokens.go) over MyGo's colours.
+//
+// Following the system, it gives MyGo both themes (SetThemes), which then
+// follows the system's appearance as it changes: MyGo 1.0's SetTheme sets
+// one theme for good (0.10 set it again every frame), so a window that
+// followed the system kept the appearance it started in.
+func (a *app) applyTheme(textScale float32) {
 	c := ui.Current()
-	switch a.prefs.Appearance.Theme {
+	ap := a.prefs.Appearance
+	themed := func(base *ui.Theme) *ui.Theme {
+		th := *base
+		if textScale > 0 {
+			th.FontSize *= textScale
+		}
+		if s := float32(ap.Scale); s > 0 && s != 1 {
+			th.FontSize *= s
+			th.Spacing = th.Space(1) * s
+		}
+		styleTheme(&th)
+		return &th
+	}
+	switch ap.Theme {
 	case "light":
-		c.SetTheme(a.buildTheme(c, false))
+		c.SetTheme(themed(ui.LightTheme()))
 	case "dark":
-		c.SetTheme(a.buildTheme(c, true))
+		c.SetTheme(themed(ui.DarkTheme()))
 	default:
-		c.SetThemes(a.buildTheme(c, false), a.buildTheme(c, true))
+		c.SetThemes(themed(ui.LightTheme()), themed(ui.DarkTheme()))
 	}
 	a.applyRouterMotion()
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {

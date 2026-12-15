@@ -31,9 +31,32 @@ import (
 // and startFamily do, and waits for the first-run merge.
 func useShared(t *testing.T, tf *sharedFamily) {
 	t.Helper()
-	tf.a.connectShared()
+	// Model the window's main thread even during the first merge and when
+	// closing settings. A worker must not run reactive callbacks inline while
+	// the Tester builds or flushes a frame. A post may start another worker.
+	a := tf.a
+	var mu sync.Mutex
+	var queue []func()
+	a.postQueue = func(fn func()) { mu.Lock(); queue = append(queue, fn); mu.Unlock() }
+	tf.waitShared = func() {
+		for {
+			a.shared.Wait()
+			mu.Lock()
+			q := queue
+			queue = nil
+			mu.Unlock()
+			if len(q) == 0 {
+				break
+			}
+			for _, fn := range q {
+				fn()
+			}
+		}
+	}
+	a.connectShared()
+	t.Cleanup(tf.waitShared)
 	tf.a.startShared()
-	tf.a.shared.Wait()
+	tf.waitShared()
 	tf.a.showFamily(readFamilyView(tf.fam, nil, modelCache(tf.a.prefs)))
 }
 
@@ -48,7 +71,7 @@ func (tf *sharedFamily) familySet(t *testing.T, key, value string) {
 // adopt is settings.json's notification reaching the app.
 func (tf *sharedFamily) adopt() {
 	tf.a.adoptShared()
-	tf.a.shared.Wait()
+	tf.waitShared()
 }
 
 func (tf *sharedFamily) familyValue(t *testing.T, key string) string {
@@ -92,7 +115,7 @@ func TestSharedSettingsAdopted(t *testing.T) {
 	}
 	i18n.SetLocale("en")
 	a.updateSettings(func(s *settings.Settings) { s.General.Language = "en" })
-	a.shared.Wait()
+	tf.waitShared()
 	if got := tf.familyValue(t, famset.KeyLanguage); got != "en" {
 		t.Errorf("family language %q after AudioSmith chose English", got)
 	}
@@ -105,7 +128,7 @@ func TestSharedSettingsAdopted(t *testing.T) {
 	}
 	// Use a different setting for this app: Dicta's next proxy stays Dicta's.
 	a.useOwnSetting(famset.KeyProxy)
-	a.shared.Wait()
+	tf.waitShared()
 	tf.familySet(t, famset.KeyProxy, "direct")
 	tf.adopt()
 	if a.prefs.Models.Proxy != "http://127.0.0.1:7897" {
@@ -116,7 +139,7 @@ func TestSharedSettingsAdopted(t *testing.T) {
 		t.Error("no 'Only for this app' line")
 	}
 	a.followFamily(famset.KeyProxy)
-	a.shared.Wait()
+	tf.waitShared()
 	if a.prefs.Models.Proxy != "direct" {
 		t.Errorf("follow again: proxy %q", a.prefs.Models.Proxy)
 	}
@@ -144,7 +167,7 @@ func TestSharedOtherValue(t *testing.T) {
 	a.settingsOpen = false
 	a.bump()
 	tt.Frame()
-	a.shared.Wait()
+	tf.waitShared()
 	if a.prefs.Family.OtherValue[famset.KeyProxy] {
 		t.Error("still to show after the settings closed")
 	}
@@ -227,6 +250,7 @@ func TestMoveModelsToFamilyFolder(t *testing.T) {
 		t.Fatalf("models in %s: %d", from, len(mine))
 	}
 	a.planModelsMove()
+	tf.waitShared()
 	if !a.modelsMoveAsk || a.modelsMovePlan.To != to || a.modelsMovePlan.Models == 0 {
 		t.Fatalf("plan %+v", a.modelsMovePlan)
 	}
@@ -235,28 +259,8 @@ func TestMoveModelsToFamilyFolder(t *testing.T) {
 		t.Error("no confirmation")
 	}
 	a.modelsMoveAsk = false
-	// The move changes settings, and each change starts a shared-settings
-	// worker that posts showShared from its goroutine while the move's own
-	// posts run on this one: queue every post and run them here, as the
-	// window's main loop would (or -race sees two writers).
-	var mu sync.Mutex
-	var queue []func()
-	a.postQueue = func(fn func()) { mu.Lock(); queue = append(queue, fn); mu.Unlock() }
 	a.startModelsMove(a.modelsMovePlan)
-	for {
-		a.shared.Wait()
-		mu.Lock()
-		q := queue
-		queue = nil
-		mu.Unlock()
-		if len(q) == 0 {
-			break
-		}
-		for _, fn := range q {
-			fn()
-		}
-	}
-	a.postQueue = nil
+	tf.waitShared()
 	if a.prefs.Models.CacheDir != to || a.prefs.Models.MovingTo != "" || !a.prefs.Family.Follows(famset.KeyModelsRoot) || a.prefs.Family.OtherValue[famset.KeyModelsRoot] {
 		t.Fatalf("after the move: cache %q, %+v", a.prefs.Models.CacheDir, a.prefs.Family)
 	}
@@ -337,7 +341,7 @@ func TestKeepSeparate(t *testing.T) {
 	from := a.prefs.Models.CacheDir
 	openModels(a)
 	a.keepSeparate()
-	a.shared.Wait()
+	tf.waitShared()
 	tt.Frame()
 	if tt.HasText("Keep separate") || a.prefs.Models.CacheDir != from || a.prefs.Family.Follows(famset.KeyModelsRoot) {
 		t.Errorf("after Keep separate: %q %+v", a.prefs.Models.CacheDir, a.prefs.Family)

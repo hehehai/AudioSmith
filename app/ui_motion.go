@@ -116,7 +116,7 @@ func (a *app) applyRouterMotion() {
 		return
 	}
 	off := motionOff(a)
-	set := func(r *ui.Router) {
+	set := func(r *shellRouter) {
 		if r == nil {
 			return
 		}

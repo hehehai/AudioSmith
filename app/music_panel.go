@@ -527,10 +527,6 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 	} else {
 		metaParts = append(metaParts, i18n.T("Vocal song"))
 	}
-	metaParts = append(metaParts, ago(tk.CreatedAt))
-	if tk.Credit != "" {
-		metaParts = append(metaParts, tk.Credit)
-	}
 	spec := listRowSpec{
 		key:   "mhist-" + tk.ID,
 		label: title,
@@ -576,6 +572,6 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 		a.bump()
 	}
 	listRow(spec, func() {
-		listTitleMarks(title, strings.Join(metaParts, " · "), playing, nil)
+		listTitleMarks(title, a.agoLabel(strings.Join(metaParts, " · "), tk.CreatedAt, tk.Credit), playing, nil)
 	}, nil)
 }

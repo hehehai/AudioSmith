@@ -30,8 +30,9 @@ const dictaID = "dev.hehehai.dicta"
 // AudioSmith started there (its models migrated, claimed).
 type sharedFamily struct {
 	*conformance.Fixture
-	a   *app
-	fam *family.Family
+	a          *app
+	fam        *family.Family
+	waitShared func() // installed by useShared
 }
 
 func useFamily(t *testing.T, a *app, register ...string) *sharedFamily {
@@ -59,7 +60,7 @@ func startFamily(t *testing.T, a *app, register ...string) *sharedFamily {
 		t.Fatal(err)
 	}
 	a.showFamily(readFamilyView(fam, nil, modelCache(a.prefs)))
-	return &sharedFamily{fx, a, fam}
+	return &sharedFamily{Fixture: fx, a: a, fam: fam}
 }
 
 // claim has app bid claim e's repo (and its aux repos) in the app's

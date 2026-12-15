@@ -84,9 +84,9 @@ func (a *app) openSettings(sub string) {
 	changed := a.setRouter.Path() != sub
 	switch {
 	case changed && a.settingsOpen:
-		a.setRouter.Push(sub) // a section from another: 设置 ‹ › go back to it
+		a.setRouter.stage(sub, false) // a section from another: 设置 ‹ › go back to it
 	case changed:
-		a.setRouter.Replace(sub)
+		a.setRouter.stage(sub, true)
 	}
 	if a.settingsReveal == "" && (!a.settingsOpen || changed) {
 		if st := a.settingsScroll[sub]; st != nil {

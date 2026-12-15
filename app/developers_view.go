@@ -158,9 +158,15 @@ func (a *app) devStatusLine() {
 			truncText(a.apiBaseURL()).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Shrink(1))
 		default:
 			statusDot(s.Palette.Success)
-			truncText(i18n.T("Last request: %s", ago(last))).Style(s.FontSize(px(t, fsCaption)), s.Grow(1))
+			// Keep the existing 30 s cadence local to this one label.
+			tick := ui.NewSignal(0)
+			status := a.shownTime(func() string {
+				_ = tick.Get()
+				ui.OnCleanup(c.After(30*time.Second, tick.Notify))
+				return i18n.T("Last request: %s", a.ago(last))
+			})
+			truncText(status).Style(s.FontSize(px(t, fsCaption)), s.Grow(1))
 			truncText(a.apiBaseURL()).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Shrink(1))
-			afterShown(30*time.Second, a.bump) // "just now" ages
 		}
 	})
 }

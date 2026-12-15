@@ -33,9 +33,11 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -159,8 +161,9 @@ type Longform struct {
 	encode   func() jobs.Executor
 	render   *renderer
 
-	mu   sync.Mutex
-	live map[string]*liveRender // renders followed in memory, by id
+	mu      sync.Mutex
+	live    map[string]*liveRender   // renders followed in memory, by id
+	writing map[string]chan struct{} // see lockRender
 
 	qmu      sync.Mutex
 	queue    []jobs.Job
@@ -173,6 +176,10 @@ type Longform struct {
 type liveRender struct {
 	rec  core.Render
 	body RenderBody
+
+	submitting bool // graph IDs have not been saved yet
+	bookEnded  bool // this run's assembly reported a terminal state
+	stop       *renderStop
 }
 
 func newLongform(cfg Config, t *Takes) *Longform {
@@ -250,26 +257,38 @@ func (s *Longform) Active() (core.Render, bool) {
 
 // Delete removes a render's record and files; a running render is refused.
 func (s *Longform) Delete(ctx context.Context, id string) error {
-	err := s.delete(ctx, id)
-	logDelete(ctx, "render", id, "", err)
+	_, err := s.delete(ctx, id, false)
 	return err
 }
 
-func (s *Longform) delete(ctx context.Context, id string) error {
-	rec, body, err := s.load(ctx, id)
+// A project's list is only a set of candidates: the render may have
+// stopped, resumed or even finished between List and our turn to delete.
+func (s *Longform) delete(ctx context.Context, id string, unfinishedOnly bool) (bool, error) {
+	unlock, err := s.lockRender(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if rec.State == core.RenderRunning {
-		return fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
+	rec, body, err := s.load(ctx, id)
+	if err == nil {
+		switch {
+		case unfinishedOnly && !slices.Contains(unfinished, rec.State):
+			unlock()
+			return false, nil
+		case rec.State == core.RenderRunning:
+			err = fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
+		default:
+			if err = s.renders.Delete(ctx, id); err == nil {
+				s.forget(id)
+			}
+		}
 	}
-	if err := s.renders.Delete(ctx, id); err != nil {
-		return err
+	unlock()
+	if err == nil {
+		s.removeDir(body.Dir)
+		s.bus.Publish(core.RenderChanged{Render: rec, Deleted: true})
 	}
-	s.forget(id)
-	s.removeDir(body.Dir)
-	s.bus.Publish(core.RenderChanged{Render: rec, Deleted: true})
-	return nil
+	logDelete(ctx, "render", id, "", err)
+	return err == nil, err
 }
 
 // removeDir deletes a render's folder if it is one of ours.
@@ -283,7 +302,7 @@ func (s *Longform) removeDir(dir string) {
 
 // pruneAuditions deletes auditions older than an hour.
 func (s *Longform) pruneAuditions(ctx context.Context) {
-	old, err := s.renders.List(ctx, store.RenderQuery{Auditions: true, States: []core.RenderState{core.RenderDone, core.RenderFailed, core.RenderStopped}})
+	old, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: true, States: []core.RenderState{core.RenderDone, core.RenderFailed, core.RenderStopped}})
 	if err != nil {
 		return
 	}
@@ -294,57 +313,167 @@ func (s *Longform) pruneAuditions(ctx context.Context) {
 	}
 }
 
-// Reconcile settles renders recorded as running whose jobs are all gone
-// or finished (the app stopped between two of their updates): they
-// become failed, for Resume. Call it once the scheduler has started.
+// Reconcile catches up on job updates missed at shutdown. Call it once
+// the scheduler has started: jobs may already be running even if their
+// first updates haven't reached us yet.
 func (s *Longform) Reconcile(ctx context.Context) error {
-	running, err := s.renders.List(ctx, store.RenderQuery{Auditions: true, States: []core.RenderState{core.RenderRunning}})
+	running, err := s.renders.List(ctx, store.RenderQuery{Headers: true, Auditions: true, States: []core.RenderState{core.RenderRunning}})
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, r := range running {
-		_, body, err := s.load(ctx, r.ID)
-		if err != nil {
-			continue
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		ids := []string{body.AssembleJob}
-		for _, c := range body.Chapters {
-			ids = append(ids, c.Job)
-		}
-		alive := false
-		for _, j := range ids {
-			if j == "" {
-				continue
-			}
-			if job, err := s.sched.Get(ctx, j); err == nil {
-				if !job.State.Terminal() {
-					alive = true
-				}
-				s.apply(job) // catch up
-			}
-		}
-		if alive {
-			continue
-		}
-		s.mu.Lock()
-		lr := s.live[r.ID]
-		changed := lr != nil && lr.rec.State == core.RenderRunning
-		if changed {
-			lr.rec.State = core.RenderFailed
-			if lr.body.Error == nil {
-				lr.body.Error = &jobs.Error{Code: jobs.CodeInterrupted, Message: "AudioSmith stopped while the book rendered"}
-			}
-			for i := range lr.body.Chapters {
-				if c := &lr.body.Chapters[i]; c.State == ChapterPending || c.State == ChapterRendering {
-					c.State = ChapterStopped
-				}
-			}
-		}
-		s.mu.Unlock()
-		if changed {
-			s.save(ctx, r.ID)
-			s.publish(r.ID)
+		if err := s.reconcile(ctx, r.ID); err != nil && !errors.Is(err, core.ErrNotFound) {
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+func (s *Longform) reconcile(ctx context.Context, id string) error {
+	rec, body, err := s.load(ctx, id)
+	if err != nil || rec.State != core.RenderRunning {
+		return err
+	}
+	s.mu.Lock()
+	lr := s.live[id]
+	submitting := lr != nil && lr.submitting
+	s.mu.Unlock()
+	if submitting {
+		return nil
+	}
+	// Never call the scheduler under the writer lock. It may call back
+	// into the service. Merge into the latest copy of this same run below.
+	updates, err := s.runJobs(ctx, rec, body)
+	if err != nil {
+		return err
+	}
+	unlock, err := s.lockRender(ctx, id)
+	if err != nil {
+		return err
+	}
+	next, err := s.reconcileRun(ctx, id, body.Runs, updates)
+	unlock()
+	if next.ID != "" {
+		s.publish(id)
+		if next.State == core.RenderDone && err == nil {
+			s.dropSuperseded(ctx, next)
+		}
+	}
+	return err
+}
+
+// runJobs returns one job per chapter, followed by the assembly. Only
+// a crash between saving the graph and recording its IDs needs a search
+// by owner. Include terminal jobs too: Start won't publish them again.
+func (s *Longform) runJobs(ctx context.Context, rec core.Render, b RenderBody) ([]jobs.Job, error) {
+	n := len(b.Chapters)
+	out := make([]jobs.Job, n+1)
+	missing := !rec.Audition && b.AssembleJob == ""
+	for i := range out {
+		id := b.AssembleJob
+		if i < n {
+			id = b.Chapters[i].Job
+			missing = missing || id == ""
+		}
+		if id == "" {
+			continue
+		}
+		j, err := s.sched.Get(ctx, id)
+		if errors.Is(err, jobs.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if run := runOf(j); run == 0 || run == b.Runs {
+			j.Params = nil
+			out[i] = j
+		}
+	}
+	if !missing {
+		return out, nil
+	}
+	js, err := s.sched.List(ctx, jobs.Filter{Owner: OwnerLongform + rec.ID, States: []jobs.State{
+		jobs.StateWaiting, jobs.StateQueued, jobs.StateRunning, jobs.StateInterrupted,
+		jobs.StateSucceeded, jobs.StateCancelled, jobs.StateFailed,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	for _, j := range js {
+		var p struct{ Run, Index int }
+		// Untagged legacy jobs are safe by known ID above or on the first run.
+		if json.Unmarshal(j.Params, &p) != nil || (p.Run != b.Runs && !(p.Run == 0 && b.Runs == 1)) {
+			continue
+		}
+		j.Params = nil
+		switch j.Kind {
+		case KindChapter:
+			if p.Index >= 0 && p.Index < n && b.Chapters[p.Index].Job == "" {
+				out[p.Index] = j
+			}
+		case KindAssemble:
+			if !rec.Audition && b.AssembleJob == "" {
+				out[n] = j
+			}
+		}
+	}
+	return out, nil
+}
+
+// reconcileRun holds lockRender. A missing job (including the unsaved
+// tail of a graph) must not leave a pending chapter behind forever.
+func (s *Longform) reconcileRun(ctx context.Context, id string, run int, updates []jobs.Job) (core.Render, error) {
+	rec, b, err := s.load(ctx, id)
+	if err != nil || rec.State != core.RenderRunning || b.Runs != run {
+		return core.Render{}, err
+	}
+	next := liveRender{rec: rec, body: b}
+	s.mu.Lock()
+	if lr := s.live[id]; lr != nil {
+		if lr.submitting {
+			s.mu.Unlock()
+			return core.Render{}, nil
+		}
+		next.bookEnded, next.stop = lr.bookEnded, lr.stop
+	}
+	s.mu.Unlock()
+	now := s.now()
+	for i := range b.Chapters {
+		c, j := &b.Chapters[i], updates[i]
+		if c.Job == "" && j.ID != "" {
+			// A reusable file is not the outcome of this job.
+			c.Job, c.State = j.ID, ChapterPending
+		}
+		if c.State != ChapterPending && c.State != ChapterRendering || c.Job != j.ID && j.ID != "" {
+			continue // the outbox got there first
+		}
+		switch {
+		case j.ID == "" || j.State == jobs.StateInterrupted:
+			c.State = ChapterStopped
+		case j.State.Terminal():
+			applyChapter(c, j, now)
+		}
+	}
+	if !rec.Audition && !next.bookEnded {
+		j := updates[len(b.Chapters)]
+		if next.body.AssembleJob == "" {
+			next.body.AssembleJob = j.ID
+		}
+		switch {
+		case j.ID == "" || j.State == jobs.StateInterrupted:
+			next.bookEnded, next.body.Assembling = true, false
+		case j.State.Terminal():
+			next.applyAssembly(j)
+		}
+	}
+	settle(&next, now)
+	if next.rec.State == core.RenderFailed && next.body.Error == nil && next.body.Failed() == 0 {
+		next.body.Error = &jobs.Error{Code: jobs.CodeInterrupted, Message: "AudioSmith stopped while the book rendered"}
+	}
+	return next.rec, s.save(ctx, next)
 }

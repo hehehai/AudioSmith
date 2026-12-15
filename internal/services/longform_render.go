@@ -273,9 +273,8 @@ func longformCapFor(dir string) int64 {
 
 // pruneLongformChunks keeps the longform chunk cache within its limits
 // (after a book is assembled, renders are deleted, and by Sweep).
+// Caller holds pruneChunksMu.
 func (r *renderer) pruneLongformChunks() {
-	r.pruneChunksMu.Lock()
-	defer r.pruneChunksMu.Unlock()
 	type file struct {
 		path string
 		size int64

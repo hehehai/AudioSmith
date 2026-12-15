@@ -159,10 +159,7 @@ func (a *app) recentDictations() {
 			row.Children(func() {
 				ui.Icon(micIcon.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 				ui.Text(orDash(text)).Style(s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0))
-				meta := ago(tr.CreatedAt)
-				if tr.App != "" {
-					meta = tr.App + " · " + meta
-				}
+				meta := a.agoLabel(tr.App, tr.CreatedAt, "")
 				ui.Text(meta).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.SingleLine(true), s.NoShrink(true))
 			})
 			row.OnClick(func() {

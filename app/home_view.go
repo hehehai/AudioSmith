@@ -80,7 +80,7 @@ func (a *app) homePage() {
 	h := c.Size().Get().Height
 	a.homeReadRecent()
 	if a.homeUI.stale() {
-		afterShown(homeReadGap, a.bump) // the change waits for the gap since the last read
+		a.refreshAfter(homeReadGap) // the change waits for the gap since the last read
 	}
 	// No title: the question is; ‹ › only.
 	pageHeaderBar(pageHead{title: i18n.T("Home"), bare: true})
@@ -149,7 +149,7 @@ func (a *app) homeComposer() {
 			// Only while it shows, in the window in front: an idle Home
 			// built itself again every 4 s (perf review 11-02 H1).
 			if hp.text == "" && hp.file == "" && a.win.IsVisible() && a.win.IsFocused() {
-				afterShown(4*time.Second, a.bump)
+				a.refreshAfter(4 * time.Second)
 			}
 		}
 		if hp.file != "" {
@@ -414,7 +414,7 @@ func (a *app) homeRecent() {
 			listRow(spec, func() {
 				listThumb(it.icon, nil)
 				listTitle(it.title, it.kind)
-				metaCell(icons.CalendarMinimalistic, i18n.T("Updated"), ago(it.at), 120)
+				a.agoCell(i18n.T("Updated"), it.at, 120)
 			}, nil)
 		}
 	})

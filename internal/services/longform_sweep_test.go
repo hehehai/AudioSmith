@@ -11,16 +11,28 @@ import (
 	"github.com/hehehai/AudioSmith/internal/store"
 )
 
-// stoppedRender starts spec, holds it in its second chapter and stops it.
-func (e *lfEnv) stoppedRender(t *testing.T, spec LongformSpec) core.Render {
+func (e *lfEnv) heldRender(t *testing.T, spec LongformSpec) core.Render {
 	t.Helper()
 	e.gate.hold.Store(true)
 	r, err := e.svc.Longform.Start(ctx, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-e.gate.held
-	e.svc.Longform.Stop(ctx, r.ID)
+	select {
+	case <-e.gate.held:
+	case <-time.After(15 * time.Second):
+		t.Fatalf("render %s did not reach HOLD", r.ID)
+	}
+	return r
+}
+
+// stoppedRender starts spec, holds it in its second chapter and stops it.
+func (e *lfEnv) stoppedRender(t *testing.T, spec LongformSpec) core.Render {
+	t.Helper()
+	r := e.heldRender(t, spec)
+	if err := e.svc.Longform.Stop(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
 	r, _ = e.wait(t, r.ID)
 	if r.State != core.RenderStopped {
 		t.Fatalf("render %s: %s", r.ID, r.State)
@@ -183,35 +195,43 @@ func TestLongformSweep(t *testing.T) {
 func TestDropProjectLeavesChunksWhileRendering(t *testing.T) {
 	e := newLongformEnv(t, t.TempDir(), false)
 	defer e.close()
-	p, _ := e.svc.Projects.Save(ctx, core.Project{Kind: core.ProjectStory, Title: "One"})
-	e.stoppedRender(t, holdSpec(p.ID))
-	chunks := e.svc.Longform.ChunkDir()
-	stale := filepath.Join(chunks, "zz-stale.wav") // past longformKeep: a trim takes it
-	os.MkdirAll(chunks, 0o755)
-	os.WriteFile(stale, make([]byte, 100), 0o644)
-	old := time.Now().Add(-longformKeep - time.Hour)
-	os.Chtimes(stale, old, old)
-	e.gate.hold.Store(true)
-	running, err := e.svc.Longform.Start(ctx, holdSpec("other"))
+	p, err := e.svc.Projects.Save(ctx, core.Project{Kind: core.ProjectStory, Title: "One"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-e.gate.held
+	e.stoppedRender(t, holdSpec(p.ID))
+	chunks := e.svc.Longform.ChunkDir()
+	stale := filepath.Join(chunks, "zz-stale.wav") // past longformKeep: a trim takes it
+	if err := os.WriteFile(stale, make([]byte, 100), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-longformKeep - time.Hour)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	running := e.heldRender(t, holdSpec("other"))
 	if n, err := e.svc.Longform.DropProject(ctx, p.ID); err != nil || n != 1 {
 		t.Fatalf("dropped %d: %v", n, err)
 	}
 	if _, err := os.Stat(stale); err != nil {
-		t.Error("the chunk cache was trimmed during a render")
+		t.Errorf("the chunk cache was trimmed during a render: %v", err)
 	}
-	e.svc.Longform.Stop(ctx, running.ID)
-	e.wait(t, running.ID)
-	q, _ := e.svc.Projects.Save(ctx, core.Project{Kind: core.ProjectStory, Title: "Two"})
-	e.stoppedRender(t, holdSpec(q.ID))
-	if _, err := e.svc.Longform.DropProject(ctx, q.ID); err != nil {
+	if err := e.svc.Longform.Stop(ctx, running.ID); err != nil {
 		t.Fatal(err)
 	}
+	if r, _ := e.wait(t, running.ID); r.State != core.RenderStopped {
+		t.Fatalf("render %s: %s", r.ID, r.State)
+	}
+	q, err := e.svc.Projects.Save(ctx, core.Project{Kind: core.ProjectStory, Title: "Two"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.stoppedRender(t, holdSpec(q.ID))
+	if n, err := e.svc.Longform.DropProject(ctx, q.ID); err != nil || n != 1 {
+		t.Fatalf("dropped %d after stop: %v", n, err)
+	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
-		t.Error("no render runs: the stale chunk stayed")
+		t.Errorf("no render runs: expected stale chunk to be gone, stat: %v", err)
 	}
 }
 
@@ -222,5 +242,45 @@ func TestLongformChunkCap(t *testing.T) {
 	}
 	if size := diskSize(t.TempDir()); size > 0 && longformCapFor(t.TempDir()) != min(int64(longformCap), size/20) {
 		t.Errorf("cap %d of a %d disk", longformCapFor(t.TempDir()), size)
+	}
+}
+
+// A preview can reserve chunks before its first record reaches SQLite.
+// Even a completed book's assembly may only exempt its own run.
+func TestLongformCacheProtectsStartingAudition(t *testing.T) {
+	e := newLongformEnv(t, t.TempDir(), false)
+	defer e.close()
+	s := e.svc.Longform
+	stale := filepath.Join(s.ChunkDir(), "past-limit.wav")
+	if err := os.WriteFile(stale, []byte("shared"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-longformKeep - time.Hour)
+	if err := os.Chtimes(stale, past, past); err != nil {
+		t.Fatal(err)
+	}
+	// No scheduler activity here; model the interval between reserveRun and Put.
+	for _, c := range []core.Render{
+		{ID: "book", State: core.RenderRunning},
+		{ID: "preview", Audition: true, State: core.RenderRunning},
+	} {
+		if err := s.reserveRun(ctx, liveRender{rec: c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.pruneIdle(ctx, "book")
+	if _, err := os.Stat(stale); err != nil {
+		t.Fatalf("preview lost its chunk: %v", err)
+	}
+	s.forget("book")
+	if _, err := s.ClearChunks(ctx); !errors.Is(err, core.ErrBusy) {
+		t.Fatalf("clear during preview: %v", err)
+	}
+	s.forget("preview")
+	if n, err := s.ClearChunks(ctx); err != nil || n != 6 {
+		t.Fatalf("clear when idle: %d bytes, %v", n, err)
 	}
 }

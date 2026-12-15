@@ -191,7 +191,7 @@ func (a *app) isoRow(x services.Isolation, narrow bool) {
 				d = clock(x.Duration)
 			}
 			metaCell(icons.ClockCircle, i18n.T("Length"), d, 76)
-			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), ago(x.CreatedAt), 120)
+			a.agoCell(i18n.T("Created"), x.CreatedAt, 120)
 		}
 		// Live (live.go): the running job's stage and bar follow its progress.
 		a.liveRegion(func() {
@@ -335,7 +335,7 @@ func (a *app) isoStemRow(x services.Isolation, s isoStem) {
 	pid := "iso:" + x.ID + ":" + s.key
 	card().Style(style.Direction(style.Horizontal), style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, sp2), px(t, sp3))).Children(func() {
 		if a.pl.Playing(pid) {
-			afterShown(200*time.Millisecond, a.bump)
+			a.refreshAfter(200 * time.Millisecond)
 		}
 		playButton(a.pl.Playing(pid), false, 36).Label(i18n.T("Play %s", s.name)).OnClick(func() {
 			defer a.bump()

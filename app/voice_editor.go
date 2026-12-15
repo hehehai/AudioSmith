@@ -189,7 +189,7 @@ func (a *app) voiceEditor() {
 		return
 	}
 	if e.consent.phase != "" {
-		afterShown(100*time.Millisecond, a.bump)
+		a.refreshAfter(100 * time.Millisecond)
 	}
 	ui.Column().Key("editor-"+v.ID).Style(s.Padding(px(t, panelPad)), s.Gap(px(t, sp3))).Children(func() {
 		id := v.ID
