@@ -29,8 +29,9 @@ func (a *app) moreFold(item func(navPage, string) ui.Element) {
 	t := curTheme(c)
 	k := tok(t)
 	moreSig := usePtr(a, &a.moreExpanded)
+	initCollapseState(moreSig)
 	ui.Show(moreSig, func() {
-		ui.Column().Key("nav-more-items").Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a)).Children(func() {
+		ui.Column().Key("nav-more-items").Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a, moreSig)).Children(func() {
 			for _, p := range morePages {
 				item(p, a.navBadge(p.path))
 			}

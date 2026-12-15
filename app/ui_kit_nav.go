@@ -25,7 +25,7 @@ func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 		s.BorderWidth(0, 0, 1, 0),
 		s.BorderColor(k.Line),
 	)
-	barAnim := tabIndicatorAnim(defaultUnderlineMatchKey(selected, labels))
+	matchKey := defaultUnderlineMatchKey(selected, labels)
 	colorAnim := tabColorMotion()
 	barH := px(t, 3)
 	list.Children(func() {
@@ -61,7 +61,7 @@ func underlineTabs(selected *ui.Signal[int], labels ...string) ui.Element {
 						s.Height(barH),
 						s.Radius(barH/2),
 						s.Background(k.Ink),
-						barAnim,
+						tabIndicatorAnim(matchKey, idx),
 					).PassThrough(true)
 				})
 			})

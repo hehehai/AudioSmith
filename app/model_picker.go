@@ -292,8 +292,9 @@ func (a *app) pickerList(key string, openSig *ui.Signal[bool], w catalog.Workflo
 					ui.Divider()
 					a.pickerAllToggle(key, len(others), all)
 				}
+				initCollapseState(all)
 				ui.Show(all, func() {
-					ui.Column().Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a)).Children(func() {
+					ui.Column().Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a, all)).Children(func() {
 						for _, e := range others {
 							a.pickerEntryRow(e, cur, w, pick)
 						}

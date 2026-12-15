@@ -322,8 +322,9 @@ func (a *app) sidebar() {
 				}
 				open := a.sectionOpen(g.id)
 				openSig := usePtr(a, open)
+				initCollapseState(openSig)
 				ui.SidebarSection(groupTitle(g.id), openSig, func() {
-					ui.Column().Key("nav-sec-body-"+g.id).Style(style.Gap(px(t, 2)), style.NoShrink(true), collapseMotion(a)).Children(func() {
+					ui.Column().Key("nav-sec-body-"+g.id).Style(style.Gap(px(t, 2)), style.NoShrink(true), collapseMotion(a, openSig)).Children(func() {
 						for _, p := range g.pages {
 							item(p, a.navBadge(p.path))
 						}

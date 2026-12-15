@@ -53,6 +53,7 @@ func collapsible(title string, open *ui.Signal[bool], trailing, fn func()) ui.El
 	k := tok(t)
 	root := ui.Column().Style(s.NoShrink(true))
 	root.Children(func() {
+		initCollapseState(open)
 		parts := ui.CollapsibleBase(open)
 		tr := parts.Trigger.Style(
 			s.Gap(px(t, sp2)),
@@ -80,7 +81,7 @@ func collapsible(title string, open *ui.Signal[bool], trailing, fn func()) ui.El
 			}
 		})
 		parts.Panel(func(p ui.Element) {
-			p.Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp2), px(t, 4), px(t, 4)), collapseMotion(nil))
+			p.Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp2), px(t, 4), px(t, 4)), collapseMotion(nil, open))
 			fn()
 		})
 	})

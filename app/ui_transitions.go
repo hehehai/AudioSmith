@@ -66,6 +66,14 @@ type (
 		key string
 	}
 	sidebarShellMatchKey struct{}
+	tabMatchEpochKey     struct {
+		base  any
+		epoch int
+	}
+	tabMatchEntry struct {
+		idx   int
+		epoch int
+	}
 )
 
 // tabSlideState remembers the last active tab per keyed panel so switching
@@ -74,15 +82,35 @@ type (
 var tabSlideMu sync.Mutex
 var tabSlideLast = map[string]int{}
 
+var tabMatchMu sync.Mutex
+var tabMatchState = map[any]tabMatchEntry{}
+
+var collapseMu sync.Mutex
+var collapseOpen = map[*ui.Signal[bool]]bool{}
+
 // tabIndicatorAnim returns a MyGo Transition.Match attribute that glides the
-// active indicator pill or underline smoothly between segments/tabs.
-func tabIndicatorAnim(matchKey any) style.Attr {
+// active indicator pill or underline smoothly between segments/tabs. When an
+// unrelated a.bump() rebuilds the same active tab (idx unchanged), the Match
+// epoch bumps so MyGo records the new node's box without starting a no-op
+// 200ms animation; the next real tab switch keeps that epoch and glides.
+func tabIndicatorAnim(matchKey any, idx int) style.Attr {
 	if motionOff(headerNav.app) {
 		return style.Attr{}
 	}
+	tabMatchMu.Lock()
+	e, seen := tabMatchState[matchKey]
+	if !seen {
+		e = tabMatchEntry{idx: idx, epoch: 0}
+	} else if e.idx == idx {
+		e.epoch++
+	} else {
+		e.idx = idx
+	}
+	tabMatchState[matchKey] = e
+	tabMatchMu.Unlock()
 	return ui.Animate(&ui.Transition{
 		Animation: ui.Animation{Duration: motionTabIndicatorDur, Ease: ui.EaseOut},
-		Match:     matchKey,
+		Match:     tabMatchEpochKey{base: matchKey, epoch: e.epoch},
 		Colors:    true,
 		Radius:    true,
 		Shadow:    true,
@@ -128,18 +156,55 @@ func animatedTabContent(key string, active int, body func()) ui.Element {
 	).Children(body)
 }
 
+// initCollapseState records the initial open state of a folding panel's signal
+// before its conditional child mounts, so an already-open panel does not replay
+// its enter animation on unrelated a.bump() rebuilds, while an initially-closed
+// panel animates smoothly on its very first expansion.
+func initCollapseState(open *ui.Signal[bool]) {
+	if open == nil {
+		return
+	}
+	collapseMu.Lock()
+	if _, seen := collapseOpen[open]; !seen {
+		collapseOpen[open] = open.Peek()
+	}
+	collapseMu.Unlock()
+}
+
 // collapseMotion returns MyGo's native Collapse+Opacity enter/exit transition
 // for folding panels (Advanced, Collapsible, sidebar Tools/More, model picker
-// "Show all models"). Returns an empty Attr when motion is reduced.
-func collapseMotion(a *app) style.Attr {
+// "Show all models"). Enter animation is attached only when open transitioned
+// from false to true, preventing flicker on unrelated a.bump() rebuilds.
+func collapseMotion(a *app, open *ui.Signal[bool]) style.Attr {
 	if a == nil {
 		a = headerNav.app
 	}
 	if motionOff(a) {
 		return style.Attr{}
 	}
+	animateEnter := true
+	if open != nil {
+		collapseMu.Lock()
+		wasOpen, seen := collapseOpen[open]
+		collapseOpen[open] = true
+		collapseMu.Unlock()
+		animateEnter = seen && !wasOpen
+		ui.OnCleanup(func() {
+			if !open.Peek() {
+				collapseMu.Lock()
+				collapseOpen[open] = false
+				collapseMu.Unlock()
+			}
+		})
+	}
+	if animateEnter {
+		return style.Of(
+			style.Enter(style.Collapse(true), style.Opacity(0)),
+			style.Exit(style.Collapse(true), style.Opacity(0)),
+			ui.Animate(collapseTransition),
+		)
+	}
 	return style.Of(
-		style.Enter(style.Collapse(true), style.Opacity(0)),
 		style.Exit(style.Collapse(true), style.Opacity(0)),
 		ui.Animate(collapseTransition),
 	)
@@ -201,7 +266,6 @@ func animatedSegmented(selected *ui.Signal[int], matchKey any, labels []string, 
 		style.Background(k.G[2]),
 		style.NoShrink(true),
 	)
-	pillAnim := tabIndicatorAnim(matchKey)
 	colorAnim := tabColorMotion()
 	tr.Children(func() {
 		for i, label := range labels {
@@ -245,7 +309,7 @@ func animatedSegmented(selected *ui.Signal[int], matchKey any, labels []string, 
 						style.Radius(px(t, radiusControl-2)),
 						style.Background(activeBg),
 						style.Shadow(style.BoxShadow{Y: 1, Blur: 3, Color: style.RGBA(0, 0, 0, 0.14)}),
-						pillAnim,
+						tabIndicatorAnim(matchKey, idx),
 					).PassThrough(true)
 				})
 				tx := ui.Text(label).Style(
