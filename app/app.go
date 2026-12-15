@@ -114,7 +114,11 @@ func (a *app) post(fn func()) {
 			a.liveOnly = false
 			fn()
 			if b := pick(); a.uiCtx != nil {
-				a.uiCtx.Post(b)
+				if a.refresh.paused {
+					b()
+				} else {
+					a.uiCtx.Post(b)
+				}
 			}
 		}
 		if a.postQueue != nil {
@@ -124,7 +128,14 @@ func (a *app) post(fn func()) {
 		run()
 		return
 	}
-	a.win.Update(func() {
+	// Context.Post batches the same way as Window.Update, but does not
+	// unconditionally request a frame after fn. Before the first view
+	// the window is the only way to reach the main thread.
+	post := a.win.Update
+	if c := a.postCtx.Load(); c != nil {
+		post = c.Post
+	}
+	post(func() {
 		a.liveOnly = false
 		fn()
 		pick()()
@@ -158,21 +169,42 @@ func (a *app) background(fn func()) {
 }
 
 func (a *app) bumpToast() {
-	if a.toastRev == nil {
+	if a.toastRev == nil || a.refresh.paused {
 		return
 	}
 	if a.uiCtx != nil {
-		a.uiCtx.Post(func() {
-			a.toastRev.Set(a.toastRev.Peek() + 1)
-		})
+		a.uiCtx.Post(a.flushToasts)
 		return
 	}
-	a.toastRev.Set(a.toastRev.Peek() + 1)
+	a.flushToasts()
+}
+
+func (a *app) flushToasts() {
+	if !a.refresh.paused && (len(a.toasts) != 0 || len(a.actionToasts) != 0) {
+		a.toastRev.Set(a.toastRev.Peek() + 1)
+	}
+}
+
+// MyGo shows just the last toast. Don't queue an unbounded backlog of
+// messages or closures while hidden. As in AddToast, replacing a toast
+// of a different ID closes it (e.g. finalizes a deletion after Undo).
+func (a *app) replaceHiddenToast(id string) {
+	if !a.refresh.paused {
+		return
+	}
+	previous := a.actionToasts
+	a.toasts, a.actionToasts = nil, nil
+	for _, t := range previous {
+		if t.OnClose != nil && (id == "" || t.ID != id) {
+			t.OnClose()
+		}
+	}
 }
 
 // toast shows msg (already translated) as a toast, and logs it.
 func (a *app) toast(msg string) {
 	oplog.Info("toast", "text", oplog.Msg(msg))
+	a.replaceHiddenToast(msg)
 	a.toasts = append(a.toasts, msg)
 	a.bumpToast()
 }
@@ -181,6 +213,7 @@ func (a *app) toast(msg string) {
 // logs it.
 func (a *app) toastAction(t ui.Toast) {
 	oplog.Info("toast", "text", oplog.Msg(t.Title), "action", t.Action)
+	a.replaceHiddenToast(t.ID)
 	a.actionToasts = append(a.actionToasts, t)
 	a.bumpToast()
 }
@@ -189,6 +222,7 @@ func (a *app) toastAction(t ui.Toast) {
 // user sees (#108).
 func (a *app) toastWarn(msg string) {
 	oplog.Warn("toast", "text", oplog.Msg(msg))
+	a.replaceHiddenToast(msg)
 	a.toasts = append(a.toasts, msg)
 	a.bumpToast()
 }

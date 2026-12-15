@@ -37,6 +37,9 @@ type liveState struct {
 // again first, and if one came, went or changed state, everything is
 // (a.bump).
 func (a *app) bumpLive() {
+	if a.holdRefresh(refreshLive) {
+		return
+	}
 	if a.live == nil {
 		a.bump()
 		return

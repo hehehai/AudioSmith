@@ -1,6 +1,7 @@
 package main
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -15,6 +16,8 @@ func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 // MyGo 1.0 retained-mode widgets stay in sync without losing focus.
 type uiSync struct {
 	uiCtx          *ui.Context
+	postCtx        atomic.Pointer[ui.Context] // published to goroutines posting work
+	refresh        mainRefresh
 	rev            *ui.Signal[int]
 	toastRev       *ui.Signal[int]
 	ptrs           map[any]ptrBinding
@@ -39,6 +42,9 @@ type ptrBinding struct {
 func (a *app) initUI() {
 	if a.rev == nil {
 		a.rev = ui.NewSignal(0)
+	}
+	if a.refresh.native == nil {
+		a.refresh.native = ui.NewSignal(mainAway(0))
 	}
 	if a.toastRev == nil {
 		a.toastRev = ui.NewSignal(0)
@@ -72,7 +78,7 @@ func (a *app) syncPtrs() {
 // notifies dynamic view regions that observe a.rev. Call from handlers,
 // a.post, and state-mutating methods (never from inside a view body).
 func (a *app) bump() {
-	if a.rev == nil {
+	if a.rev == nil || a.holdRefresh(refreshAll) {
 		return
 	}
 	a.syncPtrs()
@@ -80,7 +86,7 @@ func (a *app) bump() {
 }
 
 func (a *app) bumpLater() {
-	if a.bumpQueued {
+	if a.holdRefresh(refreshAll) || a.bumpQueued {
 		return
 	}
 	if a.uiCtx == nil {
@@ -89,6 +95,9 @@ func (a *app) bumpLater() {
 	}
 	a.bumpQueued = true
 	a.uiCtx.Post(func() {
+		if !a.bumpQueued {
+			return
+		}
 		a.bumpQueued = false
 		a.bump()
 	})
@@ -166,7 +175,7 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 		}
 		if a != nil && a.uiCtx != nil {
 			if _, isStr := any(v).(string); !isStr {
-				a.uiCtx.Post(a.bump)
+				a.bumpLater()
 			}
 		}
 	})
