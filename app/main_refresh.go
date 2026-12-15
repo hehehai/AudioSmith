@@ -117,9 +117,18 @@ func (a *app) posted(fn func()) {
 func (a *app) queueRefresh(kind refreshKind) {
 	r := &a.refresh
 	r.pending = max(r.pending, kind)
-	if r.frame != nil && !r.paused {
-		r.frame.Start()
+	if r.frame == nil || r.paused || r.frame.Running() {
+		return
 	}
+	// Flush the first batch before layout timers (e.g. Settings reveal).
+	// If more events arrive while the host withholds the frame, leave
+	// them for the frame callback instead of queueing another flush.
+	r.frame.Start()
+	a.uiCtx.Post(func() {
+		if !r.paused && r.frame.Running() {
+			a.flushMainRefresh()
+		}
+	})
 }
 
 // holdRefresh records only what needs updating. A full rebuild also
