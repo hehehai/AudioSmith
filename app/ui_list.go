@@ -6,6 +6,8 @@ package main
 // the open one (Selected) or while it plays (AccentSoft).
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -172,13 +174,13 @@ func listThumb(ic icons.Icon, bmp *ui.Bitmap) {
 }
 
 // listTitle is a row's title (semibold) over a grey line (sub, "" none).
-func listTitle(title, sub string) {
+func listTitle[V ui.StringValue](title string, sub V) {
 	listTitleMarks(title, sub, false, nil)
 }
 
 // listTitleMarks is listTitle with marks after the title and, while
 // playing, the title in the accent and 「播放中」 after it.
-func listTitleMarks(title, sub string, playing bool, marks func()) {
+func listTitleMarks[V ui.StringValue](title string, sub V, playing bool, marks func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -195,9 +197,57 @@ func listTitleMarks(title, sub string, playing bool, marks func()) {
 				ui.Text(i18n.T("Playing")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.SingleLine(true), style.NoShrink(true))
 			}
 		})
-		if sub != "" {
+		if any(sub) != "" {
 			ui.Text(sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(sub)
 		}
+	})
+}
+
+// ago is how long ago t was, for lists.
+func (a *app) ago(t time.Time) string {
+	d := a.since(t)
+	switch {
+	case d < time.Minute:
+		return i18n.T("Just now")
+	case d < time.Hour:
+		return i18n.T("%d min ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return i18n.T("%d h ago", int(d.Hours()))
+	}
+	return i18n.DateTime(t)
+}
+
+// shownTime keeps the label unchanged while away. Only the text and its
+// tooltip follow visibility, not the list, row or page that made them.
+func (a *app) shownTime(render func() string) *ui.Memo[string] {
+	hidden := a.refresh.hidden
+	if hidden == nil || ui.Current() != a.uiCtx {
+		hidden = ui.Current().WindowHidden()
+	}
+	var text string
+	return ui.NewMemo(func() string {
+		if !hidden.Get() {
+			text = render()
+		}
+		return text
+	})
+}
+
+// agoLabel is a relative time optionally flanked by other row metadata.
+func (a *app) agoLabel(prefix string, at time.Time, suffix string) *ui.Memo[string] {
+	if prefix != "" {
+		prefix += " · "
+	}
+	if suffix != "" {
+		suffix = " · " + suffix
+	}
+	return a.shownTime(func() string { return prefix + a.ago(at) + suffix })
+}
+
+func (a *app) agoCell(label string, at time.Time, w float32) {
+	age := a.agoLabel("", at, "")
+	metaBox(w).Tooltip(func() string { return i18n.T("%s: %s", label, age.Get()) }).Children(func() {
+		metaContents(icons.CalendarMinimalistic, age, nil)
 	})
 }
 
@@ -211,10 +261,7 @@ func metaCell(ic icons.Icon, label, s string, w float32) ui.Element {
 
 // metaCellExtra is metaCell with extra after the text (a countPill).
 func metaCellExtra(ic icons.Icon, label, s string, w float32, extra func()) ui.Element {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	cell := ui.Row().Style(style.Width(px(t, w)), style.NoShrink(true), style.Gap(px(t, 5)), style.Align(style.Center), style.MinWidth(0))
+	cell := metaBox(w)
 	if s == "" {
 		return cell
 	}
@@ -222,15 +269,24 @@ func metaCellExtra(ic icons.Icon, label, s string, w float32, extra func()) ui.E
 	if label != "" {
 		tip = i18n.T("%s: %s", label, s)
 	}
-	return cell.Tooltip(tip).Children(func() {
-		if ic.Linear != nil {
-			ui.Icon(ic.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text3), style.NoShrink(true))
-		}
-		ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
-		if extra != nil {
-			extra()
-		}
-	})
+	return cell.Tooltip(tip).Children(func() { metaContents(ic, s, extra) })
+}
+
+func metaBox(w float32) ui.Element {
+	t := curTheme(ui.Current())
+	return ui.Row().Style(style.Width(px(t, w)), style.NoShrink(true), style.Gap(px(t, 5)), style.Align(style.Center), style.MinWidth(0))
+}
+
+func metaContents[V ui.StringValue](ic icons.Icon, s V, extra func()) {
+	t := curTheme(ui.Current())
+	k := tok(t)
+	if ic.Linear != nil {
+		ui.Icon(ic.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text3), style.NoShrink(true))
+	}
+	ui.Text(s).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+	if extra != nil {
+		extra()
+	}
 }
 
 // countPill is a muted "+n": how many more values a meta cell has.

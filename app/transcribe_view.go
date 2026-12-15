@@ -9,7 +9,6 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -32,20 +31,6 @@ func clock(s float64) string {
 		return fmt.Sprintf("%d:%02d:%02d", n/3600, n/60%60, n%60)
 	}
 	return fmt.Sprintf("%d:%02d", n/60, n%60)
-}
-
-// ago is how long ago t was, for lists.
-func ago(t time.Time) string {
-	d := time.Since(t)
-	switch {
-	case d < time.Minute:
-		return i18n.T("Just now")
-	case d < time.Hour:
-		return i18n.T("%d min ago", int(d.Minutes()))
-	case d < 24*time.Hour:
-		return i18n.T("%d h ago", int(d.Hours()))
-	}
-	return i18n.DateTime(t)
 }
 
 // transcribePage is /transcripts (0.5 F2): the composer (a file, a

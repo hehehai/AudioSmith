@@ -183,6 +183,11 @@ func (a *app) checkResults(t *core.Take) {
 	}
 }
 
+func (a *app) takeAge(t *core.Take, credit string) *ui.Memo[string] {
+	prefix := a.takeVoiceName(t) + " · " + i18n.T("%.1f s", t.AudioSeconds)
+	return a.agoLabel(prefix, t.CreatedAt, credit)
+}
+
 // outputPanel is a take's panel: the Studio's latest take, or the
 // History's selected one (detailed: the recipe follows). A flat card:
 // play, the waveform, what the take is, and its actions as icons.
@@ -226,17 +231,17 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 					title = i18n.T("Latest take")
 				}
 				ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				meta := renderedIn(t) + " · " + fileDetails(t)
-				switch {
-				case studio:
-					meta = a.takeVoiceName(t) + " · " + i18n.T("%.1f s", t.AudioSeconds) + " · " + ago(t.CreatedAt)
-				case latest:
-					meta = clipMeta(t) + " · " + fileDetails(t)
-				}
-				m := truncText(meta).Style(style.FontSize(px(th, fsCaption)), style.TextColor(k.Text2))
+				var m ui.Element
 				if studio {
-					m.Tooltip(clipMeta(t) + "\n" + fileDetails(t))
+					m = ui.Text(a.takeAge(t, "")).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(clipMeta(t) + "\n" + fileDetails(t))
+				} else {
+					meta := renderedIn(t)
+					if latest {
+						meta = clipMeta(t)
+					}
+					m = truncText(meta + " · " + fileDetails(t))
 				}
+				m.Style(style.FontSize(px(th, fsCaption)), style.TextColor(k.Text2))
 			})
 			if studio {
 				ui.Dynamic(func() {
