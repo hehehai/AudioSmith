@@ -236,9 +236,9 @@ func (l *library) usedRepos(ctx context.Context) []string {
 		}
 		add(d.CustomRepo)
 	}
-	if takes, err := l.svc.Takes.List(ctx, core.TakeQuery{}); err == nil {
-		for _, t := range takes {
-			add(t.Model)
+	if repos, err := l.store.TakeModels(ctx); err == nil {
+		for _, repo := range repos {
+			add(repo)
 		}
 	} else {
 		log.Printf("family: takes: %v", err)

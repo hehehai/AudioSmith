@@ -150,11 +150,13 @@ func (t *Take) RTF() float64 {
 
 // TakeQuery selects takes. The zero value is every take, newest first.
 type TakeQuery struct {
-	Search    string // full-text over the script (SQLite FTS5); "" matches all
-	Model     string
-	VoiceID   string
-	ProjectID string
-	Starred   bool // only starred takes
-	Limit     int  // 0 = no limit
-	Offset    int
+	Search     string // full-text over the script (SQLite FTS5); "" matches all
+	Model      string
+	Models     []string // any of these repos (one display name may cover several)
+	StudioOnly bool     // Studio history: no project or non-Studio origin
+	VoiceID    string
+	ProjectID  string
+	Starred    bool // only starred takes
+	Limit      int  // 0 = no limit
+	Offset     int
 }

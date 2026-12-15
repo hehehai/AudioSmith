@@ -84,7 +84,7 @@ func (r *takeRepo) Get(ctx context.Context, id string) (core.Take, error) {
 	return scanTake(rows.Values[0])
 }
 
-func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {
+func takeWhere(q core.TakeQuery) (string, []any) {
 	var where []string
 	var args []any
 	if s := strings.TrimSpace(q.Search); s != "" {
@@ -99,6 +99,13 @@ func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, err
 	if q.Model != "" {
 		where, args = append(where, `t.model = ?`), append(args, q.Model)
 	}
+	if q.Models != nil {
+		models, _ := json.Marshal(q.Models)
+		where, args = append(where, `t.model IN (SELECT value FROM json_each(?))`), append(args, string(models))
+	}
+	if q.StudioOnly {
+		where = append(where, `t.project_id IS NULL AND COALESCE(json_extract(t.recipe, '$.origin'), '') IN ('', 'studio')`)
+	}
 	if q.VoiceID != "" {
 		where, args = append(where, `t.voice_id = ?`), append(args, q.VoiceID)
 	}
@@ -108,18 +115,50 @@ func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, err
 	if q.Starred {
 		where = append(where, `t.starred = 1`)
 	}
-	sql := `SELECT ` + takeColumns + ` FROM takes t`
-	if len(where) > 0 {
-		sql += ` WHERE ` + strings.Join(where, ` AND `)
+	if len(where) == 0 {
+		return "", nil
 	}
-	sql += ` ORDER BY t.created_at DESC, t.id DESC`
-	sql, args = page(sql, args, q.Limit, q.Offset)
+	return ` WHERE ` + strings.Join(where, ` AND `), args
+}
+
+// TakeCount counts matching takes across all pages, without the recipes.
+func (s *Store) TakeCount(ctx context.Context, q core.TakeQuery) (int, error) {
+	where, args := takeWhere(q)
+	rows, err := s.db.Query(ctx, `SELECT count(*) FROM takes t`+where, args...)
+	if err != nil {
+		return 0, wrap("count takes", err)
+	}
+	return int(asInt(rows.Values[0][0])), nil
+}
+
+// TakeModels serves the model menu and family cache claims. Neither needs
+// the scripts, renders or recipes, even on a first run after an upgrade.
+func (s *Store) TakeModels(ctx context.Context) ([]string, error) {
+	return queryList(ctx, s.db, "take models", func(row []any) string { return asString(row[0]) }, `SELECT DISTINCT model FROM takes`)
+}
+
+func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {
+	where, args := takeWhere(q)
+	const order = ` ORDER BY t.created_at DESC, t.id DESC`
+	sql := `SELECT ` + takeColumns + ` FROM takes t`
+	if q.Limit > 0 {
+		// Sort/skip only row IDs, especially on a broad FTS match. Fetch
+		// full scripts and render plans for the requested page alone.
+		var ids string
+		ids, args = page(`SELECT t.seq FROM takes t`+where+order, args, q.Limit, q.Offset)
+		sql += ` WHERE t.seq IN (` + ids + `)` + order
+	} else {
+		sql, args = page(sql+where+order, args, q.Limit, q.Offset)
+	}
 	rows, err := r.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, wrap("takes", err)
 	}
 	out := make([]core.Take, 0, len(rows.Values))
 	for _, row := range rows.Values {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		t, err := scanTake(row)
 		if err != nil {
 			return nil, err
