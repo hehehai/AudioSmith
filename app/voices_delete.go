@@ -9,6 +9,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -19,8 +20,8 @@ import (
 	"github.com/hehehai/AudioSmith/internal/workflow"
 )
 
-// undoTime is how long a deleted voice's toast offers Undo (the time
-// stops while the pointer rests on it or the window is in the back).
+// undoTime starts when the toast shows (it may wait while hidden).
+// Hovering or focusing its button pauses MyGo's timer.
 const undoTime = 10 * time.Second
 
 // voiceUsage is where a voice is used, for the delete's confirmation.
@@ -141,38 +142,105 @@ func (a *app) voiceDeleteAlert() {
 	)
 }
 
+type voiceDeletion struct{ id string }
+
+// voiceDeletes owns successful Trash operations, not the window: a toast
+// may be waiting for the window to show, or its post may never run. An
+// operation (rather than the voice ID) is claimed just once by Undo, the
+// toast closing, or quit. A later delete of the same voice is independent.
+type voiceDeletes struct {
+	mu      sync.Mutex
+	pending map[*voiceDeletion]bool // nil after the windows close
+	work    sync.WaitGroup          // Trash, Restore and Purge, started on the main thread
+}
+
+// keep hands the files to the UI for Undo. If quit already took the
+// pending deletes, the Trash worker itself must remove the files.
+func (q *voiceDeletes) keep(d *voiceDeletion) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.pending == nil {
+		return false
+	}
+	q.pending[d] = true
+	return true
+}
+
+func (q *voiceDeletes) claim(d *voiceDeletion) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	ok := q.pending[d]
+	delete(q.pending, d)
+	return ok
+}
+
+func (a *app) voiceDeleteWork(fn func()) {
+	q := &a.deletes
+	q.work.Add(1)
+	a.background(func() {
+		defer q.work.Done()
+		fn()
+	})
+}
+
+// drainVoiceDeletes ends the Undo window. Called on the main thread,
+// first in OnWillQuit, again (or only) in OnQuit. The caller waits with
+// the other bounded quit steps, before the library closes.
+func (a *app) drainVoiceDeletes() func() {
+	q := &a.deletes
+	q.mu.Lock()
+	pending := q.pending
+	q.pending = nil
+	q.mu.Unlock()
+	if len(pending) != 0 {
+		svc := a.lib.svc.Voices
+		q.work.Go(func() {
+			defer recoverLog("purging deleted voices")
+			for d := range pending {
+				svc.Purge(d.id)
+			}
+		})
+	}
+	return q.work.Wait
+}
+
 // deleteVoiceNow deletes a voice in the background; VoiceChanged updates
 // the views. Its toast offers Undo for a few seconds.
 func (a *app) deleteVoiceNow(id string) {
 	if a.pl.Current() == "voice:"+id {
 		a.pl.Stop()
 	}
-	svc := a.lib.svc.Voices
-	a.background(func() {
-		err := svc.Trash(context.Background(), id)
+	svc, q := a.lib.svc.Voices, &a.deletes
+	d := &voiceDeletion{id: id}
+	a.voiceDeleteWork(func() {
+		if err := svc.Trash(context.Background(), id); err != nil {
+			a.post(func() { a.toastWarn(i18n.T("Could not delete: %v", err)) })
+			return
+		}
+		if !q.keep(d) {
+			svc.Purge(id)
+			return
+		}
 		a.post(func() {
-			if err != nil {
-				a.toastWarn(i18n.T("Could not delete: %v", err))
-				return
-			}
-			undone := false
 			a.toastAction(ui.Toast{
 				ID: "voice-deleted-" + id, Title: i18n.T("Voice deleted"), Timeout: undoTime,
 				Action: i18n.T("Undo"), OnAction: func() {
-					undone = true
-					a.undoDeleteVoice(id)
+					if q.claim(d) {
+						a.undoDeleteVoice(id)
+					}
 				},
 				OnClose: func() {
-					if a.uiCtx != nil {
-						a.uiCtx.Post(func() {
-							if !undone {
-								a.purgeDeletedVoice(id)
-							}
-						})
-						return
+					// MyGo closes the toast before calling OnAction. Give
+					// Undo first claim, even if Restore will run later.
+					purge := func() {
+						if q.claim(d) {
+							a.voiceDeleteWork(func() { svc.Purge(id) })
+						}
 					}
-					if !undone {
-						a.purgeDeletedVoice(id)
+					if a.uiCtx != nil {
+						a.uiCtx.Post(purge)
+					} else {
+						purge()
 					}
 				},
 			})
@@ -182,12 +250,10 @@ func (a *app) deleteVoiceNow(id string) {
 
 // undoDeleteVoice brings a deleted voice back from the trash.
 func (a *app) undoDeleteVoice(id string) {
-	a.undoing[id] = true
 	svc := a.lib.svc.Voices
-	a.background(func() {
+	a.voiceDeleteWork(func() {
 		v, err := svc.Restore(context.Background(), id)
 		a.post(func() {
-			delete(a.undoing, id)
 			if err != nil {
 				a.toastWarn(i18n.T("Could not restore the voice: %v", err))
 				return
@@ -195,16 +261,6 @@ func (a *app) undoDeleteVoice(id string) {
 			a.toast(i18n.T("Restored “%s”", v.Name))
 		})
 	})
-}
-
-// purgeDeletedVoice removes a deleted voice's files for good once its
-// toast closed, unless Undo is bringing it back.
-func (a *app) purgeDeletedVoice(id string) {
-	if a.undoing[id] {
-		return
-	}
-	svc := a.lib.svc.Voices
-	a.background(func() { svc.Purge(id) })
 }
 
 // dubUsesVoice reports whether a dub's cast or one of its lines names

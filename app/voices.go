@@ -44,9 +44,9 @@ type voicesState struct {
 	mine        mineState
 	deleteVoice string // id the delete confirmation asks about
 	deleteOpen  bool
-	deleteUsage *voiceUsage     // where it is used, once known (voices_delete.go)
-	undoing     map[string]bool // deleted voices whose Undo runs: their trash stays
-	edit        *voiceEdit      // the profile editor; nil when closed
+	deleteUsage *voiceUsage  // where it is used, once known (voices_delete.go)
+	deletes     voiceDeletes // voices_delete.go: these files belong to this session
+	edit        *voiceEdit   // the profile editor; nil when closed
 
 	clone   cloneState
 	design  designState
@@ -98,7 +98,7 @@ func (a *app) openVoices(lib *library) {
 	a.openGallery(lib)
 	a.design.reset()
 	mygo.App.OnOpenFile(func(path string) { a.post(func() { a.openVoiceFile(path) }) })
-	a.undoing = map[string]bool{}
+	a.deletes.pending = make(map[*voiceDeletion]bool)
 	svc := lib.svc.Voices
 	a.background(func() { svc.PurgeTrash(context.Background()) }) // voices_delete.go: an earlier run's deletes
 	a.loadVoices()
