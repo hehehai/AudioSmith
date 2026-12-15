@@ -7,7 +7,6 @@ package main
 // takes that are not starred.
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,7 +30,6 @@ type historyView struct {
 	selected  string // the take in the details pane
 	searchFor string // the query results are for
 	results   map[string]bool
-	searchGen int
 	keepTakes float64 // Settings → Studio
 
 	exports             []core.Export // the export records (assets.go)
@@ -46,40 +44,14 @@ type historyView struct {
 	takeLocale string
 }
 
-// searchTakes looks the query up in the library's full-text index in
-// the background; the list shows the results once they arrive.
-func (a *app) searchTakes() {
-	h := &a.history
-	h.searchGen++
-	gen := h.searchGen
-	h.results, h.searchFor = nil, ""
-	q := strings.TrimSpace(h.query)
-	if q == "" || a.lib == nil {
-		return
-	}
-	svc := a.lib.svc.Takes
-	a.background(func() {
-		takes, err := svc.List(context.Background(), core.TakeQuery{Search: q})
-		res := make(map[string]bool, len(takes))
-		for i := range takes {
-			res[takes[i].ID] = true
-		}
-		a.post(func() {
-			if gen != h.searchGen || strings.TrimSpace(h.query) != q {
-				return // typed on meanwhile
-			}
-			if err != nil {
-				a.toastWarn(i18n.T("Could not search: %v", err))
-				return
-			}
-			h.results, h.searchFor = res, q
-		})
-	})
-}
-
 // historyModels are the models of the takes, for the filter.
 func (a *app) historyModels() []string {
 	var out []string
+	for _, repo := range a.takePages.models {
+		if n := modelName(repo); !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
 	for _, t := range a.takes {
 		if n := modelName(t.Model); !slices.Contains(out, n) {
 			out = append(out, n)

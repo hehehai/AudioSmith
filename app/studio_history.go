@@ -26,8 +26,16 @@ const studioHistoryMax = 50
 // no project), newest first.
 func (a *app) studioTakes() []*core.Take {
 	var out []*core.Take
-	for i := range a.takes {
-		t := &a.takes[i]
+	takes := a.takes
+	if a.paged() {
+		p := &a.takePages.studio
+		a.fetchTakes(p, takeFilter{}, 0, core.TakeQuery{StudioOnly: true, Limit: studioHistoryMax})
+		if !p.loading && !p.failed {
+			takes = p.rows
+		}
+	}
+	for i := range takes {
+		t := &takes[i]
 		if (t.Origin == "" || t.Origin == core.TakeStudio) && t.ProjectID == "" {
 			out = append(out, t)
 		}

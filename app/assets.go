@@ -141,16 +141,17 @@ func (a *app) assets() []asset {
 // deletions explicitly drop these rows; star changes read the take itself.
 func (a *app) takeAssets() []asset {
 	h := &a.history
-	if len(a.takes) == 0 {
+	takes := a.assetTakes()
+	if len(takes) == 0 {
 		h.takeRows = nil
 		return nil
 	}
-	if len(h.takeRows) == len(a.takes) && h.takeRows[0].take == &a.takes[0] && h.takeLocale == i18n.Locale() {
+	if len(h.takeRows) == len(takes) && h.takeRows[0].take == &takes[0] && h.takeLocale == i18n.Locale() {
 		return h.takeRows
 	}
-	out := make([]asset, 0, len(a.takes))
-	for i := range a.takes {
-		tk := &a.takes[i]
+	out := make([]asset, 0, len(takes))
+	for i := range takes {
+		tk := &takes[i]
 		sub := modelName(tk.Model)
 		if tk.Voice != "" {
 			sub += " · " + tk.Voice
@@ -279,6 +280,9 @@ func (a *app) exportAsset(e core.Export, sources map[string]*core.Take) (asset, 
 	case assetSpeech:
 		if tk := sources[e.SourceID]; tk != nil {
 			as.open, as.text = func() { a.reuse(tk) }, tk.Text
+		} else if id := e.SourceID; id != "" && a.paged() {
+			as.open = func() { a.withTake(id, a.reuse) }
+			as.studio = func() { a.withTake(id, func(t *core.Take) { a.homeToStudio(t.Text) }) }
 		}
 	default:
 		if e.ProjectID != "" {

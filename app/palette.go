@@ -38,6 +38,8 @@ const paletteGroupMax = 5
 func (a *app) paletteRows() []paletteRow {
 	q := strings.TrimSpace(a.paletteQuery)
 	if q == "" {
+		a.takePages.palette.clear()
+		a.paletteStale()
 		return append(a.paletteQuick(), a.paletteRecent()...)
 	}
 	var out, other []paletteRow
@@ -211,14 +213,22 @@ func identity[T any](s []T) sliceID[T] {
 func (a *app) paletteTakes(q string) []paletteRow {
 	var out []paletteRow
 	match := a.scripts.matcher(q)
-	for i := range a.takes {
-		tk := &a.takes[i]
+	takes := a.takes
+	if a.paged() {
+		p := &a.takePages.palette
+		a.fetchTakes(p, takeFilter{query: q}, 0, core.TakeQuery{Search: q, Limit: paletteGroupMax})
+		if !p.loading && !p.failed {
+			takes = p.rows
+		}
+	}
+	for i := range takes {
+		tk := &takes[i]
 		if !match(tk.Text) {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
 			sub: modelName(tk.Model) + " · " + ago(tk.CreatedAt), run: func() {
-				a.history.selected = tk.ID
+				a.history.selected, a.takePages.detail = tk.ID, *tk
 				a.navigate("/assets")
 			}})
 		if len(out) == paletteGroupMax {

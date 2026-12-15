@@ -30,7 +30,8 @@ type takesState struct {
 	// takeStore is the store's take repository, for its pure AudioDir and
 	// AudioPath (the Engine page shows the directory).
 	takeStore    store.Takes
-	takes        []core.Take          // snapshot, newest first
+	takePages    takePages
+	takes        []core.Take          // newest page
 	peaks        map[string][]float32 // waveform by take id; empty when there is none
 	peaksPending map[string]bool      // waveforms being computed
 	pl           audio.Player
@@ -67,7 +68,7 @@ func (a *app) openTakes(lib *library) {
 		case core.TakeCreated:
 			a.post(func() { a.takeCreated(ev.Take) })
 		case core.TakeUpdated:
-			a.post(func() { a.putTake(ev.Take) })
+			a.post(func() { a.applyTake(ev.Take, false) })
 		case core.TakeDeleted:
 			a.post(func() { a.takeDeleted(ev.ID) })
 		}
@@ -78,37 +79,8 @@ func (a *app) openTakes(lib *library) {
 	a.restoreStudioDraft()
 }
 
-// loadTakes reads the snapshot in the background.
-func (a *app) loadTakes() {
-	svc := a.lib.svc.Takes
-	a.background(func() {
-		takes, err := svc.List(context.Background(), core.TakeQuery{})
-		if err == nil {
-			sortTakes(takes)
-		}
-		a.post(func() {
-			if err != nil {
-				a.toastWarn(i18n.T("Could not read the history: %v", err))
-				return
-			}
-			// Keep takes that events added while the list was read.
-			for _, t := range a.takes {
-				if !slices.ContainsFunc(takes, func(x core.Take) bool { return x.ID == t.ID }) {
-					takes = insertTake(takes, t)
-				}
-			}
-			a.takes, a.scripts = takes, scriptSearch{}
-			a.paletteStale()
-			a.searchTakes()
-			if a.lastClipID == "" && len(takes) > 0 {
-				a.lastClipID = takes[0].ID
-			}
-		})
-	})
-}
-
 func compareTakes(x, y core.Take) int {
-	if c := y.CreatedAt.Compare(x.CreatedAt); c != 0 {
+	if c := cmp.Compare(y.CreatedAt.UnixMilli(), x.CreatedAt.UnixMilli()); c != 0 {
 		return c
 	}
 	return cmp.Compare(y.ID, x.ID)
@@ -121,39 +93,75 @@ func insertTake(takes []core.Take, t core.Take) []core.Take {
 	return slices.Insert(takes, i, t)
 }
 
-// putTake adds or replaces a take in the snapshot.
-func (a *app) putTake(t core.Take) {
+// putTake merges a created take into the newest page.
+func (a *app) putTake(t core.Take) { a.applyTake(t, true) }
+
+func (a *app) applyTake(t core.Take, created bool) {
 	defer a.bump()
-	a.paletteStale()
-	if old := a.findTake(t.ID); old != nil {
-		textChanged := old.Text != t.Text
-		if textChanged {
-			a.scripts.forget(old.Text)
+	a.invalidateTakes()
+	p := &a.takePages
+	if t.ID == a.history.selected {
+		p.detail = t
+	}
+	if t.ID == a.lastClipID {
+		p.latest = t
+	}
+	for i := range a.takes {
+		old := &a.takes[i]
+		if old.ID != t.ID {
+			continue
 		}
-		if textChanged || old.Model != t.Model || old.Voice != t.Voice || old.File != t.File || old.AudioSeconds != t.AudioSeconds || old.CreatedAt != t.CreatedAt {
-			a.history.takeRows = nil
-		}
+		a.scripts.forget(old.Text)
+		moved := !t.CreatedAt.Equal(old.CreatedAt)
 		*old = t
-		if textChanged {
-			a.searchTakes()
+		if moved {
+			sortTakes(a.takes)
+			if a.paged() {
+				a.loadTakes()
+			}
 		}
 		return
 	}
-	a.takes = insertTake(a.takes, t)
-	a.searchTakes()
-	if a.lastClipID == "" {
-		a.lastClipID = t.ID
+	if created {
+		p.total++
 	}
+	if a.lastClipID == "" && created {
+		a.lastClipID, p.latest = t.ID, t
+	}
+	// An older update is not a new row. Only touch this page if it
+	// actually falls into its date range.
+	if a.paged() && len(a.takes) >= takePageSize && compareTakes(t, a.takes[takePageSize-1]) > 0 {
+		return
+	}
+	if a.lib != nil && len(a.takes) >= takePageSize {
+		last := a.takes[len(a.takes)-1]
+		if last.ID == a.lastClipID {
+			p.latest = last
+		}
+		a.scripts.forget(last.Text)
+		a.takes = a.takes[:takePageSize-1]
+	}
+	a.takes = insertTake(slices.Clip(a.takes), t)
 }
 
 // takeDeleted drops a take from the snapshot and its cached waveform.
 func (a *app) takeDeleted(id string) {
+	a.invalidateTakes()
+	a.takePages.total = max(0, a.takePages.total-1)
+	if id == a.history.selected {
+		a.history.selected = ""
+		a.takePages.detail = core.Take{}
+	}
+	if id == a.takePages.latest.ID {
+		a.takePages.latest = core.Take{}
+	}
 	for i := range a.takes {
 		if a.takes[i].ID == id {
 			a.scripts.forget(a.takes[i].Text)
-			a.takes = slices.Delete(a.takes, i, i+1)
-			a.history.takeRows = nil
-			a.paletteStale()
+			a.takes = slices.Delete(slices.Clone(a.takes), i, i+1)
+			if len(a.takes) < a.takePages.total {
+				a.loadTakes()
+			}
 			break
 		}
 	}
@@ -169,10 +177,21 @@ func (a *app) takeDeleted(id string) {
 }
 
 func (a *app) findTake(id string) *core.Take {
-	for i := range a.takes {
-		if a.takes[i].ID == id {
-			return &a.takes[i]
+	if id == "" {
+		return nil
+	}
+	for _, rows := range [][]core.Take{a.takes, a.takePages.assets.rows, a.takePages.studio.rows, a.takePages.palette.rows} {
+		for i := range rows {
+			if rows[i].ID == id {
+				return &rows[i]
+			}
 		}
+	}
+	if id == a.history.selected && id == a.takePages.detail.ID {
+		return &a.takePages.detail
+	}
+	if id == a.lastClipID && id == a.takePages.latest.ID {
+		return &a.takePages.latest
 	}
 	return nil
 }
@@ -193,7 +212,7 @@ func (a *app) takeCreated(t core.Take) {
 		return
 	}
 	a.awaitTake = ""
-	a.lastClipID = t.ID
+	a.lastClipID, a.takePages.latest = t.ID, t
 	a.renderTake, a.renderChunk, a.renderChunks = "", 0, 0
 	if a.preview != nil && a.previewID == t.ID {
 		a.preview.Finish()
