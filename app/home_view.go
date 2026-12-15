@@ -261,11 +261,10 @@ type homeTile struct {
 	open       func()
 }
 
-const homeTilesPerRow = 7
+const homeTilesPerRow = 9
 
-// homeTileCols returns how many tool tiles fit per row, capped at 7 so the
-// default desktop grid lays out as 7 + 3 and narrower windows adapt without
-// overflowing.
+// homeTileCols returns how many tool tiles fit per row, capped at 9 so all
+// desktop tool tiles sit on one balanced row and narrower windows wrap cleanly.
 func homeTileCols(avail, tileW, gap float32) int {
 	if tileW <= 0 {
 		return homeTilesPerRow
@@ -274,8 +273,8 @@ func homeTileCols(avail, tileW, gap float32) int {
 	return min(homeTilesPerRow, max(n, 2))
 }
 
-// homeTiles is the tool grid under the composer: 7 + 3 on desktop,
-// left-aligned within the grid and responsive on narrow windows.
+// homeTiles is the tool row under the composer: all 9 tools on one row on
+// desktop, wrapping cleanly on narrower windows.
 func (a *app) homeTiles() {
 	c := ui.Current()
 	t := curTheme(c)
@@ -294,15 +293,7 @@ func (a *app) homeTiles() {
 	avail := min(px(t, 720), max(a.pageWidth()-gutterL(t)-gutterR(t), tileW))
 	cols := homeTileCols(avail, tileW, gap)
 	gridW := min(avail, float32(cols)*tileW+float32(cols-1)*gap)
-	renderMore := func() {
-		more := toolTile(icons.MenuDots, i18n.X("tile", "More"))
-		more.OnClick(func() {
-			defer a.bump()
-			a.homeUI.more = !a.homeUI.more
-		})
-		ui.Popover(more, usePtr(a, &a.homeUI.more), func(_ ui.Element) { a.moreMenu(&a.homeUI.more) })
-	}
-	renderRow := func(key string, row []homeTile, withMore bool) {
+	renderRow := func(key string, row []homeTile) {
 		ui.Row().Key(key).Style(s.Wrap(true), s.Justify(s.Start), s.GapX(gap), s.GapY(gap)).Children(func() {
 			for _, tl := range row {
 				tl := tl
@@ -311,18 +302,14 @@ func (a *app) homeTiles() {
 					tl.open()
 				})
 			}
-			if withMore {
-				renderMore()
-			}
 		})
 	}
-	total := len(tiles) + 1 // + More
+	total := len(tiles)
 	ui.Column().Key("home-tiles").Style(s.Align(s.Center)).Children(func() {
 		ui.Column().Key("home-tiles-grid").Style(s.Width(gridW), s.Gap(gap), s.Align(s.Start)).Children(func() {
 			for start, rowIdx := 0, 1; start < total; start, rowIdx = start+cols, rowIdx+1 {
 				end := min(start+cols, total)
-				tileEnd := min(end, len(tiles))
-				renderRow("home-tiles-row-"+strconv.Itoa(rowIdx), tiles[start:tileEnd], end == total)
+				renderRow("home-tiles-row-"+strconv.Itoa(rowIdx), tiles[start:end])
 			}
 		})
 	})

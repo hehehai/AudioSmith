@@ -210,10 +210,10 @@ func TestSearchInputRadiusUnified(t *testing.T) {
 	tt.Frame()
 }
 
-func TestHomeTilesGrid7Plus3AndResponsive(t *testing.T) {
-	// Desktop width fits 7 columns; narrow widths shrink without overflow.
-	if got := homeTileCols(720, 64, 12); got != 7 {
-		t.Fatalf("homeTileCols(720) = %d, want 7", got)
+func TestHomeTilesSingleRowAndResponsive(t *testing.T) {
+	// Desktop width fits all 9 columns; narrow widths shrink without overflow.
+	if got := homeTileCols(720, 64, 12); got != 9 {
+		t.Fatalf("homeTileCols(720) = %d, want 9", got)
 	}
 	if got := homeTileCols(400, 64, 12); got != 5 {
 		t.Fatalf("homeTileCols(400) = %d, want 5", got)
@@ -222,8 +222,7 @@ func TestHomeTilesGrid7Plus3AndResponsive(t *testing.T) {
 		t.Fatalf("homeTileCols(260) = %d, want 3", got)
 	}
 
-	// Desktop Tester: verify 7 tiles on row 1 (same Y) and 3 tiles on row 2
-	// (same Y below row 1, left-aligned with row 1's first tile).
+	// Desktop Tester: verify all 9 tiles sit on one row (same Y) and More is omitted.
 	a, tt := newMusicTestApp(t, &fakeMusicRunner{})
 	a.navigate("/home")
 	tt.Frame()
@@ -237,46 +236,29 @@ func TestHomeTilesGrid7Plus3AndResponsive(t *testing.T) {
 		return ui.Rect{}, false
 	}
 
-	row1 := []string{"Speech", "Clone", "Design", "Stories", "Audiobook", "Dub", "Transcribe"}
-	row2 := []string{"Isolate", "Music", "More"}
+	row := []string{"Speech", "Clone", "Design", "Stories", "Audiobook", "Dub", "Transcribe", "Isolate", "Music"}
 
-	r1First, ok := findHomeTile(row1[0], 200)
+	first, ok := findHomeTile(row[0], 200)
 	if !ok {
-		t.Fatalf("missing tile %q", row1[0])
+		t.Fatalf("missing tile %q", row[0])
 	}
-	for _, name := range row1[1:] {
+	for _, name := range row[1:] {
 		r, ok := findHomeTile(name, 200)
 		if !ok {
-			t.Fatalf("missing row-1 tile %q", name)
+			t.Fatalf("missing tile %q", name)
 		}
-		if r.Y != r1First.Y {
-			t.Fatalf("row-1 tile %q Y=%v, want %v", name, r.Y, r1First.Y)
+		if r.Y != first.Y {
+			t.Fatalf("tile %q Y=%v, want %v (same row)", name, r.Y, first.Y)
 		}
 	}
-	r2First, ok := findHomeTile(row2[0], 200)
-	if !ok {
-		t.Fatalf("missing row-2 tile %q", row2[0])
-	}
-	if r2First.Y <= r1First.Y {
-		t.Fatalf("row-2 Y=%v should be below row-1 Y=%v", r2First.Y, r1First.Y)
-	}
-	if r2First.X != r1First.X {
-		t.Fatalf("row-2 first tile X=%v should align with row-1 first tile X=%v", r2First.X, r1First.X)
-	}
-	for _, name := range row2[1:] {
-		r, ok := findHomeTile(name, 200)
-		if !ok {
-			t.Fatalf("missing row-2 tile %q", name)
-		}
-		if r.Y != r2First.Y {
-			t.Fatalf("row-2 tile %q Y=%v, want %v", name, r.Y, r2First.Y)
-		}
+	if _, hasMore := findHomeTile("More", 200); hasMore {
+		t.Fatal("Home tool row should not display More tile")
 	}
 
 	// Narrow window: verify no tile overflows the viewport width.
 	tt.Resize(560, 760)
 	tt.Frame()
-	for _, name := range append(row1, row2...) {
+	for _, name := range row {
 		r, ok := findHomeTile(name, 48)
 		if !ok {
 			t.Fatalf("narrow: missing tile %q", name)

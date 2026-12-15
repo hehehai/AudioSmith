@@ -31,8 +31,8 @@ func TestHomeStart(t *testing.T) {
 			t.Errorf("Home lacks %q: %q", s, tt.Texts())
 		}
 	}
-	// The tiles: one word each, and More's menu.
-	for _, s := range []string{"Speech", "Clone", "Design", "Stories", "Audiobook", "Dub", "Transcribe", "Isolate", "More"} {
+	// The tiles: one word each, all 9 tools on one row (no More tile).
+	for _, s := range []string{"Speech", "Clone", "Design", "Stories", "Audiobook", "Dub", "Transcribe", "Isolate", "Music"} {
 		if !tt.HasText(s) {
 			t.Errorf("no tile %q", s)
 		}
