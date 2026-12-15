@@ -175,6 +175,10 @@ type Longform struct {
 type liveRender struct {
 	rec  core.Render
 	body RenderBody
+
+	submitting bool // graph IDs have not been saved yet
+	bookEnded  bool // this run's assembly reported a terminal state
+	stop       *renderStop
 }
 
 func newLongform(cfg Config, t *Takes) *Longform {
