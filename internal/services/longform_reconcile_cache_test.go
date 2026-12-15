@@ -11,6 +11,7 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/jobs"
+	"github.com/hehehai/AudioSmith/internal/store"
 	"github.com/hehehai/AudioSmith/internal/store/sqlitestore"
 )
 
@@ -77,5 +78,52 @@ func TestLongformReconcileProtectsRestartedChapter(t *testing.T) {
 	}
 	if _, err := os.Stat(chunk); err != nil {
 		t.Errorf("chapter lost its chunk: %v", err)
+	}
+}
+
+type rejectPreviewStore struct {
+	store.Renders
+	err error
+}
+
+func (s rejectPreviewStore) Put(ctx context.Context, r core.Render) error {
+	if r.Audition {
+		return s.err
+	}
+	return s.Renders.Put(ctx, r)
+}
+
+// A failed write for the newest preview must not leave an older book
+// marked running: there will be no more updates for its terminal jobs.
+func TestLongformReconcileContinuesAfterWriteError(t *testing.T) {
+	e := newLongformEnv(t, t.TempDir(), false)
+	defer e.close()
+	s := e.svc.Longform
+	for _, r := range []core.Render{
+		{ID: "preview", Kind: core.ProjectStory, State: core.RenderRunning, Audition: true, CreatedAt: time.Now(),
+			Body: []byte(`{"runs":1,"chapters":[{"state":"pending"}]}`)},
+		{ID: "book", Kind: core.ProjectStory, State: core.RenderRunning,
+			Body: []byte(`{"runs":1,"chapters":[{"state":"rendering","job":"chapter"}],"assembleJob":"assembly"}`)},
+	} {
+		if err := s.renders.Put(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, j := range []jobs.Job{
+		{ID: "chapter", Spec: jobs.Spec{Kind: KindChapter, Lane: jobs.LaneGPU}},
+		{ID: "assembly", Spec: jobs.Spec{Kind: KindAssemble, Lane: jobs.LaneCPU}},
+	} {
+		j.State, j.Owner, j.Params = jobs.StateFailed, OwnerLongform+"book", json.RawMessage(`{"run":1}`)
+		if err := e.st.Jobs().SaveJob(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fail := errors.New("cannot save preview")
+	s.renders = rejectPreviewStore{s.renders, fail}
+	if err := s.Reconcile(ctx); !errors.Is(err, fail) {
+		t.Errorf("preview write: %v", err)
+	}
+	if r, err := e.st.Renders().Get(ctx, "book"); err != nil || r.State != core.RenderFailed {
+		t.Errorf("book after reconciliation: %s, %v", r.State, err)
 	}
 }
