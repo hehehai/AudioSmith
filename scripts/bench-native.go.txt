@@ -1,0 +1,112 @@
+// Main replacement for scripts/bench-native.sh, compiled via go build -overlay.
+// AppKit runs only a hidden, non-activating window. OnReadyToShow measures
+// its first drawn frame, not presentation, and not a full product launch.
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/hehehai/AudioSmith/internal/llm"
+	"golang.org/x/sys/unix"
+)
+
+type emptySecret struct{}
+
+func (emptySecret) Get() (string, error) { return "", nil }
+func (emptySecret) Set(string) error     { panic("unexpected credential write") }
+func (emptySecret) Delete() error        { panic("unexpected credential delete") }
+
+type reading struct {
+	wall          time.Time
+	main, process int64
+	bytes, allocs uint64
+}
+
+func sample() reading {
+	cpu := func(id int32) int64 {
+		var t unix.Timespec
+		if err := unix.ClockGettime(id, &t); err != nil {
+			log.Fatal(err)
+		}
+		return t.Nano()
+	}
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return reading{time.Now(), cpu(unix.CLOCK_THREAD_CPUTIME_ID), cpu(unix.CLOCK_PROCESS_CPUTIME_ID), m.TotalAlloc, m.Mallocs}
+}
+
+func report(stage string, a, b reading) {
+	fmt.Printf("%s wall_ms=%.3f main_cpu_ms=%.3f process_cpu_ms=%.3f bytes=%d allocs=%d\n",
+		stage, float64(b.wall.Sub(a.wall))/1e6, float64(b.main-a.main)/1e6,
+		float64(b.process-a.process)/1e6, b.bytes-a.bytes, b.allocs-a.allocs)
+}
+
+func main() {
+	runtime.LockOSThread()
+	mygo.App.SetName("AudioSmithHiddenProbe")
+	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	twilioTokenStore, llmSecrets = emptySecret{}, llm.StaticSecrets{}
+	hubToken = func(func() (string, error)) string { return "" }
+	ollamaURL = ":"
+	root, err := os.MkdirTemp("", "empty-library-")
+	if err != nil {
+		log.Fatal(err)
+	}
+	start := sample()
+	lib, err := openLibrary(root, filepath.Join(root, "cache"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	opened := sample()
+	a := newApp(nil, lib)
+	setup := sample()
+	mygo.App.WhenReady(func() {
+		ready := sample()
+		a.win = mygo.NewWindow(mygo.WindowOptions{
+			Title: "AudioSmithHiddenProbe", Hidden: true,
+			Width: 1100, Height: 720, MinWidth: 820, MinHeight: 520,
+			TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: titleBarHeight,
+			Content: ui.View(a.view),
+		})
+		created := sample()
+		a.win.OnReadyToShow(func() {
+			frame := sample()
+			if a.router.Path() != "/home" || a.uiCtx == nil || a.win.IsVisible() {
+				log.Fatal("expected hidden Home")
+			}
+			report("openLibrary", start, opened)
+			report("newApp", opened, setup)
+			report("appReady", setup, ready)
+			report("window", ready, created)
+			report("frame", created, frame)
+			report("total", start, frame)
+			time.AfterFunc(time.Second, func() {
+				a.win.Update(func() {
+					idle := sample()
+					time.AfterFunc(3*time.Second, func() {
+						a.win.Update(func() {
+							report("idle", idle, sample())
+							mygo.App.Quit()
+						})
+					})
+				})
+			})
+		})
+	})
+	mygo.App.OnQuit(func() {
+		a.stopOpLog()
+		a.logs.Close()
+		lib.close()
+	})
+	time.AfterFunc(15*time.Second, func() { log.Fatal("probe timed out") })
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

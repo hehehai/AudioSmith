@@ -1,5 +1,15 @@
 import Foundation
 
+/// Reuse the first chunk's storage: whole-take models have no second
+/// chunk, so a copy of all those Float samples would be pure overhead.
+public func appendMono(_ chunk: [Float], to samples: inout [Float]) {
+    if samples.isEmpty {
+        samples = chunk
+    } else if !chunk.isEmpty {
+        samples.append(contentsOf: chunk)
+    }
+}
+
 /// Little-endian 16-bit PCM for tts.chunk and WAV, or packed 24-bit WAV.
 /// Fill one buffer instead of appending to Data per sample (per byte at 24 bits).
 private func pack(_ samples: ArraySlice<Float>, bits: Int, into data: inout Data) {
