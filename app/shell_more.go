@@ -26,25 +26,25 @@ func isMorePage(path string) bool {
 // item builds a page's sidebar item.
 func (a *app) moreFold(item func(navPage, string) ui.Element) {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
-	switch {
-	case isMorePage(a.nav) && a.moreAutoFor != a.nav:
-		a.moreExpanded, a.moreAutoFor = true, a.nav // opened from elsewhere
-	case !isMorePage(a.nav):
-		a.moreAutoFor = ""
-	}
-	if a.moreExpanded {
-		for _, p := range morePages {
-			item(p, a.navBadge(p.path))
+	moreSig := usePtr(a, &a.moreExpanded)
+	ui.Show(moreSig, func() {
+		ui.Column().Key("nav-more-items").Style(s.Gap(px(t, 2)), s.NoShrink(true), collapseMotion(a)).Children(func() {
+			for _, p := range morePages {
+				item(p, a.navBadge(p.path))
+			}
+		})
+	})
+	ui.Dynamic(func() {
+		expanded := moreSig.Get()
+		label, ic, tipText, badge := i18n.T("More"), icons.MenuDots, i18n.T("More tools"), a.moreBadge()
+		if expanded {
+			label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
 		}
-	}
-	label, ic, tipText, badge := i18n.T("More"), icons.MenuDots, i18n.T("More tools"), a.moreBadge()
-	if a.moreExpanded {
-		label, ic, tipText, badge = i18n.T("Collapse"), icons.AltArrowUp, i18n.T("Fewer tools"), ""
-	}
-	it := navItem("/more", ic.Linear, label, false).Style(s.TextColor(k.G[8])).Tooltip(tipText) // shell_nav.go
-	if badge != "" {
-		it.Children(func() { ui.Badge(badge) })
-	}
+		it := navItem("/more", ic.Linear, label, false).Style(s.TextColor(k.G[8])).Tooltip(tipText) // shell_nav.go
+		if badge != "" {
+			it.Children(func() { ui.Badge(badge) })
+		}
+	})
 }

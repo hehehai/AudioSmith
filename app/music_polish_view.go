@@ -89,7 +89,7 @@ func (a *app) polishSettings(d *musicPolishDialog, ready *ui.Signal[bool]) {
 			}
 		}
 		choice := ui.NewSignal(idx)
-		ui.Segmented(choice, polishName(presets[0]), polishName(presets[1]), polishName(presets[2])).Key("music-tone").Label(i18n.T("Enhance sound")).Disabled(busy).OnChange(func() {
+		segmentedTabs("music-tone", choice, polishName(presets[0]), polishName(presets[1]), polishName(presets[2])).Label(i18n.T("Enhance sound")).Disabled(busy).OnChange(func() {
 			d.opt = services.MusicPreset(presets[choice.Peek()])
 			a.previewPolish(d)
 		})

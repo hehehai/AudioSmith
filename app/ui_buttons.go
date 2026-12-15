@@ -295,7 +295,10 @@ func moreMenu(tip string, build func(m *ui.Menu)) ui.Element {
 	if tip == "" {
 		tip = i18n.T("More actions")
 	}
-	return iconButton(icons.MenuDots, tip).Menu(build)
+	return iconButton(icons.MenuDots, tip).Menu(func(m *ui.Menu) {
+		styleMenu(m)
+		build(m)
+	})
 }
 
 // playButton is the round ink play button of a take or a clip: the

@@ -14,37 +14,11 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-// segmentedStyle returns a styled ui.Segmented without MyGo 1.0's outer
-// border, with unified larger corner radii and crisp active contrast.
-func segmentedStyle(selected *ui.Signal[int], labels ...string) *ui.ChoiceElement {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	ch := ui.Segmented(selected, labels...)
-	ch.Style(
-		style.BorderWidth(0),
-		style.Radius(px(t, radiusControl)),
-		style.Background(k.G[2]),
-		style.Padding(px(t, 2)),
-	)
-	activeBg := k.Bg
-	if t.Dark {
-		activeBg = k.G[3]
-	}
-	for i := range labels {
-		ch.Choice(i).Style(
-			style.Radius(px(t, radiusControl-2)),
-			style.TextColor(k.Text2),
-			style.Hover(style.TextColor(k.Text), style.Background(k.Hover)),
-			style.Checked(
-				style.Background(activeBg),
-				style.TextColor(k.Text),
-				style.FontWeight(500),
-				style.Shadow(style.BoxShadow{Y: 1, Blur: 3, Color: style.RGBA(0, 0, 0, 0.14)}),
-			),
-		)
-	}
-	return ch
+// segmentedStyle returns a styled segmented control with a sliding active
+// indicator pill (ui_transitions.go), unified corner radii and crisp active
+// contrast.
+func segmentedStyle(selected *ui.Signal[int], labels ...string) ui.Element {
+	return animatedSegmented(selected, defaultSegMatchKey(selected, labels), labels, nil, nil)
 }
 
 // segmentedFit is a styled ui.Segmented as wide as its segments, for a
@@ -170,63 +144,7 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 // segmentedFit) whose segments may be off: off[i] true greys segment i
 // out, and tips[i] ("" for none) says why, as its tooltip.
 func segmentedSome(selected *ui.Signal[int], labels []string, off []bool, tips []string) ui.Element {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	parts := ui.SegmentedBase(selected)
-	tr := parts.Group.Style(
-		style.AlignSelf(style.Start),
-		style.Shrink(0),
-		style.Align(style.Stretch),
-		style.Padding(px(t, 2)),
-		style.Gap(px(t, 2)),
-		style.Radius(px(t, radiusControl)),
-		style.Background(k.G[2]),
-	)
-	tr.Children(func() {
-		for i, label := range labels {
-			idx := i
-			dis := i < len(off) && off[i]
-			seg := parts.Segment().Style(
-				style.Padding(t.Space(1), t.Space(3)),
-				style.Radius(px(t, radiusControl-2)),
-				style.Align(style.Center),
-				style.Justify(style.Center),
-				style.Dynamic(func() style.Attr {
-					if selected.Get() == idx {
-						face := tok(c.Theme()).Bg
-						if c.Theme().Dark {
-							face = tok(c.Theme()).G[3]
-						}
-						return style.Of(
-							style.Background(face),
-							style.FontWeight(500),
-							style.Shadow(style.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: style.RGBA(0, 0, 0, 0.14)}),
-						)
-					}
-					return style.Attr{}
-				}),
-			).Label(label)
-			if dis {
-				seg.Disabled(true)
-			} else {
-				seg.Style(
-					style.Hover(style.Background(style.Palette.SurfaceHover)),
-					style.Pressed(style.Background(style.Palette.SurfacePressed)),
-				)
-			}
-			if i < len(tips) && tips[i] != "" {
-				seg.Tooltip(tips[i])
-			}
-			seg.Children(func() {
-				tx := ui.Text(label).Style(style.SingleLine(true))
-				if dis {
-					tx.Style(style.TextColor(tok(t).Text3))
-				}
-			})
-		}
-	})
-	return tr
+	return animatedSegmented(selected, defaultSegMatchKey(selected, labels), labels, off, tips).Style(style.AlignSelf(style.Start))
 }
 
 // dialogFrame is a dialog in the look of the Settings dialog: a panel

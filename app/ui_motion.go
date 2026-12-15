@@ -263,23 +263,29 @@ func sidebarMotion(a *app) style.Attr {
 
 // applyRouterMotion configures page transitions on a's main router and
 // Settings section router, respecting ReduceMotion.
+// Main router uses PageAuto (slides deeper/back, fades across top-level
+// pages); Settings uses PageFade across peer sections.
 func (a *app) applyRouterMotion() {
 	if a == nil {
 		return
 	}
 	off := motionOff(a)
-	set := func(r *shellRouter) {
-		if r == nil {
-			return
-		}
+	if a.router != nil {
 		if off {
-			r.Transition = ui.PageNone
-			r.Animation = nil
-			return
+			a.router.Transition = ui.PageNone
+			a.router.Animation = nil
+		} else {
+			a.router.Transition = ui.PageAuto
+			a.router.Animation = nil // MyGo's tuned 250ms slide / 150ms fade
 		}
-		r.Transition = ui.PageFade
-		r.Animation = pageAnimation
 	}
-	set(a.router)
-	set(a.setRouter)
+	if a.setRouter != nil {
+		if off {
+			a.setRouter.Transition = ui.PageNone
+			a.setRouter.Animation = nil
+		} else {
+			a.setRouter.Transition = ui.PageFade
+			a.setRouter.Animation = pageAnimation
+		}
+	}
 }

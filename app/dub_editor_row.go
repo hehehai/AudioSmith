@@ -61,6 +61,7 @@ func (a *app) dubRow(i int) (after func()) {
 	// The ⋯'s items on a secondary click (thread #144); the line becomes
 	// the current one, as a click makes it. Its text keeps its own menu.
 	row.ContextMenu(func(m *ui.Menu) {
+		styleMenu(m)
 		a.dubCur, a.dubTL.sel = id, id
 		a.dubLineMenu(m, i, &after)
 	})

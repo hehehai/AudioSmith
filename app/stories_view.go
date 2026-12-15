@@ -241,7 +241,10 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 			del()
 		})
 	}
-	row.ContextMenu(lineMenu)
+	row.ContextMenu(func(m *ui.Menu) {
+		styleMenu(m)
+		lineMenu(m)
+	})
 	row.Children(func() {
 		ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 			if l.Chapter {

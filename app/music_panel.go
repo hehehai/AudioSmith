@@ -31,8 +31,8 @@ func (a *app) musicPanel(drawer bool) {
 	c := ui.Current()
 	t := c.Theme()
 	ui.Row().Style(style.Padding(px(t, panelPad), px(t, panelPad), 0), style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-		ui.Segmented(usePtr(a, &a.musicPanelTab), i18n.T("Settings"), i18n.T("History")).
-			Key("music-tabs").Label(i18n.T("Music panel")).Style(style.NoShrink(true)).OnChange(a.bump)
+		segmentedTabs("music-tabs", usePtr(a, &a.musicPanelTab), i18n.T("Settings"), i18n.T("History")).
+			Label(i18n.T("Music panel")).Style(style.NoShrink(true)).OnChange(a.bump)
 		ui.Box().Style(style.Grow(1))
 		if drawer {
 			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
@@ -46,12 +46,14 @@ func (a *app) musicPanel(drawer bool) {
 		tabName = "history"
 	}
 	scrollView(a, "music-panel-"+tabName).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
-			if a.musicPanelTab == musicTabHistory {
-				a.musicHistoryPanel()
-				return
-			}
-			a.musicSettingsPanel()
+		animatedTabContent("music-panel", a.musicPanelTab, func() {
+			ui.Column().Style(style.Padding(px(t, panelPad)), style.Gap(px(t, sp4))).Children(func() {
+				if a.musicPanelTab == musicTabHistory {
+					a.musicHistoryPanel()
+					return
+				}
+				a.musicSettingsPanel()
+			})
 		})
 	})
 }

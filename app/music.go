@@ -208,7 +208,7 @@ func (a *app) musicPage() {
 	pageHeaderBar(pageHead{
 		title: pageTitle("/music"),
 		inline: func() {
-			headerFit(ui.Segmented(usePtr(a, &a.musicMode), i18n.T("Vocal song"), i18n.T("Instrumental")).Key("music-mode-seg")).
+			headerFit(segmentedTabs("music-mode-seg", usePtr(a, &a.musicMode), i18n.T("Vocal song"), i18n.T("Instrumental"))).
 				Label(i18n.T("Music mode")).Style(style.NoShrink(true)).OnChange(a.bump)
 		},
 		tools: func(bool) {
