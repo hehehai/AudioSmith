@@ -109,21 +109,21 @@ func (a *app) cancelJobByID(j jobs.Job) {
 // (the model shown nowhere else since the status bar went).
 func (a *app) quickSwitchDialog() {
 	c := ui.Current()
-	if !a.switchOpen {
-		return
-	}
-	t := c.Theme()
-	eng := a.engineSummary()
-	k := tok(t)
-	state := map[engineState]string{engineStarting: i18n.T("Starting"), engineReady: i18n.T("Ready"), engineFailed: i18n.T("Stopped")}[eng.State]
-	info := state
-	if eng.Version != "" {
-		info += " · " + i18n.T("version %s", eng.Version)
-	}
-	if eng.PID != 0 {
-		info += " · PID " + itoa(eng.PID)
-	}
-	dialogFrame("quick-switch", usePtr(a, &a.switchOpen), i18n.T("Speech engine"), info, px(t, 400), func() {
+	dialogFrameDynamic("quick-switch", usePtr(a, &a.switchOpen), func() (string, string) {
+		eng := a.engineSummary()
+		state := map[engineState]string{engineStarting: i18n.T("Starting"), engineReady: i18n.T("Ready"), engineFailed: i18n.T("Stopped")}[eng.State]
+		info := state
+		if eng.Version != "" {
+			info += " · " + i18n.T("version %s", eng.Version)
+		}
+		if eng.PID != 0 {
+			info += " · PID " + itoa(eng.PID)
+		}
+		return i18n.T("Speech engine"), info
+	}, func(t *ui.Theme) float32 { return px(t, 400) }, func() {
+		t := curTheme(c)
+		eng := a.engineSummary()
+		k := tok(t)
 		if eng.Err != "" {
 			ui.Text(eng.Err).Style(s.FontSize(px(t, 12)), s.TextColor(s.Palette.Danger), s.MaxLines(3), s.Ellipsis("…"))
 		}
@@ -174,6 +174,7 @@ func (a *app) quickSwitchDialog() {
 			}
 		})
 	}, func() {
+		eng := a.engineSummary()
 		ui.Button(i18n.T("Preload")).Key("switch-preload").Disabled(eng.Busy || eng.State != engineReady).OnClick(func() {
 			defer a.bump()
 			a.preload()

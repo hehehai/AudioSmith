@@ -102,20 +102,15 @@ func (a *app) keepsText(ls []hub.Leftover) string {
 // (spec §7.10.3): "Remove from AudioSmith" (the default: their files
 // stay), "Delete for all apps" (confirmed again: they would download it
 // again), or Cancel.
-func (a *app) removeSharedDialog(e catalog.Entry) {
-	if !a.deleteAsk {
-		return
-	}
+func (a *app) removeSharedDialog(openSig *ui.Signal[bool]) {
 	c := ui.Current()
-	t := c.Theme()
-	openSig := ui.NewSignal(true)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {
 			first = false
 			return
 		}
-		if !v && a.deleteAsk {
+		if !v && a.deleteAsk && len(a.deleteShared) > 0 {
 			a.deleteAsk, a.deleteAllAsk = false, false
 			a.bumpLater()
 		}
@@ -125,32 +120,36 @@ func (a *app) removeSharedDialog(e catalog.Entry) {
 		openSig.Set(false)
 		a.bump()
 	}
-	ui.Dialog(openSig, func(panel ui.Element) {
-		panel.Style(modalMotion())
-		ui.Column().Style(s.Width(px(t, 460)), s.Gap(px(t, sp3))).Children(func() {
-			if a.deleteAllAsk {
-				ui.Text(i18n.T("Delete %s for all apps?", modelRef(e))).Style(s.FontWeight(s.Bold))
-				ui.Text(i18n.T("%s will need to download it again (%s).", listJoin(a.deleteShared), mb(a.deleteFree))).Style(s.TextColor(s.Palette.TextMuted))
-				ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
-					ui.Button(i18n.T("Cancel")).Key("delete-all-cancel").AutoFocus().OnClick(closeDlg)
-					recordButton(i18n.T("Delete")).OnClick(func() {
-						closeDlg()
-						a.deleteModel(e, models.AllApps)
+	modalDialog(openSig, func(panel ui.Element) {
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			t := c.Theme()
+			e := a.deleting
+			ui.Column().Style(s.Width(px(t, 460)), s.Gap(px(t, sp3))).Children(func() {
+				if a.deleteAllAsk {
+					ui.Text(i18n.T("Delete %s for all apps?", modelRef(e))).Style(s.FontWeight(s.Bold))
+					ui.Text(i18n.T("%s will need to download it again (%s).", listJoin(a.deleteShared), mb(a.deleteFree))).Style(s.TextColor(s.Palette.TextMuted))
+					ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
+						ui.Button(i18n.T("Cancel")).Key("delete-all-cancel").AutoFocus().OnClick(closeDlg)
+						recordButton(i18n.T("Delete")).OnClick(func() {
+							closeDlg()
+							a.deleteModel(e, models.AllApps)
+						})
 					})
-				})
-				return
-			}
-			ui.Text(i18n.T("Remove %s from AudioSmith?", modelRef(e))).Style(s.FontWeight(s.Bold))
-			ui.Text(sharedText(a.deleteShared, a.model(e).local.Bytes)).Style(s.TextColor(s.Palette.TextMuted))
-			ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("delete-cancel").OnClick(closeDlg)
-				ui.Button(i18n.T("Delete for all apps")).Key("delete-all").OnClick(func() {
-					defer a.bump()
-					a.deleteAllAsk = true
-				})
-				primaryButton(i18n.T("Remove from AudioSmith")).AutoFocus().OnClick(func() {
-					closeDlg()
-					a.deleteModel(e, models.ThisApp)
+					return
+				}
+				ui.Text(i18n.T("Remove %s from AudioSmith?", modelRef(e))).Style(s.FontWeight(s.Bold))
+				ui.Text(sharedText(a.deleteShared, a.model(e).local.Bytes)).Style(s.TextColor(s.Palette.TextMuted))
+				ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
+					ui.Button(i18n.T("Cancel")).Key("delete-cancel").OnClick(closeDlg)
+					ui.Button(i18n.T("Delete for all apps")).Key("delete-all").OnClick(func() {
+						defer a.bump()
+						a.deleteAllAsk = true
+					})
+					primaryButton(i18n.T("Remove from AudioSmith")).AutoFocus().OnClick(func() {
+						closeDlg()
+						a.deleteModel(e, models.ThisApp)
+					})
 				})
 			})
 		})

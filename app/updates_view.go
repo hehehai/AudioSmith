@@ -74,43 +74,45 @@ func updatePercent(f float64) string { return fmt.Sprintf("%d%%", int(f*100+0.5)
 // updatePanel is the update panel (a dialog): the version, its notes, and
 // what can be done in the phase it is in.
 func (a *app) updatePanel() {
-	c := ui.Current()
 	u := a.updates
-	if !u.panelOpen {
-		return
-	}
-	t := c.Theme()
-	st := u.st
-	title, sub := i18n.T("Software update"), ""
-	if st.Release != nil {
-		title = i18n.T("AudioSmith %s is available", st.Release.Version)
-		sub = i18n.T("You have %s", orDash(a.version))
-		if !st.Release.Date.IsZero() {
-			sub += " · " + i18n.Date(st.Release.Date)
-		}
-		switch st.Phase {
-		case akup.Downloading:
-			title = i18n.T("Downloading AudioSmith %s", st.Release.Version)
-		case akup.Ready:
-			title = i18n.T("AudioSmith %s is installed", st.Release.Version)
-		}
-	}
-	openSig := ui.NewSignal(true)
+	openSig := bindPtr(a, &u.panelOpen)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {
 			first = false
 			return
 		}
+		if a.syncing {
+			return
+		}
 		if !v && u.panelOpen {
+			st := u.st
 			u.panelOpen = false
+			a.pullPtr(&u.panelOpen)
 			if u.mgr != nil && (st.Phase == akup.UpToDate || st.Phase == akup.Failed) {
 				u.mgr.Dismiss()
 			}
 			a.bumpLater()
 		}
 	})
-	dialogFrame("upd-panel", openSig, title, sub, px(t, 560), func() { a.updatePanelBody() }, func() { a.updatePanelFooter() })
+	dialogFrameDynamic("upd-panel", openSig, func() (string, string) {
+		st := u.st
+		title, sub := i18n.T("Software update"), ""
+		if st.Release != nil {
+			title = i18n.T("AudioSmith %s is available", st.Release.Version)
+			sub = i18n.T("You have %s", orDash(a.version))
+			if !st.Release.Date.IsZero() {
+				sub += " · " + i18n.Date(st.Release.Date)
+			}
+			switch st.Phase {
+			case akup.Downloading:
+				title = i18n.T("Downloading AudioSmith %s", st.Release.Version)
+			case akup.Ready:
+				title = i18n.T("AudioSmith %s is installed", st.Release.Version)
+			}
+		}
+		return title, sub
+	}, func(t *ui.Theme) float32 { return px(t, 560) }, func() { a.updatePanelBody() }, func() { a.updatePanelFooter() })
 }
 
 func (a *app) updatePanelBody() {
@@ -323,12 +325,11 @@ func (a *app) softwareUpdateSettings() {
 func (a *app) historyDialog() {
 	c := ui.Current()
 	u := a.updates
-	if !u.historyOpen {
-		return
-	}
-	t := c.Theme()
-	k := tok(t)
-	dialogFrame("upd-history", usePtr(a, &u.historyOpen), i18n.T("Changelog"), i18n.T("AudioSmith · %s", i18n.Name(i18n.Locale())), px(t, 620), func() {
+	dialogFrameDynamic("upd-history", usePtr(a, &u.historyOpen), func() (string, string) {
+		return i18n.T("Changelog"), i18n.T("AudioSmith · %s", i18n.Name(i18n.Locale()))
+	}, func(t *ui.Theme) float32 { return px(t, 620) }, func() {
+		t := curTheme(c)
+		k := tok(t)
 		switch {
 		case u.histLoading && u.hist == nil:
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
@@ -368,6 +369,7 @@ func (a *app) historyDialog() {
 			})
 		}
 	}, func() {
+		t := curTheme(c)
 		ui.Link(i18n.T("On actnow.dev"), releaseNotesURL).Style(style.FontSize(px(t, fsCaption)))
 		ui.Spacer()
 		ui.Button(i18n.T("Close")).Key("hist-close").OnClick(func() {

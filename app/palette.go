@@ -279,27 +279,35 @@ func (a *app) runPaletteRow(r paletteRow) {
 // palette is the ⌘K palette.
 func (a *app) palette() {
 	c := ui.Current()
-	t := c.Theme()
-	k := tok(t)
 	winSize := c.Size()
 	qSig := usePtr(a, &a.paletteQuery)
 	selSig := usePtr(a, &a.paletteSel)
-	ui.DialogBase(usePtr(a, &a.paletteOpen), func(backdrop, panel ui.Element) {
+	modalDialogBase(usePtr(a, &a.paletteOpen), func(backdrop, panel ui.Element) {
+		t := curTheme(c)
+		k := tok(t)
 		backdrop.Style(
-			style.Background(style.RGBA(0, 0, 0, 0.2)),
 			style.Justify(style.Start),
-			style.Padding(min(px(t, 90), winSize.Peek().Height*0.12), px(t, sp6), 0),
+			style.Dynamic(func() style.Attr {
+				th := c.Theme()
+				return style.Padding(min(px(th, 90), winSize.Get().Height*0.12), px(th, sp6), 0)
+			}),
 		)
-		pw := min(px(t, 620), winSize.Peek().Width-px(t, 48))
-		panel.Style(
-			style.Width(pw),
-			style.MaxWidth(pw),
-			style.Radius(px(t, radiusDialog)),
-			style.Background(k.Bg),
-			style.BorderWidth(1),
-			style.BorderColor(k.Line),
-			style.Overflow(style.Clip),
-			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
+		panel.Key("command-palette").Style(
+			style.Dynamic(func() style.Attr {
+				th := c.Theme()
+				tk := tok(th)
+				pw := min(px(th, 620), winSize.Get().Width-px(th, 48))
+				return style.Of(
+					style.Width(pw),
+					style.MaxWidth(pw),
+					style.Radius(px(th, radiusDialog)),
+					style.Background(tk.Bg),
+					style.BorderWidth(1),
+					style.BorderColor(tk.Line),
+					style.Overflow(style.Clip),
+					style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: style.RGBA(0, 0, 0, 0.22)}),
+				)
+			}),
 			modalMotion(),
 		).Label(i18n.T("Command palette"))
 		ui.Row().Style(style.Padding(px(t, 10), px(t, 14)), style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
@@ -312,7 +320,7 @@ func (a *app) palette() {
 					a.runPaletteRow(rows[idx])
 					a.bump()
 				}
-			}).Key("palette-search").AutoFocus().Style(style.Grow(1), style.FontSize(px(t, 15))).
+			}).Key("palette-search").AutoFocus().Style(style.Grow(1), style.FontSize(px(t, 15)), style.Radius(px(t, radiusControl))).
 				Label(i18n.T("Search commands")).
 				OnChange(func() {
 					a.paletteQuery = qSig.Peek()
@@ -340,12 +348,14 @@ func (a *app) palette() {
 			kbd("Esc")
 		})
 		ui.Divider()
-		ui.ScrollView().Key("palette-rows").Style(style.MaxHeight(min(px(t, 420), winSize.Peek().Height*0.6))).Children(func() {
+		ui.ScrollView().Key("palette-rows").Style(style.MaxHeight(func() float32 { return min(px(c.Theme(), 420), winSize.Get().Height*0.6) })).Children(func() {
 			ui.Column().Style(style.Padding(px(t, 6))).Children(func() {
 				ui.Dynamic(func() {
 					_ = qSig.Get()
 					sel := selSig.Get()
 					_ = a.rev.Get()
+					th := c.Theme()
+					tk := tok(th)
 					rows := a.paletteRows()
 					sel = max(0, min(sel, len(rows)-1))
 					group := ""
@@ -353,7 +363,7 @@ func (a *app) palette() {
 						row := r
 						if row.group != group {
 							group = row.group
-							ui.Text(group).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, sp2), px(t, 10), px(t, 4)))
+							ui.Text(group).Style(style.FontSize(px(th, fsMicro)), style.FontWeight(600), style.TextColor(tk.Text3), style.Padding(px(th, sp2), px(th, 10), px(th, 4)))
 						}
 						a.paletteRowView(row, i == sel, func() {
 							a.runPaletteRow(row)

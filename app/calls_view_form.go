@@ -218,8 +218,8 @@ func (a *app) callDialogs() {
 		f := &a.callForm
 		num := telephony.NormalizeNumber(f.number)
 		voice := strings.SplitN(f.voice, " · ", 2)[0]
-		ui.Dialog(usePtr(a, &a.callAsk), func(panel ui.Element) {
-			panel.Key("calls-confirm").Style(modalMotion())
+		modalDialog(usePtr(a, &a.callAsk), func(panel ui.Element) {
+			panel.Key("calls-confirm")
 			ui.Column().Key("cc").Style(s.Width(px(t, 440)), s.Gap(px(t, 10)), s.Padding(px(t, 18))).Children(func() {
 				sectionHeading(i18n.T("Call %s now?", num))
 				ui.Text(i18n.T("AudioSmith will call as %s and follow this task for up to %d min:", voice, a.formMinutes()))
@@ -242,8 +242,8 @@ func (a *app) callDialogs() {
 
 	}
 	if a.callInOpen {
-		ui.Dialog(usePtr(a, &a.callInOpen), func(panel ui.Element) {
-			panel.Key("calls-in").Style(modalMotion())
+		modalDialog(usePtr(a, &a.callInOpen), func(panel ui.Element) {
+			panel.Key("calls-in")
 			ui.Column().Key("ci").Style(s.Width(px(t, 460)), s.Gap(px(t, 10)), s.Padding(px(t, 18))).Children(func() {
 				sectionHeading(i18n.T("Incoming calls"))
 				caption(i18n.T("Choose what happens when someone calls your Twilio number.")).Style(s.Wrap(true))

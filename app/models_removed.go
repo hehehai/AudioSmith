@@ -452,22 +452,24 @@ func (a *app) removedRow() {
 
 // removedAlert confirms the clean-up.
 func (a *app) removedAlert() {
-	var lines []string
-	names, bytes, kept := a.removedOnDisk()
-	for i, n := range names {
-		lines = append(lines, "• "+n+" · "+mb(bytes[i]))
-	}
-	for _, k := range kept {
-		lines = append(lines, "• "+k)
-	}
-	body := i18n.T("Their folders leave the model folder; your other models and files stay:") + "\n" + strings.Join(lines, "\n")
-	ui.AlertDialog(usePtr(a, &a.cleanAsk), i18n.T("Clean up removed models (%s)?", mb(a.removedBytes())), body,
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Clean up"), Destructive: true, OnClick: func() {
-			a.cleanRemoved()
-			a.bump()
-		}},
-	)
+	modalAlertDialogDynamic(usePtr(a, &a.cleanAsk), func() (string, string, []ui.AlertButton) {
+		var lines []string
+		names, bytes, kept := a.removedOnDisk()
+		for i, n := range names {
+			lines = append(lines, "• "+n+" · "+mb(bytes[i]))
+		}
+		for _, k := range kept {
+			lines = append(lines, "• "+k)
+		}
+		body := i18n.T("Their folders leave the model folder; your other models and files stay:") + "\n" + strings.Join(lines, "\n")
+		return i18n.T("Clean up removed models (%s)?", mb(a.removedBytes())), body, []ui.AlertButton{
+			{Label: i18n.T("Cancel")},
+			{Label: i18n.T("Clean up"), Destructive: true, OnClick: func() {
+				a.cleanRemoved()
+				a.bump()
+			}},
+		}
+	})
 }
 
 // cleanRemoved deletes what the removed models left on disk, except what

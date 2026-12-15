@@ -378,31 +378,25 @@ func (a *app) view() {
 			})
 		})
 	})
-	ui.Dynamic(func() {
-		_ = a.rev.Get()
-		// The dialogs size themselves to the window (Size().Peek): built
-		// again as it changes, as the pages are (shell_pages.go).
-		_ = c.Size().Get()
-		if a.uiCtx != c {
-			return
-		}
-		a.settingsDialog()
-		a.updatePanel()
-		a.historyDialog()
-		a.palette()
-		a.sampleAskDialog()
-		a.introDialog()
-		a.quickSwitchDialog()
-		a.shortcutSheet()
-		a.onboarding()
-		a.licenceModal()
-		a.characterAskModal()
-		a.exportDialog()
-		a.shortcutConflictCard()
-		a.modelsAlerts()
-		a.keyAlerts()
-		a.removedAlert()
-	})
+	// Mount modal dialogs persistently outside a.rev/Size Dynamic so
+	// a.bump() and window resizes never tear down DialogBase or replay
+	// modal enter transitions.
+	a.settingsDialog()
+	a.updatePanel()
+	a.historyDialog()
+	a.palette()
+	a.sampleAskDialog()
+	a.introDialog()
+	a.quickSwitchDialog()
+	a.shortcutSheet()
+	a.onboarding()
+	a.licenceModal()
+	a.characterAskModal()
+	a.exportDialog()
+	a.shortcutConflictCard()
+	a.modelsAlerts()
+	a.keyAlerts()
+	a.removedAlert()
 	a.toastsView()
 }
 

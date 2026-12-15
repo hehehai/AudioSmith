@@ -149,15 +149,14 @@ func (a *app) keySecurityHelp() {
 // keyAlerts asks before removing a key other apps use (spec §8.3): Stop
 // using it here (the default) or Delete for all apps.
 func (a *app) keyAlerts() {
-	if !a.keyAsk {
-		return
-	}
-	ks, names := a.keyAskSlot, listJoin(a.keyAskNames)
-	ui.AlertDialog(usePtr(a, &a.keyAsk), i18n.T("%s also uses this key.", names), i18n.T("Stop using it here keeps the key for %s.", names),
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Delete for all apps"), Destructive: true, OnClick: func() { a.removeFamilyKeyNow(ks, true) }},
-		ui.AlertButton{Label: i18n.T("Stop using it here"), OnClick: func() { a.removeFamilyKeyNow(ks, false) }},
-	)
+	modalAlertDialogDynamic(usePtr(a, &a.keyAsk), func() (string, string, []ui.AlertButton) {
+		ks, names := a.keyAskSlot, listJoin(a.keyAskNames)
+		return i18n.T("%s also uses this key.", names), i18n.T("Stop using it here keeps the key for %s.", names), []ui.AlertButton{
+			{Label: i18n.T("Cancel")},
+			{Label: i18n.T("Delete for all apps"), Destructive: true, OnClick: func() { a.removeFamilyKeyNow(ks, true) }},
+			{Label: i18n.T("Stop using it here"), OnClick: func() { a.removeFamilyKeyNow(ks, false) }},
+		}
+	})
 }
 
 // mtKeyRow is an online translator's API key on the Dub page (the

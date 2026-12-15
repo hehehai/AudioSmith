@@ -479,8 +479,7 @@ func (a *app) storageDialogs() {
 				a.bumpLater()
 			}
 		})
-		ui.Dialog(openSig, func(panel ui.Element) {
-			panel.Style(modalMotion())
+		modalDialog(openSig, func(panel ui.Element) {
 			ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
 			ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
@@ -511,8 +510,7 @@ func (a *app) storageDialogs() {
 				a.bumpLater()
 			}
 		})
-		ui.Dialog(eraseSig, func(panel ui.Element) {
-			panel.Style(modalMotion())
+		modalDialog(eraseSig, func(panel ui.Element) {
 			ui.Text(i18n.T("Erase everything?")).Style(style.FontWeight(style.Bold))
 			ui.Text(i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Style(style.Width(px(t, 420)))
 			ui.Checkbox(usePtr(a, &a.resetModel), i18n.T("Also delete the models AudioSmith downloaded")).Key("st-erase-models")
@@ -540,8 +538,7 @@ func (a *app) storageDialogs() {
 	}
 	if a.moving {
 		movingSig := ui.NewSignal(true)
-		ui.DialogBase(movingSig, func(backdrop, panel ui.Element) {
-			backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.3)))
+		modalDialogBase(movingSig, func(backdrop, panel ui.Element) {
 			panel.Key("st-move-dialog").Style(
 				style.Width(px(t, 440)),
 				style.Radius(px(t, radiusDialog)),

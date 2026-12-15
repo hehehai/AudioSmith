@@ -230,44 +230,77 @@ func segmentedSome(selected *ui.Signal[int], labels []string, off []bool, tips [
 }
 
 // dialogFrame is a dialog in the look of the Settings dialog: a panel
-// over the dimmed page, at most width wide and as tall as its content up
-// to the window's height less margins, with a title row (title, a
-// caption under it, "" for none, and ×), body in a scroll, and footer
-// pinned under a hairline. Escape, a click beside it or × close it.
+// over the blurred, dimmed page, at most width wide and as tall as its
+// content up to the window's height less margins, with a title row
+// (title, a caption under it, "" for none, and ×), body in a scroll, and
+// footer pinned under a hairline. Escape, a click beside it or × close it.
 func dialogFrame(key string, open *ui.Signal[bool], title, sub string, width float32, body, footer func()) {
+	dialogFrameDynamic(key, open, func() (string, string) { return title, sub }, func(*ui.Theme) float32 { return width }, body, footer)
+}
+
+// dialogFrameDynamic is dialogFrame for persistent dialogs whose header,
+// body, and footer refresh reactively while the outer DialogBase stays
+// mounted (avoiding enter-animation flicker on a.bump).
+func dialogFrameDynamic(key string, open *ui.Signal[bool], header func() (string, string), width func(*ui.Theme) float32, body, footer func()) {
 	c := ui.Current()
 	winSize := c.Size()
-	t := c.Theme()
-	k := tok(t)
-	margin := px(t, sp6)
-	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.32)))
+	a := headerNav.app
+	modalDialogBase(open, func(backdrop, panel ui.Element) {
+		initTitle, _ := header()
 		panel.Key(key).Style(
-			style.Width(func() float32 { return min(winSize.Get().Width-2*margin, width) }),
-			style.MaxHeight(func() float32 { return winSize.Get().Height - 2*margin }),
-			style.Radius(px(t, radiusDialog)),
-			style.Background(k.Bg),
-			style.Overflow(style.Clip),
-			style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+			style.Dynamic(func() style.Attr {
+				t := c.Theme()
+				k := tok(t)
+				sz := winSize.Get()
+				margin := px(t, sp6)
+				return style.Of(
+					style.Width(min(sz.Width-2*margin, width(t))),
+					style.MaxHeight(sz.Height-2*margin),
+					style.Radius(px(t, radiusDialog)),
+					style.Background(k.Bg),
+					style.Overflow(style.Clip),
+					style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 48, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+				)
+			}),
 			modalMotion(),
-		).Label(title)
+		).Label(initTitle)
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-			ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(px(t, sp4), px(t, sp3), px(t, sp2), px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
-					sectionHeading(title)
-					if sub != "" {
-						truncText(sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			ui.Dynamic(func() {
+				if a != nil && a.rev != nil {
+					_ = a.rev.Get()
+				}
+				t := c.Theme()
+				k := tok(t)
+				title, sub := header()
+				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(px(t, sp4), px(t, sp3), px(t, sp2), px(t, sp6)), style.Gap(px(t, sp2))).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
+						sectionHeading(title)
+						if sub != "" {
+							truncText(sub).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+						}
+					})
+					iconButton(icons.Close, i18n.T("Close")).Key("close").OnClick(func() {
+						open.Set(false)
+					})
+				})
+			})
+			scrollView(a, key+"-body").Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+				ui.Dynamic(func() {
+					if a != nil && a.rev != nil {
+						_ = a.rev.Get()
 					}
-				})
-				iconButton(icons.Close, i18n.T("Close")).Key("close").OnClick(func() {
-					open.Set(false)
+					t := c.Theme()
+					ui.Column().Style(style.Padding(px(t, sp2), px(t, sp6), px(t, sp4)), style.Gap(px(t, sp2))).Children(body)
 				})
 			})
-			scrollView(headerNav.app, key+"-body").Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
-				ui.Column().Style(style.Padding(px(t, sp2), px(t, sp6), px(t, sp4)), style.Gap(px(t, sp2))).Children(body)
+			ui.Box().Style(style.Height(1), style.Dynamic(func() style.Attr { return style.Background(tok(c.Theme()).Line) }), style.NoShrink(true))
+			ui.Dynamic(func() {
+				if a != nil && a.rev != nil {
+					_ = a.rev.Get()
+				}
+				t := c.Theme()
+				ui.Row().Key(key+"-footer").Style(style.NoShrink(true), style.Align(style.Center), style.Padding(px(t, sp3), px(t, sp6)), style.Gap(px(t, sp2))).Children(footer)
 			})
-			ui.Box().Style(style.Height(1), style.Background(k.Line), style.NoShrink(true))
-			ui.Row().Key(key+"-footer").Style(style.NoShrink(true), style.Align(style.Center), style.Padding(px(t, sp3), px(t, sp6)), style.Gap(px(t, sp2))).Children(footer)
 		})
 	})
 }

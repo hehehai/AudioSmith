@@ -128,7 +128,7 @@ func (a *app) voiceDeleteAlert() {
 		msg = usageText(u) + "\n\n" + msg
 	}
 	vid, vname := v.ID, v.Name
-	ui.AlertDialog(usePtr(a, &a.deleteOpen), i18n.T("Delete “%s”?", vname), msg,
+	modalAlertDialog(usePtr(a, &a.deleteOpen), i18n.T("Delete “%s”?", vname), msg,
 		ui.AlertButton{Label: i18n.T("Cancel")},
 		ui.AlertButton{Label: i18n.T("Delete voice"), Destructive: true, OnClick: func() {
 			places := 0

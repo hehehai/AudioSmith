@@ -348,55 +348,61 @@ func (a *app) askLicence(e catalog.Entry, then func()) {
 
 // licenceModal is the licence acceptance dialog.
 func (a *app) licenceModal() {
+	openSig := usePtr(a, &a.licenceOpen)
+	agreeSig := usePtr(a, &a.licenceAgree)
+	modalDialog(openSig, func(panel ui.Element) {
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			a.licenceModalBody(openSig, agreeSig)
+		})
+	})
+}
+
+func (a *app) licenceModalBody(openSig, agreeSig *ui.Signal[bool]) {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	e := a.licenceEntry
 	lic := e.Licence
-	openSig := usePtr(a, &a.licenceOpen)
-	ui.Dialog(openSig, func(panel ui.Element) {
-		panel.Style(modalMotion())
-		ui.Column().Style(s.Width(px(t, 440)), s.Gap(px(t, sp3))).Children(func() {
-			sectionHeading(i18n.T("Licence of %s", modelRef(e)))
-			fillCard().Style(s.Gap(px(t, sp2))).Children(func() {
-				ui.Text(i18n.T("%s's weights are licensed under %s.", modelRef(e), lic.Name))
-				if e.Family == "acemusic" {
-					ui.Text(i18n.T("Review Section 5 and the Acceptable Use Policy. Credit ACE Music with a link to acemusic.ai when sharing.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
-				}
-				if !lic.Commercial {
-					ui.Text(i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
-						Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
-				}
-				if lic.URL != "" {
-					ui.Link(i18n.T("Read the licence"), lic.URL)
-				}
-			})
-			agreeSig := usePtr(a, &a.licenceAgree)
-			if a.licenceFrom != "" {
-				ui.Text(i18n.T("You accepted this licence in %s on %s.", a.licenceFrom, i18n.Date(a.licenceAt)))
-			} else {
-				ui.Checkbox(agreeSig, i18n.T("I have read the licence and will use this model only as it allows.")).Key("licence-agree")
+	ui.Column().Style(s.Width(px(t, 440)), s.Gap(px(t, sp3))).Children(func() {
+		sectionHeading(i18n.T("Licence of %s", modelRef(e)))
+		fillCard().Style(s.Gap(px(t, sp2))).Children(func() {
+			ui.Text(i18n.T("%s's weights are licensed under %s.", modelRef(e), lic.Name))
+			if e.Family == "acemusic" {
+				ui.Text(i18n.T("Review Section 5 and the Acceptable Use Policy. Credit ACE Music with a link to acemusic.ai when sharing.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
 			}
-			ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
-				ui.Button(i18n.T("Cancel")).Key("licence-cancel").OnClick(func() {
+			if !lic.Commercial {
+				ui.Text(i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
+					Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+			}
+			if lic.URL != "" {
+				ui.Link(i18n.T("Read the licence"), lic.URL)
+			}
+		})
+		if a.licenceFrom != "" {
+			ui.Text(i18n.T("You accepted this licence in %s on %s.", a.licenceFrom, i18n.Date(a.licenceAt)))
+		} else {
+			ui.Checkbox(agreeSig, i18n.T("I have read the licence and will use this model only as it allows.")).Key("licence-agree")
+		}
+		ui.Row().Style(s.Gap(px(t, sp2)), s.Justify(s.End)).Children(func() {
+			ui.Button(i18n.T("Cancel")).Key("licence-cancel").OnClick(func() {
+				a.licenceOpen, a.licenceThen = false, nil
+				openSig.Set(false)
+				a.bump()
+			})
+			if a.licenceFrom != "" {
+				primaryButton(i18n.T("Continue")).Key("licence-continue").OnClick(func() {
+					a.acceptLicenceAs(e, a.licenceThen, false)
 					a.licenceOpen, a.licenceThen = false, nil
 					openSig.Set(false)
 					a.bump()
 				})
-				if a.licenceFrom != "" {
-					primaryButton(i18n.T("Continue")).Key("licence-continue").OnClick(func() {
-						a.acceptLicenceAs(e, a.licenceThen, false)
-						a.licenceOpen, a.licenceThen = false, nil
-						openSig.Set(false)
-						a.bump()
-					})
-					return
-				}
-				primaryButton(i18n.T("Accept")).Key("licence-accept").Disabled(func() bool { return !agreeSig.Get() }).OnClick(func() {
-					a.acceptLicence(e, a.licenceThen)
-					a.licenceOpen, a.licenceThen = false, nil
-					openSig.Set(false)
-					a.bump()
-				})
+				return
+			}
+			primaryButton(i18n.T("Accept")).Key("licence-accept").Disabled(func() bool { return !agreeSig.Get() }).OnClick(func() {
+				a.acceptLicence(e, a.licenceThen)
+				a.licenceOpen, a.licenceThen = false, nil
+				openSig.Set(false)
+				a.bump()
 			})
 		})
 	})
