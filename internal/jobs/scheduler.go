@@ -60,8 +60,8 @@ type Options struct {
 	// KeepFinished bounds the finished jobs kept in memory for Get/List
 	// (default 200); older ones are read back from the Store.
 	KeepFinished int
-	// CloseTimeout bounds how long Close waits for executors to return
-	// after cancelling them (default 4 s; negative: no bound). Jobs whose
+	// CloseTimeout bounds how long Close waits for executors and submissions
+	// at shutdown (default 4 s; negative: no bound). Jobs whose
 	// executor is still running then are recorded Interrupted
 	// (CodeShutdown) and left behind.
 	CloseTimeout time.Duration
@@ -86,13 +86,13 @@ type Options struct {
 // id for is durable. A dispatcher goroutine starts queued jobs when their
 // lane has a free slot: higher Priority first, then older.
 type Sched struct {
-	opts      Options
-	execs     map[string]Executor
-	root      context.Context
-	stopRoot  context.CancelFunc
-	kick      chan struct{}
-	loopDone  chan struct{}
-	executors sync.WaitGroup
+	opts     Options
+	execs    map[string]Executor
+	root     context.Context
+	stopRoot context.CancelFunc
+	kick     chan struct{}
+	loopDone chan struct{}
+	inflight sync.WaitGroup // executors and submissions that can still write the store
 
 	mu         sync.Mutex
 	started    bool
@@ -344,7 +344,7 @@ func (s *Sched) Close() error {
 	s.mu.Unlock()
 	limit := s.opts.CloseTimeout
 	deadline := time.Now().Add(limit)
-	if !waitFor(s.executors.Wait, limit) {
+	if !waitFor(s.inflight.Wait, limit) {
 		s.abandonRunning()
 	}
 	s.stopRoot()
