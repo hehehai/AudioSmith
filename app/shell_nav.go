@@ -269,8 +269,8 @@ func (a *app) railButton(key string, ic icons.Icon, label, tip string, selected 
 // syncNav makes the sidebar follow the router (Back, deep links, ⌘1…),
 // but not undo a choice in the sidebar the router has not seen yet; once
 // the Settings dialog closes, its item gives the choice back to the page.
-func (a *app) syncNav() {
-	if p := navKey(a.router.Path()); p != a.navShown || (a.nav == "/settings" && !a.settingsOpen) {
+func (a *app) syncNav(path string) {
+	if p := navKey(path); p != a.navShown || (a.nav == "/settings" && !a.settingsOpen) {
 		a.nav, a.navShown = p, p
 	}
 	switch {

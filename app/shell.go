@@ -233,7 +233,7 @@ func (a *app) navigate(path string) {
 	}
 	a.leavePage()
 	a.router.Push(path)
-	a.syncNav()
+	a.syncNav(ui.Untrack(a.router.Path))
 	a.bump()
 }
 
@@ -306,7 +306,8 @@ func (a *app) view() {
 	a.uiCtx = c
 	a.bumpQueued = false
 	a.initUI()
-	a.applyTheme()
+	textScale := ui.Untrack(c.Preferences).TextScale
+	a.applyTheme(textScale)
 	a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
 		c.DisableAnimations()
@@ -328,19 +329,20 @@ func (a *app) view() {
 	a.shortcuts()
 	a.buildActivity()
 	a.actShape = a.activityShape() // live.go
-	a.syncNav()
+	a.syncNav(ui.Untrack(a.router.Path))
 	ui.Effect(func() {
 		_ = a.rev.Get()
 		if a.uiCtx != c {
 			return
 		}
-		if a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
+		if scale := c.Preferences().TextScale; scale != textScale || a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
 			a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
-			a.applyTheme()
+			textScale = scale
+			a.applyTheme(scale)
 		}
 		a.buildActivity()
 		a.actShape = a.activityShape() // live.go
-		a.syncNav()
+		a.syncNav(a.router.Path())
 		headerNav.canBack, headerNav.canForward = a.router.CanGoBack(), a.router.CanGoForward()
 	})
 	headerNav.app = a

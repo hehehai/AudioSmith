@@ -196,13 +196,13 @@ func (a *app) applyLocale() {
 // follows the system's appearance as it changes: MyGo 1.0's SetTheme sets
 // one theme for good (0.10 set it again every frame), so a window that
 // followed the system kept the appearance it started in.
-func (a *app) applyTheme() {
+func (a *app) applyTheme(textScale float32) {
 	c := ui.Current()
 	ap := a.prefs.Appearance
 	themed := func(base *ui.Theme) *ui.Theme {
 		th := *base
-		if s := c.Preferences().TextScale; s > 0 {
-			th.FontSize *= s
+		if textScale > 0 {
+			th.FontSize *= textScale
 		}
 		if s := float32(ap.Scale); s > 0 && s != 1 {
 			th.FontSize *= s
