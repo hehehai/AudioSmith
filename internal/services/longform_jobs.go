@@ -236,26 +236,7 @@ func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, c
 			return false, core.Render{}, nil
 		}
 		revive()
-		switch j.State {
-		case jobs.StateRunning:
-			durable = !b.Assembling
-			b.Assembling = true
-			if j.Progress.Fraction >= 0 {
-				b.Assembled = j.Progress.Fraction
-			}
-		case jobs.StateSucceeded:
-			var res AssembleResult
-			if err := json.Unmarshal(j.Result, &res); err == nil {
-				b.Output = &res
-				lr.rec.AudioSeconds = res.Seconds
-			}
-			b.Assembling, b.Assembled, durable = false, 1, true
-		case jobs.StateFailed, jobs.StateCancelled:
-			b.Assembling, durable = false, true
-			if j.Err != nil && j.Err.Code != jobs.CodeDependency && j.Err.Code != jobs.CodeCancelled {
-				b.Error = j.Err
-			}
-		}
+		durable = lr.applyAssembly(j)
 	default:
 		s.mu.Unlock()
 		return false, core.Render{}, nil
@@ -273,6 +254,33 @@ func (s *Longform) applyJob(ctx context.Context, id string, j jobs.Job) (bool, c
 		return true, done, s.save(ctx, next)
 	}
 	return true, done, nil
+}
+
+func (lr *liveRender) applyAssembly(j jobs.Job) bool {
+	b := &lr.body
+	durable := false
+	lr.bookEnded = j.State.Terminal()
+	switch j.State {
+	case jobs.StateRunning:
+		durable = !b.Assembling
+		b.Assembling = true
+		if j.Progress.Fraction >= 0 {
+			b.Assembled = j.Progress.Fraction
+		}
+	case jobs.StateSucceeded:
+		var res AssembleResult
+		if err := json.Unmarshal(j.Result, &res); err == nil {
+			b.Output = &res
+			lr.rec.AudioSeconds = res.Seconds
+		}
+		b.Assembling, b.Assembled, durable = false, 1, true
+	case jobs.StateFailed, jobs.StateCancelled:
+		b.Assembling, durable = false, true
+		if j.Err != nil && j.Err.Code != jobs.CodeDependency && j.Err.Code != jobs.CodeCancelled {
+			b.Error = j.Err
+		}
+	}
+	return durable
 }
 
 // runOf is the run a longform job was submitted for (0: unknown, a job
@@ -360,7 +368,9 @@ func settle(lr *liveRender, now time.Time) {
 		return
 	}
 	for _, c := range b.Chapters {
-		if c.State == ChapterPending || c.State == ChapterRendering {
+		// Before its first update a resumed chapter can still carry
+		// the previous run's result, not this job's.
+		if c.State == ChapterPending || c.State == ChapterRendering || (lr.submitting && c.Job == "") {
 			return
 		}
 	}
@@ -370,10 +380,14 @@ func settle(lr *liveRender, now time.Time) {
 		lr.rec.State = core.RenderDone
 	case lr.rec.Audition:
 		lr.rec.State = core.RenderFailed
+	case !lr.bookEnded && (lr.submitting || b.AssembleJob != "") && (b.Stopping || allMade):
+		// The assembly may already be running, even before SubmitGraph
+		// returns or the first assembly update reaches us.
+		return
 	case b.Output != nil && allMade:
 		lr.rec.State = core.RenderDone
-	case b.Assembling || (allMade && b.Error == nil && !b.Stopping && b.AssembleJob != ""):
-		return // the book is being assembled (or about to be)
+	case b.Assembling:
+		return // the book is being assembled
 	case b.Stopping:
 		lr.rec.State = core.RenderStopped
 	default:
@@ -381,7 +395,7 @@ func settle(lr *liveRender, now time.Time) {
 	}
 	if lr.rec.State != core.RenderRunning {
 		b.Finished = now
-		b.Stopping = false
+		b.Stopping, lr.stop = false, nil
 		if lr.rec.State == core.RenderDone && lr.rec.Audition {
 			for _, c := range b.Chapters {
 				lr.rec.AudioSeconds += c.AudioSeconds

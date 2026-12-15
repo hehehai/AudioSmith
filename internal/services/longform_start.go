@@ -62,7 +62,7 @@ func (s *Longform) create(ctx context.Context, rec core.Render, body RenderBody)
 		return err
 	}
 	defer unlock()
-	lr := liveRender{rec: rec, body: body}
+	lr := liveRender{rec: rec, body: body, submitting: true}
 	if err := s.reserveRun(ctx, lr); err != nil {
 		return err
 	}
@@ -209,21 +209,32 @@ func (s *Longform) submit(ctx context.Context, id string) (core.Render, error) {
 		return core.Render{}, fmt.Errorf("render %s: %w", id, core.ErrNotFound)
 	}
 	next := *lr
+	next.submitting = false
+	var cancel []string
 	if err != nil {
+		next.stop, next.body.Stopping = nil, false
 		next.rec.State, next.body.Error = core.RenderFailed, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
 	} else {
 		for i := range next.body.Chapters {
-			if j := ids["c"+strconv.Itoa(i)]; j != "" && next.body.Chapters[i].Job == "" {
-				next.body.Chapters[i].Job = j
+			c := &next.body.Chapters[i]
+			if j := ids["c"+strconv.Itoa(i)]; j != "" && c.Job == "" {
+				// Even a reusable file gets a new job. Only mark it pending
+				// once submitted, so failed submissions keep the old result.
+				c.Job, c.State = j, ChapterPending
 			}
 		}
 		if next.body.AssembleJob == "" {
 			next.body.AssembleJob = ids["book"]
 		}
+		// Stop may have seen only some of the graph. Job updates may
+		// also have supplied IDs (or finished jobs) since then.
+		if next.stop != nil {
+			cancel = next.jobsToStop()
+			ctx = jobs.WithActor(ctx, next.stop.by)
+		}
 	}
 	s.mu.Unlock()
 	saveErr := s.save(ctx, next)
-	out, _ := s.snapshot(id)
 	unlock()
 	if saveErr != nil {
 		s.logf("render %s: %v", id, saveErr)
@@ -231,7 +242,18 @@ func (s *Longform) submit(ctx context.Context, id string) (core.Render, error) {
 	if err != nil {
 		return core.Render{}, err
 	}
-	return out, saveErr
+	if len(cancel) != 0 {
+		saveErr = errors.Join(saveErr, s.cancelJobs(ctx, next.stop, cancel))
+	}
+	// Cancel may itself have published the terminal update, leading
+	// to deletion or Resume. Return only this run's latest snapshot.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lr = s.live[id]
+	if lr == nil || lr.body.Runs != run {
+		return core.Render{}, errors.Join(saveErr, fmt.Errorf("render %s: %w", id, core.ErrNotFound))
+	}
+	return lr.published(), saveErr
 }
 
 func (s *Longform) submitGraph(ctx context.Context, id string, spec LongformSpec, dir, title string, run int) (map[string]string, error) {
@@ -276,6 +298,13 @@ func (s *Longform) submitGraph(ctx context.Context, id string, spec LongformSpec
 	return s.sched.SubmitGraph(ctx, nodes)
 }
 
+// A Stop can straddle SubmitGraph. Remember which IDs were already
+// requested for this run, including while Cancel calls back into us.
+type renderStop struct {
+	by   string
+	sent map[string]bool
+}
+
 // Stop cancels a render's jobs; the chapters made are kept, and Resume
 // goes on from them.
 func (s *Longform) Stop(ctx context.Context, id string) error {
@@ -291,20 +320,42 @@ func (s *Longform) Stop(ctx context.Context, id string) error {
 		return nil
 	}
 	lr.body.Stopping = true
-	var ids []string
-	for _, c := range lr.body.Chapters {
-		if c.Job != "" && (c.State == ChapterPending || c.State == ChapterRendering) {
-			ids = append(ids, c.Job)
-		}
+	if lr.stop == nil {
+		lr.stop = &renderStop{by: jobs.ActorOf(ctx), sent: make(map[string]bool)}
 	}
-	if lr.body.AssembleJob != "" {
-		ids = append(ids, lr.body.AssembleJob)
-	}
+	stop, ids := lr.stop, lr.jobsToStop()
 	s.mu.Unlock()
 	unlock()
+	return s.cancelJobs(ctx, stop, ids)
+}
+
+// jobsToStop claims the currently known unfinished jobs. Caller holds mu.
+func (lr *liveRender) jobsToStop() []string {
+	var ids []string
+	add := func(id string) {
+		if id != "" && !lr.stop.sent[id] {
+			lr.stop.sent[id] = true
+			ids = append(ids, id)
+		}
+	}
+	for _, c := range lr.body.Chapters {
+		if c.State == ChapterPending || c.State == ChapterRendering {
+			add(c.Job)
+		}
+	}
+	if !lr.bookEnded {
+		add(lr.body.AssembleJob)
+	}
+	return ids
+}
+
+func (s *Longform) cancelJobs(ctx context.Context, stop *renderStop, ids []string) error {
 	var errs []error
 	for _, j := range ids {
 		if err := s.sched.Cancel(ctx, j); err != nil && !errors.Is(err, jobs.ErrNotFound) {
+			s.mu.Lock()
+			delete(stop.sent, j) // allow a retry
+			s.mu.Unlock()
 			errs = append(errs, err)
 		}
 	}
@@ -335,15 +386,18 @@ func (s *Longform) prepareResume(ctx context.Context, id string) (core.Render, e
 	if rec.State == core.RenderRunning {
 		return rec, fmt.Errorf("longform: %q is rendering: %w", rec.Title, core.ErrBusy)
 	}
+	if rec.State == core.RenderDone {
+		return rec, fmt.Errorf("longform: %q already finished: %w", rec.Title, core.ErrInvalid)
+	}
 	if err := checkFree("the render", filepath.Dir(body.Dir), bookNeed(chaptersLeft(body), body.Spec.Stems)); err != nil {
 		return core.Render{}, err
 	}
-	lr := liveRender{rec: rec, body: body}
+	lr := liveRender{rec: rec, body: body, submitting: true}
 	lr.rec.State, lr.rec.UpdatedAt = core.RenderRunning, s.now()
 	b := &lr.body
 	b.Runs++
 	b.Stopping, b.Error, b.Assembling, b.Assembled, b.Finished = false, nil, false, 0, time.Time{}
-	b.AssembleJob = ""
+	b.AssembleJob, b.Output, lr.rec.AudioSeconds = "", nil, 0
 	for i := range b.Chapters {
 		c := &b.Chapters[i]
 		c.Job, c.Fraction, c.Error = "", 0, nil
@@ -351,7 +405,25 @@ func (s *Longform) prepareResume(ctx context.Context, id string) (core.Render, e
 			c.State = ChapterPending
 		}
 	}
-	return rec, s.reserveRun(ctx, lr)
+	// Persist the generation before SubmitGraph can save even its first
+	// job. After a crash the scheduler will restart that job independently.
+	s.mu.Lock()
+	prev := s.live[id]
+	s.mu.Unlock()
+	if err := s.reserveRun(ctx, lr); err != nil {
+		return rec, err
+	}
+	if err := s.save(ctx, lr); err != nil {
+		s.mu.Lock()
+		if prev == nil {
+			delete(s.live, id)
+		} else {
+			s.live[id] = prev
+		}
+		s.mu.Unlock()
+		return rec, err
+	}
+	return rec, nil
 }
 
 // chaptersLeft are the chapters of a render Resume renders again: those
