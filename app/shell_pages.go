@@ -190,18 +190,17 @@ var (
 func (a *app) pages() {
 	c := ui.Current()
 	a.router.View(func(r *ui.Route) {
-		path := r.Path()
-		a.activeRoute = r
+		active := ui.NewMemo(func() bool { return a.router.active(r) })
 		// The route is fixed for this page's lifetime. Select it once;
 		// only the active page's content follows app and window changes.
 		render := func(page func()) {
 			ui.Dynamic(func() {
+				if a.uiCtx != c || !active.Get() {
+					return
+				}
 				_ = a.rev.Get()
 				_ = c.Size().Get()
 				_ = c.Theme()
-				if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
-					return
-				}
 				if a.onPageBuild != nil {
 					a.onPageBuild()
 				}

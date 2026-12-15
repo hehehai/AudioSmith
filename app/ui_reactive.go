@@ -24,7 +24,6 @@ type uiSync struct {
 	syncing        bool
 	bumpQueued     bool
 	lastTimerAt    time.Time
-	activeRoute    *ui.Route
 	settingsScroll map[string]*ui.ScrollState
 	revealAnchors  map[string]ui.Element
 	onPageBuild    func()
