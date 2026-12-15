@@ -129,4 +129,21 @@ func TestFlashMemory(t *testing.T) {
 	if _, _, err := parseFlashPressure("", " "); err == nil {
 		t.Fatal("invalid telemetry accepted")
 	}
+
+	const gb16, gb24 = 16 << 30, 24 << 30
+	// 16 GB keeps the strict 40%/25%/900 MiB guard.
+	if !flashStageReady(gb16, 40, 899) || flashStageReady(gb16, 39, 0) || flashStageReady(gb16, 60, 900) {
+		t.Fatal("16 GB stage readiness mismatch")
+	}
+	if flashGuardStop(gb16, 25, 899) || !flashGuardStop(gb16, 24, 0) || !flashGuardStop(gb16, 50, 900) {
+		t.Fatal("16 GB stop guard mismatch")
+	}
+	// 24 GB+ tolerates normal idle-page swap while pressure stays healthy,
+	// but still stops under real pressure or heavy swap growth.
+	if !flashStageReady(gb24, 30, 1500) || flashStageReady(gb24, 29, 0) || flashStageReady(gb24, 60, 2048) {
+		t.Fatal("24 GB stage readiness mismatch")
+	}
+	if flashGuardStop(gb24, 45, 2200) || !flashGuardStop(gb24, 34, 2048) || !flashGuardStop(gb24, 19, 0) || !flashGuardStop(gb24, 50, 3072) {
+		t.Fatal("24 GB stop guard mismatch")
+	}
 }

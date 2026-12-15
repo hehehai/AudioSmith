@@ -61,8 +61,9 @@ func (FlashRunner) Generate(ctx context.Context, req Request, progress func(Prog
 		return Result{}, ErrFlashUnavailable
 	}
 	var baseline float64
+	var memBytes uint64
 	return runFlash(ctx, req, progress, entry.Files, func(ctx context.Context, dir, stage string) error {
-		return flashStage(ctx, root, dir, stage, &baseline)
+		return flashStage(ctx, root, dir, stage, &memBytes, &baseline)
 	})
 }
 

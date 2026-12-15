@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -13,16 +14,69 @@ import (
 // ErrFlashMemory means the memory guard stopped or declined a local job.
 var ErrFlashMemory = errors.New("ACE Music needs 16 GB of unified memory and more free memory; close other apps and try again")
 
-func flashStage(ctx context.Context, root, dir, stage string, baseline *float64) error {
+const (
+	flashMinMemory  = 16 << 30
+	flashHighMemory = 24 << 30
+	flashSettleWait = 5 * time.Second
+)
+
+type flashLimits struct {
+	startFree int
+	stopFree  int
+	startSwap float64
+	stopSwap  float64
+	softSwap  float64
+	softFree  int
+}
+
+func flashMemoryLimits(memBytes uint64) flashLimits {
+	if memBytes >= flashHighMemory {
+		// On 24 GB+ Macs, loading the 5.88 GB DiT can page out 1–2 GB of
+		// idle background apps while system memory pressure stays healthy.
+		return flashLimits{
+			startFree: 30,
+			stopFree:  20,
+			startSwap: 2048,
+			softSwap:  2048,
+			softFree:  35,
+			stopSwap:  3072,
+		}
+	}
+	return flashLimits{
+		startFree: 40,
+		stopFree:  25,
+		startSwap: 900,
+		softSwap:  900,
+		softFree:  101, // always stop at 900 MiB on 16 GB machines
+		stopSwap:  900,
+	}
+}
+
+func flashStageReady(memBytes uint64, free int, swapDelta float64) bool {
+	lim := flashMemoryLimits(memBytes)
+	return free >= lim.startFree && swapDelta < lim.startSwap
+}
+
+func flashGuardStop(memBytes uint64, free int, swapDelta float64) bool {
+	lim := flashMemoryLimits(memBytes)
+	if free < lim.stopFree || swapDelta >= lim.stopSwap {
+		return true
+	}
+	return swapDelta >= lim.softSwap && free < lim.softFree
+}
+
+func flashStage(ctx context.Context, root, dir, stage string, memBytes *uint64, baseline *float64) error {
 	if stage == "planning" {
 		b, err := exec.CommandContext(ctx, "/usr/sbin/sysctl", "-n", "hw.memsize").Output()
 		if err != nil {
 			return err
 		}
 		size, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
-		if err != nil || size < 16<<30 {
+		if err != nil || size < flashMinMemory {
+			log.Printf("music: flash memory guard (planning): hw.memsize=%d (<16GiB)", size)
 			return ErrFlashMemory
 		}
+		*memBytes = size
 	}
 	// Check before loading each large model and stop if pressure rises during
 	// inference. Commands are fixed system paths, never searched in user PATH.
@@ -33,7 +87,28 @@ func flashStage(ctx context.Context, root, dir, stage string, baseline *float64)
 	if stage == "planning" {
 		*baseline = swap
 	}
-	if free < 40 || swap-*baseline >= 900 {
+	// Between stages, give macOS a brief window to reclaim Metal buffers from
+	// the exited worker before declining the next stage.
+	if stage != "planning" && !flashStageReady(*memBytes, free, swap-*baseline) {
+		lim := flashMemoryLimits(*memBytes)
+		deadline := time.Now().Add(flashSettleWait)
+		for free >= lim.stopFree && swap-*baseline < lim.startSwap && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(250 * time.Millisecond):
+			}
+			free, swap, err = flashPressure(ctx)
+			if err != nil {
+				return err
+			}
+			if flashStageReady(*memBytes, free, swap-*baseline) {
+				break
+			}
+		}
+	}
+	if !flashStageReady(*memBytes, free, swap-*baseline) {
+		log.Printf("music: flash memory guard (before %s): mem=%dGiB free=%d%% swap=+%.0fMiB", stage, *memBytes>>30, free, swap-*baseline)
 		return ErrFlashMemory
 	}
 	cmd := flashCommand(ctx, root, dir, stage)
@@ -53,7 +128,7 @@ func flashStage(ctx context.Context, root, dir, stage string, baseline *float64)
 			return err
 		case <-tick.C:
 			pct, used, err := flashPressure(ctx)
-			if err != nil || pct < 25 || used-*baseline >= 900 {
+			if err != nil || flashGuardStop(*memBytes, pct, used-*baseline) {
 				_ = cmd.Process.Kill()
 				<-done
 				if ctx.Err() != nil {
@@ -62,6 +137,7 @@ func flashStage(ctx context.Context, root, dir, stage string, baseline *float64)
 				if err != nil {
 					return err
 				}
+				log.Printf("music: flash memory guard (during %s): mem=%dGiB free=%d%% swap=+%.0fMiB", stage, *memBytes>>30, pct, used-*baseline)
 				return ErrFlashMemory
 			}
 		}
