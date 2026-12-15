@@ -162,10 +162,9 @@ func (a *app) composerToolbar() {
 // seconds, while the view that asked shows and the window does.
 func (a *app) afterSecond(start time.Time) {
 	c := ui.Current()
-	hidden := c.WindowHidden()
 	ui.Effect(func() {
 		a.liveTick() // armed again after each live bump
-		if hidden.Get() {
+		if a.pauseTimer(c, refreshLive) {
 			return
 		}
 		cancel := c.After(time.Second-a.since(start)%time.Second, func() {
@@ -185,10 +184,9 @@ func (a *app) afterSecond(start time.Time) {
 // clock).
 func (a *app) everySecond() {
 	c := ui.Current()
-	hidden := c.WindowHidden()
 	ui.Effect(func() {
 		a.liveTick()
-		if hidden.Get() {
+		if a.pauseTimer(c, refreshLive) {
 			return
 		}
 		cancel := c.After(time.Second, func() {

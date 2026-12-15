@@ -211,7 +211,7 @@ func (a *app) logRows(lines []core.LogEntry, v logView) {
 		a.newLinesPill(o, lines)
 		changed := a.logsResolve(list, lines)
 		if changed || edge {
-			afterShown(16*time.Millisecond, a.bump)
+			a.refreshAfter(16 * time.Millisecond)
 		}
 		ui.Effect(func() {
 			_ = st.Y()

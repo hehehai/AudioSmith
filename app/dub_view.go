@@ -45,7 +45,7 @@ func (a *app) dubPage() {
 	t := c.Theme()
 	a.dubShortcuts()
 	if a.dubPlaying() {
-		afterShown(100*time.Millisecond, a.bump) // the playhead moves
+		a.refreshAfter(100 * time.Millisecond) // the playhead moves
 		a.dubVideoSync(false)
 	}
 	width := px(t, inspectorWidth+20)
@@ -81,7 +81,7 @@ func (a *app) dubPage() {
 		}
 		if winH != a.dubWorkWin {
 			a.dubWorkWin = winH
-			afterShown(10*time.Millisecond, a.bump)
+			a.refreshAfter(10 * time.Millisecond)
 		}
 		// As 0.5.0-beta.6 has it (thread #205): Overflow(ClipX) stops it
 		// scrolling in MyGo 1.0, while scrolling, it moved by a few pixels

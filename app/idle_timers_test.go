@@ -63,7 +63,8 @@ func TestNoTimedBuildsWhileHidden(t *testing.T) {
 	a.trJob.stage = "Aligning words" // an update while hidden
 	*builds = 0
 	tt.SetWindowHidden(false)
-	if *builds == 0 || !tt.HasText("Aligning words · "+formatDuration(a.since(a.trJob.started).Seconds())) {
+	// Only the clock and stage need to catch up, not the whole page.
+	if *builds != 0 || ticks() != 1 || !tt.HasText("Aligning words · "+formatDuration(a.since(a.trJob.started).Seconds())) {
 		t.Fatalf("shown again: %d builds, shows %q", *builds, tt.Texts())
 	}
 

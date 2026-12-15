@@ -139,7 +139,7 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 		}
 	})
 	if a.pl.Playing(trPlayID(tr.ID)) {
-		afterShown(150*time.Millisecond, a.bump)
+		a.refreshAfter(150 * time.Millisecond)
 	}
 }
 
