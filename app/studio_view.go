@@ -161,13 +161,13 @@ func (a *app) composerToolbar() {
 // seconds, while the view that asked shows and the window does.
 func (a *app) afterSecond(start time.Time) {
 	c := ui.Current()
-	hidden := c.WindowHidden()
 	ui.Effect(func() {
-		a.liveTick() // armed again after each live bump
-		if hidden.Get() {
-			return
+		a.liveTick()
+		d := time.Second
+		if !start.IsZero() {
+			d -= a.since(start) % time.Second
 		}
-		cancel := c.After(time.Second-a.since(start)%time.Second, func() {
+		afterShown(d, func() {
 			now := c.Now()
 			if now == a.lastTimerAt {
 				return
@@ -175,32 +175,11 @@ func (a *app) afterSecond(start time.Time) {
 			a.lastTimerAt = now
 			a.bumpLive()
 		})
-		ui.OnCleanup(cancel)
 	})
 }
 
-// everySecond makes the live parts again every second while the view that
-// asked shows and the window does (the activity cards' times, a render's
-// clock).
-func (a *app) everySecond() {
-	c := ui.Current()
-	hidden := c.WindowHidden()
-	ui.Effect(func() {
-		a.liveTick()
-		if hidden.Get() {
-			return
-		}
-		cancel := c.After(time.Second, func() {
-			now := c.Now()
-			if now == a.lastTimerAt {
-				return
-			}
-			a.lastTimerAt = now
-			a.bumpLive()
-		})
-		ui.OnCleanup(cancel)
-	})
-}
+// everySecond refreshes the live parts when no specific start time applies.
+func (a *app) everySecond() { a.afterSecond(time.Time{}) }
 
 // now is the time for the jobs' clocks (a.clock, else time.Now).
 func (a *app) now() time.Time {

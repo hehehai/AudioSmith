@@ -22,10 +22,6 @@ func (a *app) batchPage() {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := &a.batch
-	if len(b.jobs) > 0 {
-		a.everySecond() // the queue's progress is live (live.go)
-	}
 	side := px(t, inspectorWidth+40)
 	stacked := a.pageWidth()-side < px(t, 440)
 	pageHeader(i18n.T("Batch dubbing"), func() {
