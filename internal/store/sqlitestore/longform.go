@@ -79,7 +79,7 @@ ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, kind = excluded.
 	return wrap("render "+x.ID, err)
 }
 
-const renderColumns = `id, project_id, kind, title, state, audition, audio_seconds, created_at, updated_at, body`
+const renderColumns = `id, project_id, kind, title, state, audition, audio_seconds, created_at, updated_at, `
 
 // renderLightBody is the body of RenderQuery.Light: its output only,
 // but the whole body of a render with no project, and of a body that is
@@ -107,7 +107,7 @@ func asFloat(v any) float64 {
 }
 
 func (r *renderRepo) Get(ctx context.Context, id string) (core.Render, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+renderColumns+` FROM renders WHERE id = ?`, id)
+	rows, err := r.db.Query(ctx, `SELECT `+renderColumns+`body FROM renders WHERE id = ?`, id)
 	if err != nil {
 		return core.Render{}, wrap("render "+id, err)
 	}
@@ -134,11 +134,13 @@ func (r *renderRepo) List(ctx context.Context, q store.RenderQuery) ([]core.Rend
 	if !q.Auditions {
 		where = append(where, `audition = 0`)
 	}
-	cols := renderColumns
-	if q.Light {
-		cols = strings.TrimSuffix(cols, `body`) + renderLightBody
+	body := `body`
+	if q.Headers {
+		body = `NULL`
+	} else if q.Light {
+		body = renderLightBody
 	}
-	sql := `SELECT ` + cols + ` FROM renders`
+	sql := `SELECT ` + renderColumns + body + ` FROM renders`
 	if len(where) > 0 {
 		sql += ` WHERE ` + strings.Join(where, ` AND `)
 	}

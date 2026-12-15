@@ -133,7 +133,8 @@ type RenderQuery struct {
 	// is), rather than whole bodies with the book's manifest (1 MB for a
 	// long book; code review 1102 perf M4); a render of no project keeps
 	// its whole body (its title is its script's first words).
-	Light bool
+	Light   bool
+	Headers bool // omit bodies altogether, even for renders with no project
 }
 
 // Renders stores longform renders (core.Render).
