@@ -219,7 +219,7 @@ func (a *app) readAlongView(p *lfPage, r *lfRender) {
 	if a.pl.Current() == id {
 		pos = float64(a.pl.Progress(id)) * ch.Seconds
 		if a.pl.Playing(id) {
-			afterShown(200*time.Millisecond, a.bump) // the word playing
+			a.refreshAfter(200 * time.Millisecond) // the word playing
 		}
 	}
 	k := tok(t)

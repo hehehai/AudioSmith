@@ -103,42 +103,27 @@ func newApp(eng *engineHost, lib *library) *app {
 // probes must enqueue the redraw itself, not reset post's main-thread-only
 // live flags on their caller (notably in a windowless Tester).
 func (a *app) requestRedraw() {
-	if a.win != nil {
-		a.win.Update(a.bump)
-	} else if a.uiCtx != nil {
-		a.uiCtx.Post(a.bump)
+	if c := a.postCtx.Load(); c != nil {
+		c.Post(func() { a.queueRefresh(refreshAll) })
 	}
 }
 
-// post runs fn on the main thread and redraws; directly in tests. When fn
-// changed only live parts (markLive, live.go), only they are made again.
+// post runs fn on the main thread; a windowless tester runs it inline.
+// Context.Post batches mutations without Window.Update's unconditional
+// frame request. Until the first view, only the window can reach the UI.
 func (a *app) post(fn func()) {
-	pick := func() func() {
-		if a.takeLive() {
-			return a.bumpLive
-		}
-		return a.bump
-	}
+	run := func() { a.posted(fn) }
 	if a.win == nil {
-		run := func() {
-			a.liveOnly = false
-			fn()
-			if b := pick(); a.uiCtx != nil {
-				a.uiCtx.Post(b)
-			}
-		}
 		if a.postQueue != nil {
 			a.postQueue(run)
-			return
+		} else {
+			run()
 		}
-		run()
-		return
+	} else if c := a.postCtx.Load(); c != nil {
+		c.Post(run)
+	} else {
+		a.win.Update(run)
 	}
-	a.win.Update(func() {
-		a.liveOnly = false
-		fn()
-		pick()()
-	})
 }
 
 // background runs fn on a goroutine; in tests (no window) it runs fn at
@@ -155,21 +140,42 @@ func (a *app) background(fn func()) {
 }
 
 func (a *app) bumpToast() {
-	if a.toastRev == nil {
+	if a.toastRev == nil || a.refresh.paused {
 		return
 	}
 	if a.uiCtx != nil {
-		a.uiCtx.Post(func() {
-			a.toastRev.Set(a.toastRev.Peek() + 1)
-		})
+		a.uiCtx.Post(a.flushToasts)
 		return
 	}
-	a.toastRev.Set(a.toastRev.Peek() + 1)
+	a.flushToasts()
+}
+
+func (a *app) flushToasts() {
+	if !a.refresh.paused && (len(a.toasts) != 0 || len(a.actionToasts) != 0) {
+		a.toastRev.Set(a.toastRev.Peek() + 1)
+	}
+}
+
+// MyGo shows just the last toast. Don't queue an unbounded backlog of
+// messages or closures while hidden. As in AddToast, replacing a toast
+// of a different ID closes it (e.g. finalizes a deletion after Undo).
+func (a *app) replaceHiddenToast(id string) {
+	if !a.refresh.paused {
+		return
+	}
+	previous := a.actionToasts
+	a.toasts, a.actionToasts = nil, nil
+	for _, t := range previous {
+		if t.OnClose != nil && (id == "" || t.ID != id) {
+			t.OnClose()
+		}
+	}
 }
 
 // toast shows msg (already translated) as a toast, and logs it.
 func (a *app) toast(msg string) {
 	oplog.Info("toast", "text", oplog.Msg(msg))
+	a.replaceHiddenToast(msg)
 	a.toasts = append(a.toasts, msg)
 	a.bumpToast()
 }
@@ -178,6 +184,7 @@ func (a *app) toast(msg string) {
 // logs it.
 func (a *app) toastAction(t ui.Toast) {
 	oplog.Info("toast", "text", oplog.Msg(t.Title), "action", t.Action)
+	a.replaceHiddenToast(t.ID)
 	a.actionToasts = append(a.actionToasts, t)
 	a.bumpToast()
 }
@@ -186,6 +193,7 @@ func (a *app) toastAction(t ui.Toast) {
 // user sees (#108).
 func (a *app) toastWarn(msg string) {
 	oplog.Warn("toast", "text", oplog.Msg(msg))
+	a.replaceHiddenToast(msg)
 	a.toasts = append(a.toasts, msg)
 	a.bumpToast()
 }

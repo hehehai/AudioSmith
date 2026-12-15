@@ -199,7 +199,6 @@ func (a *app) pages() {
 				_ = a.rev.Get()
 				_ = c.Size().Get()
 				_ = c.Theme()
-				_ = c.WindowHidden().Get()
 				if a.uiCtx != c || a.activeRoute != r || ui.Untrack(a.router.Path) != path {
 					return
 				}

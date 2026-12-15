@@ -329,7 +329,7 @@ func (a *app) isoStemRow(x services.Isolation, s isoStem) {
 	pid := "iso:" + x.ID + ":" + s.key
 	card().Style(style.Direction(style.Horizontal), style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, sp2), px(t, sp3))).Children(func() {
 		if a.pl.Playing(pid) {
-			afterShown(200*time.Millisecond, a.bump)
+			a.refreshAfter(200 * time.Millisecond)
 		}
 		playButton(a.pl.Playing(pid), false, 36).Label(i18n.T("Play %s", s.name)).OnClick(func() {
 			defer a.bump()

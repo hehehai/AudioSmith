@@ -160,7 +160,7 @@ func (a *app) devStatusLine() {
 			statusDot(s.Palette.Success)
 			truncText(i18n.T("Last request: %s", ago(last))).Style(s.FontSize(px(t, fsCaption)), s.Grow(1))
 			truncText(a.apiBaseURL()).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Shrink(1))
-			afterShown(30*time.Second, a.bump) // "just now" ages
+			a.refreshAfter(30 * time.Second) // "just now" ages
 		}
 	})
 }

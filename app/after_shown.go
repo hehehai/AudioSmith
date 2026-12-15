@@ -38,3 +38,28 @@ func afterShownEffect(d time.Duration, active func() bool, fn func()) {
 		ui.OnCleanup(cancel)
 	})
 }
+
+// pauseTimer follows main-window visibility in the timer's own effect,
+// not the Dynamic building the page: hiding must not remake the page.
+// On return the clock or playhead jumps straight to its current value.
+func (a *app) pauseTimer(c *ui.Context, kind refreshKind) bool {
+	if c != a.uiCtx || a.refresh.hidden == nil {
+		return c.WindowHidden().Get()
+	}
+	if !a.refresh.hidden.Get() {
+		return false
+	}
+	a.refresh.pending = max(a.refresh.pending, kind)
+	return true
+}
+
+// refreshAfter arms a one-shot page refresh for as long as this view
+// shows. The new build arms it again if still needed.
+func (a *app) refreshAfter(d time.Duration) {
+	c := ui.Current()
+	ui.Effect(func() {
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(d, a.bump))
+		}
+	})
+}

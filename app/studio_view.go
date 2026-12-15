@@ -163,6 +163,9 @@ func (a *app) afterSecond(start time.Time) {
 	c := ui.Current()
 	ui.Effect(func() {
 		a.liveTick()
+		if a.pauseTimer(c, refreshLive) {
+			return
+		}
 		d := time.Second
 		if !start.IsZero() {
 			d -= a.since(start) % time.Second

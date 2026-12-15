@@ -65,7 +65,7 @@ func (a *app) dubPage() {
 	t := c.Theme()
 	a.dubShortcuts()
 	if a.dubPlaying() {
-		afterShown(100*time.Millisecond, a.bump) // the playhead moves
+		a.refreshAfter(100 * time.Millisecond) // the playhead moves
 		a.dubVideoSync(false)
 	}
 	width := px(t, inspectorWidth+20)

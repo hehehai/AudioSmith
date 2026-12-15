@@ -296,6 +296,7 @@ func (a *app) openWindow() {
 		TitleBarHeight: titleBarHeight,
 		Content:        ui.View(a.view),
 	})
+	a.connectMainRefresh()
 	a.refreshModels()
 	a.connectUpdates() // updates.go (thread #50)
 	a.maybeOnboard()   // M7a: a fresh install opens the setup (onboarding.go)
@@ -304,8 +305,10 @@ func (a *app) openWindow() {
 func (a *app) view() {
 	c := ui.Current()
 	a.uiCtx = c
+	a.postCtx.Store(c)
 	a.bumpQueued = false
 	a.initUI()
+	a.watchMainRefresh(c)
 	textScale := ui.Untrack(c.Preferences).TextScale
 	a.applyTheme(textScale)
 	a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
@@ -314,7 +317,7 @@ func (a *app) view() {
 	}
 	ui.Effect(func() {
 		_ = a.toastRev.Get()
-		if a.uiCtx != c {
+		if a.uiCtx != c || a.refresh.paused {
 			return
 		}
 		for _, m := range a.toasts {
