@@ -33,20 +33,22 @@ type activityState struct {
 	jobOrder   []jobs.Job // activeJobs: sorted snapshot maintained by jobsChanged
 	actTracker activity.Tracker
 	actCards   []actCard // this frame's (buildActivity)
-	actTick    bool      // a card counts time or goes soon: build again
+	actTick    bool      // a finished card goes soon: refresh the count
 }
 
 // actCard is a card: a row of the bell's popover and the Tasks page.
 type actCard struct {
-	key    string
-	icon   icons.Icon
-	title  string
-	detail string  // on the right: "42%", "2/5", "1:05", "Waiting"
-	frac   float64 // the bar: 0–1, -1 going on (no fraction), 2 none
-	danger bool    // needs the user: red, its button always shows
-	done   bool    // finished: a check, no bar
-	open   func()  // where it is managed
-	action *actAction
+	key     string
+	icon    icons.Icon
+	title   string
+	detail  string    // on the right: "42%", "2/5", "Waiting"
+	started time.Time // show an elapsed clock instead of detail
+	live    bool      // running jobs and downloads track progress
+	frac    float64   // the bar: 0–1, -1 going on (no fraction), 2 none
+	danger  bool      // needs the user: red, its button always shows
+	done    bool      // finished: a check, no bar
+	open    func()    // where it is managed
+	action  *actAction
 }
 
 // actAction is a card's button.
@@ -168,7 +170,7 @@ func (a *app) jobEnded(j jobs.Job) {
 // buildActivity makes this frame's cards.
 func (a *app) buildActivity() {
 	clear(a.actCards) // release callbacks for finished cards even as the list shrinks
-	a.actCards, a.actTick = a.actCards[:0], false
+	a.actCards = a.actCards[:0]
 	add := func(c actCard) { a.actCards = append(a.actCards, c) }
 	if a.engState == engineFailed {
 		add(actCard{key: "engine", icon: icons.DangerTriangle, title: i18n.T("Engine stopped"), frac: 2, danger: true,
@@ -176,12 +178,7 @@ func (a *app) buildActivity() {
 			action: &actAction{icons.Restart, i18n.T("Restart engine"), a.restartEngine}})
 	}
 	if s := a.dict; s != nil && s.phase.live() {
-		d := ""
-		if !s.started.IsZero() {
-			d = clock(time.Since(s.started).Seconds())
-			a.actTick = true
-		}
-		add(actCard{key: "dictation", icon: micIcon, title: i18n.T("Dictating"), detail: d, frac: -1,
+		add(actCard{key: "dictation", icon: micIcon, title: i18n.T("Dictating"), started: s.started, frac: -1,
 			open:   func() { a.navigate("/settings/dictation") },
 			action: &actAction{icons.Stop, i18n.T("Stop dictation"), a.dictToggle}})
 	}
@@ -189,12 +186,8 @@ func (a *app) buildActivity() {
 		if c == nil || !c.Live() {
 			continue
 		}
-		id, d := c.ID, ""
-		if !c.Answered.IsZero() {
-			d = clock(time.Since(c.Answered).Seconds())
-			a.actTick = true
-		}
-		add(actCard{key: "call-" + id, icon: callsIcon, title: c.Title(), detail: d, frac: -1,
+		id := c.ID
+		add(actCard{key: "call-" + id, icon: callsIcon, title: c.Title(), started: c.Answered, frac: -1,
 			open:   func() { a.navigate("/calls") },
 			action: &actAction{icons.EndCallRounded, i18n.T("Hang up"), func() { a.hangupCall(id) }}})
 	}
@@ -214,8 +207,8 @@ func (a *app) buildActivity() {
 		}
 		active = append(active, activity.Job{ID: j.ID, Kind: kind, Title: title, Running: j.State == jobs.StateRunning, Fraction: j.Progress.Fraction})
 	}
-	cards := a.actTracker.Cards(time.Now(), active, func(kind string) string { return a.activityTitle(kind, false) })
-	a.actTick = a.actTick || activity.Showing(cards)
+	cards := a.actTracker.Cards(a.now(), active, func(kind string) string { return a.activityTitle(kind, false) })
+	a.actTick = activity.Showing(cards)
 	for _, c := range cards {
 		add(a.jobCard(c, running[c.Kind]))
 	}
@@ -226,7 +219,7 @@ func (a *app) buildActivity() {
 			f = float64(m.progress.Bytes) / float64(m.progress.TotalBytes)
 			d = fmt.Sprintf("%d%%", int(100*f))
 		}
-		add(actCard{key: "dl-" + modelKey(e), icon: icons.DownloadMinimalistic, title: i18n.T("Downloading %s", modelRef(e)), detail: d, frac: f,
+		add(actCard{key: "dl-" + modelKey(e), live: true, icon: icons.DownloadMinimalistic, title: i18n.T("Downloading %s", modelRef(e)), detail: d, frac: f,
 			open:   func() { a.navigate("/settings/models") },
 			action: &actAction{icons.CloseCircle, i18n.T("Cancel the download"), func() { a.cancelDownload(e) }}})
 	}
@@ -259,7 +252,7 @@ func (a *app) jobCard(c activity.Card, run jobs.Job) actCard {
 	case strings.HasPrefix(kind, services.WorkflowOwner):
 		ic = workflowsIcon
 	}
-	out := actCard{key: c.Key, icon: ic, title: c.Title, frac: c.Frac}
+	out := actCard{key: c.Key, icon: ic, title: c.Title, frac: c.Frac, live: run.ID != ""}
 	switch {
 	case c.Finished:
 		out.done, out.frac, out.icon = true, 2, icons.CheckCircle
