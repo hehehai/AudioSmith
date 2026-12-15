@@ -81,6 +81,12 @@ func (a *app) bump() {
 	if a.rev == nil || a.holdRefresh(refreshAll) {
 		return
 	}
+	// A synchronous user action has already included all posted changes.
+	// Do not rebuild the page again on the next frame (e.g. after reveal).
+	a.refresh.pending = 0
+	if loop := a.refresh.frame; loop != nil {
+		loop.Stop()
+	}
 	a.syncPtrs()
 	a.rev.Set(a.rev.Peek() + 1)
 }
