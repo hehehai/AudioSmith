@@ -115,3 +115,46 @@ func TestPlayerPlaysAStream(t *testing.T) {
 		t.Error("still streaming after Stop")
 	}
 }
+
+func BenchmarkPreviewPCM(b *testing.B) {
+	chunk := make([]byte, 4096)
+	for b.Loop() {
+		s := NewStream(24000, 1, 60)
+		for range 704 {
+			s.AppendPCM16(chunk)
+		}
+		s.Finish()
+	}
+}
+
+func TestStreamBlockSeek(t *testing.T) {
+	const ch = 3
+	s := NewStream(24000, ch, 1)
+	pcm := make([]byte, 2*ch*24000)
+	for i := range len(pcm) / 2 {
+		binary.LittleEndian.PutUint16(pcm[2*i:], uint16(i))
+	}
+	s.AppendPCM16(pcm[:1200])
+	s.AppendPCM16(pcm[1200:])
+	s.Finish()
+	reader := s.NewReader()
+	reader.SetPosition(streamBlock/ch - 1)
+	buf := make([]float32, streamBlock+20)
+	n, err := reader.Read(buf)
+	if n != len(buf)-len(buf)%ch || err != nil {
+		t.Fatal(n, err)
+	}
+	for i, v := range buf[:n] {
+		if v != float32(int16((streamBlock/ch-1)*ch+i))/32768 {
+			t.Fatalf("sample %d = %g", i, v)
+		}
+	}
+	reader.SetPosition(1<<63 - 1)
+	if _, err := reader.Read(buf); err != io.EOF {
+		t.Fatalf("oversized seek: %v", err)
+	}
+	s.Close()
+	if len(s.blocks) != 0 || s.Seconds() != 1 {
+		t.Fatal("Close must drop samples but keep duration")
+	}
+}

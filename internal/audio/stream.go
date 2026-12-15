@@ -20,7 +20,8 @@ type Stream struct {
 	cond     sync.Cond
 	rate     int
 	channels int
-	samples  []int16
+	blocks   [][]int16
+	n        int // sample count, even after Close releases storage
 	max      int // samples kept at most
 	done     bool
 	closed   bool
@@ -40,41 +41,49 @@ func NewStream(rate, channels int, maxSeconds float64) *Stream {
 	return s
 }
 
-// Append adds interleaved float samples (whole frames).
-func (s *Stream) Append(samples []float32) {
+// Use fixed-size blocks so extending a long preview never copies all prior
+// samples under the playback lock. Pages need not end on frame boundaries.
+const streamBlock = 16384
+
+// write appends whole frames and wakes readers once per protocol chunk.
+func (s *Stream) write(n int, fill func([]int16, int)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.done || s.closed {
+	n = min(n, s.max-s.n)
+	n -= n % s.channels
+	if s.done || s.closed || n <= 0 {
 		return
 	}
-	room := s.max - len(s.samples)
-	if room <= 0 {
-		return
-	}
-	if len(samples) > room {
-		samples = samples[:room-room%s.channels]
-	}
-	for _, v := range samples {
-		v = min(max(v, -1), 1)
-		s.samples = append(s.samples, int16(v*32767))
+	for off := 0; off < n; {
+		if s.n%streamBlock == 0 {
+			s.blocks = append(s.blocks, make([]int16, min(streamBlock, s.max-s.n)))
+		}
+		block := s.blocks[s.n/streamBlock][s.n%streamBlock:]
+		k := min(len(block), n-off)
+		fill(block[:k], off)
+		off += k
+		s.n += k
 	}
 	s.cond.Broadcast()
 }
 
+// Append adds interleaved float samples (whole frames).
+func (s *Stream) Append(samples []float32) {
+	s.write(len(samples), func(dst []int16, off int) {
+		for i, v := range samples[off : off+len(dst)] {
+			dst[i] = int16(min(max(v, -1), 1) * 32767)
+		}
+	})
+}
+
 // AppendPCM16 adds little-endian 16-bit PCM (the protocol's "pcm16le").
 func (s *Stream) AppendPCM16(data []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.done || s.closed {
-		return
-	}
-	n := len(data) / 2
-	n -= n % s.channels
-	n = min(n, max(s.max-len(s.samples), 0))
-	for i := range n {
-		s.samples = append(s.samples, int16(binary.LittleEndian.Uint16(data[2*i:])))
-	}
-	s.cond.Broadcast()
+	s.write(len(data)/2, func(dst []int16, off int) {
+		pcm := data[2*off:]
+		for i := range dst {
+			dst[i] = int16(binary.LittleEndian.Uint16(pcm[2*i:]))
+		}
+	})
 }
 
 // Finish marks the end: readers return io.EOF once they read everything.
@@ -99,13 +108,14 @@ func (s *Stream) Seconds() float64 {
 	if s.rate == 0 {
 		return 0
 	}
-	return float64(len(s.samples)/s.channels) / float64(s.rate)
+	return float64(s.n/s.channels) / float64(s.rate)
 }
 
 // Close ends the stream for good (an abandoned render), waking readers.
 func (s *Stream) Close() error {
 	s.mu.Lock()
 	s.closed = true
+	s.blocks = nil
 	s.cond.Broadcast()
 	s.mu.Unlock()
 	return nil
@@ -135,18 +145,23 @@ func (r *StreamReader) Read(buf []float32) (int, error) {
 	s := r.s
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for r.pos >= len(s.samples) && !s.done && !s.closed && !r.closed {
+	for r.pos >= s.n && !s.done && !s.closed && !r.closed {
 		s.cond.Wait()
 	}
-	if r.closed || s.closed || r.pos >= len(s.samples) {
+	if r.closed || s.closed || r.pos >= s.n {
 		return 0, io.EOF
 	}
-	n := min(len(buf), len(s.samples)-r.pos)
+	n := min(len(buf), s.n-r.pos)
 	n -= n % s.channels
-	for i := range n {
-		buf[i] = float32(s.samples[r.pos+i]) / 32768
+	for off := 0; off < n; {
+		block := s.blocks[r.pos/streamBlock][r.pos%streamBlock:]
+		k := min(len(block), n-off)
+		for i, v := range block[:k] {
+			buf[off+i] = float32(v) / 32768
+		}
+		off += k
+		r.pos += k
 	}
-	r.pos += n
 	return n, nil
 }
 
@@ -156,7 +171,7 @@ func (r *StreamReader) SetPosition(frame int64) error {
 	s := r.s
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r.pos = min(max(int(frame), 0)*s.channels, len(s.samples))
+	r.pos = int(min(max(frame, 0), int64(s.n/s.channels))) * s.channels
 	return nil
 }
 
@@ -169,7 +184,7 @@ func (r *StreamReader) Len() int64 {
 	if !s.done {
 		return -1
 	}
-	return int64(len(s.samples) / s.channels)
+	return int64(s.n / s.channels)
 }
 
 // Close implements io.Closer.
