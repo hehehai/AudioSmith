@@ -618,8 +618,8 @@
     {
       "id": "qwen3-asr-1.7b-4bit",
       "label": "Qwen3-ASR 1.7B",
-      "name": "High-accuracy Chinese & English transcription",
-      "summary": "Higher-accuracy speech recognition for Chinese, English and 28 more languages; larger and slower than the default 0.6B model.",
+      "name": "Accurate Chinese & English",
+      "summary": "Higher-accuracy speech recognition for Chinese, English and 28 more languages; larger and slower than the default.",
       "tags": ["chinese", "english", "quality"],
       "family": "qwen3_asr",
       "repo": "mlx-community/Qwen3-ASR-1.7B-4bit",
@@ -676,8 +676,8 @@
     {
       "id": "whisper-large-v3-4bit",
       "label": "Whisper large-v3",
-      "name": "High-accuracy multilingual transcription",
-      "summary": "Full Whisper large-v3 (32-layer decoder) for higher accuracy across 99 languages and speech-to-English translation.",
+      "name": "Accurate multilingual",
+      "summary": "Higher-accuracy speech recognition across 99 languages, with speech-to-English translation.",
       "tags": ["multilingual", "quality"],
       "family": "whisper",
       "repo": "mlx-community/whisper-large-v3-mlx-4bit",
@@ -712,7 +712,7 @@
     {
       "id": "parakeet-tdt-0.6b-v3",
       "label": "Parakeet TDT 0.6B v3",
-      "name": "English & European transcription",
+      "name": "English & European speech",
       "summary": "Fast, high-accuracy transcription for English and 24 European languages with automatic punctuation.",
       "tags": ["english", "fast", "quality"],
       "family": "parakeet",

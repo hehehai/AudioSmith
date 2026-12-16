@@ -164,7 +164,7 @@ func TestDefaultASR(t *testing.T) {
 // onboarding packs.
 func TestTrimNotOffered(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	removed := []string{"Parakeet", "European transcription", "Mel-RoFormer", "Fine voice separation", "Gemma", "Qwen3 1.7B",
+	removed := []string{"Mel-RoFormer", "Fine voice separation", "Gemma", "Qwen3 1.7B",
 		"Writing assistant · Light", "Writing assistant · Mini", "Writing assistant · Multilingual"}
 	check := func(where string) {
 		t.Helper()
@@ -219,7 +219,7 @@ func TestTrimNotOffered(t *testing.T) {
 func TestTrimCleanup(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	cache := a.hubClient().Options().CacheDir
-	repos := map[string]int{parakeetRepo: 2e6, roformerRepo: 1e6, gemmaE2BRepo: 3e6, gemmaE4BRepo: 1e6, qwen17Repo: 1e6, kittenRepo: 2e6}
+	repos := map[string]int{roformerRepo: 1e6, gemmaE2BRepo: 3e6, gemmaE4BRepo: 1e6, qwen17Repo: 1e6, kittenRepo: 2e6}
 	for repo, n := range repos {
 		putLeftover(t, cache, repo, n)
 	}
@@ -228,14 +228,14 @@ func TestTrimCleanup(t *testing.T) {
 	openModels(a)
 	a.refreshModels()
 	tt.Frame()
-	if !tt.HasText("Removed models still take 10 MB") {
+	if !tt.HasText("Removed models still take 8 MB") {
 		t.Fatalf("row: %q", tt.Texts())
 	}
-	for k, want := range []bool{true, true, true, true, false, true} {
+	for k, want := range []bool{true, true, false, true, false, true} {
 		a.modelsKind = k
 		a.bump()
 		tt.Frame()
-		if tt.HasText("Removed models still take 10 MB") != want {
+		if tt.HasText("Removed models still take 8 MB") != want {
 			t.Errorf("tab %d: row %v", k, !want)
 		}
 	}
@@ -247,7 +247,7 @@ func TestTrimCleanup(t *testing.T) {
 	}
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
-	for _, s := range []string{"Clean up removed models (10 MB)?", "• Parakeet TDT 0.6B v3 · 2 MB", "• Mel-RoFormer (Kim vocal 2) · 1 MB", "• Gemma 4 E2B · 3 MB",
+	for _, s := range []string{"Clean up removed models (8 MB)?", "• Mel-RoFormer (Kim vocal 2) · 1 MB", "• Gemma 4 E2B · 3 MB",
 		"• Gemma 4 E4B · 1 MB", "• Qwen3 1.7B · 1 MB", "• KittenTTS mini · 2 MB"} {
 		if !strings.Contains(texts, s) {
 			t.Errorf("dialog lacks %q: %q", s, texts)

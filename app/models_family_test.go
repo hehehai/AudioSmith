@@ -43,7 +43,7 @@ func TestRemovedKeptListed(t *testing.T) {
 	a := &app{}
 	a.removedLeft = []hub.Leftover{
 		{Repo: "mlx-community/gemma-4-e4b-it-4bit", Bytes: 5000, InUse: true, UsedBy: []string{"Dicta"}, Users: []models.User{{BundleID: dictaID}}},
-		{Repo: "mlx-community/parakeet-tdt-0.6b-v3", Bytes: 300},
+		{Repo: "mlx-community/gemma-4-e2b-it-4bit", Bytes: 300},
 	}
 	// Dicta is not named while no release build of another app is.
 	if _, _, kept := a.removedOnDisk(); len(kept) != 0 {
@@ -54,7 +54,7 @@ func TestRemovedKeptListed(t *testing.T) {
 		t.Errorf("bytes %d", n)
 	}
 	names, bytes, kept := a.removedOnDisk()
-	if len(names) != 1 || bytes[0] != 300 || !strings.Contains(names[0], "Parakeet") {
+	if len(names) != 1 || bytes[0] != 300 || !strings.Contains(names[0], "Gemma 4 E2B") {
 		t.Errorf("to clean %v %v", names, bytes)
 	}
 	if !slices.Equal(kept, []string{"Gemma 4 E4B · Kept: shared across ActNow"}) {
