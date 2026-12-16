@@ -473,6 +473,14 @@ func (s *Server) addTools() {
 		Description: "Speak text with a voice on this Mac. Returns the audio (WAV) inline and/or as a file, and the take's details. Only to hear what a voice sounds like, preview_voice is instant."}, s.generateSpeech)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "generate_music", Title: "Generate music",
 		Description: "Generate a 48 kHz stereo song or instrumental track locally from a style prompt and optional lyrics. Returns the audio (WAV) inline and/or as a file, along with metadata and any licence attribution."}, s.generateMusic)
+	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_music_models", Title: "List music models",
+		Description: "List music generation models: their ids, names, download/ready status, max duration, whether recommended, and any licence attribution."}, s.listMusicModels)
+	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_music_styles", Title: "List music styles",
+		Description: "List built-in and saved/starred music styles (filterable by search and instrumental) with prompts, BPM, key and tags."}, s.listMusicStyles)
+	sdk.AddTool(s.srv, &sdk.Tool{Name: "polish_music", Title: "Polish music",
+		Description: "Run AudioSmith's offline DSP music enhancer/mastering pass on a music take or a WAV inside AudioSmith's MCP folder, with optional -16 LUFS normalization; returns the processed WAV path, before/after LUFS, and saved take_id if saved."}, s.polishMusic)
+	sdk.AddTool(s.srv, &sdk.Tool{Name: "assist_music_writing", Title: "Assist music writing",
+		Description: "Use the local offline LLM to write lyrics, continue a section, find rhymes, refine a style prompt, or suggest instruments."}, s.assistMusicWriting)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "clone_voice", Title: "Clone a voice",
 		Description: "Save a voice cloned from a recording (a path on this Mac, or base64). Only with the speaker's consent."}, s.cloneVoice)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "design_voice", Title: "Design a voice",

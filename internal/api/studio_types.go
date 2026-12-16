@@ -13,7 +13,7 @@ import (
 
 // ProjectQuery lists the project library.
 type ProjectQuery struct {
-	Category string `json:"category,omitempty" jsonschema:"story, audiobook, dub, workflow, voice, transcript, take, export or call; empty: all."`
+	Category string `json:"category,omitempty" jsonschema:"story, audiobook, music, dub, workflow, voice, transcript, take, export or call; empty: all."`
 	Search   string `json:"search,omitempty" jsonschema:"Words in titles, scripts, names or paths."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"At most this many (default 50, up to 500)."`
 	Offset   int    `json:"offset,omitempty" jsonschema:"Skip this many (paging)."`

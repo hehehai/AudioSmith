@@ -123,6 +123,7 @@ func (s *Server) listProjects(ctx context.Context, req *sdk.CallToolRequest, in 
 
 type listTakesIn struct {
 	Search  string `json:"search,omitempty" jsonschema:"Words in the text."`
+	Kind    string `json:"kind,omitempty" jsonschema:"all (default), speech or music."`
 	VoiceID string `json:"voice_id,omitempty" jsonschema:"Only takes of this saved voice."`
 	Model   string `json:"model,omitempty" jsonschema:"Only takes of this model."`
 	Starred bool   `json:"starred,omitempty" jsonschema:"Only starred takes."`
@@ -132,21 +133,37 @@ type listTakesIn struct {
 }
 
 type takeOut struct {
-	ID           string  `json:"take_id"`
-	CreatedAt    string  `json:"created_at"`
-	Text         string  `json:"text"`
-	Model        string  `json:"model"`
-	VoiceID      string  `json:"voice_id,omitempty"`
-	Language     string  `json:"language,omitempty"`
-	AudioSeconds float64 `json:"audio_seconds"`
-	Starred      bool    `json:"starred,omitempty"`
-	Origin       string  `json:"origin,omitempty"`
-	File         string  `json:"file"`
+	ID            string  `json:"take_id"`
+	Kind          string  `json:"kind"`
+	CreatedAt     string  `json:"created_at"`
+	Text          string  `json:"text"`
+	Model         string  `json:"model"`
+	VoiceID       string  `json:"voice_id,omitempty"`
+	Language      string  `json:"language,omitempty"`
+	AudioSeconds  float64 `json:"audio_seconds"`
+	Starred       bool    `json:"starred,omitempty"`
+	Origin        string  `json:"origin,omitempty"`
+	File          string  `json:"file"`
+	Prompt        string  `json:"prompt,omitempty"`
+	Lyrics        string  `json:"lyrics,omitempty"`
+	Instrumental  bool    `json:"instrumental,omitempty"`
+	BPM           int     `json:"bpm,omitempty"`
+	Key           string  `json:"key,omitempty"`
+	TimeSignature string  `json:"time_signature,omitempty"`
+	Credit        string  `json:"credit,omitempty"`
 }
+
+func isMusicTake(t core.Take) bool { return t.Origin == core.TakeMusic || t.Music != nil }
 
 func (s *Server) listTakes(ctx context.Context, req *sdk.CallToolRequest, in listTakesIn) (*sdk.CallToolResult, any, error) {
 	if err := s.local(req); err != nil {
 		return nil, nil, err
+	}
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	switch kind {
+	case "", "all", "speech", "music":
+	default:
+		return nil, nil, errors.New("invalid_request: kind is all, speech or music")
 	}
 	var ts []core.Take
 	if id := strings.TrimSpace(in.ID); id != "" {
@@ -156,9 +173,14 @@ func (s *Server) listTakes(ctx context.Context, req *sdk.CallToolRequest, in lis
 		}
 		ts = []core.Take{t}
 	} else {
-		q := core.TakeQuery{Search: in.Search, VoiceID: in.VoiceID, Starred: in.Starred, Limit: min(max(in.Limit, 0), 200), Offset: min(max(in.Offset, 0), api.MaxOffset)}
-		if q.Limit == 0 {
-			q.Limit = 20
+		limit := min(max(in.Limit, 0), 200)
+		if limit == 0 {
+			limit = 20
+		}
+		offset := min(max(in.Offset, 0), api.MaxOffset)
+		q := core.TakeQuery{Search: in.Search, VoiceID: in.VoiceID, Starred: in.Starred, Limit: limit, Offset: offset}
+		if kind == "speech" || kind == "music" {
+			q.Limit, q.Offset = 0, 0
 		}
 		if m := strings.TrimSpace(in.Model); m != "" {
 			q.Model = m
@@ -172,15 +194,58 @@ func (s *Server) listTakes(ctx context.Context, req *sdk.CallToolRequest, in lis
 		if ts, err = s.o.Backend.Takes(ctx, q); err != nil {
 			return nil, nil, toolError(err)
 		}
+		if kind == "speech" || kind == "music" {
+			wantMusic := kind == "music"
+			filtered := make([]core.Take, 0, len(ts))
+			for _, t := range ts {
+				if isMusicTake(t) == wantMusic {
+					filtered = append(filtered, t)
+				}
+			}
+			if offset >= len(filtered) {
+				ts = nil
+			} else {
+				end := min(offset+limit, len(filtered))
+				ts = filtered[offset:end]
+			}
+		}
 	}
 	out := []takeOut{}
 	for _, t := range ts {
 		model := t.Model
-		if e, ok := catalog.Builtin().ByRepo(t.Model); ok {
+		if t.Music != nil && t.Music.ModelID != "" {
+			model = t.Music.ModelID
+		} else if e, ok := catalog.Builtin().ByRepo(t.Model); ok {
 			model = e.ID
 		}
-		out = append(out, takeOut{ID: t.ID, CreatedAt: t.CreatedAt.Format(time.RFC3339), Text: t.Text, Model: model, VoiceID: t.VoiceID,
-			Language: t.Language, AudioSeconds: round2(t.AudioSeconds), Starred: t.Starred, Origin: t.Origin, File: s.o.Backend.TakeAudio(t)})
+		item := takeOut{
+			ID:           t.ID,
+			Kind:         "speech",
+			CreatedAt:    t.CreatedAt.Format(time.RFC3339),
+			Text:         t.Text,
+			Model:        model,
+			VoiceID:      t.VoiceID,
+			Language:     t.Language,
+			AudioSeconds: round2(t.AudioSeconds),
+			Starred:      t.Starred,
+			Origin:       t.Origin,
+			File:         s.o.Backend.TakeAudio(t),
+			Credit:       t.Credit,
+		}
+		if isMusicTake(t) {
+			item.Kind = "music"
+			if t.Music != nil {
+				item.Prompt = firstNonEmpty(t.Music.Prompt, t.Text)
+				item.Lyrics = t.Music.Lyrics
+				item.Instrumental = t.Music.Instrumental
+				item.BPM = t.Music.BPM
+				item.Key = t.Music.Key
+				item.TimeSignature = t.Music.TimeSignature
+			} else {
+				item.Prompt = t.Text
+			}
+		}
+		out = append(out, item)
 	}
 	return result(map[string]any{"count": len(out), "takes": out})
 }

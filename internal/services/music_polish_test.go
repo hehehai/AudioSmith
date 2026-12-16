@@ -196,3 +196,32 @@ func TestMusicLyricsBounds(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+func TestMusicPreviewFileAndNormalize(t *testing.T) {
+	s, _ := musicSource(t)
+	wavPath := t.TempDir() + "/clip.wav"
+	x := dsp.New(48000, 2, 48000)
+	for i := range x.Frames() {
+		sec := float64(i) / 48000
+		v := float32(0.05 * math.Sin(2*math.Pi*440*sec))
+		x.Samples[2*i] = v
+		x.Samples[2*i+1] = v
+	}
+	if err := wav.WriteFile(wavPath, x, wav.PCM16, wav.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.PreviewFile(t.Context(), t.TempDir(), wavPath, MusicPreset(MusicStandard))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if p.Original.Integrated > -20 {
+		t.Fatalf("expected quiet input, got %.2f LUFS", p.Original.Integrated)
+	}
+	if err := s.NormalizePreview(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(p.B.Integrated-loudness.Podcast.Integrated) > 1.5 {
+		t.Fatalf("expected normalized loudness near %.1f LUFS, got %.2f", loudness.Podcast.Integrated, p.B.Integrated)
+	}
+}

@@ -271,7 +271,7 @@ func voiceLabel(voices []core.Voice, ref string) string {
 
 // Projects lists the project library (the Projects page's search).
 func (b *apiBackend) Projects(ctx context.Context, q api.ProjectQuery) ([]api.ProjectJSON, error) {
-	cats := []string{store.LibAll, store.LibDub, store.LibStory, store.LibAudiobook, store.LibVoice, store.LibTranscript, store.LibTake, store.LibExport, store.LibWorkflow, store.LibCall}
+	cats := []string{store.LibAll, store.LibDub, store.LibStory, store.LibAudiobook, store.LibMusic, store.LibVoice, store.LibTranscript, store.LibTake, store.LibExport, store.LibWorkflow, store.LibCall}
 	cat := strings.ToLower(strings.TrimSpace(q.Category))
 	if !slices.Contains(cats, cat) {
 		return nil, errBadRequest("category", "category is one of %s.", strings.Join(cats[1:], ", "))
@@ -296,7 +296,7 @@ func (b *apiBackend) Projects(ctx context.Context, q api.ProjectQuery) ([]api.Pr
 			p.Tool = "get_dub"
 		case it.Category == store.LibWorkflow:
 			p.Tool = "list_workflows"
-		case it.Category == store.LibTake:
+		case it.Category == store.LibTake || it.Category == store.LibMusic:
 			p.Tool = "list_takes"
 		case it.Category == store.LibVoice:
 			p.Tool = "list_voices"
