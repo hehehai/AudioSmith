@@ -67,14 +67,16 @@ func detailHead(name, sub, desc string, tags []string, avatar, marks, menu func(
 			if sub != "" {
 				ui.Text(sub).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			}
-			if marks != nil {
-				ui.Row().Style(s.Gap(px(t, sp2)), s.Wrap(true)).Children(marks)
-			}
 		})
-		// The row's ⋯, which the floating panel covers (#126).
-		menu()
-		iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
-			close()
+		ui.Row().Key("detail-head-actions").Style(s.Gap(px(t, 4)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			if marks != nil {
+				marks()
+			}
+			// The row's ⋯, which the floating panel covers (#126).
+			menu()
+			iconButton(icons.Close, i18n.T("Close")).OnClick(func() {
+				close()
+			})
 		})
 	})
 	if desc != "" {

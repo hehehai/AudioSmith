@@ -127,8 +127,6 @@ func (a *app) voicesPage() {
 		a.floating(floatPanel{key: "voice-editor", label: i18n.T("Voice details"), w: px(t, voiceDetailW), item: item,
 			close: func() { a.edit = nil }}, a.edit != nil, build)
 	})
-	a.voiceDeleteAlert()
-	a.personaDialogs()
 }
 
 // voiceDateW is the Created column's width: a whole Chinese date

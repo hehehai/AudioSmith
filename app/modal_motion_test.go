@@ -7,6 +7,9 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/hub"
+	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
@@ -189,4 +192,150 @@ func TestModalBackdropBlurAndTint(t *testing.T) {
 	if panelCenter != (color.RGBA{255, 255, 255, 255}) {
 		t.Fatalf("dialog panel center = %v, want crisp white (backdrop must draw behind panel)", panelCenter)
 	}
+}
+
+// TestModalPageDialogsNoFlickerAndNoTabOverlap verifies that dialogs lifted
+// from page views into shell.go (Local AI, Style library, Enhance sound)
+// stay mounted persistently across tab switches and a.bump() calls without
+// replaying the outer DialogBase enter transition, and that Local AI's tab
+// row sits strictly above its caption text without vertical overlap.
+func TestModalPageDialogsNoFlickerAndNoTabOverlap(t *testing.T) {
+	a, tt := newMusicTestApp(t, &fakeMusicRunner{})
+	a.testMotion = true
+	a.applyRouterMotion()
+	a.navigate("/music")
+	a.musicPrompt = "Plucked strings"
+	a.musicLyrics = "[Verse]\nOne, two"
+	engine := a.localLLMEntry()
+	a.setLocal(engine, hub.Local{State: hub.Downloaded}, nil)
+	a.bump()
+	tt.Frame()
+	advanceToRest(tt, 30)
+
+	// 1. Local AI dialog: open, settle, switch all 5 tabs, check no flicker & no overlap.
+	a.musicWriter.open = true
+	a.bump()
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("opening Local AI dialog should start enter transition")
+	}
+	if steps := advanceToRest(tt, 30); steps == 0 || tt.Animating() {
+		t.Fatalf("Local AI enter transition did not settle (steps=%d, animating=%v)", steps, tt.Animating())
+	}
+
+	captionRect, ok := tt.Find("Uses the current song and your idea.")
+	if !ok {
+		t.Fatalf("Local AI caption not found: %q", tt.Texts())
+	}
+	tabLabels := []string{
+		writeLyrics.label(),
+		writeSection.label(),
+		writeRhyme.label(),
+		refineStyle.label(),
+		addInstruments.label(),
+	}
+	for _, label := range tabLabels {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("Local AI tab %q not found", label)
+		}
+		if r.Y+r.H >= captionRect.Y {
+			t.Fatalf("Local AI tab %q overlaps or touches caption: tab bottom=%.1f, caption top=%.1f",
+				label, r.Y+r.H, captionRect.Y)
+		}
+	}
+
+	for _, label := range tabLabels[1:] {
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("click Local AI tab %q: %v", label, err)
+		}
+		tt.Frame()
+		if tt.Animating() {
+			t.Fatalf("switching Local AI tab to %q re-triggered outer modal animation", label)
+		}
+	}
+	for i := range 3 {
+		a.bump()
+		tt.Frame()
+		if tt.Animating() {
+			t.Fatalf("Local AI bump #%d re-triggered outer modal animation", i+1)
+		}
+	}
+	a.musicWriter.open = false
+	a.bump()
+	tt.Frame()
+	advanceToRest(tt, 30)
+
+	// 2. Style library dialog: open, settle, toggle filter/favorites + bump, check no flicker.
+	a.musicStyles.open = true
+	a.bump()
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("opening Style library should start enter transition")
+	}
+	if steps := advanceToRest(tt, 30); steps == 0 || tt.Animating() {
+		t.Fatalf("Style library enter transition did not settle (steps=%d, animating=%v)", steps, tt.Animating())
+	}
+	a.musicStyles.starred = true
+	a.bump()
+	tt.Frame()
+	if tt.Animating() {
+		t.Fatal("toggling Style library Favorites re-triggered outer modal animation")
+	}
+	a.musicStyles.starred = false
+	a.bump()
+	tt.Frame()
+	if tt.Animating() {
+		t.Fatal("clearing Style library Favorites re-triggered outer modal animation")
+	}
+	a.musicStyles.open = false
+	a.bump()
+	tt.Frame()
+	advanceToRest(tt, 30)
+
+	// 3. Enhance sound (musicPolish) dialog: open, settle, toggle fine-tune + bump, check no flicker.
+	a.musicPolish = &musicPolishDialog{
+		source: core.Take{ID: "t1", Text: "Plucked strings", Music: &core.TakeMusicMeta{Prompt: "Plucked strings"}},
+		opt:    services.MusicPreset(services.MusicStandard),
+	}
+	a.bump()
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("opening Enhance sound should start enter transition")
+	}
+	if steps := advanceToRest(tt, 30); steps == 0 || tt.Animating() {
+		t.Fatalf("Enhance sound enter transition did not settle (steps=%d, animating=%v)", steps, tt.Animating())
+	}
+	a.musicPolish.adjust = true
+	a.bump()
+	tt.Frame()
+	if tt.Animating() {
+		t.Fatal("toggling Fine-tune in Enhance sound re-triggered outer modal animation")
+	}
+	polishHead, ok := tt.Find("Enhance sound")
+	if !ok {
+		t.Fatal("Enhance sound heading not found after opening")
+	}
+	// Changing preset animates the inner segmentedTabs indicator, but the
+	// outer DialogBase must stay mounted without replaying modal enter motion.
+	a.musicPolish.opt = services.MusicPreset(services.MusicSoft)
+	a.bump()
+	tt.Frame()
+	gotHead, ok := tt.Find("Enhance sound")
+	if !ok || gotHead != polishHead {
+		t.Fatalf("changing preset shifted Enhance sound heading (outer DialogBase rebuilt): got=%+v (ok=%v), want=%+v",
+			gotHead, ok, polishHead)
+	}
+	advanceToRest(tt, 30)
+	for i := range 3 {
+		a.bump()
+		tt.Frame()
+		if tt.Animating() {
+			t.Fatalf("Enhance sound bump #%d re-triggered outer modal animation", i+1)
+		}
+	}
+	a.musicPolish = nil
+	a.bump()
+	tt.Frame()
+	advanceToRest(tt, 30)
 }

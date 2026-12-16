@@ -52,6 +52,7 @@ func (a *app) agentSkillCard(in integration) {
 				l := i18n.T("Install skill")
 				secondaryIconButton(icons.DownloadMinimalistic, l).Label(l).OnClick(func() {
 					defer a.bump()
+					a.skillAskSlug = in.Slug
 					a.skillAsk = true
 				})
 			}
@@ -85,19 +86,40 @@ func (a *app) agentSkillCard(in integration) {
 			}
 		}
 	})
-	if !canInstall {
-		return
-	}
-	state := skillState(dir, files)
-	dialogFrame("skill-dialog", usePtr(a, &a.skillAsk), i18n.T("Install the skill for %s?", ag.Name), skillDir(in.Slug)+"/", px(t, 480), func() {
-		ui.Text(i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", skillDir(in.Slug)+"/", skillRefPath, ag.Name))
-		switch state {
+}
+
+// skillAskDialog mounts the agent skill install confirmation persistently
+// from shell.go so bumps never replay modal enter motion.
+func (a *app) skillAskDialog() {
+	dialogFrameDynamic("skill-dialog", usePtr(a, &a.skillAsk), func() (string, string) {
+		slug := a.skillAskSlug
+		ag := promptAgents[slug]
+		if !a.skillAsk || ag.Client == "" {
+			return "", ""
+		}
+		return i18n.T("Install the skill for %s?", ag.Name), skillDir(slug) + "/"
+	}, func(t *ui.Theme) float32 { return px(t, 480) }, func() {
+		slug := a.skillAskSlug
+		ag := promptAgents[slug]
+		dir, perr := skillTarget(slug)
+		if !a.skillAsk || ag.Client == "" || perr != nil {
+			return
+		}
+		files := agentSkillFiles(slug, a.promptEnvOf())
+		ui.Text(i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", skillDir(slug)+"/", skillRefPath, ag.Name))
+		switch skillState(dir, files) {
 		case "differs":
 			caption(i18n.T("Different files are there: each is kept beside it as a backup (SKILL.md.bak-…).")).Style(s.Wrap(true))
 		case "same":
 			caption(i18n.T("This skill is already installed: nothing changes.")).Style(s.Wrap(true))
 		}
 	}, func() {
+		slug := a.skillAskSlug
+		ag := promptAgents[slug]
+		dir, perr := skillTarget(slug)
+		if !a.skillAsk || ag.Client == "" || perr != nil {
+			return
+		}
 		ui.Box().Style(s.Grow(1))
 		ghostButton(i18n.T("Cancel")).OnClick(func() {
 			defer a.bump()
@@ -105,6 +127,7 @@ func (a *app) agentSkillCard(in integration) {
 		})
 		primaryButton(i18n.T("Install")).OnClick(func() {
 			a.skillAsk = false
+			files := agentSkillFiles(slug, a.promptEnvOf())
 			if _, err := installSkill(dir, files); err != nil {
 				a.toastWarn(i18n.T("Could not save: %v", err))
 				return

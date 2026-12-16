@@ -61,7 +61,7 @@ func (a *app) callsPage() {
 			})
 			ui.Box().Style(s.Width(1), s.Background(k.Line))
 			scrollView(a, "calls-new").Style(s.Width(px(t, 380)), s.NoShrink(true)).Children(func() {
-				ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), px(t, sp5)), s.Gap(px(t, sp3))).Children(func() { a.newCallForm() })
+				ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), px(t, sp5))).Children(func() { a.newCallForm() })
 			})
 			return
 		}
@@ -73,7 +73,7 @@ func (a *app) callsPage() {
 				})
 				animatedTabContent("calls-body-tab", a.callTab, func() {
 					if a.callTab == 0 {
-						a.newCallForm()
+						ui.Column().Style(s.Padding(px(t, sp1), 0, px(t, sp4), 0)).Children(func() { a.newCallForm() })
 					} else {
 						a.callView()
 					}
@@ -93,7 +93,6 @@ func (a *app) callsPage() {
 		a.floating(floatPanel{key: "calls-history-drawer", label: i18n.T("Recent calls"), w: px(t, callsHistoryWidth), left: true, fill: true, x: true,
 			close: func() { a.callHistOn = false }}, !histInline && a.callHistOn, func() { a.callHistory(false) })
 	})
-	a.callDialogs()
 }
 
 // callsBanner lists what is missing before calls can be placed.

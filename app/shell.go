@@ -397,6 +397,15 @@ func (a *app) view() {
 	a.modelsAlerts()
 	a.keyAlerts()
 	a.removedAlert()
+	a.musicStyleLibrary()
+	a.musicWriterDialog()
+	a.musicPolishView()
+	a.dubDialogs()
+	a.callDialogs()
+	a.voiceDeleteAlert()
+	a.personaDialogs()
+	a.skillAskDialog()
+	a.storageDialogs()
 	a.toastsView()
 }
 

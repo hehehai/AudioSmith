@@ -163,11 +163,14 @@ func (a *app) designPage() {
 	d := &a.design
 	d.reparse()
 	a.syncLinked()
+	step := a.designStep()
 	title := i18n.T("Design a voice")
-	if v := a.findVoice(d.linked); v != nil && a.designStep() != designDoneStep {
+	if v := a.findVoice(d.linked); v != nil && step != designDoneStep {
 		title = i18n.T("Design · %s", v.Name)
 	}
-	pageHeaderBar(pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", tools: func(bool) {
+	pageHeaderBar(pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", center: func() {
+		stepper("design-steps", []string{i18n.T("Describe"), i18n.T("Pick"), i18n.T("Save"), i18n.T("Done")}, step, nil)
+	}, tools: func(bool) {
 		ghostIconButton(icons.AddCircle, i18n.T("New design")).Label(i18n.T("New design")).OnClick(func() {
 			defer a.bump()
 			script := d.script
@@ -179,10 +182,8 @@ func (a *app) designPage() {
 			a.navigate("/voices/discover")
 		})
 	}})
-	step := a.designStep()
 	scrollView(a, "design-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
-			stepper("design-steps", []string{i18n.T("Describe"), i18n.T("Pick"), i18n.T("Save"), i18n.T("Done")}, step, nil)
 			if !a.designModelDefault() {
 				a.designTarget() // says no model can design, with Models
 			}

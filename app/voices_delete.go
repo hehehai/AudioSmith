@@ -115,31 +115,33 @@ func usageText(u *voiceUsage) string {
 }
 
 func (a *app) voiceDeleteAlert() {
-	v := a.findVoice(a.deleteVoice)
-	if v == nil {
-		a.deleteOpen = false
-		return
-	}
-	msg := i18n.T("Its reference, samples and portrait are deleted too. Takes made with it stay.")
-	switch u := a.deleteUsage; {
-	case u == nil || u.id != v.ID:
-		msg += "\n\n" + i18n.T("Checking where it is used…")
-	case usageText(u) != "":
-		msg = usageText(u) + "\n\n" + msg
-	}
-	vid, vname := v.ID, v.Name
-	modalAlertDialog(usePtr(a, &a.deleteOpen), i18n.T("Delete “%s”?", vname), msg,
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Delete voice"), Destructive: true, OnClick: func() {
-			places := 0
-			if u := a.deleteUsage; u != nil && u.id == vid {
-				places = len(u.places)
-			}
-			oplog.Info("voice.delete.ask", "id", vid, "name", vname, "places", places)
-			a.deleteVoiceNow(vid)
-			a.bump()
-		}},
-	)
+	modalAlertDialogDynamic(usePtr(a, &a.deleteOpen), func() (string, string, []ui.AlertButton) {
+		v := a.findVoice(a.deleteVoice)
+		if v == nil {
+			a.deleteOpen = false
+			return "", "", nil
+		}
+		msg := i18n.T("Its reference, samples and portrait are deleted too. Takes made with it stay.")
+		switch u := a.deleteUsage; {
+		case u == nil || u.id != v.ID:
+			msg += "\n\n" + i18n.T("Checking where it is used…")
+		case usageText(u) != "":
+			msg = usageText(u) + "\n\n" + msg
+		}
+		vid, vname := v.ID, v.Name
+		return i18n.T("Delete “%s”?", vname), msg, []ui.AlertButton{
+			{Label: i18n.T("Cancel")},
+			{Label: i18n.T("Delete voice"), Destructive: true, OnClick: func() {
+				places := 0
+				if u := a.deleteUsage; u != nil && u.id == vid {
+					places = len(u.places)
+				}
+				oplog.Info("voice.delete.ask", "id", vid, "name", vname, "places", places)
+				a.deleteVoiceNow(vid)
+				a.bump()
+			}},
+		}
+	})
 }
 
 type voiceDeletion struct{ id string }

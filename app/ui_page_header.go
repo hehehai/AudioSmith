@@ -19,6 +19,7 @@ type pageHead struct {
 	sub     string
 	bare    bool
 	inline  func()
+	center  func()
 	search  *headSearch
 	tools   func(narrow bool)
 	more    func(m *ui.Menu)
@@ -120,6 +121,7 @@ func pageHeaderBar(h pageHead) {
 		}
 	}()
 	narrow := pageNarrow()
+	hasCenter := h.center != nil && !narrow
 	head := ui.Row().Key("page-header").Style(
 		style.Height(titleBarHeight),
 		style.Shrink(0),
@@ -179,10 +181,16 @@ func pageHeaderBar(h pageHead) {
 				})
 			}
 		})
+		if hasCenter {
+			ui.Row().Key("head-center").Style(style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(h.center)
+		}
 		if hosted {
 			ui.Box().Key("head-gap").Style(style.Grow(1), style.MinWidth(0))
 		}
 		tools := ui.Row().Key("head-tools").Style(style.Shrink(1), style.MinWidth(0), style.Gap(px(t, sp1)), style.Align(style.Center))
+		if hasCenter {
+			tools.Style(style.Grow(1), style.Justify(style.End))
+		}
 		tools.Children(func() {
 			inHeader = true
 			defer func() { inHeader = false }()
@@ -203,6 +211,13 @@ func pageHeaderBar(h pageHead) {
 		probeBox("head-l", left)
 		probeBox("head-r", tools)
 	})
+	if narrow && h.center != nil {
+		ui.Row().Key("head-center-below").Style(
+			style.Shrink(0),
+			style.Align(style.Center),
+			style.Padding(px(t, sp1), gutterR(t), px(t, sp1), gutterL(t)),
+		).Children(h.center)
+	}
 }
 
 var gutterProbe func(kind string, e ui.Element)

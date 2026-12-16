@@ -55,12 +55,13 @@ type apiState struct {
 	// (main thread).
 	apiShareT *time.Timer
 
-	apiForm     apiForm
-	apiClients  []mcpsrv.Client // agents seen, for the bindings
-	apiDocs     *mygo.WebView   // the reference viewer, while its page shows
-	apiDocsErr  string
-	integManual bool // thread #33: an agent page's Manual setup is open
-	skillAsk    bool // thread #34: the Install skill dialog is open
+	apiForm      apiForm
+	apiClients   []mcpsrv.Client // agents seen, for the bindings
+	apiDocs      *mygo.WebView   // the reference viewer, while its page shows
+	apiDocsErr   string
+	integManual  bool   // thread #33: an agent page's Manual setup is open
+	skillAsk     bool   // thread #34: the Install skill dialog is open
+	skillAskSlug string // agent slug for the persistent skill-dialog
 }
 
 // apiForm is what the settings page's controls bind to.

@@ -107,13 +107,32 @@ func (a *app) dubPage() {
 			ui.Column().Style(s.Padding(px(t, panelPad)), s.Gap(px(t, sp3))).Ref(&a.dubSideFocus).Children(func() { a.dubStepPanel() })
 		})
 	})
-	if a.dubGloss.open {
-		modalDialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) { panel.Key("dub-gloss-modal"); a.dubGlossaryPanel() })
-	}
-	if a.dubPaste.open {
-		modalDialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) { panel.Key("dub-paste-modal"); a.dubPastePanel() })
-	}
 	a.dubConfirmDialog()
+}
+
+// dubDialogs mounts Dub's glossary and paste-translation modals persistently
+// from shell.go so bumps inside either modal never replay enter motion.
+func (a *app) dubDialogs() {
+	modalDialog(usePtr(a, &a.dubGloss.open), func(panel ui.Element) {
+		panel.Key("dub-gloss-modal")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !a.dubGloss.open || a.dub == nil {
+				return
+			}
+			a.dubGlossaryPanel()
+		})
+	})
+	modalDialog(usePtr(a, &a.dubPaste.open), func(panel ui.Element) {
+		panel.Key("dub-paste-modal")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !a.dubPaste.open || a.dub == nil {
+				return
+			}
+			a.dubPastePanel()
+		})
+	})
 }
 
 // dubStepPanel is the panel of the step shown.

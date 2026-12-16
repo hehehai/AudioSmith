@@ -228,8 +228,6 @@ func (a *app) musicPage() {
 			lane: inline, fill: true, close: func() { a.musicPanelOpen, a.musicPanelSet = false, true; a.bump() }},
 			shown, func() { a.musicPanel(!inline) })
 	})
-	a.musicStyleLibrary()
-	a.musicWriterDialog()
 }
 
 func (a *app) musicPanelShown() (inline, shown bool) {
@@ -322,7 +320,6 @@ func (a *app) musicMainColumn(panelShown bool) {
 			prompt := bindPtr(a, &a.musicPrompt)
 			ui.Show(func() bool { return strings.TrimSpace(prompt.Get()) == "" }, a.musicExampleChips)
 		})
-		a.musicPolishView()
 		ui.Column().Key("music-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
 			if tk := a.musicLastTake(); tk != nil {
 				a.takePanel(tk, true, false)

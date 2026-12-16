@@ -24,55 +24,75 @@ func polishName(preset string) string {
 	return i18n.T("Original")
 }
 
-// Mounted only on demand. The dialog follows the selected take, not the
-// editor: no prompt changes, synthesis, transcription or model downloads.
+// Persistent modal mounted in shell.go. The dialog follows the selected
+// take, not the editor: no prompt changes, synthesis, transcription or
+// model downloads.
 func (a *app) musicPolishView() {
-	d := a.musicPolish
-	if d == nil {
-		return
-	}
 	c := ui.Current()
-	t := curTheme(c)
 	size := c.Size()
-	open := ui.NewSignal(true)
+	open := ui.NewSignal(a.musicPolish != nil)
 	// The first slider edit invalidates the pair without remounting the
 	// dialog mid-drag (which would drop pointer capture).
-	ready := ui.NewSignal(d.preview != nil)
+	ready := ui.NewSignal(a.musicPolish != nil && a.musicPolish.preview != nil)
+	ui.Watch(a.rev.Get, func(_, _ int) {
+		d := a.musicPolish
+		want := d != nil
+		if open.Peek() != want {
+			open.Set(want)
+		}
+		wantReady := d != nil && d.preview != nil
+		if ready.Peek() != wantReady {
+			ready.Set(wantReady)
+		}
+	})
+	first := true
 	ui.Watch(open.Get, func(v, _ bool) {
-		if !v && a.musicPolish == d {
+		if first {
+			first = false
+			return
+		}
+		if !v && a.musicPolish != nil {
 			a.closeMusicPolish()
-			a.bump()
+			a.bumpLater()
 		}
 	})
 	modalDialog(open, func(panel ui.Element) {
 		panel.Key("music-polish")
-		ui.Column().Style(s.Width(func() float32 { return min(px(t, 510), size.Get().Width-px(t, 80)) }), s.Gap(px(t, sp3))).Children(func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(px(t, sp2))).Children(func() {
-				sectionHeading(i18n.T("Enhance sound"))
-				truncText(scriptStart(d.source.Text)).Style(s.MinWidth(0), s.Grow(1), s.TextColor(tok(t).Text2))
-				iconButton(icons.Close, i18n.T("Close")).Key("music-polish-close").OnClick(func() { open.Set(false) })
-			})
-			ui.ScrollView().Key("music-polish-scroll").Style(s.MaxHeight(func() float32 { return max(px(t, 130), size.Get().Height-px(t, 232)) }), s.MinHeight(0)).Children(func() {
-				ui.Column().Style(s.Gap(px(t, sp3)), s.Padding(0, px(t, 4))).Children(func() {
-					a.polishSettings(d, ready)
-					ui.Show(ready, func() {
-						a.polishAudition(d)
-						ui.Divider()
-						a.polishFindings(d)
-					})
-					if meta := d.source.Music; meta != nil && !meta.Instrumental && strings.TrimSpace(meta.Lyrics) != "" {
-						a.polishLyrics(d)
-					}
-					if d.source.Credit != "" {
-						a.creditLine(&d.source)
-					}
-					if d.problem != "" {
-						ui.Text(d.problem).Style(s.TextColor(s.Palette.Danger)).Selectable()
-					}
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			d := a.musicPolish
+			if d == nil {
+				return
+			}
+			t := curTheme(c)
+			ui.Column().Style(s.Width(func() float32 { return min(px(t, 510), size.Get().Width-px(t, 80)) }), s.Gap(px(t, sp3))).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(px(t, sp2))).Children(func() {
+					sectionHeading(i18n.T("Enhance sound"))
+					truncText(scriptStart(d.source.Text)).Style(s.MinWidth(0), s.Grow(1), s.TextColor(tok(t).Text2))
+					iconButton(icons.Close, i18n.T("Close")).Key("music-polish-close").OnClick(func() { open.Set(false) })
 				})
+				ui.ScrollView().Key("music-polish-scroll").Style(s.MaxHeight(func() float32 { return max(px(t, 130), size.Get().Height-px(t, 232)) }), s.MinHeight(0)).Children(func() {
+					ui.Column().Style(s.Gap(px(t, sp3)), s.Padding(0, px(t, 4))).Children(func() {
+						a.polishSettings(d, ready)
+						ui.Show(ready, func() {
+							a.polishAudition(d)
+							ui.Divider()
+							a.polishFindings(d)
+						})
+						if meta := d.source.Music; meta != nil && !meta.Instrumental && strings.TrimSpace(meta.Lyrics) != "" {
+							a.polishLyrics(d)
+						}
+						if d.source.Credit != "" {
+							a.creditLine(&d.source)
+						}
+						if d.problem != "" {
+							ui.Text(d.problem).Style(s.TextColor(s.Palette.Danger)).Selectable()
+						}
+					})
+				})
+				ui.Divider()
+				a.polishActions(d, ready)
 			})
-			ui.Divider()
-			a.polishActions(d, ready)
 		})
 	})
 }

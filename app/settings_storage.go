@@ -458,59 +458,67 @@ func (a *app) stResetGroup() {
 				a.eraseKeeps()
 			})
 		})
-		a.storageDialogs()
 	})
 }
 
-// storageDialogs are the confirmations and the move's progress.
+// storageDialogs are the confirmations and the move's progress, mounted
+// persistently from shell.go so bumps inside them never replay enter motion.
 func (a *app) storageDialogs() {
 	c := ui.Current()
-	t := c.Theme()
-	if a.resetAsk == "settings" {
-		openSig := ui.NewSignal(true)
-		first := true
-		ui.Watch(openSig.Get, func(v, _ bool) {
-			if first {
-				first = false
-				return
-			}
-			if !v && a.resetAsk == "settings" {
+	resetSig, eraseSig, movingSig := ui.NewSignal(a.resetAsk == "settings"), ui.NewSignal(a.resetAsk == "everything"), ui.NewSignal(a.moving)
+	syncSig := func(sig *ui.Signal[bool], want bool) {
+		if sig.Peek() != want {
+			sig.Set(want)
+		}
+	}
+	ui.Watch(a.rev.Get, func(_, _ int) {
+		syncSig(resetSig, a.resetAsk == "settings")
+		syncSig(eraseSig, a.resetAsk == "everything")
+		syncSig(movingSig, a.moving)
+	})
+	watchReset := func(sig *ui.Signal[bool], kind string) {
+		ui.Watch(sig.Get, func(v, was bool) {
+			if was && !v && a.resetAsk == kind {
 				a.resetAsk = ""
 				a.bumpLater()
 			}
 		})
-		modalDialog(openSig, func(panel ui.Element) {
+	}
+	watchReset(resetSig, "settings")
+	watchReset(eraseSig, "everything")
+	modalDialog(resetSig, func(panel ui.Element) {
+		panel.Key("st-reset-dialog")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if a.resetAsk != "settings" {
+				return
+			}
+			t := c.Theme()
 			ui.Text(i18n.T("Reset all settings?")).Style(style.FontWeight(style.Bold))
 			ui.Text(i18n.T("Every setting goes back to its default. Your library, models and saved keys stay.")).Style(style.Width(px(t, 380)))
 			ui.Row().Style(style.Gap(px(t, 8)), style.Justify(style.End)).Children(func() {
 				uiButton(i18n.T("Cancel")).Key("st-ask-cancel").AutoFocus().OnClick(func() {
 					a.resetAsk = ""
-					openSig.Set(false)
+					resetSig.Set(false)
 					a.bump()
 				})
 				uiButton(i18n.T("Reset the settings")).Key("st-ask-ok").OnClick(func() {
 					a.resetAsk = ""
-					openSig.Set(false)
+					resetSig.Set(false)
 					a.resetSettings()
 					a.bump()
 				})
 			})
 		})
-	}
-	if a.resetAsk == "everything" {
-		eraseSig := ui.NewSignal(true)
-		first := true
-		ui.Watch(eraseSig.Get, func(v, _ bool) {
-			if first {
-				first = false
+	})
+	modalDialog(eraseSig, func(panel ui.Element) {
+		panel.Key("st-erase-dialog")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if a.resetAsk != "everything" {
 				return
 			}
-			if !v && a.resetAsk == "everything" {
-				a.resetAsk = ""
-				a.bumpLater()
-			}
-		})
-		modalDialog(eraseSig, func(panel ui.Element) {
+			t := c.Theme()
 			ui.Text(i18n.T("Erase everything?")).Style(style.FontWeight(style.Bold))
 			ui.Text(i18n.T("This deletes your takes, voices, projects, stories, audiobooks, dubs, transcripts and workflows, every setting, the caches and the logs. It cannot be undone. AudioSmith restarts as on its first day.")).Style(style.Width(px(t, 420)))
 			ui.Checkbox(usePtr(a, &a.resetModel), i18n.T("Also delete the models AudioSmith downloaded")).Key("st-erase-models")
@@ -535,19 +543,28 @@ func (a *app) storageDialogs() {
 				})
 			})
 		})
-	}
-	if a.moving {
-		movingSig := ui.NewSignal(true)
-		modalDialogBase(movingSig, func(backdrop, panel ui.Element) {
-			panel.Key("st-move-dialog").Style(
-				style.Width(px(t, 440)),
-				style.Radius(px(t, radiusDialog)),
-				style.Background(style.Palette.Background),
-				style.BorderWidth(1),
-				style.BorderColor(style.Palette.Border),
-				style.Padding(px(t, 20)),
-				modalMotion(),
-			).Label(i18n.T("Moving the data folder"))
+	})
+	modalDialogBase(movingSig, func(backdrop, panel ui.Element) {
+		panel.Key("st-move-dialog").Style(
+			style.Dynamic(func() style.Attr {
+				t := c.Theme()
+				return style.Of(
+					style.Width(px(t, 440)),
+					style.Radius(px(t, radiusDialog)),
+					style.Background(style.Palette.Background),
+					style.BorderWidth(1),
+					style.BorderColor(style.Palette.Border),
+					style.Padding(px(t, 20)),
+				)
+			}),
+			modalMotion(),
+		).Label(i18n.T("Moving the data folder"))
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !a.moving {
+				return
+			}
+			t := c.Theme()
 			ui.Column().Style(style.Gap(px(t, 10))).Children(func() {
 				ui.Text(i18n.T("Moving the data folder")).Style(style.FontWeight(style.Bold))
 				ui.Text(i18n.T("Copying to %s. AudioSmith restarts when the copy is checked, and finishes the move as it starts.", shortPath(a.moveTo))).Style(style.FontSize(px(t, 12)))
@@ -578,5 +595,5 @@ func (a *app) storageDialogs() {
 				})
 			})
 		})
-	}
+	})
 }

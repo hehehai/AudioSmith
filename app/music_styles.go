@@ -113,7 +113,6 @@ func (a *app) saveMusicStyle() {
 }
 
 func (a *app) musicStyleLibrary() {
-	t := curTheme(ui.Current())
 	b := &a.musicStyles
 	open := usePtr(a, &b.open)
 	ui.Watch(open.Get, func(on, was bool) {
@@ -124,7 +123,10 @@ func (a *app) musicStyleLibrary() {
 			b.previewID = ""
 		}
 	})
-	dialogFrame("music-book", open, i18n.T("Style library"), i18n.T("Choose a style to apply it. Your lyrics and model stay unchanged."), px(t, 600), func() {
+	dialogFrameDynamic("music-book", open, func() (string, string) {
+		return i18n.T("Style library"), i18n.T("Choose a style to apply it. Your lyrics and model stay unchanged.")
+	}, func(t *ui.Theme) float32 { return px(t, 600) }, func() {
+		t := curTheme(ui.Current())
 		examples := musicExamples()
 		var scenes, genres []string
 		for _, ex := range examples {

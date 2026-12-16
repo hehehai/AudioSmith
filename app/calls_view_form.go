@@ -19,62 +19,68 @@ func (a *app) newCallForm() {
 	t := curTheme(c)
 	k := tok(t)
 	f := &a.callForm
-	sectionHeading(i18n.T("New call"))
-	num := a.callNumberField()
-	ui.Field(i18n.T("What should it do?"), func() {
-		uiTextArea(usePtr(a, &f.brief)).Placeholder(i18n.T("Book a table for two this Friday at 7 pm under the name Sam. If 7 is taken, anything between 6 and 8 is fine.")).Key("nc-brief").Style(s.Height(px(t, 96))).
-			Label(i18n.T("What should it do?"))
-	})
-	ui.Row().Key("nc-chips").Style(s.Gap(px(t, sp1)), s.Wrap(true)).Children(func() {
-		for _, ex := range callExamples() {
-			b := chip(ex.title, "", f.brief == ex.brief)
-			if f.brief != ex.brief {
-				b.Style(s.Background(k.Hover))
-			}
-			brief := ex.brief
-			b.OnClick(func() {
-				f.brief = brief
-				a.bump()
+	ui.Column().Key("nc-form").Style(s.Gap(px(t, sp4))).Children(func() {
+		sectionHeading(i18n.T("New call"))
+		num := a.callNumberField()
+		ui.Column().Key("nc-brief-group").Style(s.Gap(px(t, sp2))).Children(func() {
+			ui.Field(i18n.T("What should it do?"), func() {
+				uiTextArea(usePtr(a, &f.brief)).Placeholder(i18n.T("Book a table for two this Friday at 7 pm under the name Sam. If 7 is taken, anything between 6 and 8 is fine.")).Key("nc-brief").Style(s.Height(px(t, 96))).
+					Label(i18n.T("What should it do?"))
 			})
-		}
-	})
-	a.callVoiceField()
-	a.callDisclosureFields()
-	mins := make([]string, len(callMinutes))
-	for i, n := range callMinutes {
-		mins[i] = minutesLabel(n)
-	}
-	ui.Field(i18n.T("Maximum length"), func() {
-		uiSelect(usePtr(a, &f.minutes), mins).Key("nc-minutes").Label(i18n.T("Maximum length")).Style(s.Width(px(t, 140)))
-	})
-	a.callPlanCard()
-	ready, _ := callsReady(a.callChecks())
-	problem := a.callFormProblem()
-	label := i18n.T("Call")
-	if telephony.ValidNumber(num) {
-		label = i18n.T("Call %s", num)
-	}
-	if a.callBusy {
-		label = i18n.T("Starting call…")
-	}
-	ui.Row().Key("nc-go").Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-		primaryButton(label).Disabled(!ready || problem != "" || a.callBusy).OnClick(func() {
-			defer a.bump()
-			a.callAsk = true
+			ui.Row().Key("nc-chips").Style(s.Gap(px(t, sp1)), s.Wrap(true)).Children(func() {
+				for _, ex := range callExamples() {
+					b := chip(ex.title, "", f.brief == ex.brief)
+					if f.brief != ex.brief {
+						b.Style(s.Background(k.Hover))
+					}
+					brief := ex.brief
+					b.OnClick(func() {
+						f.brief = brief
+						a.bump()
+					})
+				}
+			})
 		})
-		if a.callBusy {
-			ui.Spinner()
+		a.callVoiceField()
+		a.callDisclosureFields()
+		mins := make([]string, len(callMinutes))
+		for i, n := range callMinutes {
+			mins[i] = minutesLabel(n)
 		}
+		ui.Field(i18n.T("Maximum length"), func() {
+			uiSelect(usePtr(a, &f.minutes), mins).Key("nc-minutes").Label(i18n.T("Maximum length")).Style(s.Width(px(t, 140)))
+		})
+		a.callPlanCard()
+		ready, _ := callsReady(a.callChecks())
+		problem := a.callFormProblem()
+		label := i18n.T("Call")
+		if telephony.ValidNumber(num) {
+			label = i18n.T("Call %s", num)
+		}
+		if a.callBusy {
+			label = i18n.T("Starting call…")
+		}
+		ui.Column().Key("nc-submit-group").Style(s.Gap(px(t, sp2))).Children(func() {
+			ui.Row().Key("nc-go").Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
+				primaryButton(label).Disabled(!ready || problem != "" || a.callBusy).OnClick(func() {
+					defer a.bump()
+					a.callAsk = true
+				})
+				if a.callBusy {
+					ui.Spinner()
+				}
+			})
+			switch {
+			case !ready:
+				caption(i18n.T("Finish the setup steps above to place calls."))
+			case problem != "":
+				caption(problem)
+			}
+			if a.callErr != "" {
+				ui.Text(a.callErr).Key("nc-err").Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger))
+			}
+		})
 	})
-	switch {
-	case !ready:
-		caption(i18n.T("Finish the setup steps above to place calls."))
-	case problem != "":
-		caption(problem)
-	}
-	if a.callErr != "" {
-		ui.Text(a.callErr).Key("nc-err").Style(s.FontSize(px(t, fsCaption)), s.TextColor(s.Palette.Danger))
-	}
 }
 
 // callNumberField is the phone number with its hint; it returns the
@@ -84,9 +90,6 @@ func (a *app) callNumberField() string {
 	t := curTheme(c)
 	k := tok(t)
 	f := &a.callForm
-	ui.Field(i18n.T("Phone number"), func() {
-		uiTextInput(usePtr(a, &f.number)).Placeholder("+1 555 010 0199").Key("nc-number").Label(i18n.T("Phone number"))
-	})
 	num := telephony.NormalizeNumber(f.number)
 	hint, bad := i18n.T("Include the country code, like +44 for the UK or +86 for China."), false
 	switch telephony.CheckNumber(num) {
@@ -105,13 +108,18 @@ func (a *app) callNumberField() string {
 			hint, bad = i18n.T("That doesn't look like a full international number."), true
 		}
 	}
-	if hint != "" {
-		col := k.Text2
-		if bad {
-			col = s.Palette.Danger
+	ui.Column().Key("nc-number-group").Style(s.Gap(px(t, sp1))).Children(func() {
+		ui.Field(i18n.T("Phone number"), func() {
+			uiTextInput(usePtr(a, &f.number)).Placeholder("+1 555 010 0199").Key("nc-number").Label(i18n.T("Phone number"))
+		})
+		if hint != "" {
+			col := k.Text2
+			if bad {
+				col = s.Palette.Danger
+			}
+			ui.Text(hint).Key("nc-number-hint").Style(s.FontSize(px(t, fsCaption)), s.TextColor(col))
 		}
-		ui.Text(hint).Key("nc-number-hint").Style(s.FontSize(px(t, fsCaption)), s.TextColor(col))
-	}
+	})
 	return num
 }
 
@@ -123,7 +131,7 @@ func (a *app) callVoiceField() {
 	labels, _ := a.callVoices()
 	ui.Field(i18n.T("Voice"), func() {
 		if len(labels) == 0 {
-			ui.Column().Key("nc-novoice").Style(s.Gap(px(t, 4))).Children(func() {
+			ui.Column().Key("nc-novoice").Style(s.Gap(px(t, sp2))).Children(func() {
 				statusMark(icons.DangerTriangle, s.Palette.Warning, i18n.T("No voice can place calls yet."))
 				caption(i18n.T("Calls speak only in designed voices, or in your own cloned voice once you record its consent statement.")).Style(s.Wrap(true))
 				ui.Row().Style(s.Gap(px(t, sp2))).Children(func() {
@@ -149,23 +157,25 @@ func (a *app) callDisclosureFields() {
 	c := ui.Current()
 	t := curTheme(c)
 	f := &a.callForm
-	sectionTitle(i18n.T("What it will say first"))
-	settingRow("nc-disclose", i18n.T("AI disclosure"), i18n.T("Plays in full before the conversation starts; it can't be interrupted."), func() {
-		ui.Switch(usePtr(a, &f.disclose), "").Key("nc-disclose-switch").Label(i18n.T("AI disclosure"))
-	})
-	if f.disclose {
-		if !f.edited {
-			f.disclosure, _ = a.formDisclosure()
+	ui.Column().Key("nc-disclosure-group").Style(s.Gap(px(t, sp2))).Children(func() {
+		sectionTitle(i18n.T("What it will say first"))
+		settingRow("nc-disclose", i18n.T("AI disclosure"), i18n.T("Plays in full before the conversation starts; it can't be interrupted."), func() {
+			ui.Switch(usePtr(a, &f.disclose), "").Key("nc-disclose-switch").Label(i18n.T("AI disclosure"))
+		})
+		if f.disclose {
+			if !f.edited {
+				f.disclosure, _ = a.formDisclosure()
+			}
+			uiTextArea(usePtr(a, &f.disclosure)).Key("nc-disclosure").Style(s.Height(px(t, 56))).Label(i18n.T("What it will say first")).OnChange(func() {
+				a.pullPtr(&f.disclosure)
+				f.edited = true
+			})
+		} else {
+			ui.Column().Key("nc-nodisclose").Children(func() {
+				banner(icons.DangerTriangle, s.Palette.Warning, i18n.T("Without a disclosure the other person may not know they are talking to an AI. In many places telling them is required."), nil)
+			})
 		}
-		uiTextArea(usePtr(a, &f.disclosure)).Key("nc-disclosure").Style(s.Height(px(t, 56))).Label(i18n.T("What it will say first")).OnChange(func() {
-			a.pullPtr(&f.disclosure)
-			f.edited = true
-		})
-	} else {
-		ui.Column().Key("nc-nodisclose").Children(func() {
-			banner(icons.DangerTriangle, s.Palette.Warning, i18n.T("Without a disclosure the other person may not know they are talking to an AI. In many places telling them is required."), nil)
-		})
-	}
+	})
 }
 
 // callPlanCard is the plan preview.
@@ -175,7 +185,7 @@ func (a *app) callPlanCard() {
 	k := tok(t)
 	f := &a.callForm
 	// The plan.
-	fillCard().Style(s.Gap(px(t, 6)), s.Padding(px(t, sp3), px(t, sp4))).Children(func() {
+	fillCard().Style(s.Gap(px(t, sp2)), s.Padding(px(t, sp4))).Children(func() {
 		ui.Text(i18n.T("Plan preview")).Style(s.FontWeight(600))
 		if b := strings.TrimSpace(f.brief); b != "" {
 			ui.Text(b).Style(s.FontSize(px(t, fsCaption)))
@@ -190,12 +200,14 @@ func (a *app) callPlanCard() {
 			i18n.T("Won't share payment details, passwords or ID numbers."),
 			i18n.T("Asks you when it is unsure; you can take over at any time."),
 			i18n.T("Ends politely, and hangs up after %d min at most.", a.formMinutes()))
-		for _, r := range rules {
-			ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Start)).Children(func() {
-				ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.AccentInk), s.NoShrink(true), s.Margin(px(t, 2), 0, 0))
-				ui.Text(r).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0))
-			})
-		}
+		ui.Column().Style(s.Gap(px(t, sp2))).Children(func() {
+			for _, r := range rules {
+				ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Start)).Children(func() {
+					ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.AccentInk), s.NoShrink(true), s.Margin(px(t, 2), 0, 0))
+					ui.Text(r).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0))
+				})
+			}
+		})
 	})
 }
 
@@ -210,16 +222,21 @@ func callExamples() []callExample {
 	}
 }
 
-// callDialogs are the confirmation and the incoming-calls settings.
+// callDialogs are the confirmation and the incoming-calls settings,
+// mounted persistently from shell.go so bumps inside them never flicker.
 func (a *app) callDialogs() {
 	c := ui.Current()
-	t := c.Theme()
-	if a.callAsk {
-		f := &a.callForm
-		num := telephony.NormalizeNumber(f.number)
-		voice := strings.SplitN(f.voice, " · ", 2)[0]
-		modalDialog(usePtr(a, &a.callAsk), func(panel ui.Element) {
-			panel.Key("calls-confirm")
+	modalDialog(usePtr(a, &a.callAsk), func(panel ui.Element) {
+		panel.Key("calls-confirm")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !a.callAsk {
+				return
+			}
+			t := c.Theme()
+			f := &a.callForm
+			num := telephony.NormalizeNumber(f.number)
+			voice := strings.SplitN(f.voice, " · ", 2)[0]
 			ui.Column().Key("cc").Style(s.Width(px(t, 440)), s.Gap(px(t, 10)), s.Padding(px(t, 18))).Children(func() {
 				sectionHeading(i18n.T("Call %s now?", num))
 				ui.Text(i18n.T("AudioSmith will call as %s and follow this task for up to %d min:", voice, a.formMinutes()))
@@ -239,11 +256,15 @@ func (a *app) callDialogs() {
 				})
 			})
 		})
-
-	}
-	if a.callInOpen {
-		modalDialog(usePtr(a, &a.callInOpen), func(panel ui.Element) {
-			panel.Key("calls-in")
+	})
+	modalDialog(usePtr(a, &a.callInOpen), func(panel ui.Element) {
+		panel.Key("calls-in")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !a.callInOpen {
+				return
+			}
+			t := c.Theme()
 			ui.Column().Key("ci").Style(s.Width(px(t, 460)), s.Gap(px(t, 10)), s.Padding(px(t, 18))).Children(func() {
 				sectionHeading(i18n.T("Incoming calls"))
 				caption(i18n.T("Choose what happens when someone calls your Twilio number.")).Style(s.Wrap(true))
@@ -277,6 +298,5 @@ func (a *app) callDialogs() {
 				})
 			})
 		})
-
-	}
+	})
 }

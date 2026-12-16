@@ -192,44 +192,52 @@ func (a *app) musicWriterButton() {
 }
 func (a *app) musicWriterDialog() {
 	w := &a.musicWriter
-	t := curTheme(ui.Current())
 	open := usePtr(a, &w.open)
 	ui.Watch(open.Get, func(on, was bool) {
 		if was && !on {
 			w.stop()
 		}
 	})
-	dialogFrame("music-writing-dialog", open, i18n.T("Local AI"), i18n.T("Offline · %s", a.localLLMEntry().DisplayName()), px(t, 540), func() {
+	dialogFrameDynamic("music-writing-dialog", open, func() (string, string) {
+		return i18n.T("Local AI"), i18n.T("Offline · %s", a.localLLMEntry().DisplayName())
+	}, func(t *ui.Theme) float32 { return px(t, 540) }, func() {
+		t := curTheme(ui.Current())
 		if a.musicWriterBackend() == nil {
 			caption(i18n.T("Install the local language model in Writing help to draft on this device. No cloud fallback."))
 			return
 		}
-		ui.Row().Style(style.Wrap(true), style.Gap(px(t, sp1))).Children(func() {
-			for task := writeLyrics; task < musicTaskCount; task++ {
-				if task < refineStyle && a.musicMode == musicModeInstrumental {
-					continue
+		ui.Column().Style(style.Gap(px(t, sp3))).Children(func() {
+			ui.Row().Key("music-writing-tabs").Style(style.Wrap(true), style.Gap(px(t, sp1)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				for task := writeLyrics; task < musicTaskCount; task++ {
+					if task < refineStyle && a.musicMode == musicModeInstrumental {
+						continue
+					}
+					button := ghostButton(task.label()).Key("music-task-" + itoa(int(task))).Label(task.label()).Disabled(w.cancel != nil)
+					if task == w.task {
+						button.Style(style.Background(tok(t).Pressed), style.FontWeight(600))
+					}
+					button.OnClick(func() { w.task, w.err = task, ""; a.bump() })
 				}
-				button := ghostButton(task.label()).Key("music-task-" + itoa(int(task))).Label(task.label()).Disabled(w.cancel != nil)
-				if task == w.task {
-					button.Style(style.Background(tok(t).Pressed), style.FontWeight(600))
-				}
-				button.OnClick(func() { w.task, w.err = task, ""; a.bump() })
+			})
+			d := &w.drafts[w.task]
+			if d.ready {
+				ui.Column().Style(style.Gap(px(t, sp2))).Children(func() {
+					caption(i18n.T("Edit the preview before applying it."))
+					keepTextAreaCaret(a, &d.text, uiTextArea(usePtr(a, &d.text)).Lines(5, 10)).Key("music-draft").Label(i18n.T("Preview"))
+					if d.source != a.composition() {
+						caption(i18n.T("The song changed. Request a new draft."))
+					}
+				})
+				return
 			}
+			ui.Column().Style(style.Gap(px(t, sp2))).Children(func() {
+				caption(i18n.T("Uses the current song and your idea."))
+				keepTextInputCaret(a, &w.idea, uiTextInput(usePtr(a, &w.idea)).Placeholder(i18n.T("Theme, section or rhyme word (optional)"))).Key("music-idea").Label(i18n.T("Song idea")).Disabled(w.cancel != nil)
+				if w.err != "" {
+					caption(w.err).Style(style.TextColor(style.Palette.Danger))
+				}
+			})
 		})
-		d := &w.drafts[w.task]
-		if d.ready {
-			caption(i18n.T("Edit the preview before applying it."))
-			keepTextAreaCaret(a, &d.text, uiTextArea(usePtr(a, &d.text)).Lines(5, 10)).Key("music-draft").Label(i18n.T("Preview"))
-			if d.source != a.composition() {
-				caption(i18n.T("The song changed. Request a new draft."))
-			}
-			return
-		}
-		caption(i18n.T("Uses the current song and your idea."))
-		keepTextInputCaret(a, &w.idea, uiTextInput(usePtr(a, &w.idea)).Placeholder(i18n.T("Theme, section or rhyme word (optional)"))).Key("music-idea").Label(i18n.T("Song idea")).Disabled(w.cancel != nil)
-		if w.err != "" {
-			caption(w.err).Style(style.TextColor(style.Palette.Danger))
-		}
 	}, func() {
 		if w.cancel != nil {
 			caption(i18n.T("Drafting locally…")).Style(style.Grow(1))

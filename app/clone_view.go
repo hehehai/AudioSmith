@@ -19,11 +19,12 @@ func (a *app) clonePage() {
 	c := ui.Current()
 	t := c.Theme()
 	s := &a.clone
+	s.syncStep()
 	title := i18n.T("Quick clone")
 	if v := a.findVoice(s.replaceFor); v != nil {
 		title = i18n.T("Replace the reference of “%s”", v.Name)
 	}
-	pageHeaderBar(pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", tools: func(bool) {
+	pageHeaderBar(pageHead{title: title, parent: i18n.T("New voice"), up: "/voices/new", center: a.cloneStepper, tools: func(bool) {
 		if s.step != cloneDone {
 			ghostButton(i18n.T("Cancel")).Key("clone-cancel").Label(i18n.T("Cancel")).OnClick(func() {
 				defer a.bump()
@@ -35,7 +36,6 @@ func (a *app) clonePage() {
 	if s.busy != "" || s.mic.phase != "" {
 		a.refreshAfter(100 * time.Millisecond) // the timer, the level
 	}
-	s.syncStep()
 	page := scrollView(a, "clone-scroll").Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnFileDrop(func(files []string) {
 		if len(files) > 0 && s.step != cloneDone {
 			a.cloneDropped(files)
@@ -44,7 +44,6 @@ func (a *app) clonePage() {
 	})
 	page.Children(func() {
 		ui.Column().Style(mygostyle.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), mygostyle.Gap(px(t, sp4))).Children(func() {
-			a.cloneStepper()
 			switch s.step {
 			case cloneAdd:
 				a.cloneSources()

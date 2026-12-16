@@ -96,19 +96,26 @@ func importErrorText(name string, err error) string {
 // personaDialogs show what an import could not carry over.
 func (a *app) personaDialogs() {
 	c := ui.Current()
-	t := c.Theme()
 	p := &a.persona
 	modalDialog(usePtr(a, &p.reportOpen), func(panel ui.Element) {
-		ui.Column().Style(s.Width(px(t, 460)), s.Gap(px(t, 10))).Children(func() {
-			ui.Text(i18n.T("Imported “%s” with notes", p.reportName)).Style(s.FontSize(px(t, 15)), s.FontWeight(s.Bold))
-			ui.Text(i18n.T("Some parts of the file could not be read and were left out:")).Style(s.TextColor(s.Palette.TextMuted))
-			for _, w := range p.warnings {
-				ui.Text("• " + w).Style(s.FontSize(px(t, 12))).Selectable()
+		panel.Key("persona-report-modal")
+		ui.Dynamic(func() {
+			_ = a.rev.Get()
+			if !p.reportOpen {
+				return
 			}
-			ui.Row().Style(s.Justify(s.End)).Children(func() {
-				primaryButton(i18n.T("OK")).OnClick(func() {
-					defer a.bump()
-					p.reportOpen = false
+			t := c.Theme()
+			ui.Column().Style(s.Width(px(t, 460)), s.Gap(px(t, 10))).Children(func() {
+				ui.Text(i18n.T("Imported “%s” with notes", p.reportName)).Style(s.FontSize(px(t, 15)), s.FontWeight(s.Bold))
+				ui.Text(i18n.T("Some parts of the file could not be read and were left out:")).Style(s.TextColor(s.Palette.TextMuted))
+				for _, w := range p.warnings {
+					ui.Text("• " + w).Style(s.FontSize(px(t, 12))).Selectable()
+				}
+				ui.Row().Style(s.Justify(s.End)).Children(func() {
+					primaryButton(i18n.T("OK")).OnClick(func() {
+						defer a.bump()
+						p.reportOpen = false
+					})
 				})
 			})
 		})
