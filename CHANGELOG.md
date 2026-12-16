@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-16
+
+### Added
+- **Local music generation**: create vocal songs and instrumentals directly on your Mac using ACE-Step 1.5 (Turbo by default, optional SFT) and optional ACE-Music Flash MLX, with lyrics, BPM/key/time-signature controls, style library, offline DSP mastering presets (-16 LUFS loudness normalization), local AI lyrics/prompt assistant, Projects integration, Local API (`/v1/audio/music`, `/v1/music/models`), and expanded MCP tools (`generate_music`, `list_music_models`, `list_music_styles`, `polish_music`, `assist_music_writing`, plus music filtering in `list_projects` and `list_takes`).
+- **Voice Orb avatars**: GPU-rendered fluid sphere voice icons with deterministic palettes and tiered motion (static at rest, smooth flow on hover, active flow during preview playback, gentle drift in detail views; custom uploaded portraits remain preserved).
+- **Independent Dock and menu bar icon toggles**: show or hide the Dock icon and menu bar icon independently in **Settings → General**, with graceful background-run guidance when both are hidden.
+
+### Changed
+- **Unified visual polish & smooth transitions**: standardized corner radii across all buttons, inputs, selects, text areas, and cards; single-row 9-tool Home grid; centered header steppers for Voice Design and Quick Clone; compact top-right favorite controls in Voice detail; refined Calls form spacing; blurred modal backdrops with enter/exit motion; smooth sidebar width transitions, sliding tab indicators, animated collapsibles, and flash-free in-page tab navigation.
+
+### Fixed
+- Eliminated hidden-window style-table growth and unnecessary background UI rebuilds, and made long-form render completion, stop, reconciliation, and cache cleanup deterministic under concurrent writes.
+- Fixed Settings and in-page modal flickering when switching tabs or updating state, pointer/hover pass-through on floating side drawers and overlay cards, natural audio playback EOF button reset and replay, and Hugging Face pinned non-LFS SHA-256 download checks.
+
 ## 0.5.0-beta.7 — 2026-12-13
 
 ### Fixed

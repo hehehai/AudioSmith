@@ -215,7 +215,7 @@ func pageHeaderBar(h pageHead) {
 		ui.Row().Key("head-center-below").Style(
 			style.Shrink(0),
 			style.Align(style.Center),
-			style.Padding(px(t, sp1), gutterR(t), px(t, sp1), gutterL(t)),
+			style.Padding(bodyTop(t), gutterR(t), px(t, sp1), gutterL(t)),
 		).Children(h.center)
 	}
 }
