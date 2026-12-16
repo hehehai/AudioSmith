@@ -42,10 +42,14 @@ func (a *app) transcriptDetail() {
 			}
 			truncText(strings.Join(meta, " · ")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 		})
-		iconButton(icons.Copy, i18n.T("Copy")).OnClick(func() {
+		prefFmt := a.trOutputFormat()
+		copyTip := i18n.T("Copy")
+		if prefFmt != services.ExportTXT {
+			copyTip = i18n.T("Copy as %s", outputFormatShortLabel(prefFmt))
+		}
+		iconButton(icons.Copy, i18n.T("Copy")).Tooltip(copyTip).OnClick(func() {
 			defer a.bump()
-			mygoClipboard(services.PlainText(*tr))
-			a.toast(i18n.T("Copied to the clipboard"))
+			a.copyTranscriptFormatted(*tr)
 		})
 		var exp ui.Element
 		if a.trNarrow {
@@ -53,19 +57,26 @@ func (a *app) transcriptDetail() {
 		} else {
 			exp = dropButton(icons.Export, i18n.T("Export")).Style(s.NoShrink(true))
 		}
-		exp.OnClick(func() {
+		exp.Tooltip(i18n.T("Export (default: %s)", outputFormatShortLabel(prefFmt))).OnClick(func() {
 			defer a.bump()
 			a.trExport = !a.trExport
 		})
 		ui.Popover(exp, usePtr(a, &a.trExport), func(panel ui.Element) {
 			panel.Style(popoverMotion())
-			ui.Column().Key("tr-export-menu").Style(s.Padding(px(t, sp1)), s.Gap(px(t, 2)), s.Width(px(t, 240))).Children(func() {
-				for _, f := range services.ExportFormats {
-					b := ui.ButtonBase().Key("tr-export-"+f).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl))).Label(exportLabel(f))
+			ui.Column().Key("tr-export-menu").Style(s.Padding(px(t, sp1)), s.Gap(px(t, 2)), s.Width(px(t, 280))).Children(func() {
+				for _, f := range a.trExportOrder() {
+					format := f
+					isPref := format == prefFmt
+					b := ui.ButtonBase().Key("tr-export-"+format).Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(exportLabel(format))
 					b.Style(s.Hover(s.Background(k.Hover)))
-					b.Children(func() { ui.Text(exportLabel(f)).Style(s.SingleLine(true)) }).OnClick(func() {
+					b.Children(func() {
+						ui.Text(exportLabel(format)).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.Ellipsis("…"))
+						if isPref {
+							iconMark(icons.Check, k.AccentInk, "")
+						}
+					}).OnClick(func() {
 						defer a.bump()
-						a.exportTranscript(f)
+						a.exportTranscript(format)
 					})
 				}
 			})
@@ -124,10 +135,16 @@ func exportLabel(f string) string {
 	switch f {
 	case services.ExportTXT:
 		return i18n.T("Text (.txt)")
+	case services.ExportMD:
+		return i18n.T("Markdown with timestamps (.md)")
+	case services.ExportMDPlain:
+		return i18n.T("Markdown plain paragraphs (.md)")
 	case services.ExportSRT:
 		return i18n.T("Subtitles (.srt)")
 	case services.ExportVTT:
 		return i18n.T("Web subtitles (.vtt)")
+	case services.ExportASS:
+		return i18n.T("SubStation Alpha subtitles (.ass)")
 	case services.ExportJSON:
 		return i18n.T("JSON with word timings (.json)")
 	}

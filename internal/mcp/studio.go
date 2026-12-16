@@ -522,7 +522,7 @@ func (s *Server) addStudioTools() {
 		"Save a voice from Discover voices to My voices (as its Use voice does) and say which models speak it."), s.useGalleryVoice)
 	sdk.AddTool(s.srv, add("export_audio", "Export a take",
 		"Export a take with the Export audio dialog's options: format, sample rate, channels, loudness target, trim, bit depth or bitrate, tags, script and subtitles."), s.exportAudio)
-	sdk.AddTool(s.srv, add("export_transcript", "Export a transcript", "Save a transcript as TXT, SRT, VTT or JSON."), s.exportTranscript)
+	sdk.AddTool(s.srv, add("export_transcript", "Export a transcript", "Save a transcript as TXT, Markdown (md, md-plain), SRT, VTT, ASS or JSON."), s.exportTranscript)
 	sdk.AddTool(s.srv, add("list_workflows", "List workflows", "The saved workflows (WorkflowStudio): their steps, inputs and last run."), s.listWorkflows)
 	sdk.AddTool(s.srv, add("run_workflow", "Run a workflow",
 		"Run a saved workflow, with new input scripts or files if given; returns a job_id whose result lists each item's files."), s.runWorkflow)

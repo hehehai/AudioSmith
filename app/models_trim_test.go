@@ -47,8 +47,11 @@ func TestTrimSettings(t *testing.T) {
 	a.lib.close()
 	b, _, tt := newTestAppIn(t, dir)
 	st := b.settings.Get()
-	if st.Dictation.Model != "" || st.Transcribe.FastModel != "" || st.Calls.STTModel != "" || st.LLM.LocalModel != "" {
+	if st.LLM.LocalModel != "" {
 		t.Errorf("settings %+v %+v %q %q", st.Dictation, st.Transcribe, st.Calls.STTModel, st.LLM.LocalModel)
+	}
+	if st.Dictation.Model != "parakeet-tdt-0.6b-v3" || st.Transcribe.FastModel != "parakeet-tdt-0.6b-v3" || st.Calls.STTModel != "parakeet-tdt-0.6b-v3" {
+		t.Errorf("restored parakeet model should stay: %+v %+v %q", st.Dictation, st.Transcribe, st.Calls.STTModel)
 	}
 	if st.Transcribe.AccurateModel != catalog.FallbackSTT || st.Dictation.Language != "bg" {
 		t.Errorf("the user's choices went: %+v", st.Transcribe)
@@ -59,11 +62,11 @@ func TestTrimSettings(t *testing.T) {
 	if r := st.LLM.Skills["translate"]; len(r) != 1 || r[0].Model != "" || r[0].Temperature == nil || *r[0].Temperature != 0.2 {
 		t.Errorf("translate routes %+v", r)
 	}
-	if b.dictModel().ID != catalog.FallbackSTT || b.trModel(true).ID != catalog.DefaultSTT || b.trModel(false).ID != catalog.FallbackSTT ||
-		callSTT(st).ID != catalog.DefaultSTT || b.localLLMEntry().ID != catalog.DefaultLLM {
+	if b.dictModel().ID != "parakeet-tdt-0.6b-v3" || b.trModel(true).ID != "parakeet-tdt-0.6b-v3" || b.trModel(false).ID != catalog.FallbackSTT ||
+		callSTT(st).ID != "parakeet-tdt-0.6b-v3" || b.localLLMEntry().ID != catalog.DefaultLLM {
 		t.Errorf("models: dictation %s, fast %s, accurate %s, calls %s, llm %s", b.dictModel().ID, b.trModel(true).ID, b.trModel(false).ID, callSTT(st).ID, b.localLLMEntry().ID)
 	}
-	if countToasts(b, tt, "Removed models: Parakeet TDT 0.6B v3 → Multilingual transcription, Gemma 4 E2B → Writing assistant · Standard, Gemma 4 E4B → Writing assistant · Standard, Qwen3 1.7B → Writing assistant · Standard. Your settings now use the replacements.") != 1 {
+	if countToasts(b, tt, "Removed models: Gemma 4 E2B → Writing assistant · Standard, Gemma 4 E4B → Writing assistant · Standard, Qwen3 1.7B → Writing assistant · Standard. Your settings now use the replacements.") != 1 {
 		t.Errorf("toasts %q %q", b.toasts, tt.Texts())
 	}
 	b.lib.close()
@@ -73,7 +76,7 @@ func TestTrimSettings(t *testing.T) {
 	}
 	// A removed model's repo (a re-run job, an old transcript) resolves to
 	// its replacement's files.
-	for repo, id := range map[string]string{parakeetRepo: catalog.DefaultSTT, roformerRepo: catalog.DefaultSeparate, gemmaE2BRepo: catalog.DefaultLLM, qwen17Repo: catalog.DefaultLLM} {
+	for repo, id := range map[string]string{roformerRepo: catalog.DefaultSeparate, gemmaE2BRepo: catalog.DefaultLLM, qwen17Repo: catalog.DefaultLLM} {
 		if e := entryFor(repo); e.ID != id {
 			t.Errorf("entryFor(%s) = %s", repo, e.ID)
 		}

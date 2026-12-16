@@ -305,6 +305,7 @@ func migrate(data []byte) (Settings, []Migration, error) {
 	if s.Appearance.Theme == "" {
 		s.Appearance.Theme = "system"
 	}
+	s.Transcribe.OutputFormat = NormalizeTranscribeOutput(s.Transcribe.OutputFormat)
 	s.Version = Version
 	return s, done, nil
 }

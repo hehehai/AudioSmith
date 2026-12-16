@@ -40,7 +40,7 @@ func TestTranscribeFileAccurate(t *testing.T) {
 	a, eng, tt := m.a, m.eng, m.tt
 	a.navigate("/transcripts")
 	tt.Frame()
-	if !tt.HasText("No transcripts yet") || !tt.HasText("Drop audio or video here") || !tt.HasText("Chinese & English transcription + word timings") {
+	if !tt.HasText("No transcripts yet") || !tt.HasText("Drop audio or video here") || !tt.HasText("Qwen3-ASR 0.6B · Auto-detect · With word timestamps") {
 		t.Fatalf("empty page: %q", tt.Texts())
 	}
 	a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = "en" })
@@ -159,7 +159,7 @@ func TestTranscribeFastAndRecording(t *testing.T) {
 	tt.Frame()
 	tt.Click("Fast")
 	tt.Frame()
-	if a.prefs.Transcribe.Mode != settings.TranscribeFast || !tt.HasText("Chinese & English transcription") {
+	if a.prefs.Transcribe.Mode != settings.TranscribeFast || !tt.HasText("Qwen3-ASR 0.6B · Auto-detect · No word timestamps") {
 		t.Fatalf("fast: %q %q", a.prefs.Transcribe.Mode, tt.Texts())
 	}
 	// Record, then stop: the recording is transcribed and removed after.

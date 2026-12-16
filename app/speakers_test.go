@@ -36,7 +36,7 @@ func TestTranscribeSpeakersOption(t *testing.T) {
 		t.Fatalf("toggle: %v (%q)", err, tt.Texts())
 	}
 	tt.Frame()
-	if !a.prefs.Transcribe.Speakers || !tt.HasText("Transcription with speakers + word timings") ||
+	if !a.prefs.Transcribe.Speakers || !tt.HasText("MOSS-Transcribe-Diarize 0.9B · Auto-detect · With word timestamps") ||
 		!tt.HasText("Transcribing needs “Transcription with speakers”, which is not downloaded yet.") {
 		t.Fatalf("speakers on: %v %q", a.prefs.Transcribe.Speakers, tt.Texts())
 	}

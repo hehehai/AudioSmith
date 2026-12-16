@@ -621,14 +621,15 @@ func TestRemovedAnalysisModels(t *testing.T) {
 		r := f.transcribed[len(f.transcribed)-1]
 		return TranscribeRequestSeen{r.Model, r.Language}
 	}
+	parakeet, _ := catalog.Builtin().ByID("parakeet-tdt-0.6b-v3")
 	for _, c := range []struct {
 		fields []string
 		repo   string
 		rep    string
 	}{
-		{[]string{"model", "parakeet-tdt-0.6b-v3"}, qwen.Repo, qwen.ID},
-		{[]string{"model", "mlx-community/parakeet-tdt-0.6b-v3", "language", "bg"}, whisper.Repo, whisper.ID},
-		{[]string{"model", "Parakeet TDT 0.6B v3", "language", "de"}, qwen.Repo, qwen.ID},
+		{[]string{"model", "parakeet-tdt-0.6b-v3"}, parakeet.Repo, ""},
+		{[]string{"model", "mlx-community/parakeet-tdt-0.6b-v3", "language", "bg"}, parakeet.Repo, ""},
+		{[]string{"model", "Parakeet TDT 0.6B v3", "language", "de"}, parakeet.Repo, ""},
 		{[]string{"model", "whisper-1"}, qwen.Repo, ""},
 		{[]string{"model", "whisper-1", "language", "zh"}, qwen.Repo, ""},
 		{[]string{"model", "gpt-4o-transcribe", "language", "sw"}, whisper.Repo, ""},
@@ -637,15 +638,13 @@ func TestRemovedAnalysisModels(t *testing.T) {
 	} {
 		resp := sdkTranscribe(t, ts, "/v1/audio/transcriptions", c.fields...)
 		io.Copy(io.Discard, resp.Body)
-		if resp.StatusCode != 200 || last().Model != c.repo || resp.Header.Get("X-AudioSmith-Replaced-By") != c.rep ||
-			(c.rep != "") != strings.Contains(resp.Header.Get("X-AudioSmith-Warning"), "Parakeet TDT 0.6B v3 was removed") {
+		if resp.StatusCode != 200 || last().Model != c.repo || resp.Header.Get("X-AudioSmith-Replaced-By") != c.rep {
 			t.Errorf("%v: %d %s %v", c.fields, resp.StatusCode, last().Model, resp.Header)
 		}
 	}
 	ct, body := multipartFile(t, "a.m4a", []byte("x"), "model", "parakeet-tdt-0.6b-v3")
 	var out map[string]any
-	if resp := do(t, ts, "POST", "/api/transcripts", body.String(), &out, "Content-Type", ct); resp.StatusCode != 201 || out["replaced_by"] != qwen.ID ||
-		!strings.Contains(fmt.Sprint(out["warning"]), "was removed") {
+	if resp := do(t, ts, "POST", "/api/transcripts", body.String(), &out, "Content-Type", ct); resp.StatusCode != 201 || out["replaced_by"] != nil {
 		t.Errorf("native: %d %v", resp.StatusCode, out)
 	}
 	var list struct{ Data []map[string]any }
@@ -658,7 +657,7 @@ func TestRemovedAnalysisModels(t *testing.T) {
 		}
 	}
 	for id, by := range map[string]string{"gemma-4-e2b-it-4bit": catalog.DefaultLLM, "Gemma 4 E4B": catalog.DefaultLLM, "qwen3-1.7b-4bit": catalog.DefaultLLM,
-		"mel-roformer-kim-vocal-2": catalog.DefaultSeparate, "parakeet-tdt-0.6b-v3": catalog.DefaultSTT} {
+		"mel-roformer-kim-vocal-2": catalog.DefaultSeparate} {
 		var rm RemovedModelJSON
 		if resp := do(t, ts, "GET", "/api/models/"+strings.ReplaceAll(id, " ", "%20"), nil, &rm); resp.StatusCode != 200 || !rm.Removed || rm.ReplacedBy != by || rm.Warning == "" {
 			t.Errorf("%s: %d %+v", id, resp.StatusCode, rm)

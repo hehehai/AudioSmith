@@ -368,7 +368,7 @@ func TestRemoved(t *testing.T) {
 		{"soprano-80m-bf16", "mlx-community/Soprano-80M-bf16", "kokoro-82m-bf16", "chatterbox-turbo-8bit"},
 		{"pocket-tts", "mlx-community/pocket-tts", "kokoro-82m-bf16", "chatterbox-turbo-8bit"},
 	}
-	if len(c.Removed) != len(want)+5 {
+	if len(c.Removed) != len(want)+4 {
 		t.Fatalf("%d removed", len(c.Removed))
 	}
 	for _, w := range want {
@@ -461,7 +461,6 @@ func TestRemovedAnalysis(t *testing.T) {
 		task Task
 		by   string
 	}{
-		{"parakeet-tdt-0.6b-v3", TaskSTT, DefaultSTT},
 		{"mel-roformer-kim-vocal-2", TaskSeparate, DefaultSeparate},
 		{"gemma-4-e4b-it-4bit", TaskLLM, DefaultLLM},
 		{"gemma-4-e2b-it-4bit", TaskLLM, DefaultLLM},
@@ -492,19 +491,14 @@ func TestRemovedAnalysis(t *testing.T) {
 			t.Errorf("DisplayName(%s) = %q", r.Repo, c.DisplayName(r.Repo))
 		}
 	}
-	// Parakeet's European languages Qwen3-ASR lacks go to Whisper.
-	for lang, id := range map[string]string{"": DefaultSTT, "en": DefaultSTT, "de": DefaultSTT, "bg": FallbackSTT, "uk": FallbackSTT, "sk-SK": FallbackSTT} {
-		if e, _, ok := c.ReplaceTask("parakeet-tdt-0.6b-v3", TaskSTT, lang); !ok || e.ID != id {
-			t.Errorf("parakeet in %q → %s", lang, e.ID)
-		}
-	}
 	if l := c.ForTask(TaskLLM); len(l) != 1 || l[0].ID != DefaultLLM {
 		t.Errorf("language models %v", l)
 	}
 	if l := c.ForTask(TaskSeparate); len(l) != 1 || l[0].ID != DefaultSeparate {
 		t.Errorf("separation models %v", l)
 	}
-	if l := c.ForTask(TaskSTT); len(l) != 3 || l[0].ID != DefaultSTT || l[1].ID != FallbackSTT || l[2].ID != DefaultSpeakers {
+	if l := c.ForTask(TaskSTT); len(l) != 6 || l[0].ID != DefaultSTT || l[1].ID != "qwen3-asr-1.7b-4bit" ||
+		l[2].ID != FallbackSTT || l[3].ID != "whisper-large-v3-4bit" || l[4].ID != "parakeet-tdt-0.6b-v3" || l[5].ID != DefaultSpeakers {
 		t.Errorf("speech-to-text models %v", l)
 	}
 	bad := *c

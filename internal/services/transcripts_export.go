@@ -14,30 +14,51 @@ import (
 
 // Transcript export formats.
 const (
-	ExportTXT  = "txt"
-	ExportSRT  = "srt"
-	ExportVTT  = "vtt"
-	ExportJSON = "json"
+	ExportTXT     = "txt"
+	ExportMD      = "md"
+	ExportMDPlain = "md-plain"
+	ExportSRT     = "srt"
+	ExportVTT     = "vtt"
+	ExportASS     = "ass"
+	ExportJSON    = "json"
 )
 
 // ExportFormats are the formats Export writes, in menu order.
-var ExportFormats = []string{ExportTXT, ExportSRT, ExportVTT, ExportJSON}
+var ExportFormats = []string{ExportTXT, ExportMD, ExportMDPlain, ExportSRT, ExportVTT, ExportASS, ExportJSON}
+
+// ExportExt returns the filename extension (without leading dot) for a
+// transcript export format. Both Markdown presets use "md".
+func ExportExt(format string) string {
+	switch format {
+	case ExportMD, ExportMDPlain:
+		return "md"
+	case ExportASS:
+		return "ass"
+	default:
+		return format
+	}
+}
 
 // Export writes a transcript as format: plain text (the preferred text:
 // the clean-up when there is one; with two or more speakers, one
-// paragraph per turn after its speaker's name), SubRip or WebVTT
-// subtitles cut to Netflix-style limits for its language (speaker names
-// before SRT cues, as VTT voices), or JSON with every segment and timed
-// word.
+// paragraph per turn after its speaker's name), Markdown (with timestamps
+// or plain paragraphs), SubRip, WebVTT or SubStation Alpha (ASS)
+// subtitles cut to Netflix-style limits for its language, or JSON with
+// every segment and timed word.
 func Export(t core.Transcript, format string) ([]byte, error) {
 	switch format {
 	case ExportTXT:
 		return []byte(PlainText(t) + "\n"), nil
-	case ExportSRT, ExportVTT:
+	case ExportMD:
+		return []byte(exportMarkdown(t, true)), nil
+	case ExportMDPlain:
+		return []byte(exportMarkdown(t, false)), nil
+	case ExportSRT, ExportVTT, ExportASS:
 		cues := Cues(t)
 		var b bytes.Buffer
 		var err error
-		if format == ExportSRT {
+		switch format {
+		case ExportSRT:
 			if len(Speakers(t)) > 1 {
 				for i := range cues {
 					if cues[i].Speaker != "" {
@@ -46,14 +67,118 @@ func Export(t core.Transcript, format string) ([]byte, error) {
 				}
 			}
 			err = subtitle.WriteSRT(&b, cues)
-		} else {
+		case ExportVTT:
 			err = subtitle.WriteVTT(&b, cues, subtitle.VTTOptions{Speakers: true})
+		case ExportASS:
+			err = subtitle.WriteASS(&b, cues, subtitle.ASSOptions{Title: t.Title, Font: assFontFor(t.Language)})
 		}
 		return b.Bytes(), err
 	case ExportJSON:
 		return exportJSON(t)
 	}
 	return nil, fmt.Errorf("export: unknown format %q", format)
+}
+
+func assFontFor(lang string) string {
+	base := strings.ToLower(strings.Split(strings.Split(lang, "-")[0], "_")[0])
+	switch base {
+	case "zh", "yue":
+		return "PingFang SC"
+	case "ja":
+		return "Hiragino Sans"
+	case "ko":
+		return "Apple SD Gothic Neo"
+	default:
+		return ""
+	}
+}
+
+func formatMDTime(s float64) string {
+	n := int(max(s, 0))
+	return fmt.Sprintf("%02d:%02d:%02d", n/3600, n/60%60, n%60)
+}
+
+func exportMarkdown(t core.Transcript, withTimestamps bool) string {
+	var b strings.Builder
+	if title := strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(t.Title)); title != "" {
+		b.WriteString("# ")
+		b.WriteString(title)
+		b.WriteString("\n\n")
+	}
+	if withTimestamps {
+		wrote := false
+		for _, s := range t.Segments {
+			txt := strings.TrimSpace(s.Text)
+			if txt == "" {
+				continue
+			}
+			if wrote {
+				b.WriteString("\n\n")
+			}
+			wrote = true
+			b.WriteByte('[')
+			b.WriteString(formatMDTime(s.Start))
+			b.WriteString("] ")
+			if name := speakerName(t, s.Speaker); name != "" {
+				b.WriteString(name)
+				b.WriteString(": ")
+			}
+			b.WriteString(txt)
+		}
+		if !wrote {
+			if body := strings.TrimSpace(t.Preferred()); body != "" {
+				b.WriteString(body)
+			}
+		}
+		b.WriteByte('\n')
+		return b.String()
+	}
+
+	// Plain paragraph Markdown preset (no timestamps).
+	if clean := strings.TrimSpace(t.Clean); clean != "" {
+		b.WriteString(clean)
+		b.WriteByte('\n')
+		return b.String()
+	}
+	if len(Speakers(t)) > 0 {
+		var body strings.Builder
+		last := ""
+		var turn []core.TranscriptSegment
+		flush := func() {
+			if len(turn) == 0 {
+				return
+			}
+			if body.Len() > 0 {
+				body.WriteString("\n\n")
+			}
+			if last != "" {
+				body.WriteString("**")
+				body.WriteString(last)
+				body.WriteString(":** ")
+			}
+			body.WriteString(core.Transcript{Segments: turn}.Text())
+			turn = nil
+		}
+		for _, s := range t.Segments {
+			if strings.TrimSpace(s.Text) == "" {
+				continue
+			}
+			if name := speakerName(t, s.Speaker); name != last {
+				flush()
+				last = name
+			}
+			turn = append(turn, s)
+		}
+		flush()
+		b.WriteString(body.String())
+		b.WriteByte('\n')
+		return b.String()
+	}
+	if body := strings.TrimSpace(t.Text()); body != "" {
+		b.WriteString(body)
+	}
+	b.WriteByte('\n')
+	return b.String()
 }
 
 // Cues are the transcript's subtitles: its segments split into readable

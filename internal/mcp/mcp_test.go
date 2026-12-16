@@ -388,9 +388,9 @@ func TestTools(t *testing.T) {
 		!strings.Contains(txt, `S1: hello world\n\nBo: hi there`) {
 		t.Fatalf("transcribe with speakers: %s", txt)
 	}
-	// A removed speech-to-text model (thread #46): Qwen3-ASR answers.
+	// Optional high-accuracy ASR model (Issue #27): Parakeet is selectable directly.
 	res = call(t, cs, "transcribe", map[string]any{"path": ref, "model": "parakeet-tdt-0.6b-v3"})
-	if res.IsError || !strings.Contains(textOf(res), `"replaced_by": "qwen3-asr-0.6b-4bit"`) || !strings.Contains(textOf(res), "Parakeet TDT 0.6B v3 was removed") {
+	if res.IsError || !strings.Contains(textOf(res), `"transcript_id"`) || strings.Contains(textOf(res), `"replaced_by"`) {
 		t.Fatalf("transcribe on Parakeet: %s", textOf(res))
 	}
 	res = call(t, cs, "list_voices", nil)
@@ -402,7 +402,7 @@ func TestTools(t *testing.T) {
 		t.Fatalf("models without sizes: %.400s", textOf(res))
 	}
 	res = call(t, cs, "list_models", map[string]any{"task": "stt"})
-	if strings.Contains(textOf(res), "kokoro") || !strings.Contains(textOf(res), "whisper") || !strings.Contains(textOf(res), "qwen3-asr") || strings.Contains(textOf(res), "parakeet") {
+	if strings.Contains(textOf(res), "kokoro") || !strings.Contains(textOf(res), "whisper") || !strings.Contains(textOf(res), "qwen3-asr-1.7b-4bit") || !strings.Contains(textOf(res), "parakeet-tdt-0.6b-v3") {
 		t.Fatalf("models: %s", textOf(res))
 	}
 	res = call(t, cs, "list_languages", map[string]any{"model": "kokoro-82m-bf16"})

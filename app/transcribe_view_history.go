@@ -63,6 +63,8 @@ func (a *app) trComposer() {
 			if a.toolCompact() {
 				return
 			}
+		}
+		if !rec && !a.toolCompact() {
 			ui.Row().Key("tr-model-line").Style(style.Gap(px(t, 6)), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				iconMark(icons.Box, tok(t).Text3, "")
 				ui.Text(a.trModelLine()).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
@@ -72,7 +74,9 @@ func (a *app) trComposer() {
 			caption(a.trMic.err).Style(style.TextColor(style.Palette.Danger), style.TextAlign(style.Center))
 		}
 	}, func() {
+		a.trModelButton(busy)
 		a.trLanguageButton(a.trModel(a.trMode == 0))
+		a.trOutputFormatButton(busy)
 		a.trSpeakersToggle(busy)
 		ui.Spacer()
 		a.trModeControl(busy)
