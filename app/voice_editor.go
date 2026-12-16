@@ -195,7 +195,7 @@ func (a *app) voiceEditor() {
 		id := v.ID
 		desc := firstOf(v.Style, v.Design)
 		detailHead(v.Name, voiceKindLabel(v)+" · "+i18n.DateTime(v.CreatedAt), desc, v.Tags, func() {
-			a.portraitPicker("editor-portrait", v.Name, detailAvatarD, a.portrait(v), func(p string) { a.setVoicePortrait(id, p) }, func() {
+			a.portraitPicker("editor-portrait", v.ID, v.Name, detailAvatarD, a.portrait(v), a.savedPlaying(v), func(p string) { a.setVoicePortrait(id, p) }, func() {
 				cur := *v
 				a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
 					return svc.SaveFiles(ctx, cur, core.VoiceFiles{RemovePortrait: true})

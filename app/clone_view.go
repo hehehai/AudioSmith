@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -390,7 +389,7 @@ func (a *app) cloneSaveForm() {
 		return
 	}
 	ui.Row().Style(mygostyle.Gap(px(t, sp4)), mygostyle.Align(mygostyle.Center)).Children(func() {
-		a.portraitPicker("clone-portrait", s.name, 64, s.portraitBmp, a.clonePortrait, func() { s.portrait, s.portraitBmp = nil, nil })
+		a.portraitPicker("clone-portrait", "", s.name, 64, s.portraitBmp, false, a.clonePortrait, func() { s.portrait, s.portraitBmp = nil, nil })
 		ui.Field(i18n.T("Profile name"), func() {
 			uiTextInput(usePtr(a, &s.name)).Placeholder(i18n.T("e.g. My narrator voice")).Key("clone-name").Label(i18n.T("Profile name")).AutoFocus()
 		}).Style(mygostyle.Grow(1))
@@ -415,14 +414,14 @@ func (a *app) cloneSaveForm() {
 }
 
 // portraitPicker is an avatar d DIPs wide that takes a dropped or chosen
-// image, with Remove when there is one. Without an image the clone flow
-// (d ≥ 56) shows a grey initial; a voice's detail (smaller) the coloured
-// initial its row has.
-func (a *app) portraitPicker(key, name string, d float32, bmp *ui.Bitmap, use func(path string), remove func()) {
+// image, with Remove when there is one. Without an image it shows the
+// voice's ambient GPU fluid orb.
+func (a *app) portraitPicker(key, id, name string, d float32, bmp *ui.Bitmap, playing bool, use func(path string), remove func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	ui.Column().Key(key).Style(mygostyle.Gap(px(t, 4)), mygostyle.Align(mygostyle.Center)).Children(func() {
 		over := ui.NewSignal(false)
+		hover := ui.NewSignal(false)
 		b := ui.ButtonBase().Key(key+"-pick").Style(
 			mygostyle.Radius(px(t, d/2)),
 			mygostyle.Dynamic(func() mygostyle.Attr {
@@ -433,6 +432,7 @@ func (a *app) portraitPicker(key, name string, d float32, bmp *ui.Bitmap, use fu
 			}),
 		).Label(i18n.T("Choose a portrait")).
 			Tooltip(i18n.T("Click or drop an image: PNG, JPG or WebP up to 5 MB")).
+			OnHover(func(in bool) { hover.Set(in) }).
 			OnFileDragOver(func(in bool) { over.Set(in) }).
 			OnFileDrop(func(files []string) {
 				over.Set(false)
@@ -449,38 +449,14 @@ func (a *app) portraitPicker(key, name string, d float32, bmp *ui.Bitmap, use fu
 			name = "?"
 		}
 		b.Children(func() {
-			switch {
-			case bmp != nil:
+			if bmp != nil {
 				ui.Image(bmp).Fit(ui.Cover).Style(mygostyle.Width(px(t, d)), mygostyle.Height(px(t, d)), mygostyle.Radius(px(t, d/2)))
-			case d < 56:
-				ui.Avatar(name, nil).Style(mygostyle.Width(px(t, d)), mygostyle.Height(px(t, d)), mygostyle.Radius(px(t, d/2)), mygostyle.NoShrink(true))
-			default:
-				ui.Column().Style(mygostyle.Width(px(t, d)), mygostyle.Height(px(t, d)), mygostyle.Radius(px(t, d/2)), mygostyle.Background(tok(t).Hover), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-					ui.Text(initials(name)).Style(mygostyle.FontSize(px(t, fsTitle)), mygostyle.FontWeight(600), mygostyle.TextColor(tok(t).Text2))
-				})
+				return
 			}
+			a.voiceOrb(voiceOrbOpts{ID: id, Name: name, Size: d, Playing: playing, Ambient: true, Hover: hover})
 		})
 		if bmp != nil {
 			ghostButton(i18n.T("Remove")).Style(mygostyle.FontSize(px(t, fsMicro))).Tooltip(i18n.T("Remove photo")).OnClick(remove)
 		}
 	})
-}
-
-// initials are up to two letters of a name, for a portrait placeholder.
-func initials(name string) string {
-	var out []rune
-	for _, w := range strings.Fields(name) {
-		r := []rune(w)
-		if len(r) == 0 {
-			continue
-		}
-		out = append(out, unicode.ToUpper(r[0]))
-		if len(out) == 2 || r[0] > 0x2E80 { // one CJK character is enough
-			break
-		}
-	}
-	if len(out) == 0 {
-		return "?"
-	}
-	return string(out)
 }

@@ -204,7 +204,7 @@ func (a *app) archetypeDetail(arch gallery.Archetype) {
 		}
 		detailHead(name, kind, arch.Description.In(loc), archetypeTags(arch, loc),
 			func() {
-				ui.Avatar(name, nil).Style(s.Width(px(t, detailAvatarD)), s.Height(px(t, detailAvatarD)), s.Radius(px(t, detailAvatarD/2)), s.NoShrink(true))
+				a.voiceOrb(voiceOrbOpts{ID: arch.ID, Name: name, Size: detailAvatarD, Playing: playing, Ambient: true})
 			},
 			func() {
 				fav := g.favs.Has(arch.ID)

@@ -236,19 +236,23 @@ func (a *app) voicePickerTrigger(key, label string, voice *core.Voice, warn, ope
 			s.Pressed(s.Background(s.Palette.SurfacePressed)),
 		)
 	}
+	hover := ui.NewSignal(false)
 	b := ui.ButtonBase().Key(key).Style(attrs...).Label(o.label).Tooltip(label).
-		Disabled(o.locked).Role(ui.RolePopUpButton).Expanded(open)
+		Disabled(o.locked).Role(ui.RolePopUpButton).Expanded(open).
+		OnHover(func(in bool) { hover.Set(in) })
 	b.Children(func() {
 		if o.row {
+			var vid string
 			var img *ui.Bitmap
 			if voice != nil {
+				vid = voice.ID
 				img = a.portrait(voice)
 			}
-			selectorRowFace(label, o.sub, img, warn)
+			selectorRowFace(vid, label, o.sub, img, warn, hover)
 			return
 		}
 		if voice != nil {
-			ui.Avatar(voice.Name, a.portrait(voice)).Style(s.Width(px(t, 18)), s.Height(px(t, 18)))
+			a.voiceOrb(voiceOrbOpts{ID: voice.ID, Name: voice.Name, Img: a.portrait(voice), Size: 18, Hover: hover})
 		}
 		txt := ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
 		if warn {

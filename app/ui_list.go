@@ -29,15 +29,16 @@ type rowState struct {
 
 // listRowSpec describes a row of the kit.
 type listRowSpec struct {
-	key     string   // its key among the list's rows
-	label   string   // the body's accessible name
-	tip     string   // the body's tooltip ("" none)
-	state   rowState // selected, playing
-	trail   float32  // the actions' width, DIPs (0: as wide as they are)
-	dense   bool     // a side panel's row: listRowDenseH high
-	lead    func()   // before the body, outside it; nil none
-	del     func()   // Delete / Backspace on the focused row; nil none
-	onClick func()   // click on the body; nil none
+	key     string           // its key among the list's rows
+	label   string           // the body's accessible name
+	tip     string           // the body's tooltip ("" none)
+	state   rowState         // selected, playing
+	trail   float32          // the actions' width, DIPs (0: as wide as they are)
+	dense   bool             // a side panel's row: listRowDenseH high
+	lead    func()           // before the body, outside it; nil none
+	del     func()           // Delete / Backspace on the focused row; nil none
+	onClick func()           // click on the body; nil none
+	hover   *ui.Signal[bool] // optional hover state updated as the pointer enters/leaves the row
 	// menu fills the row's ⋯, the last of its actions, and its context
 	// menu with the same items; nil none.
 	menu    func(m *ui.Menu)
@@ -73,6 +74,10 @@ func listRow(s listRowSpec, cells, actions func()) ui.Element {
 		row.Style(style.Background(k.AccentSoft), style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
 	default:
 		row.Style(style.Hover(style.Background(k.Hover)), style.Pressed(style.Background(k.Pressed)))
+	}
+	if s.hover != nil {
+		h := s.hover
+		row.OnHover(func(in bool) { h.Set(in) })
 	}
 	var body ui.Element
 	row.Children(func() {

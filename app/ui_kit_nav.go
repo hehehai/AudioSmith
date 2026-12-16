@@ -168,11 +168,11 @@ func ghostRows(rows int, ic icons.Icon, title, body string) ui.Element {
 }
 
 // selectorRowFace is the inside of a selector row.
-func selectorRowFace(name, sub string, img *ui.Bitmap, warn bool) {
+func selectorRowFace(id, name, sub string, img *ui.Bitmap, warn bool, hover *ui.Signal[bool]) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	ui.Avatar(name, img).Style(s.Width(px(t, 28)), s.Height(px(t, 28)), s.NoShrink(true))
+	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: img, Size: 28, Hover: hover})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 		tx := ui.Text(name).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		if warn {

@@ -208,11 +208,12 @@ func (a *app) recentVoices() {
 		for _, v := range vs {
 			playing := a.savedPlaying(v)
 			id := v.ID
-			voiceListRow(listRowSpec{key: "recent-" + v.ID, label: v.Name, state: rowState{playing: playing}, onClick: func() {
+			hover := ui.NewSignal(false)
+			voiceListRow(listRowSpec{key: "recent-" + v.ID, label: v.Name, state: rowState{playing: playing}, hover: hover, onClick: func() {
 				a.openVoiceEditor(id)
 				a.bump()
 			}}, func() {
-				voiceNameCell(v.Name, mineKind(v)+" · "+i18n.Date(v.CreatedAt), a.portrait(v), playing, nil)
+				voiceNameCell(v.ID, v.Name, mineKind(v)+" · "+i18n.Date(v.CreatedAt), a.portrait(v), playing, hover, nil)
 			}, func() {
 				previewToggle("play", playing).OnClick(func() {
 					defer a.bump()

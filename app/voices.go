@@ -36,6 +36,9 @@ type voicesState struct {
 	// portrait file + update time each was decoded from.
 	portraits   map[string]*ui.Bitmap
 	portraitFor map[string]string
+	// orbPhase keeps the last animation phase of active voice orbs by
+	// stable voice key across view rebuilds (e.g. toggling preview).
+	orbPhase map[string]float32
 
 	// The library page.
 	voiceQuery  string

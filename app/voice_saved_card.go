@@ -17,9 +17,13 @@ func (a *app) savedVoiceCard(key, prefix string, v *core.Voice, extra func()) {
 	t := curTheme(c)
 	k := tok(t)
 	id := v.ID
-	ui.Column().Key(key).Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp5)), s.Radius(px(t, radiusCard)), s.Background(k.Subtle)).Children(func() {
+	playing := a.savedPlaying(v)
+	hover := ui.NewSignal(false)
+	card := ui.Column().Key(key).Style(s.Gap(px(t, sp3)), s.Padding(px(t, sp5)), s.Radius(px(t, radiusCard)), s.Background(k.Subtle))
+	card.OnHover(func(in bool) { hover.Set(in) })
+	card.Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
-			ui.Avatar(v.Name, a.portrait(v)).Style(s.Width(px(t, 48)), s.Height(px(t, 48)), s.NoShrink(true))
+			a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: 48, Playing: playing, Hover: hover})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
 				statusMark(icons.CheckCircle, s.Palette.Success, i18n.T("Saved to My voices"))
 				ui.Text(v.Name).Style(s.FontSize(px(t, fsTitle)), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))

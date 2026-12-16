@@ -206,12 +206,13 @@ func (a *app) voiceTableRow(v *core.Voice, narrow bool) {
 	playing := a.savedPlaying(v)
 	st := rowState{selected: e != nil && e.id == v.ID, playing: playing}
 	id := v.ID
-	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }, onClick: func() {
+	hover := ui.NewSignal(false)
+	spec := listRowSpec{key: "voice-" + v.ID, label: v.Name, state: st, hover: hover, del: func() { a.askDeleteVoice(id) }, menu: func(m *ui.Menu) { a.voiceMenuItems(m, v) }, onClick: func() {
 		a.toggleVoiceDetail(id)
 		a.bump()
 	}}
 	voiceListRow(spec, func() {
-		voiceNameCell(v.Name, voiceLine(v), a.portrait(v), playing, func() { voiceMarks(v) })
+		voiceNameCell(v.ID, v.Name, voiceLine(v), a.portrait(v), playing, hover, func() { voiceMarks(v) })
 		// Badges: a click filters the table by the value (thread #129).
 		badgeCell("kind", 92, func() { a.mineKindBadge(v) })
 		if !narrow {
@@ -296,11 +297,9 @@ func (a *app) voiceMenuItems(m *ui.Menu, v *core.Voice) {
 
 // renameRow is a row being renamed: the name's field, Save, Cancel.
 func (a *app) renameRow(v *core.Voice) {
-	c := ui.Current()
-	t := curTheme(c)
 	s := &a.mine
 	listEditRow("rename-"+v.ID, func() {
-		ui.Avatar(v.Name, a.portrait(v)).Style(style.Width(px(t, listThumbD)), style.Height(px(t, listThumbD)), style.NoShrink(true))
+		a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: listThumbD})
 	}, func() {
 		vid := v.ID
 		saveRename := func() {

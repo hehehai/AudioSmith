@@ -198,11 +198,15 @@ func (a *app) designSavedVoices() {
 	collapsible(i18n.N(len(designed), "%d saved design", "%d saved designs", len(designed)), usePtr(a, &d.savedOpen), nil, func() {
 		ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
 			for _, v := range designed {
-				ui.Row().Key("saved-"+v.ID).Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-					ui.Avatar(v.Name, a.portrait(v))
+				hover := ui.NewSignal(false)
+				playing := a.voicePlaying(v)
+				row := ui.Row().Key("saved-"+v.ID).Style(style.Gap(px(t, sp2)), style.Align(style.Center))
+				row.OnHover(func(in bool) { hover.Set(in) })
+				row.Children(func() {
+					a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: listThumbD, Playing: playing, Hover: hover})
 					truncText(v.Name).Style(style.Grow(1))
 					label, ic := i18n.T("Preview"), icons.Play
-					if a.voicePlaying(v) {
+					if playing {
 						label, ic = i18n.T("Stop"), icons.Pause
 					}
 					iconButton(ic, label).OnClick(func() {

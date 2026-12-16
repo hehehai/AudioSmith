@@ -33,12 +33,10 @@ func voiceListRow(s listRowSpec, cells, actions func()) ui.Element {
 	return listRow(s, cells, actions)
 }
 
-// voiceNameCell is a row's avatar (portrait or initial) and its name
-// over a grey line; the name in the accent while it plays.
-func voiceNameCell(name, sub string, bmp *ui.Bitmap, playing bool, marks func()) {
-	c := ui.Current()
-	t := curTheme(c)
-	ui.Avatar(name, bmp).Style(style.Width(px(t, listThumbD)), style.Height(px(t, listThumbD)), style.NoShrink(true))
+// voiceNameCell is a row's avatar (custom portrait or GPU fluid orb) and its
+// name over a grey line; the name in the accent while it plays.
+func voiceNameCell(id, name, sub string, bmp *ui.Bitmap, playing bool, hover *ui.Signal[bool], marks func()) {
+	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: bmp, Size: listThumbD, Playing: playing, Hover: hover})
 	listTitleMarks(name, sub, playing, marks)
 }
 

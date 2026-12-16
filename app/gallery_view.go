@@ -274,6 +274,8 @@ func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) 
 	g := &a.gallery
 	loc := i18n.Locale()
 	cell := ui.Row().Key("card").Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Padding(px(t, sp2)), s.Radius(px(t, radiusCard)), s.Grow(1), s.MinWidth(0))
+	hover := ui.NewSignal(false)
+	cell.OnHover(func(in bool) { hover.Set(in) })
 	switch {
 	case g.detail == arch.ID:
 		cell.Style(s.Background(k.Selected))
@@ -286,7 +288,7 @@ func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) 
 		name := arch.Name.In(loc)
 		b := ui.ButtonBase().Key("open").Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(name).Tooltip(i18n.T("Open the voice's details"))
 		b.Children(func() {
-			ui.Avatar(name, nil).Style(s.Width(px(t, 40)), s.Height(px(t, 40)), s.NoShrink(true))
+			a.voiceOrb(voiceOrbOpts{ID: arch.ID, Name: name, Size: 40, Playing: playing, Hover: hover})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 				ui.Text(name).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 				ui.Text(arch.Description.In(loc)).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
@@ -322,12 +324,13 @@ func (a *app) galleryTable(items []gallery.Archetype, narrow bool) {
 			name := arch.Name.In(loc)
 			st := rowState{selected: g.detail == arch.ID, playing: playing}
 			archID := arch.ID
-			spec := listRowSpec{key: "arch-" + arch.ID, label: name, state: st, menu: func(m *ui.Menu) { a.archetypeMenuItems(m, arch) }, onClick: func() {
+			hover := ui.NewSignal(false)
+			spec := listRowSpec{key: "arch-" + arch.ID, label: name, state: st, hover: hover, menu: func(m *ui.Menu) { a.archetypeMenuItems(m, arch) }, onClick: func() {
 				a.openArchetype(archID)
 				a.bump()
 			}}
 			voiceListRow(spec, func() {
-				voiceNameCell(name, arch.Description.In(loc), nil, playing, func() {
+				voiceNameCell(arch.ID, name, arch.Description.In(loc), nil, playing, hover, func() {
 					if g.favs.Has(arch.ID) {
 						iconMark(icons.Star, tok(c.Theme()).Text3, i18n.T("Favorite"))
 					}
