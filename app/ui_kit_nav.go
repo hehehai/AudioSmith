@@ -172,7 +172,7 @@ func selectorRowFace(id, name, sub string, img *ui.Bitmap, warn bool, hover *ui.
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: img, Size: 28, Hover: hover})
+	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: img, Size: 24, Hover: hover})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 		tx := ui.Text(name).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		if warn {

@@ -51,7 +51,7 @@ func tryLine(lang string) string {
 
 // detailAvatarD is the avatar of a voice's detail: as tall as the name
 // and the line under it.
-const detailAvatarD = 40
+const detailAvatarD = 36
 
 // detailHead is a detail's top: the avatar (or the portrait picker:
 // avatar builds it), the name, a line under it, marks, ⋯ (menu), ✕; then the

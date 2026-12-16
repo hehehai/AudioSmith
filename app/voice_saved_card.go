@@ -23,7 +23,7 @@ func (a *app) savedVoiceCard(key, prefix string, v *core.Voice, extra func()) {
 	card.OnHover(func(in bool) { hover.Set(in) })
 	card.Children(func() {
 		ui.Row().Style(s.Gap(px(t, sp3)), s.Align(s.Center)).Children(func() {
-			a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: 48, Playing: playing, Hover: hover})
+			a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: 36, Playing: playing, Hover: hover})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 2))).Children(func() {
 				statusMark(icons.CheckCircle, s.Palette.Success, i18n.T("Saved to My voices"))
 				ui.Text(v.Name).Style(s.FontSize(px(t, fsTitle)), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))

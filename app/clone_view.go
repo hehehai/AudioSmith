@@ -389,7 +389,7 @@ func (a *app) cloneSaveForm() {
 		return
 	}
 	ui.Row().Style(mygostyle.Gap(px(t, sp4)), mygostyle.Align(mygostyle.Center)).Children(func() {
-		a.portraitPicker("clone-portrait", "", s.name, 64, s.portraitBmp, false, a.clonePortrait, func() { s.portrait, s.portraitBmp = nil, nil })
+		a.portraitPicker("clone-portrait", "", s.name, 48, s.portraitBmp, false, a.clonePortrait, func() { s.portrait, s.portraitBmp = nil, nil })
 		ui.Field(i18n.T("Profile name"), func() {
 			uiTextInput(usePtr(a, &s.name)).Placeholder(i18n.T("e.g. My narrator voice")).Key("clone-name").Label(i18n.T("Profile name")).AutoFocus()
 		}).Style(mygostyle.Grow(1))

@@ -203,7 +203,7 @@ func (a *app) designSavedVoices() {
 				row := ui.Row().Key("saved-"+v.ID).Style(style.Gap(px(t, sp2)), style.Align(style.Center))
 				row.OnHover(func(in bool) { hover.Set(in) })
 				row.Children(func() {
-					a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: listThumbD, Playing: playing, Hover: hover})
+					a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: 28, Playing: playing, Hover: hover})
 					truncText(v.Name).Style(style.Grow(1))
 					label, ic := i18n.T("Preview"), icons.Play
 					if playing {

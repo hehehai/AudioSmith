@@ -299,7 +299,7 @@ func (a *app) voiceMenuItems(m *ui.Menu, v *core.Voice) {
 func (a *app) renameRow(v *core.Voice) {
 	s := &a.mine
 	listEditRow("rename-"+v.ID, func() {
-		a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: listThumbD})
+		a.voiceOrb(voiceOrbOpts{ID: v.ID, Name: v.Name, Img: a.portrait(v), Size: 28})
 	}, func() {
 		vid := v.ID
 		saveRename := func() {

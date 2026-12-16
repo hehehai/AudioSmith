@@ -288,7 +288,7 @@ func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) 
 		name := arch.Name.In(loc)
 		b := ui.ButtonBase().Key("open").Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, sp2)), s.Align(s.Center)).Label(name).Tooltip(i18n.T("Open the voice's details"))
 		b.Children(func() {
-			a.voiceOrb(voiceOrbOpts{ID: arch.ID, Name: name, Size: 40, Playing: playing, Hover: hover})
+			a.voiceOrb(voiceOrbOpts{ID: arch.ID, Name: name, Size: 32, Playing: playing, Hover: hover})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
 				ui.Text(name).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 				ui.Text(arch.Description.In(loc)).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))

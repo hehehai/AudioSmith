@@ -36,7 +36,7 @@ func voiceListRow(s listRowSpec, cells, actions func()) ui.Element {
 // voiceNameCell is a row's avatar (custom portrait or GPU fluid orb) and its
 // name over a grey line; the name in the accent while it plays.
 func voiceNameCell(id, name, sub string, bmp *ui.Bitmap, playing bool, hover *ui.Signal[bool], marks func()) {
-	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: bmp, Size: listThumbD, Playing: playing, Hover: hover})
+	voiceAvatar(voiceOrbOpts{ID: id, Name: name, Img: bmp, Size: 28, Playing: playing, Hover: hover})
 	listTitleMarks(name, sub, playing, marks)
 }
 

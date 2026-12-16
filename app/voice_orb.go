@@ -105,32 +105,30 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	col = mix(col, C2, m2*0.82)
 	col = mix(col, C3, m3*(0.52+0.12*Energy))
 
-	// 3D liquid-glass sphere shading.
+	// Subtle velvety sphere depth (muted mineral/oil-paint feel, never overexposed).
 	n := normalize(vec3(p.x, p.y, z+0.001))
-	lightDir := normalize(vec3(-0.44, -0.50, 0.74))
+	lightDir := normalize(vec3(-0.42, -0.48, 0.76))
 	halfDir := normalize(lightDir + vec3(0.0, 0.0, 1.0))
 
 	diff := clamp(dot(n, lightDir), 0.0, 1.0)
-	// Gentle bottom-right depth shading + bright core translucency.
-	shade := 0.80 + 0.24*diff + 0.06*z
+	shade := 0.76 + 0.22*diff + 0.03*z
 	col = col * shade
 
-	// Broad velvety off-center specular glow (liquid sphere feel).
-	spec := pow(max(dot(n, halfDir), 0.0), 8.5) * (0.18 + 0.05*Energy)
-	specTight := pow(max(dot(n, halfDir), 0.0), 28.0) * 0.07
-	col = col + mix(C3, vec3(1.0, 1.0, 1.0), 0.55)*(spec+specTight)
+	// Restrained soft sheen instead of bright plastic specular.
+	spec := pow(max(dot(n, halfDir), 0.0), 7.0) * (0.07 + 0.03*Energy)
+	specTight := pow(max(dot(n, halfDir), 0.0), 22.0) * 0.025
+	col = col + mix(C3, vec3(0.95, 0.96, 0.98), 0.28)*(spec+specTight)
 
-	// Soft fresnel rim glow so the orb reads cleanly on both light & dark themes.
-	rim := pow(1.0-z, 2.35)
-	rimTint := mix(C3, vec3(1.0, 1.0, 1.0), 0.35)
-	col = col + rimTint*rim*(0.20+0.08*Energy)
-	// Subtle outer edge grounding for crispness.
-	edgeDark := smoothstep(0.76, 1.0, r)
-	col = col * (1.0 - 0.12*edgeDark*(1.0-diff))
+	// Gentle atmospheric edge lift + subtle outer grounding for crispness.
+	rim := pow(1.0-z, 2.6)
+	rimTint := mix(C2, C3, 0.55)
+	col = col + rimTint*rim*(0.08+0.04*Energy)
+	edgeDark := smoothstep(0.72, 1.0, r)
+	col = col * (1.0 - 0.18*edgeDark*(1.0-diff*0.65))
 
 	// Delicate frosted film grain, attenuated on small 18px icons to stay clean.
 	grainScale := smoothstep(14.0, 42.0, minD)
-	grainAmt := 0.018 + 0.044*grainScale
+	grainAmt := 0.012 + 0.026*grainScale
 	g := (hash21(dst.xy+vec2(Seed*17.3, Seed*31.7)) - 0.5) * grainAmt
 	col = clamp(col+vec3(g, g, g), 0.0, 1.0)
 
@@ -149,34 +147,34 @@ var (
 	orbUC3     = voiceOrbShader.Uniform("C3")
 )
 
-// voiceOrbPalettes holds 12 curated 4-color harmonious palettes (deep base,
-// vivid mid, secondary accent, luminous highlight) tuned for both light and
-// dark themes.
+// voiceOrbPalettes holds 12 curated low-saturation mineral, botanical, and
+// atmospheric 4-color palettes inspired by ElevenLabs' voice library (deep
+// shadow, rich muted body, complementary mist, soft highlight).
 var voiceOrbPalettes = [12][4]s.Color{
-	// 0: Solar Amber (暖橘金)
-	{s.RGB(217, 72, 15), s.RGB(255, 122, 26), s.RGB(255, 183, 3), s.RGB(255, 229, 153)},
-	// 1: Coral Bloom (珊瑚粉紫)
-	{s.RGB(190, 38, 108), s.RGB(255, 94, 126), s.RGB(255, 150, 113), s.RGB(255, 209, 220)},
-	// 2: Oceanic Teal (深海青蓝)
-	{s.RGB(11, 61, 145), s.RGB(30, 120, 255), s.RGB(0, 194, 209), s.RGB(168, 240, 245)},
-	// 3: Emerald Mint (翡翠薄荷)
-	{s.RGB(13, 110, 82), s.RGB(16, 185, 129), s.RGB(45, 212, 191), s.RGB(185, 246, 232)},
-	// 4: Sunset Magenta (日落品红)
-	{s.RGB(91, 33, 182), s.RGB(217, 70, 239), s.RGB(251, 113, 133), s.RGB(251, 207, 232)},
-	// 5: Terracotta Glow (琥珀赤陶)
-	{s.RGB(154, 52, 18), s.RGB(234, 88, 12), s.RGB(251, 146, 60), s.RGB(254, 215, 170)},
-	// 6: Lavender Mist (薰衣草紫)
-	{s.RGB(67, 56, 202), s.RGB(139, 92, 246), s.RGB(192, 132, 252), s.RGB(233, 213, 255)},
-	// 7: Glacier Azure (冰川天青)
-	{s.RGB(29, 78, 216), s.RGB(56, 189, 248), s.RGB(103, 232, 249), s.RGB(207, 250, 254)},
-	// 8: Magma Ember (熔岩红橙)
-	{s.RGB(159, 18, 57), s.RGB(244, 63, 94), s.RGB(249, 115, 22), s.RGB(253, 224, 71)},
-	// 9: Forest Lime (森绿青柠)
-	{s.RGB(22, 101, 52), s.RGB(34, 197, 94), s.RGB(163, 230, 53), s.RGB(236, 252, 203)},
-	// 10: Rose Peach (玫瑰金桃)
-	{s.RGB(190, 24, 93), s.RGB(244, 114, 182), s.RGB(253, 186, 116), s.RGB(255, 228, 230)},
-	// 11: Cobalt Violet (钴蓝电紫)
-	{s.RGB(30, 58, 138), s.RGB(59, 130, 246), s.RGB(168, 85, 247), s.RGB(221, 214, 254)},
+	// 0: Smoked Burgundy (烟熏酒红)
+	{s.RGB(38, 22, 26), s.RGB(112, 48, 54), s.RGB(148, 92, 96), s.RGB(186, 162, 158)},
+	// 1: Deep Pine (深墨松绿)
+	{s.RGB(20, 38, 32), s.RGB(48, 86, 70), s.RGB(94, 134, 116), s.RGB(164, 188, 176)},
+	// 2: Burnished Umber (焦糖琥珀)
+	{s.RGB(34, 20, 14), s.RGB(110, 56, 28), s.RGB(154, 92, 54), s.RGB(194, 156, 124)},
+	// 3: Terracotta Sage (赤陶鼠尾草)
+	{s.RGB(36, 66, 60), s.RGB(174, 94, 58), s.RGB(92, 130, 114), s.RGB(202, 166, 136)},
+	// 4: Soft Periwinkle (淡雾蓝紫)
+	{s.RGB(112, 140, 186), s.RGB(164, 150, 202), s.RGB(142, 182, 214), s.RGB(210, 216, 232)},
+	// 5: Slate Mist (雾霾钢蓝)
+	{s.RGB(34, 48, 56), s.RGB(78, 106, 118), s.RGB(126, 118, 108), s.RGB(178, 190, 194)},
+	// 6: Muted Cobalt (柔雾钴蓝)
+	{s.RGB(62, 92, 154), s.RGB(106, 138, 194), s.RGB(136, 156, 206), s.RGB(190, 204, 232)},
+	// 7: Mineral Olive (矿石冷灰)
+	{s.RGB(44, 54, 48), s.RGB(118, 126, 118), s.RGB(162, 172, 164), s.RGB(202, 208, 204)},
+	// 8: Smoked Bronze (青铜暗金)
+	{s.RGB(34, 30, 22), s.RGB(104, 88, 48), s.RGB(150, 124, 74), s.RGB(192, 174, 136)},
+	// 9: Charcoal Plum (烟熏炭紫)
+	{s.RGB(36, 32, 42), s.RGB(74, 68, 84), s.RGB(118, 110, 130), s.RGB(172, 170, 182)},
+	// 10: Deep Cocoa (勃艮第可可)
+	{s.RGB(38, 24, 26), s.RGB(96, 52, 50), s.RGB(138, 94, 88), s.RGB(180, 154, 150)},
+	// 11: Misty Jade (灰青黛玉)
+	{s.RGB(30, 52, 54), s.RGB(76, 116, 114), s.RGB(130, 164, 160), s.RGB(184, 202, 200)},
 }
 
 // voiceOrbKey returns the stable identity key for a voice orb: ID when set,
@@ -245,7 +243,7 @@ func (a *app) voiceOrb(opts voiceOrbOpts) ui.Element {
 	t := curTheme(c)
 	size := opts.Size
 	if size <= 0 {
-		size = listThumbD
+		size = 28
 	}
 	d := px(t, size)
 
