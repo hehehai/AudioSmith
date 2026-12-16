@@ -83,6 +83,23 @@ func (a *app) dismissPanel(key string) func() {
 	}
 }
 
+// opaqueSurface marks an opaque floating container (such as a side
+// drawer or overlay card) as a pointer hit-test barrier so hover,
+// tooltips, and clicks over its blank areas do not pass through to
+// siblings underneath.
+//
+// In MyGo's ui/input.go hitIn, plain containers without
+// flagClickable|flagHovers|flagFocusable|flagTextInput|flagDragWindow
+// return 0 and let the pointer fall through. Setting style.CursorDefault
+// (non-zero in style) sets flagHovers during restyle without allocating
+// a nodeExt/OnHover closure, without overriding existing OnHover
+// handlers, without changing the cursor to a pointer hand, without
+// marking the surface clickable for accessibility/press state, and
+// without interfering with child controls or scroll containers.
+func opaqueSurface(el ui.Element) ui.Element {
+	return el.Style(s.Cursor(s.CursorDefault))
+}
+
 // floating builds p's panel while open, and while it slides out.
 func (a *app) floating(p floatPanel, open bool, build func()) {
 	c := ui.Current()
@@ -189,7 +206,7 @@ func (a *app) floating(p floatPanel, open bool, build func()) {
 	if p.left {
 		edgeAttr = s.Of(s.Left(0), s.Radius(0, r, r, 0), s.BorderWidth(1, 1, 1, 0))
 	}
-	card := ui.Column().Key(p.key+"-float").Style(
+	card := opaqueSurface(ui.Column().Key(p.key+"-float").Style(
 		s.Position(s.Absolute),
 		s.Top(bodyTop(t)),
 		s.Bottom(gap),
@@ -207,7 +224,7 @@ func (a *app) floating(p floatPanel, open bool, build func()) {
 			return dx
 		}),
 		s.Opacity(func() float32 { return slide.Get() }),
-	).Label(p.label)
+	).Label(p.label))
 	if in && p.close != nil {
 		ui.Shortcut(0, ui.KeyEscape, func() {
 			a.dismissPanel(p.key)()
