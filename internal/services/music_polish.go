@@ -89,7 +89,25 @@ func (s *Music) Preview(ctx context.Context, tmp, id string, opt core.MusicPolis
 	if err != nil {
 		return nil, err
 	}
-	src, err := wav.Open(s.AudioPath(tk))
+	opt.SourceID = id
+	return previewWAV(ctx, tmp, s.AudioPath(tk), tk, opt)
+}
+
+// PreviewFile runs the same offline DSP polish pass on a standalone WAV file
+// (such as an audio clip in the MCP sandbox). The returned preview cannot be
+// saved as a library take; copy Path(false) and Close when done.
+func (s *Music) PreviewFile(ctx context.Context, tmp, path string, opt core.MusicPolish) (*MusicPreview, error) {
+	select {
+	case musicDSP <- struct{}{}:
+		defer func() { <-musicDSP }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return previewWAV(ctx, tmp, path, core.Take{}, opt)
+}
+
+func previewWAV(ctx context.Context, tmp, path string, tk core.Take, opt core.MusicPolish) (*MusicPreview, error) {
+	src, err := wav.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +125,6 @@ func (s *Music) Preview(ctx context.Context, tmp, id string, opt core.MusicPolis
 	if err != nil {
 		return nil, err
 	}
-	opt.SourceID = id
 	p := &MusicPreview{dir: dir, source: tk, recipe: opt, rate: fm.Rate, channels: fm.Channels}
 	ok := false
 	defer func() {
@@ -144,6 +161,32 @@ func (s *Music) Preview(ctx context.Context, tmp, id string, opt core.MusicPolis
 	}
 	ok = true
 	return p, nil
+}
+
+// NormalizePreview normalizes the processed B mix of p to -16 LUFS (Podcast
+// target) in place and updates p.B with the resulting loudness measurements.
+func (s *Music) NormalizePreview(ctx context.Context, p *MusicPreview) error {
+	if p == nil || p.dir == "" {
+		return core.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	path := p.Path(false)
+	buf, fm, err := wav.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	norm, rep := loudness.Normalize(buf, loudness.Podcast, loudness.NormalizeOptions{})
+	enc := fm.Encoding
+	if enc != wav.PCM16 && enc != wav.PCM24 && enc != wav.Float32 {
+		enc = wav.PCM24
+	}
+	if err := wav.WriteFile(path, norm, enc, wav.Options{Dither: enc != wav.Float32}); err != nil {
+		return err
+	}
+	p.B = rep.After
+	return nil
 }
 
 func (p *MusicPreview) process(ctx context.Context, src *wav.File, path string) error {

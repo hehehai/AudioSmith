@@ -13,6 +13,88 @@ type Music interface {
 	MusicModels(ctx context.Context) ([]MusicModelJSON, error)
 }
 
+// MusicTools is an optional Backend extension for music style library,
+// offline DSP polishing/mastering, and local LLM music writing assistance.
+type MusicTools interface {
+	MusicStyles(ctx context.Context, q MusicStyleQuery) ([]MusicStyleJSON, error)
+	PolishMusic(ctx context.Context, req MusicPolishRequest) (MusicPolishResult, error)
+	AssistMusicWriting(ctx context.Context, req MusicWritingRequest) (MusicWritingResult, error)
+}
+
+// MusicStyleQuery filters the music style library (MCP list_music_styles).
+type MusicStyleQuery struct {
+	Search       string `json:"search,omitempty" jsonschema:"Words to match in style name, prompt, scene, genre or tags."`
+	Instrumental *bool  `json:"instrumental,omitempty" jsonschema:"Filter by instrumental (true) or vocal (false); omit for all."`
+}
+
+// MusicStyleJSON is one entry from the built-in or saved music style library.
+type MusicStyleJSON struct {
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Prompt        string   `json:"prompt"`
+	Lyrics        string   `json:"lyrics,omitempty"`
+	Instrumental  bool     `json:"instrumental"`
+	Duration      float64  `json:"duration,omitempty"`
+	BPM           int      `json:"bpm,omitempty"`
+	Key           string   `json:"key,omitempty"`
+	TimeSignature string   `json:"time_signature,omitempty"`
+	Scene         string   `json:"scene,omitempty"`
+	Genre         string   `json:"genre,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
+	Custom        bool     `json:"custom,omitempty"`
+	Starred       bool     `json:"starred,omitempty"`
+}
+
+// MusicPolishRequest configures offline DSP music polishing/mastering.
+type MusicPolishRequest struct {
+	TakeID    string `json:"take_id,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Preset    string `json:"preset,omitempty"`
+	Resonance *int   `json:"resonance,omitempty"`
+	DeEss     *int   `json:"de_ess,omitempty"`
+	Soften    *int   `json:"soften,omitempty"`
+	Normalize bool   `json:"normalize,omitempty"`
+	Save      *bool  `json:"save,omitempty"`
+}
+
+// MusicPolishResult is the output of offline DSP music polishing/mastering.
+type MusicPolishResult struct {
+	TakeID         string  `json:"take_id,omitempty"`
+	SourceTakeID   string  `json:"source_take_id,omitempty"`
+	Preset         string  `json:"preset"`
+	Normalized     bool    `json:"normalized,omitempty"`
+	File           string  `json:"file"`
+	AudioURL       string  `json:"audio_url,omitempty"`
+	BeforeLUFS     float64 `json:"before_lufs"`
+	BeforeTruePeak float64 `json:"before_true_peak_dbtp"`
+	AfterLUFS      float64 `json:"after_lufs"`
+	AfterTruePeak  float64 `json:"after_true_peak_dbtp"`
+	Duration       float64 `json:"audio_seconds"`
+	Credit         string  `json:"credit,omitempty"`
+	TempFile       bool    `json:"-"` // caller removes File after copying when not saved as a take
+}
+
+// MusicWritingRequest asks the local LLM songwriting assistant for a draft.
+type MusicWritingRequest struct {
+	Mode          string  `json:"mode"`
+	Idea          string  `json:"idea,omitempty"`
+	Prompt        string  `json:"prompt,omitempty"`
+	Lyrics        string  `json:"lyrics,omitempty"`
+	Language      string  `json:"language,omitempty"`
+	Instrumental  bool    `json:"instrumental,omitempty"`
+	Duration      float64 `json:"duration,omitempty"`
+	BPM           int     `json:"bpm,omitempty"`
+	Key           string  `json:"key,omitempty"`
+	TimeSignature string  `json:"time_signature,omitempty"`
+}
+
+// MusicWritingResult is the local LLM's songwriting draft.
+type MusicWritingResult struct {
+	Mode  string `json:"mode"`
+	Text  string `json:"text"`
+	Model string `json:"model,omitempty"`
+}
+
 // MusicRequest is the body of POST /v1/audio/music (and MCP generate_music).
 type MusicRequest struct {
 	Prompt        string  `json:"prompt"`
@@ -65,6 +147,7 @@ type MusicModelJSON struct {
 	AttributionURL   string   `json:"attribution_url,omitempty"`
 	Capabilities     []string `json:"capabilities,omitempty"`
 	Recommended      bool     `json:"recommended,omitempty"`
+	MaxDuration      float64  `json:"max_duration_seconds,omitempty"`
 }
 
 func (s *Server) music() (Music, error) {
@@ -72,6 +155,72 @@ func (s *Server) music() (Music, error) {
 		return m, nil
 	}
 	return nil, &Error{Status: http.StatusNotImplemented, Code: CodeUnsupported, Message: "Music generation is not enabled."}
+}
+
+func (s *Server) musicTools() (MusicTools, error) {
+	if m, ok := s.b.(MusicTools); ok {
+		return m, nil
+	}
+	return nil, &Error{Status: http.StatusNotImplemented, Code: CodeUnsupported, Message: "Music tools are not enabled."}
+}
+
+// MusicStyles lists built-in and saved music styles.
+func (s *Server) MusicStyles(ctx context.Context, q MusicStyleQuery) ([]MusicStyleJSON, error) {
+	m, err := s.musicTools()
+	if err != nil {
+		return nil, err
+	}
+	return m.MusicStyles(ctx, q)
+}
+
+// PolishMusic runs offline DSP polishing/mastering on a music take or sandbox WAV.
+func (s *Server) PolishMusic(ctx context.Context, req MusicPolishRequest) (MusicPolishResult, error) {
+	m, err := s.musicTools()
+	if err != nil {
+		return MusicPolishResult{}, err
+	}
+	req.TakeID = strings.TrimSpace(req.TakeID)
+	req.Path = strings.TrimSpace(req.Path)
+	if (req.TakeID == "") == (req.Path == "") {
+		return MusicPolishResult{}, errInvalid("take_id", "give either take_id or path (not both)")
+	}
+	req.Preset = strings.ToLower(strings.TrimSpace(req.Preset))
+	if req.Preset == "" {
+		req.Preset = "soft"
+	}
+	switch req.Preset {
+	case "soft", "standard", "vocals":
+	default:
+		return MusicPolishResult{}, errInvalid("preset", "preset is one of soft, standard, vocals")
+	}
+	for _, p := range []struct {
+		name string
+		val  *int
+	}{{"resonance", req.Resonance}, {"de_ess", req.DeEss}, {"soften", req.Soften}} {
+		if p.val != nil && (*p.val < 0 || *p.val > 100) {
+			return MusicPolishResult{}, errInvalid(p.name, "%s must be between 0 and 100", p.name)
+		}
+	}
+	return m.PolishMusic(ctx, req)
+}
+
+// AssistMusicWriting runs the offline local LLM songwriting assistant.
+func (s *Server) AssistMusicWriting(ctx context.Context, req MusicWritingRequest) (MusicWritingResult, error) {
+	m, err := s.musicTools()
+	if err != nil {
+		return MusicWritingResult{}, err
+	}
+	req.Mode = strings.ToLower(strings.TrimSpace(req.Mode))
+	switch req.Mode {
+	case "write_lyrics", "next_section", "find_rhymes":
+		if req.Instrumental {
+			return MusicWritingResult{}, errInvalid("mode", "lyric modes are not available when instrumental is true")
+		}
+	case "refine_prompt", "suggest_instruments":
+	default:
+		return MusicWritingResult{}, errInvalid("mode", "mode is one of write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments")
+	}
+	return m.AssistMusicWriting(ctx, req)
 }
 
 // GenerateMusic runs music generation through the backend (for MCP and HTTP).
