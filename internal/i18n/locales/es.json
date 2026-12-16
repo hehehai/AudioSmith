@@ -882,7 +882,6 @@
   "Close": "Cerrar",
   "Close a dialog or popover": "Cerrar un cuadro de diálogo o panel emergente",
   "Close the window": "Cerrar la ventana",
-  "Closing the window keeps AudioSmith in the menu bar, so dictation keeps working.": "Al cerrar la ventana, AudioSmith permanece en la barra de menús para que el dictado siga funcionando.",
   "Cloud services or local servers.": "Servicios en la nube o servidores locales.",
   "Cloud: text is sent to this provider": "Nube: el texto se envía a este proveedor",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codex lee las skills desde %s (todos los proyectos) o desde %s de un repositorio.",
@@ -1763,7 +1762,6 @@
   "Keep it on": "Mantener activado",
   "Keep it on for every recording? You can change it next to the microphone.": "¿Mantenerlo activado en cada grabación? Puedes cambiarlo junto al micrófono.",
   "Keep one pronunciation per word: %s": "Mantén una sola pronunciación por palabra: %s",
-  "Keep running in the menu bar": "Seguir en ejecución en la barra de menús",
   "Keep separate": "Mantener separado",
   "Keep text on this Mac": "Mantener el texto en este Mac",
   "Keep the audio in the agents' folder unless the user names another place (then pass it as directory), and always report the paths of the files you made.": "Guarda el audio en la carpeta de agentes salvo que indiquen otro sitio (directory), e informa siempre las rutas.",
@@ -4315,5 +4313,12 @@
   "Theme, section or rhyme word (optional)": "Tema, sección o palabra para rimar (opcional)",
   "Song idea": "Idea para la canción",
   "Drafting locally…": "Creando el borrador en el dispositivo…",
-  "Create draft": "Crear borrador"
+  "Create draft": "Crear borrador",
+  "Show in the menu bar": "Mostrar en la barra de menús",
+  "Shows the AudioSmith icon in the menu bar for quick access and status.": "Muestra el icono de AudioSmith en la barra de menús para acceso rápido y estado.",
+  "Show icon in Dock": "Mostrar icono en el Dock",
+  "Turning this off also hides AudioSmith from the ⌘Tab app switcher.": "Al desactivarlo, AudioSmith tampoco aparecerá en el selector de apps ⌘Tab.",
+  "Keep running when the window closes": "Seguir en ejecución al cerrar la ventana",
+  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "Al cerrar la ventana, AudioSmith sigue ejecutándose en segundo plano para que el dictado y la API local sigan funcionando.",
+  "Both icons are hidden. After closing the window, open AudioSmith again from Finder or Spotlight to bring it back.": "Ambos iconos están ocultos. Después de cerrar la ventana, vuelve a abrir AudioSmith desde Finder o Spotlight para mostrarla de nuevo."
 }

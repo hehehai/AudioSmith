@@ -882,7 +882,6 @@
   "Close": "关闭",
   "Close a dialog or popover": "关闭对话框或弹出面板",
   "Close the window": "关闭窗口",
-  "Closing the window keeps AudioSmith in the menu bar, so dictation keeps working.": "关闭窗口后 AudioSmith 仍留在菜单栏，听写可以继续使用。",
   "Cloud services or local servers.": "云端服务或本地服务器。",
   "Cloud: text is sent to this provider": "云端：文字会发送给该服务商",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codex 从 %s（所有项目）或仓库的 %s 读取技能。",
@@ -1763,7 +1762,6 @@
   "Keep it on": "保持打开",
   "Keep it on for every recording? You can change it next to the microphone.": "要让以后的录音都打开吗？也可以在麦克风选择旁边随时切换。",
   "Keep one pronunciation per word: %s": "每个词只保留一个读法：%s",
-  "Keep running in the menu bar": "在菜单栏中保持运行",
   "Keep separate": "保持分开",
   "Keep text on this Mac": "文字只留在这台 Mac",
   "Keep the audio in the agents' folder unless the user names another place (then pass it as directory), and always report the paths of the files you made.": "音频留在 Agent 文件夹里，除非用户指定别处（那就作为 directory 传入）；做出的文件一律汇报路径。",
@@ -4315,5 +4313,12 @@
   "Theme, section or rhyme word (optional)": "主题、段落或韵脚（选填）",
   "Song idea": "创作想法",
   "Drafting locally…": "正在本机起草…",
-  "Create draft": "起草"
+  "Create draft": "起草",
+  "Show in the menu bar": "在菜单栏显示图标",
+  "Shows the AudioSmith icon in the menu bar for quick access and status.": "在菜单栏显示 AudioSmith 图标，方便快速操作并查看状态。",
+  "Show icon in Dock": "在 Dock 显示图标",
+  "Turning this off also hides AudioSmith from the ⌘Tab app switcher.": "关闭后，AudioSmith 也将不出现在 ⌘Tab 应用切换列表中。",
+  "Keep running when the window closes": "关闭窗口时继续运行",
+  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "关闭窗口后 AudioSmith 将继续在后台运行，听写和本地 API 仍可正常工作。",
+  "Both icons are hidden. After closing the window, open AudioSmith again from Finder or Spotlight to bring it back.": "菜单栏和 Dock 图标均已隐藏。关闭窗口后，可在 Finder 或 Spotlight 中重新打开 AudioSmith 唤回窗口。"
 }

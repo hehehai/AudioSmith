@@ -31,6 +31,9 @@ type settingsForm struct {
 	appLocaleSet bool
 
 	language        string // label
+	showMenuBar     bool
+	showDock        bool
+	closeToTray     bool
 	theme           int
 	scale           int
 	reduceMotion    bool
@@ -57,7 +60,7 @@ type settingsSection struct{ id, title, en string }
 // paths (settingsAliases).
 func settingsSections() []settingsSection {
 	return []settingsSection{
-		{"general", i18n.T("General"), "General appearance theme language sidebar interface size"},
+		{"general", i18n.T("General"), "General appearance theme language sidebar interface size dock menu bar tray 菜单栏 托盘"},
 		{"studio", i18n.T("Studio"), "Studio pronunciation"}, // with Pronunciation (pronunciation_settings.go)
 		dubSettingsSection(), // M4: dub_settings.go (thread #19)
 		// M2 (thread #17): dictation_settings.go, transcribe_llm_settings.go, permissions.go.
@@ -112,6 +115,12 @@ func (a *app) settingsChanged(old, new settings.Settings) {
 	a.prefs = new
 	if old.General.Language != new.General.Language {
 		a.applyLocale()
+	}
+	if old.General.HideMenuBar != new.General.HideMenuBar {
+		a.applyTrayVisibility()
+	}
+	if old.General.HideDock != new.General.HideDock {
+		a.applyDockVisibility()
 	}
 	if !slices.Equal(old.Models.Endpoints, new.Models.Endpoints) || old.Models.CacheDir != new.Models.CacheDir || old.Models.Proxy != new.Models.Proxy {
 		a.resetHub() // the library resets it too; downloads running keep theirs
@@ -271,6 +280,9 @@ func (a *app) loadSettingsForm() {
 			f.language = languageOptions()[i+1]
 		}
 	}
+	f.showMenuBar = s.General.ShowMenuBar()
+	f.showDock = s.General.ShowDock()
+	f.closeToTray = s.General.CloseToTray
 	f.theme = max(0, slices.Index(settings.Themes, s.Appearance.Theme))
 	f.scale = max(0, slices.Index(settings.Scales, s.Appearance.Scale))
 	f.reduceMotion = s.Appearance.ReduceMotion
