@@ -1,0 +1,459 @@
+diff --git a/Sources/MLXAudioCodecs/DACVAE/DACVAE.swift b/Sources/MLXAudioCodecs/DACVAE/DACVAE.swift
+index 01d923a..4fa8da5 100644
+--- a/Sources/MLXAudioCodecs/DACVAE/DACVAE.swift
++++ b/Sources/MLXAudioCodecs/DACVAE/DACVAE.swift
+@@ -214,8 +214,9 @@ public class DACVAE: Module {
+ 
+     @ModuleInfo(key: "encoder") var encoder: DACVAEEncoder
+     @ModuleInfo(key: "quantizer_in_proj") var quantizerInProj: DACVAEQuantizerInProj
+-    @ModuleInfo(key: "quantizer_out_proj") var quantizerOutProj: DACVAEQuantizerOutProj
+-    @ModuleInfo(key: "decoder") var decoder: DACVAEFullDecoder
++    @ModuleInfo(key: "quantizer_out_proj") var quantizerOutProj: DACVAEQuantizerOutProj?
++    @ModuleInfo(key: "decoder") var decoder: DACVAEFullDecoder?
++    @ModuleInfo(key: "distilled_decoder") var distilledDecoder: DACVAEDistilledDecoder?
+ 
+     public init(config: DACVAEConfig) {
+         self.config = config
+@@ -229,22 +230,35 @@ public class DACVAE: Module {
+             dLatent: config.latentDim
+         )
+ 
+-        // Quantizer projections (VAE-style)
++        // Quantizer input projection (VAE-style, always needed for reference audio encoding)
+         self._quantizerInProj.wrappedValue = DACVAEQuantizerInProj(
+             inDim: config.latentDim,
+             outDim: config.codebookDim
+         )
+-        self._quantizerOutProj.wrappedValue = DACVAEQuantizerOutProj(
+-            inDim: config.codebookDim,
+-            outDim: config.latentDim
+-        )
+ 
+-        // Decoder with watermarking
+-        self._decoder.wrappedValue = DACVAEFullDecoder(
+-            inputChannel: config.latentDim,
+-            channels: config.decoderDim,
+-            rates: config.decoderRates
+-        )
++        if config.distilledDecoder {
++            // Distilled decoder embeds its own codebookDim -> latentDim projection.
++            self._quantizerOutProj.wrappedValue = nil
++            self._decoder.wrappedValue = nil
++            self._distilledDecoder.wrappedValue = DACVAEDistilledDecoder(
++                codebookDim: config.codebookDim,
++                latentDim: config.latentDim,
++                channels: config.decoderDim,
++                rates: config.decoderRates
++            )
++        } else {
++            self._quantizerOutProj.wrappedValue = DACVAEQuantizerOutProj(
++                inDim: config.codebookDim,
++                outDim: config.latentDim
++            )
++            // Decoder with watermarking
++            self._decoder.wrappedValue = DACVAEFullDecoder(
++                inputChannel: config.latentDim,
++                channels: config.decoderDim,
++                rates: config.decoderRates
++            )
++            self._distilledDecoder.wrappedValue = nil
++        }
+     }
+ 
+     /// Pad waveform to be divisible by hop_length.
+@@ -294,24 +308,35 @@ public class DACVAE: Module {
+         // Transpose to (batch, frames, codebook_dim)
+         let encodedT = encodedFrames.transposed(0, 2, 1)
+ 
++        if let distilled = distilledDecoder {
++            return distilled(encodedT)
++        }
++
+         // Project from codebook_dim to latent_dim
+-        let emb = quantizerOutProj(encodedT)
++        let emb = quantizerOutProj!(encodedT)
+ 
+         // Decode
+-        var out = decoder(emb)
++        let dec = decoder!
++        var out = dec(emb)
+ 
+         // Apply final output
+-        out = decoder.snakeOut(out)
+-        out = MLX.tanh(decoder.convOut(out))
++        out = dec.snakeOut(out)
++        out = MLX.tanh(dec.convOut(out))
+ 
+         return out
+     }
+ 
+     private func decodeChunkFeatures(_ encodedChunk: MLXArray) -> MLXArray {
+-        let emb = quantizerOutProj(encodedChunk)
+-        var out = decoder(emb)
+-        out = decoder.snakeOut(out)
+-        out = MLX.tanh(decoder.convOut(out))
++        let out: MLXArray
++        if let distilled = distilledDecoder {
++            out = distilled(encodedChunk)
++        } else {
++            let emb = quantizerOutProj!(encodedChunk)
++            let dec = decoder!
++            var h = dec(emb)
++            h = dec.snakeOut(h)
++            out = MLX.tanh(dec.convOut(h))
++        }
+         eval(out)
+         return out
+     }
+diff --git a/Sources/MLXAudioCodecs/DACVAE/DACVAEConfig.swift b/Sources/MLXAudioCodecs/DACVAE/DACVAEConfig.swift
+index dda9952..9bf67e3 100644
+--- a/Sources/MLXAudioCodecs/DACVAE/DACVAEConfig.swift
++++ b/Sources/MLXAudioCodecs/DACVAE/DACVAEConfig.swift
+@@ -21,6 +21,7 @@ public struct DACVAEConfig: Codable {
+     public var sampleRate: Int
+     public var mean: Float
+     public var std: Float
++    public var distilledDecoder: Bool
+ 
+     /// Computed hop length based on encoder rates
+     public var hopLength: Int {
+@@ -40,6 +41,7 @@ public struct DACVAEConfig: Codable {
+         case sampleRate = "sample_rate"
+         case mean
+         case std
++        case distilledDecoder = "distilled_decoder"
+     }
+ 
+     public init(
+@@ -54,7 +56,8 @@ public struct DACVAEConfig: Codable {
+         quantizerDropout: Bool = false,
+         sampleRate: Int = 48000,
+         mean: Float = 0.0,
+-        std: Float = 1.0
++        std: Float = 1.0,
++        distilledDecoder: Bool = false
+     ) {
+         self.encoderDim = encoderDim
+         self.encoderRates = encoderRates
+@@ -68,6 +71,7 @@ public struct DACVAEConfig: Codable {
+         self.sampleRate = sampleRate
+         self.mean = mean
+         self.std = std
++        self.distilledDecoder = distilledDecoder
+     }
+ 
+     public init(from jsonDecoder: Swift.Decoder) throws {
+@@ -84,5 +88,6 @@ public struct DACVAEConfig: Codable {
+         sampleRate = try container.decodeIfPresent(Int.self, forKey: .sampleRate) ?? 48000
+         mean = try container.decodeIfPresent(Float.self, forKey: .mean) ?? 0.0
+         std = try container.decodeIfPresent(Float.self, forKey: .std) ?? 1.0
++        distilledDecoder = try container.decodeIfPresent(Bool.self, forKey: .distilledDecoder) ?? false
+     }
+ }
+diff --git a/Sources/MLXAudioCodecs/DACVAE/DACVAEDecoder.swift b/Sources/MLXAudioCodecs/DACVAE/DACVAEDecoder.swift
+index 6ddec1e..f913203 100644
+--- a/Sources/MLXAudioCodecs/DACVAE/DACVAEDecoder.swift
++++ b/Sources/MLXAudioCodecs/DACVAE/DACVAEDecoder.swift
+@@ -303,3 +303,111 @@ public class DACVAEDecoderBlock: Module {
+         return h
+     }
+ }
++
++// MARK: - Distilled Decoder (DeNA Semantic-DACVAE-Japanese-32dim-Distilled-Decoder)
++
++/// Lightweight upsampling block for the distilled DACVAE decoder (no weight norm, no watermark path).
++public class DACVAEDistilledDecoderBlock: Module {
++    @ModuleInfo(key: "act") var act: DACVAESnake1d
++    @ModuleInfo(key: "upsample") var upsample: DACVAEWNConvTranspose1d
++    @ModuleInfo(key: "res1") var res1: DACVAEResidualUnit
++    @ModuleInfo(key: "res2") var res2: DACVAEResidualUnit
++    @ModuleInfo(key: "res3") var res3: DACVAEResidualUnit
++
++    public init(inputDim: Int, outputDim: Int, stride: Int) {
++        self._act.wrappedValue = DACVAESnake1d(channels: inputDim)
++        self._upsample.wrappedValue = DACVAEWNConvTranspose1d(
++            inChannels: inputDim,
++            outChannels: outputDim,
++            kernelSize: 2 * stride,
++            stride: stride,
++            causal: false,
++            padMode: "none",
++            norm: "none"
++        )
++        self._res1.wrappedValue = DACVAEResidualUnit(
++            dim: outputDim, dilation: 1, act: "Snake", compress: 1,
++            causal: false, padMode: "none", norm: "none", trueSkip: false
++        )
++        self._res2.wrappedValue = DACVAEResidualUnit(
++            dim: outputDim, dilation: 3, act: "Snake", compress: 1,
++            causal: false, padMode: "none", norm: "none", trueSkip: false
++        )
++        self._res3.wrappedValue = DACVAEResidualUnit(
++            dim: outputDim, dilation: 9, act: "Snake", compress: 1,
++            causal: false, padMode: "none", norm: "none", trueSkip: false
++        )
++    }
++
++    public func callAsFunction(_ x: MLXArray) -> MLXArray {
++        var h = act(x)
++        h = upsample(h)
++        h = res1(h)
++        h = res2(h)
++        h = res3(h)
++        return h
++    }
++}
++
++/// Distilled DACVAE decoder that maps (B, T, codebookDim) directly to (B, L, 1) waveform.
++/// Includes the 32 -> 1024 latent projection (replacing quantizer_out_proj) and plain Conv layers.
++public class DACVAEDistilledDecoder: Module {
++    @ModuleInfo(key: "projection") var projection: DACVAEWNConv1d
++    @ModuleInfo(key: "intro") var intro: DACVAEWNConv1d
++    @ModuleInfo(key: "blocks") var blocks: [DACVAEDistilledDecoderBlock]
++    @ModuleInfo(key: "snake_out") var snakeOut: DACVAESnake1d
++    @ModuleInfo(key: "conv_out") var convOut: DACVAEWNConv1d
++
++    public init(
++        codebookDim: Int = 32,
++        latentDim: Int = 1024,
++        channels: Int = 768,
++        rates: [Int] = [12, 10, 8, 2]
++    ) {
++        self._projection.wrappedValue = DACVAEWNConv1d(
++            inChannels: codebookDim,
++            outChannels: latentDim,
++            kernelSize: 1,
++            padMode: "none",
++            norm: "none"
++        )
++        self._intro.wrappedValue = DACVAEWNConv1d(
++            inChannels: latentDim,
++            outChannels: channels,
++            kernelSize: 7,
++            padMode: "none",
++            norm: "none"
++        )
++
++        var decoderBlocks: [DACVAEDistilledDecoderBlock] = []
++        for (i, stride) in rates.enumerated() {
++            let inputDim = channels / (1 << i)
++            let outputDim = channels / (1 << (i + 1))
++            decoderBlocks.append(DACVAEDistilledDecoderBlock(
++                inputDim: inputDim,
++                outputDim: outputDim,
++                stride: stride
++            ))
++        }
++        self._blocks.wrappedValue = decoderBlocks
++
++        let finalDim = channels / (1 << rates.count)
++        self._snakeOut.wrappedValue = DACVAESnake1d(channels: finalDim)
++        self._convOut.wrappedValue = DACVAEWNConv1d(
++            inChannels: finalDim,
++            outChannels: 1,
++            kernelSize: 7,
++            padMode: "none",
++            norm: "none"
++        )
++    }
++
++    public func callAsFunction(_ x: MLXArray) -> MLXArray {
++        var h = intro(projection(x))
++        for block in blocks {
++            h = block(h)
++        }
++        h = snakeOut(h)
++        return MLX.tanh(convOut(h))
++    }
++}
+diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriDiT.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriDiT.swift
+index 4545097..f0d8705 100644
+--- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriDiT.swift
++++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriDiT.swift
+@@ -751,9 +751,13 @@ public final class IrodoriDiT: Module {
+         self.headDim = cfg.modelDim / cfg.numHeads
+ 
+         let flow = cfg.flowParameterization.trimmingCharacters(in: .whitespaces).lowercased()
+-        guard flow == "rf_velocity" || flow == "meanflow" else {
++        guard flow == "rf_velocity" || flow == "meanflow" || flow == "pdd" else {
+             throw IrodoriTTSError.generation(
+-                "flow_parameterization must be 'rf_velocity' or 'meanflow', got \(cfg.flowParameterization)")
++                "flow_parameterization must be 'rf_velocity', 'meanflow', or 'pdd', got \(cfg.flowParameterization)")
++        }
++        if cfg.usePDD && cfg.pddStepsResolved <= 0 {
++            throw IrodoriTTSError.generation(
++                "pdd_steps must be positive, got \(cfg.pddStepsResolved)")
+         }
+ 
+         var backboneDim: Int?
+@@ -881,7 +885,8 @@ public final class IrodoriDiT: Module {
+             )
+         })
+         self._outNorm = ModuleInfo(wrappedValue: EchoRMSNorm(dimensions: cfg.modelDim, eps: cfg.normEps))
+-        self._outProj = ModuleInfo(wrappedValue: Linear(cfg.modelDim, cfg.patchedLatentDim, bias: true))
++        let outDim = cfg.usePDD ? cfg.patchedLatentDim * cfg.pddStepsResolved : cfg.patchedLatentDim
++        self._outProj = ModuleInfo(wrappedValue: Linear(cfg.modelDim, outDim, bias: true))
+     }
+ 
+     // MARK: Condition encoding (cached across sampling steps)
+diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSConfig.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSConfig.swift
+index fb7e2f2..65e0ca5 100644
+--- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSConfig.swift
++++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSConfig.swift
+@@ -4,10 +4,12 @@ import Foundation
+ /// over continuous Semantic-DACVAE latents (48 kHz).
+ /// Mirrors `mlx_audio/tts/models/irodori_tts/config.py`.
+ public struct IrodoriDiTConfig: Codable {
+-    // Flow parameterization: "rf_velocity" (standard RF, 40-step default) or
+-    // "meanflow" (MeanFlow distillation target, 4-step default). MeanFlow
+-    // checkpoints add a delta_cond_module conditioned on the interval length (t - r).
++    // Flow parameterization: "rf_velocity" (standard RF, 40-step default),
++    // "meanflow" (MeanFlow distillation target, 4-step default), or
++    // "pdd" (Parallel Decoding Distillation, per-step velocity head, 4-step default).
++    // MeanFlow checkpoints add a delta_cond_module conditioned on the interval length (t - r).
+     public var flowParameterization: String = "rf_velocity"
++    public var pddSteps: Int? = nil
+ 
+     // Audio latent dimensions (v2/v3: 32-dim Semantic-DACVAE, v1: 128-dim DACVAE)
+     public var latentDim: Int = 32
+@@ -83,6 +85,12 @@ public struct IrodoriDiTConfig: Codable {
+     public var useMeanflow: Bool {
+         flowParameterization.trimmingCharacters(in: .whitespaces).lowercased() == "meanflow"
+     }
++    public var usePDD: Bool {
++        flowParameterization.trimmingCharacters(in: .whitespaces).lowercased() == "pdd"
++    }
++    public var pddStepsResolved: Int {
++        pddSteps ?? 4
++    }
+ 
+     public var useSpeakerConditionResolved: Bool {
+         useSpeakerCondition ?? !useCaptionCondition
+@@ -101,6 +109,7 @@ public struct IrodoriDiTConfig: Codable {
+ 
+     enum CodingKeys: String, CodingKey {
+         case flowParameterization = "flow_parameterization"
++        case pddSteps = "pdd_steps"
+         case latentDim = "latent_dim"
+         case latentPatchSize = "latent_patch_size"
+         case modelDim = "model_dim"
+@@ -153,6 +162,7 @@ public struct IrodoriDiTConfig: Codable {
+     public init(from decoder: Decoder) throws {
+         let c = try decoder.container(keyedBy: CodingKeys.self)
+         flowParameterization = try c.decodeIfPresent(String.self, forKey: .flowParameterization) ?? "rf_velocity"
++        pddSteps = try c.decodeIfPresent(Int.self, forKey: .pddSteps)
+         latentDim = try c.decodeIfPresent(Int.self, forKey: .latentDim) ?? 32
+         latentPatchSize = try c.decodeIfPresent(Int.self, forKey: .latentPatchSize) ?? 1
+         modelDim = try c.decodeIfPresent(Int.self, forKey: .modelDim) ?? 1280
+diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
+index 3ca9494..433102f 100644
+--- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
++++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
+@@ -296,7 +296,14 @@ public final class IrodoriTTSModel: Module, @unchecked Sendable {
+         params.swayCoeff = s.swayCoeff
+ 
+         let latentOut: MLXArray
+-        if config.dit.useMeanflow {
++        if config.dit.usePDD {
++            // PDD bakes CFG into distillation with one velocity head per step.
++            latentOut = try irodoriSamplePDD(
++                model: model, encoded: encoded,
++                latentDim: config.dit.patchedLatentDim,
++                sequenceLength: patchedSteps,
++                rngSeed: rngSeed)
++        } else if config.dit.useMeanflow {
+             // MeanFlow bakes CFG into distillation: RF-only knobs above do not apply.
+             latentOut = try irodoriSampleEulerMeanFlow(
+                 model: model, encoded: encoded,
+diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
+index 64f4d3e..bccf69a 100644
+--- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
++++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
+@@ -506,6 +506,87 @@ func irodoriSampleEulerMeanFlow(
+     return xT
+ }
+ 
++// MARK: - PDD sampler (v4.1 PDD 4-step)
++
++/// Cosine time grid used in Parallel Decoding Distillation (PDD) training,
++/// from noise (t=1) to data (t=0).
++/// Matches DeNA's `torch.cos(torch.arange(129, dtype=torch.float64) * math.pi / 256)[::128 // steps]`.
++func irodoriPDDSchedule(steps: Int) -> [Float] {
++    if steps > 0 && 128 % steps == 0 {
++        let stride = 128 / steps
++        return (0 ... steps).map { i -> Float in
++            let idx = i * stride
++            if idx == 0 { return 1.0 }
++            if idx == 128 { return 0.0 }
++            return Float(cos(Double(idx) * Double.pi / 256.0))
++        }
++    }
++    return (0 ... steps).map { i -> Float in
++        if i == 0 { return 1.0 }
++        if i == steps { return 0.0 }
++        return Float(cos(Double(i) * Double.pi / Double(2 * steps)))
++    }
++}
++
++/// Parallel Decoding Distillation (PDD) sampler (default: 4 NFE, no CFG).
++///
++/// Guidance is distilled into the weights and `out_proj` holds one velocity
++/// head per step (`steps * latentDim`), so each step runs a single conditional
++/// forward pass and slices head `i`.
++/// Returns latent of shape (batch, sequenceLength, latentDim).
++func irodoriSamplePDD(
++    model: IrodoriDiT,
++    encoded enc: IrodoriEncodedConditions,
++    latentDim: Int,
++    sequenceLength: Int,
++    rngSeed: Int,
++    initialNoise: MLXArray? = nil,
++    onStep: ((Int, MLXArray) -> Void)? = nil
++) throws -> MLXArray {
++    guard model.cfg.usePDD else {
++        throw IrodoriTTSError.generation("irodoriSamplePDD requires a PDD model.")
++    }
++    let steps = model.cfg.pddStepsResolved
++    guard steps > 0 else {
++        throw IrodoriTTSError.generation("PDD steps must be positive, got \(steps).")
++    }
++    let batchSize = enc.textMask.shape[0]
++
++    eval(enc.textState)
++    if let s = enc.speakerState { eval(s) }
++    if let c = enc.captionState { eval(c) }
++
++    let kv = try model.buildKVCache(
++        textState: enc.textState, speakerState: enc.speakerState, captionState: enc.captionState)
++    for kvs in [kv.kvText, kv.kvSpeaker, kv.kvCaption] {
++        for layer in kvs ?? [] { eval(layer.keys, layer.values) }
++    }
++
++    MLXRandom.seed(UInt64(rngSeed))
++    var xT = initialNoise ?? MLXRandom.normal([batchSize, sequenceLength, latentDim])
++
++    let times = irodoriPDDSchedule(steps: steps)
++    for i in 0 ..< steps {
++        let t = times[i]
++        let tNext = times[i + 1]
++        let out = try model.forwardWithConditions(
++            xT: xT,
++            t: MLX.full([batchSize], values: t),
++            textState: enc.textState, textMask: enc.textMask,
++            speakerState: enc.speakerState, speakerMask: enc.speakerMask,
++            kvText: kv.kvText, kvSpeaker: kv.kvSpeaker,
++            captionState: enc.captionState, captionMask: enc.captionMask,
++            kvCaption: kv.kvCaption)
++        let velocity = out
++            .reshaped([batchSize, sequenceLength, steps, latentDim])[0..., 0..., i, 0...]
++            .asType(.float32)
++        xT = xT + velocity * (tNext - t)
++        eval(xT)
++        onStep?(i, xT)
++    }
++    return xT
++}
++
+ /// Concatenate a list of optional MLXArrays along batch axis; nil if all nil.
+ private func irodoriConcatOpt(_ arrays: [MLXArray?]) -> MLXArray? {
+     let present = arrays.compactMap { $0 }

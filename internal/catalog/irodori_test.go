@@ -49,6 +49,53 @@ func TestIrodori(t *testing.T) {
 	}
 }
 
+// TestIrodoriPDD: DeNA AI's double-distilled Irodori-TTS v4.1 Small PDD
+// 4-step + distilled DACVAE decoder (w768-48k, thread #259), an optional
+// Japanese model that keeps MF as the recommended Japanese default.
+func TestIrodoriPDD(t *testing.T) {
+	c := Builtin()
+	const id = "irodori-tts-v4.1-small-pdd-4step-8bit"
+	e, ok := c.ByID(id)
+	if !ok || e.Hidden || e.Family != "irodori_tts" || e.SampleRate != 48000 || !e.Licence.Commercial || e.Licence.RequiresAcceptance {
+		t.Fatalf("%+v", e)
+	}
+	if len(e.Revision) != 40 || e.Repo != "actnowai/Irodori-TTS-v4.1-Small-PDD-4step-8bit" {
+		t.Errorf("repo %s@%s", e.Repo, e.Revision)
+	}
+	for _, cp := range []Capability{CapClone, CapCloneAudioOnly, CapDesign, CapVoiceStyle, CapDuration, CapNonVerbal, CapSeed} {
+		if !e.Has(cp) {
+			t.Errorf("no %s", cp)
+		}
+	}
+	if e.Has(CapInstruct) || e.Has(CapLanguage) || e.Has(CapStream) || len(e.Voices) > 0 {
+		t.Errorf("capabilities %v", e.Capabilities)
+	}
+	if len(e.Languages) != 1 || e.Languages[0].Code != "ja" || e.Knows("zh") || e.Knows("en") || !e.Knows("ja") {
+		t.Errorf("languages %v", e.Languages)
+	}
+	var sum int64
+	for _, f := range e.Files {
+		sum += f.Size
+		lfs := strings.HasSuffix(f.Path, ".safetensors")
+		if lfs && len(f.SHA256) != 64 || !lfs && f.SHA256 != "" {
+			t.Errorf("%s: sha256 %q", f.Path, f.SHA256)
+		}
+	}
+	if sum != e.Size {
+		t.Errorf("size %d, files %d", e.Size, sum)
+	}
+	// Optional only: never a workflow default.
+	for _, l := range []string{"zh-Hans", "en", "ja"} {
+		for _, w := range []Workflow{WorkflowStudio, WorkflowStory, WorkflowAudiobook, WorkflowDub, WorkflowDesign} {
+			for _, hv := range []bool{false, true} {
+				if def, _ := c.DefaultModel(w, l, hv); def.ID == id {
+					t.Errorf("DefaultModel(%s, %s, %v) = %s", w, l, hv, def.ID)
+				}
+			}
+		}
+	}
+}
+
 // TestIrodoriRecommended (user 11-22): recommended first for Japanese
 // content in the Studio, Stories and audiobooks; not in dubs or design,
 // not for content that is not all Japanese; never a default.
