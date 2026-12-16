@@ -7,9 +7,11 @@ package main
 // rebuilds when the main window is hidden.
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+	"weak"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -20,7 +22,8 @@ const (
 	motionTabPanelDur     = 150 * time.Millisecond
 	motionCollapseDur     = 190 * time.Millisecond
 	motionChevronDur      = 170 * time.Millisecond
-	motionSidebarMatchDur = 200 * time.Millisecond
+	motionSidebarWidthDur = 200 * time.Millisecond
+	maxTabSlideEntries    = 256
 )
 
 var (
@@ -41,32 +44,29 @@ var (
 		Animation: ui.Animation{Duration: motionChevronDur, Ease: ui.EaseOut},
 		Pose:      true,
 	}
-	sidebarShellMatchTransition = &ui.Transition{
-		Animation: ui.Animation{Duration: motionSidebarMatchDur, Ease: ui.EaseOut},
-		Match:     sidebarShellMatchKey{},
+	sidebarWidthTransition = &ui.Transition{
+		Animation: ui.Animation{Duration: motionSidebarWidthDur, Ease: ui.EaseOut},
 		Size:      true,
-		Colors:    true,
 	}
 	sidebarContentTransition = &ui.Transition{
 		Animation: ui.Animation{Duration: motionSidebarDur, Ease: ui.EaseOut},
 		Opacity:   true,
-		Pose:      true,
 	}
 )
 
 // Typed Transition.Match keys scoped to AudioSmith so they never collide
-// with other Match transitions in the window.
+// with other Match transitions in the window. Weak signal pointers prevent
+// tabMatchState from pinning destroyed local signals across rebuilds.
 type (
 	tabIndicatorMatchKey struct {
-		sig *ui.Signal[int]
+		sig weak.Pointer[ui.Signal[int]]
 		key string
 	}
 	underlineMatchKey struct {
-		sig *ui.Signal[int]
+		sig weak.Pointer[ui.Signal[int]]
 		key string
 	}
-	sidebarShellMatchKey struct{}
-	tabMatchEpochKey     struct {
+	tabMatchEpochKey struct {
 		base  any
 		epoch int
 	}
@@ -86,28 +86,56 @@ var tabMatchMu sync.Mutex
 var tabMatchState = map[any]tabMatchEntry{}
 
 var collapseMu sync.Mutex
-var collapseOpen = map[*ui.Signal[bool]]bool{}
+var collapseOpen = map[weak.Pointer[ui.Signal[bool]]]bool{}
+
+func cleanupTabMatchKey(k any) {
+	tabMatchMu.Lock()
+	delete(tabMatchState, k)
+	tabMatchMu.Unlock()
+}
+
+func cleanupCollapseKey(k weak.Pointer[ui.Signal[bool]]) {
+	collapseMu.Lock()
+	delete(collapseOpen, k)
+	collapseMu.Unlock()
+}
 
 // tabIndicatorAnim returns a MyGo Transition.Match attribute that glides the
 // active indicator pill or underline smoothly between segments/tabs. When an
 // unrelated a.bump() rebuilds the same active tab (idx unchanged), the Match
 // epoch bumps so MyGo records the new node's box without starting a no-op
 // 200ms animation; the next real tab switch keeps that epoch and glides.
+// During a route-backed tab switch (tabSkipped), the old page's click already
+// recorded the new idx in the same turn, so the newly mounted tab page keeps
+// the same epoch to preserve the sliding pill match.
 func tabIndicatorAnim(matchKey any, idx int) style.Attr {
 	if motionOff(headerNav.app) {
 		return style.Attr{}
 	}
+	inRouteTabSwitch := headerNav.app != nil && headerNav.app.router != nil && headerNav.app.router.tabSkipped
+	var regSig *ui.Signal[int]
 	tabMatchMu.Lock()
 	e, seen := tabMatchState[matchKey]
 	if !seen {
 		e = tabMatchEntry{idx: idx, epoch: 0}
+		switch mk := matchKey.(type) {
+		case tabIndicatorMatchKey:
+			regSig = mk.sig.Value()
+		case underlineMatchKey:
+			regSig = mk.sig.Value()
+		}
 	} else if e.idx == idx {
-		e.epoch++
+		if !inRouteTabSwitch {
+			e.epoch++
+		}
 	} else {
 		e.idx = idx
 	}
 	tabMatchState[matchKey] = e
 	tabMatchMu.Unlock()
+	if regSig != nil {
+		runtime.AddCleanup(regSig, cleanupTabMatchKey, matchKey)
+	}
 	return ui.Animate(&ui.Transition{
 		Animation: ui.Animation{Duration: motionTabIndicatorDur, Ease: ui.EaseOut},
 		Match:     tabMatchEpochKey{base: matchKey, epoch: e.epoch},
@@ -130,6 +158,9 @@ func tabColorMotion() style.Attr {
 // Attr on the first build, on same-tab rebuilds, or when motion is off.
 func tabPanelMotion(key string, active int) style.Attr {
 	tabSlideMu.Lock()
+	if len(tabSlideLast) >= maxTabSlideEntries {
+		clear(tabSlideLast)
+	}
 	prev, seen := tabSlideLast[key]
 	tabSlideLast[key] = active
 	tabSlideMu.Unlock()
@@ -164,11 +195,17 @@ func initCollapseState(open *ui.Signal[bool]) {
 	if open == nil {
 		return
 	}
+	wp := weak.Make(open)
+	registered := false
 	collapseMu.Lock()
-	if _, seen := collapseOpen[open]; !seen {
-		collapseOpen[open] = open.Peek()
+	if _, seen := collapseOpen[wp]; !seen {
+		collapseOpen[wp] = open.Peek()
+		registered = true
 	}
 	collapseMu.Unlock()
+	if registered {
+		runtime.AddCleanup(open, cleanupCollapseKey, wp)
+	}
 }
 
 // collapseMotion returns MyGo's native Collapse+Opacity enter/exit transition
@@ -184,15 +221,25 @@ func collapseMotion(a *app, open *ui.Signal[bool]) style.Attr {
 	}
 	animateEnter := true
 	if open != nil {
+		wp := weak.Make(open)
+		registered := false
 		collapseMu.Lock()
-		wasOpen, seen := collapseOpen[open]
-		collapseOpen[open] = true
+		wasOpen, seen := collapseOpen[wp]
+		collapseOpen[wp] = true
+		if !seen {
+			registered = true
+		}
 		collapseMu.Unlock()
+		if registered {
+			runtime.AddCleanup(open, cleanupCollapseKey, wp)
+		}
 		animateEnter = seen && !wasOpen
 		ui.OnCleanup(func() {
 			if !open.Peek() {
 				collapseMu.Lock()
-				collapseOpen[open] = false
+				if _, ok := collapseOpen[wp]; ok {
+					collapseOpen[wp] = false
+				}
 				collapseMu.Unlock()
 			}
 		})
@@ -218,24 +265,14 @@ func chevronMotion() style.Attr {
 	return ui.Animate(chevronTransition)
 }
 
-// sidebarShellMotion smoothly animates the sidebar container's width when
-// toggling between the collapsed icon rail and the expanded full sidebar via
-// MyGo's Transition.Match.
-func sidebarShellMotion(a *app) style.Attr {
-	if motionOff(a) {
-		return style.Attr{}
-	}
-	return ui.Animate(sidebarShellMatchTransition)
-}
-
-// sidebarContentMotion fades and nudges sidebar labels/icons gently when
-// switching between rail and full sidebar layouts.
+// sidebarContentMotion fades sidebar labels/icons in cleanly when switching
+// between the collapsed icon rail and the expanded full sidebar.
 func sidebarContentMotion(a *app) style.Attr {
 	if motionOff(a) {
 		return style.Attr{}
 	}
 	return style.Of(
-		style.Enter(style.Opacity(0), style.X(-4)),
+		style.Enter(style.Opacity(0)),
 		ui.Animate(sidebarContentTransition),
 	)
 }
@@ -349,10 +386,18 @@ func segmentedTabs(key string, selected *ui.Signal[int], labels ...string) ui.El
 // defaultSegMatchKey derives a stable Match key from selected (when backed by
 // a persistent pointer signal) and labels.
 func defaultSegMatchKey(selected *ui.Signal[int], labels []string) tabIndicatorMatchKey {
-	return tabIndicatorMatchKey{sig: selected, key: strings.Join(labels, "\x00")}
+	var wp weak.Pointer[ui.Signal[int]]
+	if selected != nil {
+		wp = weak.Make(selected)
+	}
+	return tabIndicatorMatchKey{sig: wp, key: strings.Join(labels, "\x00")}
 }
 
 // defaultUnderlineMatchKey derives a stable Match key for underlineTabs.
 func defaultUnderlineMatchKey(selected *ui.Signal[int], labels []string) underlineMatchKey {
-	return underlineMatchKey{sig: selected, key: strings.Join(labels, "\x00")}
+	var wp weak.Pointer[ui.Signal[int]]
+	if selected != nil {
+		wp = weak.Make(selected)
+	}
+	return underlineMatchKey{sig: wp, key: strings.Join(labels, "\x00")}
 }

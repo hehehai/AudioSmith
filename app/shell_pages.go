@@ -267,6 +267,14 @@ func (a *app) pages() {
 			})
 		}
 	}).Style(style.Grow(1), style.MinHeight(0))
+	// Restore the router's normal transition immediately after routeView's
+	// own effect has processed a same-tab-group navigation with PageNone.
+	ui.Watch(a.router.Router.Location, func(_, _ string) {
+		if a.router.tabSkipped {
+			a.router.tabSkipped = false
+			a.applyRouterMotion()
+		}
+	})
 }
 
 func (a *app) notFoundPage(path string) {

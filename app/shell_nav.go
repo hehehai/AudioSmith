@@ -76,8 +76,10 @@ func (a *app) saveClosedSections() {
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.ClosedSections = closed })
 }
 
-// sidebarFrame lays out the sidebar and the page: the rail, or the full
-// sidebar beside a divider that resizes it.
+// sidebarFrame lays out the sidebar and the page in a single persistent
+// Row so toggling between the icon rail and the resizable full sidebar
+// smoothly animates the sidebar pane's width without ever unmounting or
+// rebuilding the page on the right.
 func (a *app) sidebarFrame(page func()) {
 	c := ui.Current()
 	// The grounds follow the theme (the system's appearance as it
@@ -93,32 +95,7 @@ func (a *app) sidebarFrame(page func()) {
 		_ = c.Size().Get()
 		return a.railMode()
 	})
-	ui.Dynamic(func() {
-		// Built again as the theme changes (the UI scale sets the
-		// sidebar's width and the rail's; 0.10 read it every frame).
-		t := c.Theme()
-		headerInset = 0
-		if isRail.Get() {
-			// The window controls (the traffic lights) reach past the rail:
-			// the pages' headers move over to keep clear of them.
-			headerInset = max(0, c.TitleBar().Get().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
-			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-				ui.Column().Style(style.Width(px(t, railWidth)), style.NoShrink(true), style.Background(sideBg), sidebarShellMotion(a)).Children(func() {
-					ui.Column().Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
-						ui.Dynamic(func() {
-							_ = a.rev.Get()
-							if a.uiCtx != c {
-								return
-							}
-							a.navRail()
-						})
-					})
-				})
-				ui.Box().Style(style.Width(1), style.Background(line))
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(pageBg)).Children(page)
-			})
-			return
-		}
+	syncSideW := func(t *ui.Theme) float32 {
 		scale := px(t, 1)
 		if a.sideW == 0 || a.sideWScale != scale {
 			w := a.prefs.Appearance.SidebarWidth
@@ -127,48 +104,154 @@ func (a *app) sidebarFrame(page func()) {
 			}
 			a.sideW, a.sideWScale = px(t, float32(w)), scale
 		}
-		sideSig := usePtr(a, &a.sideW)
-		lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
-		split := ui.Split(sideSig, func() {
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(sideBg), sidebarShellMotion(a)).Children(func() {
-				ui.Column().Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
+		return a.sideW
+	}
+	syncSideW(ui.Untrack(c.Theme))
+	sideSig := usePtr(a, &a.sideW)
+	hovered := ui.NewSignal(false)
+	dragging := ui.NewSignal(false)
+	var dragStartW, dragStartX float32
+
+	// Keep a.sideW in sync with UI scale changes.
+	ui.Watch(func() float32 { return px(c.Theme(), 1) }, func(_, _ float32) {
+		prev := a.sideW
+		if w := syncSideW(ui.Untrack(c.Theme)); w != prev {
+			sideSig.Set(w)
+		}
+	})
+	// Update headerInset before page rebuilds see it: when the icon rail
+	// is narrower than the macOS traffic lights, page headers shift right.
+	ui.Effect(func() {
+		t := c.Theme()
+		if isRail.Get() {
+			headerInset = max(0, c.TitleBar().Get().Left-px(t, railWidth)-px(t, sp6)+px(t, sp3))
+		} else {
+			headerInset = 0
+		}
+	})
+
+	saveSidebarWidth := func(scale float32) {
+		if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
+			a.sideWAt = time.Time{}
+			sw := float64(a.sideW / scale)
+			if sw != a.prefs.Appearance.SidebarWidth {
+				a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+			}
+		}
+	}
+
+	ui.Row().Key("sidebar-frame").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+		ui.Column().Key("sidebar-pane").Style(
+			style.Width(func() float32 {
+				t := c.Theme()
+				if isRail.Get() {
+					return px(t, railWidth)
+				}
+				return sideSig.Get()
+			}),
+			style.NoShrink(true),
+			style.Overflow(style.Clip),
+			style.Background(sideBg),
+			style.Dynamic(func() style.Attr {
+				_ = a.rev.Get()
+				if dragging.Get() || motionOff(a) {
+					return ui.Animate(nil)
+				}
+				return ui.Animate(sidebarWidthTransition)
+			}),
+		).Children(func() {
+			ui.Dynamic(func() {
+				if isRail.Get() {
+					ui.Column().Key("sidebar-rail-body").Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
+						ui.Dynamic(func() {
+							_ = a.rev.Get()
+							if a.uiCtx != c {
+								return
+							}
+							a.navRail()
+						})
+					})
+					return
+				}
+				ui.Column().Key("sidebar-full-body").Style(
+					style.Grow(1),
+					style.MinHeight(0),
+					style.MinWidth(func() float32 { return sideSig.Get() }),
+					sidebarContentMotion(a),
+				).Children(func() {
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
-						_ = c.Theme()
+						t := c.Theme()
 						if a.uiCtx != c {
 							return
 						}
 						a.saveClosedSections()
-						if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
-							a.sideWAt = time.Time{}
-							sw := float64(a.sideW / scale)
-							if sw != a.prefs.Appearance.SidebarWidth {
-								a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
-							}
-						}
+						saveSidebarWidth(px(t, 1))
 						a.sidebar()
 					})
 				})
 			})
-		}, func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Background(pageBg)).Children(page)
-		}).Limits(ui.SplitLimits{FirstMin: lo, FirstMax: hi}).Key("sidebar-split").
-			Style(style.Grow(1), style.MinHeight(0)).
-			OnChange(func() {
-				w := min(max(sideSig.Peek(), lo), hi)
-				a.sideW = w
-				a.sideWAt = time.Now()
-				afterShown(600*time.Millisecond, func() {
-					if !a.sideWAt.IsZero() && time.Since(a.sideWAt) >= 500*time.Millisecond {
-						a.sideWAt = time.Time{}
-						sw := float64(a.sideW / scale)
-						if sw != a.prefs.Appearance.SidebarWidth {
-							a.updateSettings(func(s *settings.Settings) { s.Appearance.SidebarWidth = sw })
+		})
+
+		ui.Box().Key("sidebar-divider").Style(
+			style.Width(1),
+			style.NoShrink(true),
+			style.Background(func() style.Color {
+				if !isRail.Get() && (hovered.Get() || dragging.Get()) {
+					return style.Palette.Accent
+				}
+				return line()
+			}),
+		).Children(func() {
+			ui.Show(func() bool { return !isRail.Get() }, func() {
+				ui.OnCleanup(func() {
+					hovered.Set(false)
+					dragging.Set(false)
+				})
+				grip := ui.Box().Key("sidebar-divider-grip").
+					Role(ui.RoleSplitter).
+					Label("Divider").
+					Style(
+						style.Position(style.Absolute),
+						style.Left(-2.5),
+						style.Width(6),
+						style.Top(0),
+						style.Bottom(0),
+						style.Cursor(style.CursorResizeEW),
+					)
+				grip.OnHover(func(in bool) { hovered.Set(in) })
+				grip.OnPointer(func(ev ui.PointerEvent) {
+					if ev.Button != 0 && (ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove) {
+						return
+					}
+					t := c.Theme()
+					lo, hi := px(t, settings.MinSidebarWidth), px(t, settings.MaxSidebarWidth)
+					scale := px(t, 1)
+					switch ev.Kind {
+					case ui.PointerPress:
+						dragStartW = a.sideW
+						dragStartX = ev.Window.X
+						dragging.Set(true)
+					case ui.PointerMove:
+						if !dragging.Peek() {
+							return
 						}
+						w := min(max(dragStartW+(ev.Window.X-dragStartX), lo), hi)
+						if w == a.sideW {
+							return
+						}
+						a.sideW = w
+						sideSig.Set(w)
+						a.sideWAt = time.Now()
+						afterShown(600*time.Millisecond, func() { saveSidebarWidth(scale) })
+					case ui.PointerRelease, ui.PointerCancel:
+						dragging.Set(false)
 					}
 				})
 			})
-		_ = split
+		})
+
+		ui.Column().Key("sidebar-page").Style(style.Grow(1), style.MinWidth(0), style.Background(pageBg)).Children(page)
 	})
 }
 

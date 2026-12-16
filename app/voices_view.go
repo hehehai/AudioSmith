@@ -112,7 +112,7 @@ func (a *app) voicesPage() {
 		primary: a.newVoiceButton(),
 	})
 	a.loadVoiceUses()
-	body := ui.Row().Key("voices-body").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).OnFileDrop(func(files []string) {
+	body := ui.Row().Key("voices-body").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch), tabPanelMotion("voices-body", 1)).OnFileDrop(func(files []string) {
 		a.voicesDropped(files)
 		a.bump()
 	})

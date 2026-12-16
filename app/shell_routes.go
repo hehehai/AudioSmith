@@ -78,6 +78,26 @@ func knownPath(path string) bool {
 	return sec == "/api-reference"
 }
 
+// routeTabGroup returns a non-empty group identifier when path belongs to a
+// route-backed in-page tab bar whose tabs share one page header and must
+// switch in place without triggering a whole-page router slide or fade.
+func routeTabGroup(path string) string {
+	switch path {
+	case "/developers", "/developers/api", "/developers/tools":
+		return "developers"
+	case "/voices/discover", "/voices/mine":
+		return "voices"
+	}
+	return ""
+}
+
+// sameRouteTabGroup reports whether navigating from -> to stays within the
+// same route-backed in-page tab group.
+func sameRouteTabGroup(from, to string) bool {
+	g := routeTabGroup(from)
+	return g != "" && g == routeTabGroup(to)
+}
+
 // A shellRouter separates the app's destination from MyGo's mounted
 // page. Push/Replace are themselves reactive writes: issuing them from
 // a job callback would make a page even with no frame and rev held.
@@ -85,14 +105,21 @@ func knownPath(path string) bool {
 // transcript we were about to open) must already see it in Path.
 type shellRouter struct {
 	*ui.Router
-	target  *url.URL
-	move    int
-	replace bool
-	visit   int
+	target     *url.URL
+	move       int
+	replace    bool
+	visit      int
+	hist       []string // mirrors Router's path history so Back/Forward can detect same-tab moves
+	histAt     int
+	tabSkipped bool // true while a same-tab-group move temporarily forced PageNone
 }
 
 func newShellRouter(path string) *shellRouter {
-	return &shellRouter{Router: ui.NewRouter(path)}
+	return &shellRouter{
+		Router: ui.NewRouter(path),
+		hist:   []string{path},
+		histAt: 0,
+	}
 }
 
 func (r *shellRouter) Path() string {
@@ -126,17 +153,47 @@ func (r *shellRouter) travel(delta int) {
 	}
 }
 
+func (r *shellRouter) skipTransitionIfSameTab(from, to string) {
+	if sameRouteTabGroup(from, to) && r.Transition != ui.PageNone {
+		r.Transition = ui.PageNone
+		r.tabSkipped = true
+	}
+}
+
 func (r *shellRouter) commit() {
 	if r.move != 0 {
 		delta := r.move
 		r.move = 0
+		from := ui.Untrack(r.Router.Path)
+		if len(r.hist) > 0 {
+			next := max(0, min(r.histAt+delta, len(r.hist)-1))
+			if next != r.histAt {
+				r.skipTransitionIfSameTab(from, r.hist[next])
+				r.histAt = next
+			}
+		}
 		r.Go(delta)
 	}
 	if u := r.target; u != nil {
 		r.target = nil
+		from := ui.Untrack(r.Router.Path)
+		to := u.Path
+		r.skipTransitionIfSameTab(from, to)
 		if r.replace {
+			r.replace = false
+			if len(r.hist) == 0 {
+				r.hist, r.histAt = []string{to}, 0
+			} else {
+				r.hist[r.histAt] = to
+			}
 			r.Router.Replace(r.location(u))
 		} else {
+			if len(r.hist) == 0 {
+				r.hist, r.histAt = []string{from, to}, 1
+			} else {
+				r.hist = append(r.hist[:r.histAt+1], to)
+				r.histAt = len(r.hist) - 1
+			}
 			r.Router.Push(r.location(u))
 		}
 	}
@@ -165,7 +222,14 @@ func (r *shellRouter) location(u *url.URL) string {
 
 func (r *shellRouter) Replace(path string) {
 	if u, err := url.Parse(path); err == nil {
-		r.target, r.move = nil, 0
+		r.target, r.move, r.replace = nil, 0, false
+		from := ui.Untrack(r.Router.Path)
+		r.skipTransitionIfSameTab(from, u.Path)
+		if len(r.hist) == 0 {
+			r.hist, r.histAt = []string{u.Path}, 0
+		} else {
+			r.hist[r.histAt] = u.Path
+		}
 		r.Router.Replace(r.location(u))
 	}
 }

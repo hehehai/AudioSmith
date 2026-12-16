@@ -52,12 +52,6 @@ var (
 		Pose:      true,
 		Flip:      true,
 	}
-	sidebarTransition = &ui.Transition{
-		Animation: ui.Animation{Duration: motionSidebarDur, Ease: ui.EaseOut},
-		Opacity:   true,
-		Pose:      true,
-		Size:      true,
-	}
 	pageAnimation = &ui.Animation{
 		Duration: motionPageDur,
 		Ease:     ui.EaseOut,
@@ -246,18 +240,6 @@ func popoverMotion() style.Attr {
 		style.Enter(style.Opacity(0), style.Scale(0.97), style.Y(-4)),
 		style.Exit(style.Opacity(0), style.Scale(0.97), style.Y(-4)),
 		ui.Animate(popoverTransition),
-	)
-}
-
-// sidebarMotion returns the smooth enter transition used when toggling
-// between the expanded sidebar and the collapsed icon rail.
-func sidebarMotion(a *app) style.Attr {
-	if motionOff(a) {
-		return style.Attr{}
-	}
-	return style.Of(
-		style.Enter(style.Opacity(0), style.X(-6)),
-		ui.Animate(sidebarTransition),
 	)
 }
 

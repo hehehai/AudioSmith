@@ -98,7 +98,7 @@ func (a *app) galleryPage() {
 		primary: a.newVoiceButton(),
 	})
 	arch, open := gallery.Default().ByID(g.detail)
-	ui.Row().Key("gallery-body").Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+	ui.Row().Key("gallery-body").Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch), tabPanelMotion("voices-body", 0)).Children(func() {
 		avail := a.pageWidth()
 		narrow := avail < px(t, 700)
 		scrollView(a, "gallery-scroll").Style(s.Grow(1), s.MinWidth(0)).Children(func() {
