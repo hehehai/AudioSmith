@@ -15,6 +15,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/lang"
 	"github.com/hehehai/AudioSmith/internal/services"
+	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
 // transcriptTitle names a transcript in lists.
@@ -31,12 +32,34 @@ func transcriptTitle(t core.Transcript) string {
 }
 
 // exportName is a file name for a transcript's export.
-func transcriptFileName(t core.Transcript, ext string) string {
+func transcriptFileName(t core.Transcript, format string) string {
 	base := strings.TrimSuffix(t.Title, filepath.Ext(t.Title))
 	if base == "" {
 		base = "transcript-" + t.CreatedAt.Format("2006-01-02-1504")
 	}
-	return base + "." + ext
+	return base + "." + services.ExportExt(format)
+}
+
+// trOutputFormat returns the user's preferred transcript output format.
+func (a *app) trOutputFormat() string {
+	return settings.NormalizeTranscribeOutput(a.prefs.Transcribe.OutputFormat)
+}
+
+// copyTranscriptFormatted copies tr in the user's preferred output format.
+func (a *app) copyTranscriptFormatted(tr core.Transcript) {
+	format := a.trOutputFormat()
+	if format == services.ExportTXT {
+		mygoClipboard(services.PlainText(tr))
+		a.toast(i18n.T("Copied to the clipboard"))
+		return
+	}
+	data, err := services.Export(tr, format)
+	if err != nil {
+		a.toastWarn(i18n.T("Export failed: %v", err))
+		return
+	}
+	mygoClipboard(strings.TrimRight(string(data), "\n"))
+	a.toast(i18n.T("Copied as %s", outputFormatShortLabel(format)))
 }
 
 // exportTranscript saves the transcript shown as format.
@@ -51,7 +74,8 @@ func (a *app) exportTranscript(format string) {
 		a.toastWarn(i18n.T("Export failed: %v", err))
 		return
 	}
-	a.saveTranscriptFile(i18n.T("Export the transcript"), transcriptFileName(*t, format), format, data)
+	ext := services.ExportExt(format)
+	a.saveTranscriptFile(i18n.T("Export the transcript"), transcriptFileName(*t, format), ext, data)
 }
 
 // exportAllTranscripts saves every transcript as one text file.

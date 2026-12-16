@@ -67,6 +67,9 @@ type Transcribe struct {
 	// MOSS-Transcribe-Diarize), labelling who says what, instead of the
 	// mode's model.
 	Speakers bool `json:"speakers,omitempty"`
+	// OutputFormat is the preferred transcript export/copy format:
+	// "txt", "md", "md-plain", "srt", "vtt" or "ass" (default "txt").
+	OutputFormat string `json:"outputFormat,omitempty"`
 }
 
 // Dictation: system-wide dictation.
@@ -120,8 +123,37 @@ const (
 	TranscribeAccurate = "accurate"
 )
 
+// Transcription output formats.
+const (
+	TranscribeOutputTXT     = "txt"
+	TranscribeOutputMD      = "md"
+	TranscribeOutputMDPlain = "md-plain"
+	TranscribeOutputSRT     = "srt"
+	TranscribeOutputVTT     = "vtt"
+	TranscribeOutputASS     = "ass"
+)
+
+// NormalizeTranscribeOutput returns a valid transcript output format,
+// defaulting to TranscribeOutputTXT ("txt").
+func NormalizeTranscribeOutput(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case TranscribeOutputMD:
+		return TranscribeOutputMD
+	case TranscribeOutputMDPlain:
+		return TranscribeOutputMDPlain
+	case TranscribeOutputSRT:
+		return TranscribeOutputSRT
+	case TranscribeOutputVTT:
+		return TranscribeOutputVTT
+	case TranscribeOutputASS:
+		return TranscribeOutputASS
+	default:
+		return TranscribeOutputTXT
+	}
+}
+
 func defaultsM2(s *Settings) {
-	s.Transcribe = Transcribe{Mode: TranscribeAccurate}
+	s.Transcribe = Transcribe{Mode: TranscribeAccurate, OutputFormat: TranscribeOutputTXT}
 	s.Dictation = Dictation{Enabled: true, Shortcut: DefaultShortcut, Mode: DictationToggle, Cleanup: true, Output: OutputPaste, Sounds: true}
 }
 
@@ -129,6 +161,7 @@ func normalizeM2(s *Settings) {
 	if s.Transcribe.Mode != TranscribeFast {
 		s.Transcribe.Mode = TranscribeAccurate
 	}
+	s.Transcribe.OutputFormat = NormalizeTranscribeOutput(s.Transcribe.OutputFormat)
 	d := &s.Dictation
 	if d.Mode != DictationHold {
 		d.Mode = DictationToggle

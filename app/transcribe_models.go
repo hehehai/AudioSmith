@@ -12,6 +12,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/lang"
+	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
 // sttEntries are the speech-to-text models (hidden ones included: the
@@ -101,6 +102,48 @@ func trAligner(e catalog.Entry) catalog.Entry {
 	}
 	al, _ := catalog.Builtin().ByID(catalog.DefaultAlign)
 	return al
+}
+
+// trSelectedModelID is the explicitly chosen STT model id for the active
+// mode, or "" when using automatic model selection.
+func (a *app) trSelectedModelID() string {
+	id := a.prefs.Transcribe.AccurateModel
+	if a.trMode == 0 {
+		id = a.prefs.Transcribe.FastModel
+	}
+	if e, ok := catalog.Builtin().ByID(id); ok && slices.Contains(e.Tasks, catalog.TaskSTT) && !e.Has(catalog.CapSpeakers) {
+		return e.ID
+	}
+	return ""
+}
+
+// setTranscribeModel persists the chosen STT model id ("" = automatic)
+// across both Fast and Accurate settings so Settings and Transcribe stay
+// in sync.
+func (a *app) setTranscribeModel(id string) {
+	a.updateSettings(func(s *settings.Settings) {
+		s.Transcribe.FastModel = id
+		s.Transcribe.AccurateModel = id
+	})
+}
+
+// trHasWordTimes reports whether the current Transcribe configuration
+// produces word-level timestamps (either natively or via the aligner).
+func (a *app) trHasWordTimes() bool {
+	fast := a.trMode == 0
+	e := a.trModel(fast)
+	if e.Has(catalog.CapWordTimes) {
+		return true
+	}
+	if fast {
+		return false
+	}
+	al := trAligner(e)
+	if al.Repo == "" {
+		return false
+	}
+	ready, known := a.modelOnDisk(al)
+	return !known || ready
 }
 
 // modelReady reports whether e is on disk, as the Models page last read it.

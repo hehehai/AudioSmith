@@ -16,6 +16,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 	"github.com/hehehai/AudioSmith/internal/lang"
+	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
@@ -141,17 +142,144 @@ func (a *app) trSpeakersToggle(busy bool) {
 	})
 }
 
-// trModelLine names the mode's model: "Multilingual transcription +
-// word timings".
-func (a *app) trModelLine() string {
-	e := a.trModel(a.trMode == 0)
-	s := e.DisplayName()
-	if a.trMode == 1 {
-		if al := trAligner(e); al.Repo != "" {
-			s += " + " + i18n.T("word timings")
+// trOutputFormats are the preferred output formats offered in the
+// Transcribe composer.
+var trOutputFormats = []string{
+	settings.TranscribeOutputTXT,
+	settings.TranscribeOutputMD,
+	settings.TranscribeOutputMDPlain,
+	settings.TranscribeOutputSRT,
+	settings.TranscribeOutputVTT,
+	settings.TranscribeOutputASS,
+}
+
+func outputFormatLabel(f string) string {
+	switch f {
+	case settings.TranscribeOutputMD:
+		return i18n.T("Markdown (timestamps)")
+	case settings.TranscribeOutputMDPlain:
+		return i18n.T("Markdown (plain)")
+	case settings.TranscribeOutputSRT:
+		return "SRT"
+	case settings.TranscribeOutputVTT:
+		return "VTT"
+	case settings.TranscribeOutputASS:
+		return "ASS"
+	default:
+		return "TXT"
+	}
+}
+
+func outputFormatShortLabel(f string) string {
+	switch f {
+	case settings.TranscribeOutputMD:
+		return i18n.T("Markdown (timestamps)")
+	case settings.TranscribeOutputMDPlain:
+		return i18n.T("Markdown (plain)")
+	case settings.TranscribeOutputSRT:
+		return "SRT"
+	case settings.TranscribeOutputVTT:
+		return "VTT"
+	case settings.TranscribeOutputASS:
+		return "ASS"
+	default:
+		return "TXT"
+	}
+}
+
+// trModelButton picks the speech-to-text model ("Auto (recommended)" or
+// any catalogue STT model). When Speakers is enabled, it shows that the
+// speakers model (MOSS-Transcribe-Diarize) will be used.
+func (a *app) trModelButton(busy bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	if moss, ok := a.trSpeakersModel(); ok {
+		label := moss.Label
+		tip := i18n.T("Speakers is on: using %s", moss.Label)
+		var btn ui.Element
+		if a.trNarrow || a.trTight {
+			btn = iconButton(icons.Box, label)
+		} else {
+			btn = dropButton(icons.Box, label).Style(style.MaxWidth(px(t, 190)))
+		}
+		btn.Key("tr-model-picker").Label(i18n.T("Speech-to-text model")).Tooltip(tip).Disabled(true)
+		return
+	}
+	curID := a.trSelectedModelID()
+	label := i18n.T("Auto (recommended)")
+	if curID != "" {
+		if e, ok := catalog.Builtin().ByID(curID); ok {
+			label = e.Label
 		}
 	}
-	return s
+	var btn ui.Element
+	if a.trNarrow || a.trTight {
+		btn = iconButton(icons.Box, label)
+	} else {
+		btn = dropButton(icons.Box, label).Style(style.MaxWidth(px(t, 190)))
+	}
+	btn.Key("tr-model-picker").Label(i18n.T("Speech-to-text model")).Tooltip(i18n.T("Speech-to-text model")).Disabled(busy).Menu(func(m *ui.Menu) {
+		m.Item(i18n.T("Auto (recommended)")).Checked(curID == "").OnClick(func() {
+			defer a.bump()
+			a.setTranscribeModel("")
+		})
+		m.Separator()
+		for _, e := range sttEntries() {
+			id := e.ID
+			m.Item(e.Label).Checked(curID == id).OnClick(func() {
+				defer a.bump()
+				a.setTranscribeModel(id)
+			})
+		}
+	})
+}
+
+// trOutputFormatButton picks the preferred output format for export and copy.
+func (a *app) trOutputFormatButton(busy bool) {
+	c := ui.Current()
+	t := curTheme(c)
+	cur := a.trOutputFormat()
+	label := outputFormatShortLabel(cur)
+	var btn ui.Element
+	if a.trNarrow || a.trTight {
+		btn = iconButton(icons.FileText, label)
+	} else {
+		btn = dropButton(icons.FileText, label).Style(style.MaxWidth(px(t, 175)))
+	}
+	btn.Key("tr-output-format").Label(i18n.T("Output format")).Tooltip(i18n.T("Preferred output format for export and copy")).Disabled(busy).Menu(func(m *ui.Menu) {
+		for _, f := range trOutputFormats {
+			format := f
+			m.Item(outputFormatLabel(format)).Checked(cur == format).OnClick(func() {
+				defer a.bump()
+				a.updateSettings(func(s *settings.Settings) { s.Transcribe.OutputFormat = format })
+			})
+		}
+	})
+}
+
+// trModelLine summarizes the active model, language and word-timestamp
+// status for the current Transcribe configuration.
+func (a *app) trModelLine() string {
+	e := a.trModel(a.trMode == 0)
+	wt := i18n.T("No word timestamps")
+	if a.trHasWordTimes() {
+		wt = i18n.T("With word timestamps")
+	}
+	return strings.Join([]string{e.Label, langName(a.prefs.Transcribe.Language), wt}, " · ")
+}
+
+// trExportOrder returns ExportFormats with the user's preferred output
+// format placed first.
+func (a *app) trExportOrder() []string {
+	pref := a.trOutputFormat()
+	out := make([]string, 0, len(services.ExportFormats))
+	out = append(out, pref)
+	for _, f := range services.ExportFormats {
+		if f != pref {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // trLanguageButton picks the language spoken, or detection.

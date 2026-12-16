@@ -355,7 +355,7 @@ func (s *Server) ExportTake(ctx context.Context, req TakeExport) (ExportJSON, er
 	return st.ExportTake(ctx, req)
 }
 
-// ExportTranscript writes a transcript as TXT, SRT, VTT or JSON.
+// ExportTranscript writes a transcript as TXT, Markdown (md / md-plain), SRT, VTT, ASS or JSON.
 func (s *Server) ExportTranscript(ctx context.Context, req TranscriptExport) (ExportJSON, error) {
 	if strings.TrimSpace(req.ID) == "" {
 		return ExportJSON{}, errInvalid("transcript_id", "transcript_id is empty.")
@@ -372,7 +372,7 @@ func (s *Server) ExportTranscript(ctx context.Context, req TranscriptExport) (Ex
 	if err != nil {
 		return ExportJSON{}, err
 	}
-	dst, err := s.OutputFile(req.Dir, req.Filename, firstNonEmpty(baseTitle(t.Title), "transcript-"+t.ID), format)
+	dst, err := s.OutputFile(req.Dir, req.Filename, firstNonEmpty(baseTitle(t.Title), "transcript-"+t.ID), services.ExportExt(format))
 	if err != nil {
 		return ExportJSON{}, err
 	}

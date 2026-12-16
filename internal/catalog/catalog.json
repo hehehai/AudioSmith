@@ -616,6 +616,32 @@
       "licence": {"id": "apache-2.0", "name": "Apache 2.0", "url": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B", "commercial": true, "verified": true}
     },
     {
+      "id": "qwen3-asr-1.7b-4bit",
+      "label": "Qwen3-ASR 1.7B",
+      "name": "Accurate Chinese & English",
+      "summary": "Higher-accuracy speech recognition for Chinese, English and 28 more languages; larger and slower than the default.",
+      "tags": ["chinese", "english", "quality"],
+      "family": "qwen3_asr",
+      "repo": "mlx-community/Qwen3-ASR-1.7B-4bit",
+      "revision": "78a389c776a5483b2d0d4ea5494e11012e0d6159",
+      "tasks": ["stt"],
+      "about": "Larger Qwen3-ASR 1.7B model for higher transcription accuracy on Chinese (with dialects), English and 28 other languages.",
+      "languages": [
+        {"code": "zh"}, {"code": "en"}, {"code": "yue"}, {"code": "ar"}, {"code": "de"}, {"code": "fr"},
+        {"code": "es"}, {"code": "pt"}, {"code": "id"}, {"code": "it"}, {"code": "ko"}, {"code": "ru"},
+        {"code": "th"}, {"code": "vi"}, {"code": "ja"}, {"code": "tr"}, {"code": "hi"}, {"code": "ms"},
+        {"code": "nl"}, {"code": "sv"}, {"code": "da"}, {"code": "fi"}, {"code": "pl"}, {"code": "cs"},
+        {"code": "fil"}, {"code": "fa"}, {"code": "el"}, {"code": "ro"}, {"code": "hu"}, {"code": "mk"}
+      ],
+      "capabilities": ["language"],
+      "sampleRate": 16000,
+      "rtf": 8,
+      "size": 1607633106,
+      "minMemoryGB": 4,
+      "quantization": "4bit",
+      "licence": {"id": "apache-2.0", "name": "Apache 2.0", "url": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B", "commercial": true, "verified": true}
+    },
+    {
       "id": "whisper-large-v3-turbo-4bit",
       "label": "Whisper large-v3 turbo",
       "name": "Multilingual transcription",
@@ -646,6 +672,67 @@
           {"path": "vocab.json", "size": 1036558}
         ]}
       ]
+    },
+    {
+      "id": "whisper-large-v3-4bit",
+      "label": "Whisper large-v3",
+      "name": "Accurate multilingual",
+      "summary": "Higher-accuracy speech recognition across 99 languages, with speech-to-English translation.",
+      "tags": ["multilingual", "quality"],
+      "family": "whisper",
+      "repo": "mlx-community/whisper-large-v3-mlx-4bit",
+      "revision": "d12b5d0043a6fe0c59af321617fba041d4e8e0c8",
+      "tasks": ["stt"],
+      "about": "Full Whisper large-v3 (non-turbo) in 4-bit MLX format: higher accuracy across 99 languages, supports translating speech into English.",
+      "capabilities": ["language", "translate"],
+      "sampleRate": 16000,
+      "rtf": 2,
+      "size": 973124622,
+      "files": [
+        {"path": "config.json", "size": 342},
+        {"path": "model.safetensors", "size": 973124280, "sha256": "52a8a2d1d43d7c63c077b68e5fe07e1f0090eb697cc961913b3ce955e3e74efe"}
+      ],
+      "minMemoryGB": 4,
+      "quantization": "4bit",
+      "licence": {"id": "mit", "name": "MIT", "url": "https://huggingface.co/openai/whisper-large-v3", "commercial": true, "verified": true},
+      "aux": [
+        {"repo": "openai/whisper-large-v3", "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1", "licence": "apache-2.0", "files": [
+          {"path": "added_tokens.json", "size": 34648},
+          {"path": "generation_config.json", "size": 3903},
+          {"path": "merges.txt", "size": 493869},
+          {"path": "normalizer.json", "size": 52666},
+          {"path": "preprocessor_config.json", "size": 340},
+          {"path": "special_tokens_map.json", "size": 2072},
+          {"path": "tokenizer.json", "size": 2480617},
+          {"path": "tokenizer_config.json", "size": 282843},
+          {"path": "vocab.json", "size": 1036558}
+        ]}
+      ]
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "label": "Parakeet TDT 0.6B v3",
+      "name": "English & European speech",
+      "summary": "Fast, high-accuracy transcription for English and 24 European languages with automatic punctuation.",
+      "tags": ["english", "fast", "quality"],
+      "family": "parakeet",
+      "repo": "mlx-community/parakeet-tdt-0.6b-v3",
+      "revision": "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15",
+      "tasks": ["stt"],
+      "about": "NVIDIA Parakeet TDT 0.6B v3 converted to MLX: high-accuracy speech recognition across English and 24 European languages.",
+      "languages": [
+        {"code": "en"}, {"code": "es"}, {"code": "fr"}, {"code": "de"}, {"code": "bg"},
+        {"code": "hr"}, {"code": "cs"}, {"code": "da"}, {"code": "nl"}, {"code": "et"},
+        {"code": "fi"}, {"code": "el"}, {"code": "hu"}, {"code": "it"}, {"code": "lv"},
+        {"code": "lt"}, {"code": "mt"}, {"code": "pl"}, {"code": "pt"}, {"code": "ro"},
+        {"code": "sk"}, {"code": "sl"}, {"code": "sv"}, {"code": "ru"}, {"code": "uk"}
+      ],
+      "capabilities": ["language"],
+      "sampleRate": 16000,
+      "rtf": 12,
+      "size": 2509044141,
+      "minMemoryGB": 4,
+      "licence": {"id": "cc-by-4.0", "name": "CC BY 4.0", "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3", "commercial": true, "verified": true}
     },
     {
       "id": "moss-transcribe-diarize-8bit",
@@ -962,8 +1049,6 @@
       "reason": "#43: English only, one voice; Kokoro reads English better."},
     {"id": "pocket-tts", "label": "Pocket TTS", "repo": "mlx-community/pocket-tts", "aux": ["kyutai/moshiko-pytorch-bf16"], "replacedBy": "kokoro-82m-bf16", "cloneReplacedBy": "chatterbox-turbo-8bit",
       "reason": "#43: English only, long silences; Chatterbox Turbo clones English and Kokoro reads it."},
-    {"id": "parakeet-tdt-0.6b-v3", "label": "Parakeet TDT 0.6B v3", "repo": "mlx-community/parakeet-tdt-0.6b-v3", "task": "stt", "replacedBy": "qwen3-asr-0.6b-4bit",
-      "reason": "#44: no Chinese (pinyin-like output); Qwen3-ASR matches it in English, Whisper covers the other languages; twice the memory."},
     {"id": "mel-roformer-kim-vocal-2", "label": "Mel-RoFormer (Kim vocal 2)", "repo": "mlx-community/mel-roformer-kim-vocal-2-mlx", "task": "separate", "replacedBy": "htdemucs",
       "reason": "#44: the last 2–3.5 s of its output is digital silence (a dub's last sentence disappears); 5–9× slower than HTDemucs."},
     {"id": "gemma-4-e4b-it-4bit", "label": "Gemma 4 E4B", "repo": "mlx-community/gemma-4-e4b-it-4bit", "task": "llm", "replacedBy": "qwen3-4b-instruct-2507-4bit",
