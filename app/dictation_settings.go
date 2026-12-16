@@ -32,7 +32,6 @@ type dictSettingsForm struct {
 	vocab     string
 	output    int // 0 type, 1 copy
 	sounds    bool
-	closeTray bool
 	recording bool   // the shortcut recorder listens
 	pending   string // the shortcut it heard
 	recErr    string
@@ -55,7 +54,6 @@ func (a *app) loadDictSettingsForm() {
 	f.language = dictLangLabel(d.Language)
 	f.device = a.deviceLabel(d.Device)
 	f.vocab = d.Vocabulary
-	f.closeTray = a.prefs.General.CloseToTray
 }
 
 // dictLanguages are the languages dictation offers: Auto, then Whisper's.
@@ -573,18 +571,6 @@ func (a *app) shortcutRow() {
 	} else {
 		a.familyShortcutWarnings() // family_coord.go
 	}
-}
-
-// m2GeneralSettings adds M2's rows to Settings → General.
-func (a *app) m2GeneralSettings() {
-	f := &a.dictSet
-	settingRow("close-tray", i18n.T("Keep running in the menu bar"), i18n.T("Closing the window keeps AudioSmith in the menu bar, so dictation keeps working."), func() {
-		ui.Switch(usePtr(a, &f.closeTray), "").Key("close-tray-switch").Label(i18n.T("Keep running in the menu bar")).OnChange(func() {
-			a.pullPtr(&f.closeTray)
-			on := f.closeTray
-			a.updateSettings(func(s *settings.Settings) { s.General.CloseToTray = on })
-		})
-	})
 }
 
 // dictationGlyphs shows the registered shortcut, "" when none.

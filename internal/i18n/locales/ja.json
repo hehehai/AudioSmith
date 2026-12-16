@@ -882,7 +882,6 @@
   "Close": "閉じる",
   "Close a dialog or popover": "ダイアログやポップオーバーを閉じる",
   "Close the window": "ウインドウを閉じる",
-  "Closing the window keeps AudioSmith in the menu bar, so dictation keeps working.": "ウインドウを閉じてもAudioSmithはメニューバーに残るので、音声入力は引き続き使えます。",
   "Cloud services or local servers.": "クラウドサービスまたはローカルサーバ。",
   "Cloud: text is sent to this provider": "クラウド：テキストはこのプロバイダに送信されます",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codexは%s（すべてのプロジェクト）またはリポジトリの%sからスキルを読み込みます。",
@@ -1763,7 +1762,6 @@
   "Keep it on": "オンのままにする",
   "Keep it on for every recording? You can change it next to the microphone.": "すべての録音でオンにしておきますか？マイクの横でいつでも変更できます。",
   "Keep one pronunciation per word: %s": "1つの単語につき発音は1つにしてください：%s",
-  "Keep running in the menu bar": "メニューバーで実行し続ける",
   "Keep separate": "別々にしておく",
   "Keep text on this Mac": "テキストをこのMac内に保つ",
   "Keep the audio in the agents' folder unless the user names another place (then pass it as directory), and always report the paths of the files you made.": "ユーザの指定がなければオーディオはエージェント用フォルダに（指定時はdirectoryで渡す）。作成したファイルのパスは必ず報告。",
@@ -4315,5 +4313,12 @@
   "Theme, section or rhyme word (optional)": "テーマ、セクション、韻を踏む言葉（任意）",
   "Song idea": "曲のアイデア",
   "Drafting locally…": "端末上で下書きを作成中…",
-  "Create draft": "下書きを作成"
+  "Create draft": "下書きを作成",
+  "Show in the menu bar": "メニューバーにアイコンを表示",
+  "Shows the AudioSmith icon in the menu bar for quick access and status.": "素早い操作や状態確認のためにメニューバーに AudioSmith アイコンを表示します。",
+  "Show icon in Dock": "Dock にアイコンを表示",
+  "Turning this off also hides AudioSmith from the ⌘Tab app switcher.": "オフにすると、⌘Tab アプリスイッチャーにも表示されなくなります。",
+  "Keep running when the window closes": "ウィンドウを閉じても実行し続ける",
+  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "ウィンドウを閉じても AudioSmith がバックグラウンドで動作し続け、音声入力やローカル API を引き続き利用できます。",
+  "Both icons are hidden. After closing the window, open AudioSmith again from Finder or Spotlight to bring it back.": "メニューバーと Dock の両方のアイコンが非表示です。ウィンドウを閉じた後、Finder または Spotlight から AudioSmith を再度開くとウィンドウを表示できます。"
 }

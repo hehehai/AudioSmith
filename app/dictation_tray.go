@@ -4,8 +4,9 @@ package main
 // Settings, Quit; its dot (thread #132) is red while AudioSmith generates
 // or dictation listens, violet while an agent is connected over MCP and
 // nothing generates, and absent otherwise. With Settings → General →
-// "Keep running in the menu bar", closing the window hides it, so the
-// shortcut keeps working; the Dock icon or the menu brings it back.
+// "Keep running when the window closes", closing the window hides it, so
+// the shortcut keeps working; the Dock icon, menu bar icon, or reopening
+// from Finder/Spotlight brings it back.
 
 import (
 	"github.com/hehehai/AudioSmith/assets"
@@ -28,6 +29,10 @@ type trayState struct {
 	shortcut  string
 	live      bool // the menu says Stop
 	quitting  bool
+
+	// Optional hooks for tests; nil uses MyGo when a.win != nil.
+	setDock func(show bool)
+	setTray func(show bool)
 }
 
 // Tray icons: AudioSmith's anvil and spark (assets/tray/tray.svg, the
@@ -107,6 +112,42 @@ func (a *app) llmBusy(n int32) {
 	if a.win != nil {
 		a.post(a.updateTray)
 	}
+}
+
+// applyDockVisibility shows or hides the Dock icon to match Settings.
+func (a *app) applyDockVisibility() {
+	show := a.prefs.General.ShowDock()
+	if a.dictTray.setDock != nil {
+		a.dictTray.setDock(show)
+		return
+	}
+	if a.win == nil {
+		return
+	}
+	if show {
+		mygo.App.Dock.Show()
+	} else {
+		mygo.App.Dock.Hide()
+	}
+}
+
+// applyTrayVisibility creates or destroys the menu bar icon to match Settings.
+func (a *app) applyTrayVisibility() {
+	show := a.prefs.General.ShowMenuBar()
+	if a.dictTray.setTray != nil {
+		a.dictTray.setTray(show)
+		return
+	}
+	if a.win == nil {
+		return
+	}
+	if show {
+		if a.dictTray.tray == nil {
+			a.openTray()
+		}
+		return
+	}
+	a.closeTray()
 }
 
 // openTray makes the menu bar icon.
@@ -197,22 +238,28 @@ func (a *app) updateTrayMenu() {
 	}))
 }
 
-// connectWindowClose keeps AudioSmith in the menu bar when its window
-// closes (the setting), and quits otherwise: the hidden pill window must
-// not keep the app alive.
+// shouldHideOnClose reports whether closing the main window should hide it
+// instead of quitting AudioSmith.
+func (a *app) shouldHideOnClose() bool {
+	return a.prefs.General.CloseToTray && !a.dictTray.quitting
+}
+
+// connectWindowClose keeps AudioSmith running in the background when its
+// window closes (the setting), and quits otherwise: the hidden pill window
+// must not keep the app alive.
 func (a *app) connectWindowClose() {
 	if a.win == nil {
 		return
 	}
 	a.win.OnClose(func(e *mygo.CloseEvent) {
-		if a.prefs.General.CloseToTray && !a.dictTray.quitting && a.dictTray.tray != nil {
+		if a.shouldHideOnClose() {
 			e.PreventDefault()
 			a.win.Hide()
 		}
 	})
 	a.win.OnClosed(func() { mygo.App.Quit() })
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
-		if !a.win.IsVisible() {
+		if a.win != nil && !a.win.IsVisible() {
 			a.win.Show()
 		}
 	})

@@ -181,7 +181,8 @@ func (a *app) connectDictation() {
 		a.logs.Append(core.LogEntry{Level: core.SeverityWarning, Source: "dictation", Message: "hold-to-talk: " + err.Error()})
 	}
 	a.applyDictShortcut()
-	a.openTray()
+	a.applyTrayVisibility()
+	a.applyDockVisibility()
 	a.connectWindowClose()
 	a.recheckPermissions()
 }

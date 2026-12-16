@@ -3,15 +3,18 @@ package main
 import (
 	"context"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/services"
+	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
 // Red wins over violet; no dot when nothing goes on.
@@ -113,4 +116,135 @@ func TestTrayDotAgent(t *testing.T) {
 	}
 	cs.Close()
 	wait("disconnected", trayDotNone)
+}
+
+func TestSettingsDockAndTrayToggles(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	tt.Resize(1100, 1200)
+
+	var dockCalls, trayCalls []bool
+	a.dictTray.setDock = func(show bool) { dockCalls = append(dockCalls, show) }
+	a.dictTray.setTray = func(show bool) { trayCalls = append(trayCalls, show) }
+
+	captured := map[string]ui.Element{}
+	savedLaid := groupRowLaid
+	groupRowLaid = func(key string, _, ctrl ui.Element, _ [2]ui.Element) {
+		captured[key] = ctrl
+	}
+	t.Cleanup(func() { groupRowLaid = savedLaid })
+	clickRow := func(key string) {
+		t.Helper()
+		clear(captured)
+		a.bump()
+		tt.Frame()
+		el, ok := captured[key]
+		if !ok || !el.Valid() {
+			t.Fatalf("row %q control not found", key)
+		}
+		r := el.Bounds()
+		if r.W == 0 || r.H == 0 {
+			t.Fatalf("row %q control not laid out: %+v", key, r)
+		}
+		tt.ClickAt(r.Center())
+		tt.Frame()
+	}
+
+	a.navigate("/settings/general")
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("Show in the menu bar") || !tt.HasText("Show icon in Dock") || !tt.HasText("Keep running when the window closes") {
+		t.Fatalf("missing general presence rows: %q", tt.Texts())
+	}
+	if tt.HasText("Both icons are hidden.") {
+		t.Fatalf("unexpected hidden-icons note when both icons are shown")
+	}
+
+	// Toggle menu bar off.
+	clickRow("show-menu-bar")
+	if !a.settings.Get().General.HideMenuBar {
+		t.Fatalf("HideMenuBar not saved: form=%v prefs=%+v trayCalls=%v", a.settingsForm.showMenuBar, a.prefs.General, trayCalls)
+	}
+	if !slices.Equal(trayCalls, []bool{false}) {
+		t.Fatalf("trayCalls = %v, want [false]", trayCalls)
+	}
+
+	// Toggle Dock off.
+	clickRow("show-dock")
+	if !a.settings.Get().General.HideDock {
+		t.Fatal("HideDock not saved")
+	}
+	if !slices.Equal(dockCalls, []bool{false}) {
+		t.Fatalf("dockCalls = %v, want [false]", dockCalls)
+	}
+	// Still no note until CloseToTray is also enabled.
+	if tt.HasText("Both icons are hidden.") {
+		t.Fatalf("unexpected hidden-icons note before CloseToTray is enabled")
+	}
+
+	// Enable Keep running when the window closes → note appears and close hides window.
+	clickRow("close-tray")
+	if !a.settings.Get().General.CloseToTray {
+		t.Fatal("CloseToTray not saved")
+	}
+	if !tt.HasText("Both icons are hidden.") {
+		t.Fatalf("expected hidden-icons note when both icons hidden and CloseToTray on: %q", tt.Texts())
+	}
+	if !a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be true even when both icons are hidden")
+	}
+	a.dictTray.quitting = true
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be false when quitting")
+	}
+	a.dictTray.quitting = false
+
+	// Toggle Dock back on → note disappears and hook sees true.
+	clickRow("show-dock")
+	if a.settings.Get().General.HideDock {
+		t.Fatal("HideDock not cleared")
+	}
+	if !slices.Equal(dockCalls, []bool{false, true}) {
+		t.Fatalf("dockCalls = %v, want [false true]", dockCalls)
+	}
+	if tt.HasText("Both icons are hidden.") {
+		t.Fatalf("hidden-icons note should disappear when Dock icon is restored")
+	}
+
+	// Toggle menu bar back on → hook sees true.
+	clickRow("show-menu-bar")
+	if a.settings.Get().General.HideMenuBar {
+		t.Fatal("HideMenuBar not cleared")
+	}
+	if !slices.Equal(trayCalls, []bool{false, true}) {
+		t.Fatalf("trayCalls = %v, want [false true]", trayCalls)
+	}
+}
+
+func TestTrayHiddenUpdateSafe(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	a.updateSettings(func(s *settings.Settings) {
+		s.General.HideMenuBar = true
+		s.General.HideDock = true
+	})
+	a.applyTrayVisibility()
+	a.applyDockVisibility()
+	if a.dictTray.tray != nil {
+		t.Fatal("expected nil tray in headless test")
+	}
+	// None of these may panic when tray is destroyed / nil.
+	a.updateTray()
+	a.updateTrayMenu()
+	a.closeTray()
+}
+
+func TestSettingsSearchMatchesDockAndTray(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	for _, query := range []string{"Dock", "menu bar", "tray", "菜单栏", "托盘"} {
+		a.paletteQuery = query
+		matches := a.paletteItems()
+		found := slices.ContainsFunc(matches, func(c command) bool { return c.id == "go/settings/general" })
+		if !found {
+			t.Errorf("query %q did not match go/settings/general", query)
+		}
+	}
 }

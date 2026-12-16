@@ -139,11 +139,21 @@ type General struct {
 	// Language is the UI language as a BCP-47 tag ("en", "zh-Hans"), or ""
 	// to follow the system (mygo.App.PreferredLanguages()); see i18n.Match.
 	Language string `json:"language"`
-	// CloseToTray keeps AudioSmith running in the menu bar when its
+	// CloseToTray keeps AudioSmith running in the background when its
 	// window closes, so dictation keeps working (M2).
 	CloseToTray bool `json:"closeToTray,omitempty"`
+	// HideMenuBar hides the menu bar tray icon (shown by default).
+	HideMenuBar bool `json:"hideMenuBar,omitempty"`
+	// HideDock hides the Dock icon (shown by default; macOS).
+	HideDock bool `json:"hideDock,omitempty"`
 	// OpenAtLogin… arrives later.
 }
+
+// ShowMenuBar reports whether the menu bar icon is shown (on by default).
+func (g General) ShowMenuBar() bool { return !g.HideMenuBar }
+
+// ShowDock reports whether the Dock icon is shown (on by default).
+func (g General) ShowDock() bool { return !g.HideDock }
 
 // Appearance: theme and scale.
 type Appearance struct {

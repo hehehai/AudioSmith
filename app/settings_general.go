@@ -35,8 +35,8 @@ func (a *app) generalSettings() {
 			})
 		})
 		a.sharedScope(famset.KeyLanguage) // family_shared_view.go: the ActNow family's
-		a.m2GeneralSettings()             // M2: dictation_settings.go
-		a.onboardingRow()                 // M7a: onboarding.go
+		a.windowPresenceSettings()
+		a.onboardingRow() // M7a: onboarding.go
 		settingRow("intros-reset", i18n.T("Show the feature introductions again"), i18n.T("Dub, Speech to text, Voice isolator, New voice, Stories and Audiobook introduce themselves on the next visit."), func() {
 			uiButton(i18n.T("Show again")).Key("intros-reset-btn").Disabled(len(a.prefs.Setup.Intros) == 0).OnClick(func() {
 				defer a.bump()
@@ -44,6 +44,37 @@ func (a *app) generalSettings() {
 			})
 		})
 	})
+}
+
+func (a *app) windowPresenceSettings() {
+	f := &a.settingsForm
+	settingRow("show-menu-bar", i18n.T("Show in the menu bar"), i18n.T("Shows the AudioSmith icon in the menu bar for quick access and status."), func() {
+		ui.Switch(usePtr(a, &f.showMenuBar), "").Key("show-menu-bar-switch").Label(i18n.T("Show in the menu bar")).OnChange(func() {
+			a.pullPtr(&f.showMenuBar)
+			defer a.bump()
+			hide := !f.showMenuBar
+			a.updateSettings(func(s *settings.Settings) { s.General.HideMenuBar = hide })
+		})
+	})
+	settingRow("show-dock", i18n.T("Show icon in Dock"), i18n.T("Turning this off also hides AudioSmith from the ⌘Tab app switcher."), func() {
+		ui.Switch(usePtr(a, &f.showDock), "").Key("show-dock-switch").Label(i18n.T("Show icon in Dock")).OnChange(func() {
+			a.pullPtr(&f.showDock)
+			defer a.bump()
+			hide := !f.showDock
+			a.updateSettings(func(s *settings.Settings) { s.General.HideDock = hide })
+		})
+	})
+	settingRow("close-tray", i18n.T("Keep running when the window closes"), i18n.T("Closing the window keeps AudioSmith running in the background, so dictation and local API keep working."), func() {
+		ui.Switch(usePtr(a, &f.closeToTray), "").Key("close-tray-switch").Label(i18n.T("Keep running when the window closes")).OnChange(func() {
+			a.pullPtr(&f.closeToTray)
+			defer a.bump()
+			on := f.closeToTray
+			a.updateSettings(func(s *settings.Settings) { s.General.CloseToTray = on })
+		})
+	})
+	if a.prefs.General.HideMenuBar && a.prefs.General.HideDock && a.prefs.General.CloseToTray {
+		settingNote("icons-hidden-note", i18n.T("Both icons are hidden. After closing the window, open AudioSmith again from Finder or Spotlight to bring it back."))
+	}
 }
 
 func (a *app) appearanceSettings() {

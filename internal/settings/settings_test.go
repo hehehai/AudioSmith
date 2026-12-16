@@ -84,3 +84,50 @@ func TestMemory(t *testing.T) {
 		t.Error("not updated")
 	}
 }
+
+func TestGeneralIconVisibilityDefaultsAndRoundTrip(t *testing.T) {
+	// Fresh defaults show both Dock and menu bar icons.
+	def := Defaults()
+	if !def.General.ShowMenuBar() || !def.General.ShowDock() {
+		t.Fatalf("defaults should show both icons: %+v", def.General)
+	}
+
+	// Legacy JSON without hideMenuBar/hideDock keeps both icons visible.
+	legacy, err := Migrate([]byte(`{"version":2,"general":{"language":"en","closeToTray":true}}`))
+	if err != nil {
+		t.Fatalf("migrate legacy: %v", err)
+	}
+	if !legacy.General.ShowMenuBar() || !legacy.General.ShowDock() || !legacy.General.CloseToTray {
+		t.Fatalf("legacy general: %+v", legacy.General)
+	}
+
+	// Turning both off persists across JSON round-trip.
+	legacy.General.HideMenuBar = true
+	legacy.General.HideDock = true
+	data, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	again, err := Migrate(data)
+	if err != nil {
+		t.Fatalf("migrate round-trip: %v", err)
+	}
+	if again.General.ShowMenuBar() || again.General.ShowDock() {
+		t.Fatalf("expected both hidden after round-trip: %+v", again.General)
+	}
+
+	// Turning them back on restores visibility.
+	again.General.HideMenuBar = false
+	again.General.HideDock = false
+	data, err = json.Marshal(again)
+	if err != nil {
+		t.Fatalf("marshal restored: %v", err)
+	}
+	restored, err := Migrate(data)
+	if err != nil {
+		t.Fatalf("migrate restored: %v", err)
+	}
+	if !restored.General.ShowMenuBar() || !restored.General.ShowDock() {
+		t.Fatalf("expected both visible after restore: %+v", restored.General)
+	}
+}
