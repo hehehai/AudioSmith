@@ -70,6 +70,7 @@ func (a *app) galleryQuery() gallery.Query {
 		cat = cats[g.tab-1].ID
 	}
 	q := galleryFilterQuery(g.text, cat, g.filters)
+	q.PreferLanguage = uiVoiceLang()
 	q.Limit, q.FavoritesOnly, q.Favorites = g.limit, g.favOnly, g.favs
 	return q
 }
@@ -78,8 +79,7 @@ func (a *app) galleryQuery() gallery.Query {
 // case and facet filters: the page's and the API's search_voices.
 func galleryFilterQuery(text, category string, f map[gallery.Facet]string) gallery.Query {
 	return gallery.Query{Text: text, Category: category,
-		Gender: f[gallery.FacetGender], Age: f[gallery.FacetAge], Language: f[gallery.FacetLanguage],
-		PreferLanguage: uiVoiceLang()}
+		Gender: f[gallery.FacetGender], Age: f[gallery.FacetAge], Language: f[gallery.FacetLanguage]}
 }
 
 // galleryResults searches when the query changed (in memory).
