@@ -11,6 +11,7 @@ Commands:
 
 Supported compliant sources (commercial whitelist only):
   - cml-tts          (ylacombe/cml-tts, CC-BY-4.0, 24 kHz: es, fr, de)
+  - thorsten-voice   (Thorsten-Voice/TV-44kHz-Full, CC0-1.0, 44.1 kHz: de)
   - zeroth-korean    (OpenSLR SLR40 / kresnik/zeroth_korean, CC-BY-4.0, 16 kHz: ko)
   - common-voice-17  (fsicoli/common_voice_17_0, CC0-1.0, 48 kHz: es, fr, de, ko)
 """
@@ -352,12 +353,102 @@ def run_clean(manifest_path, curate_out, denoise):
             print(f"cleaned c-{vid}/s{k}: {stats['duration']}s peak={stats['peak_db']}dB snr={stats['snr_db']}dB f0={stats['f0_hz']}Hz")
 
 
+def scan_thorsten_voice(out_dir, max_clips, proxy):
+    raw_dir = os.path.join(out_dir, "raw")
+    os.makedirs(raw_dir, exist_ok=True)
+
+    # Probe spread offsets in TV-2021.02-Neutral (22,671 studio 44.1 kHz German sentences).
+    offsets = [0, 400, 1000, 2000, 3500, 5000, 7000, 9000, 12000, 15000, 18000]
+    picked = []
+    seen_ids = set()
+    for off in offsets:
+        if len(picked) >= max_clips:
+            break
+        q = urllib.parse.urlencode({
+            "dataset": "Thorsten-Voice/TV-44kHz-Full",
+            "config": "TV-2021.02-Neutral",
+            "split": "train",
+            "offset": off,
+            "length": 100,
+        })
+        url = f"https://datasets-server.huggingface.co/rows?{q}"
+        try:
+            data = http_get_json(url, proxy=proxy)
+        except Exception as e:
+            print(f"warn: thorsten offset {off} failed: {e}", file=sys.stderr)
+            continue
+        for item in data.get("rows", []):
+            row = item.get("row", {})
+            uid = str(row.get("id") or "")
+            if not uid or uid in seen_ids:
+                continue
+            dur = float(row.get("durationSeconds") or 0)
+            text = (row.get("text") or "").strip()
+            audio = row.get("audio") or []
+            if not (9.0 <= dur <= 13.5):
+                continue
+            if not text or not audio or not audio[0].get("src"):
+                continue
+            # Prefer clean neutral declarative prose without digits/symbols.
+            if re.search(r"[0-9\[\]{}<>@#*_\"/]", text):
+                continue
+            if not text.endswith((".", "!", "?")):
+                continue
+            seen_ids.add(uid)
+            short_id = uid.split("---")[-1][:12]
+            picked.append({
+                "source": "thorsten-voice",
+                "sourceLicense": "CC0-1.0",
+                "sourceRef": f"TV-2021.02-Neutral/{short_id}",
+                "utt_id": uid,
+                "row_idx": item.get("row_idx"),
+                "text": text,
+                "meta_duration": round(dur, 2),
+                "audio_url": audio[0]["src"],
+            })
+            if len(picked) >= max_clips:
+                break
+
+    results = []
+    for idx, rec in enumerate(picked):
+        raw_path = os.path.join(raw_dir, f"tv_{idx:02d}_src.wav")
+        wav_path = os.path.join(raw_dir, f"tv_{idx:02d}.wav")
+        try:
+            download_file(rec["audio_url"], raw_path, proxy=proxy)
+            subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", raw_path, "-ac", "1", "-c:a", "pcm_s16le", wav_path],
+                check=True,
+            )
+            os.remove(raw_path)
+            stats = analyze_wav(wav_path)
+        except Exception as e:
+            print(f"warn: thorsten {idx} download/analyze failed: {e}", file=sys.stderr)
+            continue
+        rec.update(stats)
+        rec["wav_path"] = wav_path
+        rec["words_per_sec"] = round(len(rec["text"].split()) / max(stats["duration"], 0.1), 2)
+        rec.pop("audio_url", None)
+        results.append(rec)
+        print(
+            f"tv={idx:02d} dur={stats['duration']:5.2f}s f0={stats['f0_hz']:5.1f}Hz "
+            f"snr={stats['snr_db']:4.1f}dB peak={stats['peak_db']:5.1f}dB "
+            f"wps={rec['words_per_sec']:4.2f} | {rec['text'][:55]}",
+            flush=True,
+        )
+
+    results.sort(key=lambda r: (-r["snr_db"], abs(r["duration"] - 11.0)))
+    out_json = os.path.join(out_dir, "candidates.json")
+    with open(out_json, "w", encoding="utf-8") as fp:
+        json.dump(results, fp, ensure_ascii=False, indent=2)
+    print(f"\nSaved {len(results)} Thorsten-Voice candidates to {out_json}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sc = sub.add_parser("scan")
-    sc.add_argument("--source", default="cml-tts", choices=["cml-tts", "zeroth-korean"])
+    sc.add_argument("--source", default="cml-tts", choices=["cml-tts", "zeroth-korean", "thorsten-voice"])
     sc.add_argument("--lang", required=True)
     sc.add_argument("--out", required=True)
     sc.add_argument("--max-speakers", type=int, default=32)
@@ -374,6 +465,8 @@ def main():
             scan_cml_tts(args.lang, args.out, args.max_speakers, args.proxy or None)
         elif args.source == "zeroth-korean":
             scan_zeroth_korean(args.out, args.max_speakers, args.proxy or None)
+        elif args.source == "thorsten-voice":
+            scan_thorsten_voice(args.out, args.max_speakers, args.proxy or None)
     elif args.cmd == "clean":
         run_clean(args.manifest, args.out, args.denoise)
 

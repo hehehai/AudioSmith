@@ -18,8 +18,9 @@ Qwen3-ASR heard (kana error rate), and the preview cloned from it on the
 same model, the recommended Japanese model of the Studio.
 
 Made by `scripts/make-curated-voices.sh` and `scripts/fetch-recorded-refs.py`
-(threads #94, #172, #261, #262, #263). Entries with a `source` field in
-`curated.json` (Spanish & French voices derived from CML-TTS CC-BY-4.0, and
+(threads #94, #172, #261, #262, #263, #264). Entries with a `source` field in
+`curated.json` (Spanish, French & German voices derived from CML-TTS
+CC-BY-4.0, German `thorsten-studio` derived from Thorsten-Voice CC0-1.0, and
 Korean `hanok-tutor` derived from Zeroth-Korean CC-BY-4.0) ship a cleaned
 open-source human speech reference clip (`highpass=f=80`, silence trimmed,
 `-18 LUFS` 24 kHz mono, with optional light denoise for 16 kHz sources) and

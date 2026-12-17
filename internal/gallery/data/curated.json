@@ -1491,6 +1491,323 @@
     "refGrade": "good"
   },
   {
+    "id": "tagesschau-desk",
+    "kind": "designed",
+    "uses": [
+      "announcing"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Berlin News Desk",
+      "zh": "柏林新闻台",
+      "ja": "ベルリンニュース",
+      "es": "Noticiero de Berlín"
+    },
+    "description": {
+      "en": "A crisp, authoritative Standard German female news anchor with steady broadcast pacing.",
+      "zh": "吐字精准、冷静专业的标准高地德语女主播，适合新闻与正式播报。",
+      "ja": "明瞭で落ち着いた標準ドイツ語の女性ニュースキャスター。",
+      "es": "Presentadora alemana de voz clara, precisa y serena para noticias y boletines."
+    },
+    "persona": "A composed German woman in her early thirties with a crisp, clear Standard German voice, speaking in calm, authoritative evening news broadcast pacing with precise articulation.",
+    "sample": "Guten Abend. Hier sind die wichtigsten Nachrichten des heutigen Tages.",
+    "seed": 501361190,
+    "ref": "Gestern Abend stand vor dem kleinen Nudelladen an der Ecke eine riesige Schlange. Ich habe mich einfach angestellt, und weißt du was? Die Nudeln waren wirklich jede Minute wert!",
+    "refGrade": "good"
+  },
+  {
+    "id": "heidelberg-novel",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "female",
+    "age": "middle_aged",
+    "language": "de",
+    "name": {
+      "en": "Heidelberg Novel",
+      "zh": "海德堡有声书",
+      "ja": "ハイデルベルク朗読",
+      "es": "Novela de Heidelberg"
+    },
+    "description": {
+      "en": "A warm, expressive middle-aged German woman for literary audiobooks and documentaries.",
+      "zh": "温润知性、气息平稳的德语女旁白，适合文学有声书与纪录片。",
+      "ja": "温かく知的なドイツ語女性の朗読声、文学作品やドキュメンタリー向け。",
+      "es": "Voz femenina alemana cálida y expresiva de mediana edad para audiolibros y documentales."
+    },
+    "persona": "A warm, articulate German woman in her early forties with a smooth, expressive alto voice, reading German literature with steady breath and natural narrative flow.",
+    "sample": "Über den alten Dächern lag noch der Morgennebel, als die ersten Glocken läuteten.",
+    "seed": 935790109,
+    "ref": "und jetzt ist mir diese Auffassung der Dinge nun gar unbegreiflich. Gretchen, vergißt du denn ganz, was ich dir heute Morgen gesagt habe",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "german/speaker_8337"
+  },
+  {
+    "id": "munich-podcast",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Munich Podcast",
+      "zh": "慕尼黑播客",
+      "ja": "ミュンヘンポッドキャスト",
+      "es": "Pódcast de Múnich"
+    },
+    "description": {
+      "en": "A relaxed, friendly young German man for casual podcasts and everyday chats.",
+      "zh": "轻松友善、语气自然的德语青年男声，适合播客主持与日常对话。",
+      "ja": "気さくで親しみやすいドイツ語青年男性の声、ポッドキャストや日常会話向け。",
+      "es": "Joven alemán cercano y relajado, ideal para pódcasts y conversaciones cotidianas."
+    },
+    "persona": "A relaxed, friendly German man in his late twenties with an easygoing natural voice, chatting warmly in Standard German like a host recording a casual podcast with a friend.",
+    "sample": "Stell dir vor, ich habe heute früh tatsächlich den letzten Zug noch erwischt!",
+    "seed": 1979082491,
+    "ref": "Letztes Wochenende sind wir auf den Berg hinter der Stadt gestiegen. Ich dachte, das dauert eine Stunde, aber es waren fast drei! Die Aussicht oben war trotzdem fantastisch. Warst du schon mal dort oben?",
+    "refGrade": "good"
+  },
+  {
+    "id": "hamburg-coffee",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Hamburg Coffee",
+      "zh": "汉堡咖啡馆",
+      "ja": "ハンブルクカフェ",
+      "es": "Café de Hamburgo"
+    },
+    "description": {
+      "en": "A bright, easygoing young German woman for interviews, vlogs and daily conversations.",
+      "zh": "明朗随和、语调亲切的德语女声，适合对话、采访与日常口语。",
+      "ja": "明るく親しみやすいドイツ語女性の声、インタビューや日常会話に最適。",
+      "es": "Voz femenina alemana alegre y natural para charlas, entrevistas y conversación diaria."
+    },
+    "persona": "A bright, approachable German woman in her late twenties with a warm, easygoing voice, speaking natural conversational German like catching up with a friend at a harbourside café.",
+    "sample": "Hast du schon das neue Kaffeehaus am Hafen ausprobiert? Der Kuchen dort ist fantastisch.",
+    "seed": 799417094,
+    "ref": "Gestern Abend stand vor dem kleinen Nudelladen an der Ecke eine riesige Schlange. Ich habe mich einfach angestellt, und weißt du was? Die Nudeln waren wirklich jede Minute wert!",
+    "refGrade": "good"
+  },
+  {
+    "id": "thorsten-studio",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "narration"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "de",
+    "name": {
+      "en": "Thorsten Studio",
+      "zh": "托尔斯滕演播",
+      "ja": "トーステンスタジオ",
+      "es": "Estudio Thorsten"
+    },
+    "description": {
+      "en": "A clean, studio-grade German male presenter for product briefings and corporate training.",
+      "zh": "字正腔圆、专业棚录质感的德语中音男声，适合商务演示与企业培训。",
+      "ja": "スタジオ収録の明瞭なドイツ語男性ナレーター、製品紹介や企業研修向け。",
+      "es": "Locutor alemán de estudio con dicción impecable para presentaciones y formación."
+    },
+    "persona": "A clear, studio-trained German man in his forties with a resonant medium baritone voice, speaking crisp Standard German with clean, confident cadence for business presentations.",
+    "sample": "In dieser Übersicht zeigen wir Ihnen die drei wichtigsten Vorteile auf einen Blick.",
+    "seed": 55688442,
+    "ref": "Ich habe mich zum Beispiel sehr darüber gefreut, dass die Europäische Union den Friedensnobelpreis bekommen hat, den wir jetzt, im Dezember, auch in Empfang nehmen konnten.",
+    "refGrade": "good",
+    "source": "thorsten-voice",
+    "sourceLicense": "CC0-1.0",
+    "sourceRef": "TV-2021.02-Neutral/3faae11fcae6"
+  },
+  {
+    "id": "leipzig-tutor",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Leipzig Tutor",
+      "zh": "莱比锡讲师",
+      "ja": "ライプツィヒ講師",
+      "es": "Tutora de Leipzig"
+    },
+    "description": {
+      "en": "A clear, patient German female instructor for online courses and step-by-step guides.",
+      "zh": "亲切清晰、节奏适中的德语女讲师，适合在线课程与操作指南。",
+      "ja": "親切で分かりやすいドイツ語女性講師、オンライン講座や解説動画向け。",
+      "es": "Instructora alemana clara y amable para cursos en línea y tutoriales paso a paso."
+    },
+    "persona": "A clear, patient German woman in her early thirties with an articulate, friendly voice, explaining steps calmly and distinctly like an online course instructor.",
+    "sample": "Schritt für Schritt schauen wir uns jetzt an, wie die Einstellung funktioniert.",
+    "seed": 1079530483,
+    "ref": "Er wäre keine schlechte Partie, meinte ich. Eben deshalb! sagte Eva trotzig. Ich will mal keine gute Partie, ich will einen Mann heiraten",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "german/speaker_8470"
+  },
+  {
+    "id": "sternlicht-story",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Sternlicht Story",
+      "zh": "星光摇篮",
+      "ja": "星明かりの物語",
+      "es": "Cuento de Luz Estelar"
+    },
+    "description": {
+      "en": "A soft, gentle German woman with unhurried pacing for bedtime stories and relaxation.",
+      "zh": "柔和温暖、语速舒缓轻柔的德语女声，适合睡前故事与放松引导。",
+      "ja": "柔らかく優しいドイツ語女性の声、寝かしつけの物語やリラックス案内向け。",
+      "es": "Voz femenina alemana suave y serena para cuentos nocturnos y relajación."
+    },
+    "persona": "A gentle German woman in her late twenties with a soft, warm, soothing voice, speaking German tenderly and calmly like reading a comforting bedtime story.",
+    "sample": "Mach es dir gemütlich und schließ die Augen. Draußen ist es ganz still geworden.",
+    "seed": 1456538024,
+    "ref": "Gestern Abend stand vor dem kleinen Nudelladen an der Ecke eine riesige Schlange. Ich habe mich einfach angestellt, und weißt du was? Die Nudeln waren wirklich jede Minute wert!",
+    "refGrade": "good"
+  },
+  {
+    "id": "berlin-spark",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "de",
+    "name": {
+      "en": "Berlin Spark",
+      "zh": "柏林快评",
+      "ja": "ベルリンスパーク",
+      "es": "Chispa de Berlín"
+    },
+    "description": {
+      "en": "An upbeat, energetic young German man with snappy pacing for short videos and ads.",
+      "zh": "朝气蓬勃、节奏利落的德语青年男声，适合短视频解说与活力广告。",
+      "ja": "テンポ良くエネルギッシュなドイツ語青年男性の声、ショート動画や広告向け。",
+      "es": "Joven alemán dinámico y con ritmo ágil para vídeos cortos y anuncios."
+    },
+    "persona": "An energetic German man in his early twenties with a bright, upbeat voice, speaking German with brisk, lively pacing and punchy enthusiasm for short-form videos.",
+    "sample": "Drei einfache Tricks, mit denen du jeden Morgen zehn Minuten sparst – los geht's!",
+    "seed": 1654071750,
+    "ref": "Gestern Abend stand vor dem kleinen Nudelladen an der Ecke eine riesige Schlange. Ich habe mich einfach angestellt, und weißt du was? Die Nudeln waren wirklich jede Minute wert!",
+    "refGrade": "good"
+  },
+  {
+    "id": "schwarzwald-opa",
+    "kind": "designed",
+    "uses": [
+      "narration",
+      "characters"
+    ],
+    "gender": "male",
+    "age": "elderly",
+    "language": "de",
+    "name": {
+      "en": "Black Forest Grandpa",
+      "zh": "黑森林爷爷",
+      "ja": "黒い森のおじいさん",
+      "es": "Abuelo de la Selva Negra"
+    },
+    "description": {
+      "en": "A deep, resonant elderly German grandfather for fairy tales and historical narration.",
+      "zh": "醇厚低沉、慈祥稳重的德语长者男声，适合格林童话与历史讲述。",
+      "ja": "深みのある穏やかなドイツ語高齢男性の声、童話や歴史語りに最適。",
+      "es": "Voz grave y entrañable de abuelo alemán para cuentos clásicos y relatos históricos."
+    },
+    "persona": "An elderly German grandfather in his late sixties with a deep, warm, resonant baritone voice, telling German fairy tales and history with steady grandfatherly warmth.",
+    "sample": "Tief im Schwarzwald steht eine alte Mühle, über die man sich viele Geschichten erzählt.",
+    "seed": 1101648819,
+    "ref": "Als Nikita mit dieser Arbeit fertig war, trat er wieder zum Schlitten. Die Packleinwand werden Sie wohl nicht nötig haben? sagte er. Und etwas Stroh können Sie mir auch geben",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "german/speaker_5055"
+  },
+  {
+    "id": "oma-greta",
+    "kind": "designed",
+    "uses": [
+      "characters",
+      "narration"
+    ],
+    "gender": "female",
+    "age": "elderly",
+    "language": "de",
+    "name": {
+      "en": "Grandma Greta",
+      "zh": "格蕾塔奶奶",
+      "ja": "グレータおばあちゃん",
+      "es": "Abuela Greta"
+    },
+    "description": {
+      "en": "A kind, gentle elderly German grandmother for family tales and classic folklore.",
+      "zh": "温暖慈祥、有岁月感的德语老奶奶，适合家庭与民间童话故事。",
+      "ja": "優しく温かみのあるドイツ語のおばあちゃん、昔話や家族の物語向け。",
+      "es": "Abuela alemana cálida y cariñosa para relatos familiares y cuentos tradicionales."
+    },
+    "persona": "A kind elderly German grandmother in her seventies with a soft, warm, slightly weathered voice, speaking German tenderly as she shares family memories and folk tales.",
+    "sample": "Komm setz dich ans Fenster, mein Kind, ich erzähle dir von früher.",
+    "seed": 815524633,
+    "ref": "Als sie die Hausflur betraten, rollte draußen ein Wagen über den Marktplatz und hielt vor dem Hause. Ehe Heinrich die Thür erreichen konnte, wurde sie mit einem kräftigen Rucke geöffnet",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "german/speaker_7998"
+  },
+  {
+    "id": "eisen-antagonist",
+    "kind": "designed",
+    "uses": [
+      "characters"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "de",
+    "name": {
+      "en": "Iron Antagonist",
+      "zh": "铁面反派",
+      "ja": "鉄仮面の悪役",
+      "es": "Antagonista de Hierro"
+    },
+    "description": {
+      "en": "A deep, icy, commanding German dramatic male voice for thrillers and game villains.",
+      "zh": "低沉冷冽、压迫感十足的德语戏剧男声，适合影视配音、游戏与悬疑剧。",
+      "ja": "低く冷徹で威圧感のあるドイツ語男性の演技声、サスペンスや悪役向け。",
+      "es": "Voz masculina alemana grave, fría e imponente para villanos de juegos y thrillers."
+    },
+    "persona": "A middle-aged German man in his mid-forties with a deep, cold, commanding bass-baritone voice, speaking German with icy theatrical menace like a formidable villain in a thriller.",
+    "sample": "Du hast wirklich geglaubt, das bleibt unentdeckt? Dein Plan ist längst gescheitert.",
+    "seed": 337739427,
+    "ref": "Letztes Wochenende sind wir auf den Berg hinter der Stadt gestiegen. Ich dachte, das dauert eine Stunde, aber es waren fast drei! Die Aussicht oben war trotzdem fantastisch. Warst du schon mal dort oben?",
+    "refGrade": "good"
+  },
+  {
     "id": "sakura-station",
     "kind": "designed",
     "uses": [
