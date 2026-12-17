@@ -179,6 +179,10 @@ func TestModelsPageKinds(t *testing.T) {
 		{"Writing", "Writing assistant · Standard", "Fast English voices"},
 		{"Other", "Fast voice separation", "Writing assistant · Standard"},
 	} {
+		if err := tt.Click("Kind of model"); err != nil {
+			t.Fatalf("open kind select: %v", err)
+		}
+		tt.Frame()
 		label := ""
 		for _, s := range tt.Texts() {
 			if strings.HasPrefix(s, c.tab+"  ") {
@@ -186,7 +190,7 @@ func TestModelsPageKinds(t *testing.T) {
 			}
 		}
 		if label == "" {
-			t.Fatalf("no %s tab: %q", c.tab, tt.Texts())
+			t.Fatalf("no %s option: %q", c.tab, tt.Texts())
 		}
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)

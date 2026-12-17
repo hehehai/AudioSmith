@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 — 2026-12-17
+
+### Added
+- **Faster Japanese TTS (Irodori-TTS v4.1 PDD 4-step + distilled 48 kHz decoder)**: added DeNA AI's double-distilled Japanese model (**Japanese · Fast**, 1.21 GB, MIT) with a new Swift/MLX PDD sampler and `w768-48k` decoder. On Apple M4 16 GB, it runs 2.4–2.5× faster in voice design (~10.7× real time) and 2× faster in audio-only cloning (~7.3× real time) while using ~30% less peak MLX memory than the MeanFlow variant.
+- **Configurable transcription output formats & higher-accuracy ASR models (#27)**: added selectable output formats on the Transcribe page — **TXT**, **Markdown (timestamped with speakers)**, **Markdown (plain paragraphs)**, **SRT**, **VTT**, and **ASS** (with Local API & MCP `export_transcript` parity) — plus optional **Qwen3-ASR 1.7B** (Apache-2.0), **Whisper large-v3** (MIT), and **Parakeet TDT 0.6B v3** (CC-BY-4.0), a direct model picker, and a live status line showing the active model, language, and word-timing state.
+- **48 new curated multilingual Discover voices (93 total)**: expanded Spanish (`es`, 12 voices), Korean (`ko`, 12 voices), French (`fr`, 12 voices), German (`de`, 12 voices), and Japanese (`ja`, 14 voices, 7 female / 7 male) using a dual-track pipeline combining original Qwen3-TTS voice design and commercially licensed open corpora (CML-TTS CC-BY-4.0, Zeroth-Korean CC-BY-4.0, Thorsten-Voice CC0-1.0), all verified with automatic ASR readback and bundled previews.
+
+### Changed
+- **Locale-aware Discover & Models prioritization**: Discover recommendations, the All voices table, model picker recommendations (`ja` / `es` / `zh` / `en`), and the **Settings → Models & network** list now automatically prioritize voices and models matching the active UI language.
+- **Cleaner Models toolbar**: replaced the crowded 6-tab kind bar in **Settings → Models & network** with a compact dropdown selector on the same row as the search field and actions.
+
+### Fixed
+- Automatically update untouched welcome/sample texts (Studio welcome & example chips, Stories & Audiobook built-in sample, Design preview script, Music/Calls/Tools defaults) when switching the interface language without overwriting user edits.
+- Fixed stale cached translations in **Settings → Storage** usage breakdown and network status notices after changing the UI language.
+
 ## 0.5.0 — 2026-12-16
 
 ### Added

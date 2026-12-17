@@ -33,8 +33,8 @@ func TestDiscoverFilters(t *testing.T) {
 	if !tt.HasText("Recommended") || !tt.HasText("All voices") || !tt.HasText("Heart") || !tt.HasText("Late-Night Radio") {
 		t.Fatalf("sections: %q", tt.Texts())
 	}
-	if len(recommended()) != 6 || len(g.page.Items) != all {
-		t.Errorf("recommended %d, table %d of %d", len(recommended()), len(g.page.Items), all)
+	if len(recommended()) != 6 || g.page.Total != all || len(g.page.Items) != min(all, gallery.DefaultLimit) {
+		t.Errorf("recommended %d, table %d of %d (total %d)", len(recommended()), len(g.page.Items), all, g.page.Total)
 	}
 	// A use chip.
 	ads := gallery.Default().Search(gallery.Query{Category: "announcing"}).Total
