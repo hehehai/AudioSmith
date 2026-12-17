@@ -56,8 +56,9 @@ setup)
   "$ROOT/scripts/mac.sh"
   # shellcheck disable=SC2029
   remote "set -e; cd '$MAC_DIR'; mkdir -p engine out home tmp
-    rsync -a --delete ~/'$ENGINE_FROM'/ engine/
-    export PATH=/opt/homebrew/bin:\$PATH GOTOOLCHAIN=auto GOPROXY=\${MAC_GOPROXY:-https://goproxy.cn,direct}
+    src='$ENGINE_FROM'; case \"\$src\" in /*) ;; *) src=\"\$HOME/\$src\" ;; esac
+    rsync -a --delete \"\$src/\" engine/
+    export PATH=/opt/homebrew/bin:\$HOME/sdk/go1.27.4/bin:\$PATH GOTOOLCHAIN=auto GOPROXY=\${MAC_GOPROXY:-https://goproxy.cn,direct}
     nice -n 10 go test -c -o curate.test ./app && ls -la curate.test engine/audiosmith-engine"
   ;;
 refs | pick | clone | asr | smoke)

@@ -13,11 +13,12 @@ disk() { df -g ~ | tail -1 | awk '{print $4}'; }
 # busy: another app's GPU engine using a CPU core or more.
 busy() { ps -Ao pcpu=,command= | awk '/-engine --role gpu/ && !/awk/ && $1 > 50 {b=1} END {exit !b}'; }
 for i in $(seq 1 120); do busy || break; [ "$i" = 1 ] && echo "waiting: another GPU engine is busy"; sleep 15; done
+MIN_FREE=${MIN_FREE_MEM:-50}
 for i in $(seq 1 120); do
-  f=$(free); [ "$f" -ge 50 ] && break
-  [ $((i % 8)) = 1 ] && echo "waiting: memory only $f % free"; sleep 15
+  f=$(free); [ "$f" -ge "$MIN_FREE" ] && break
+  [ $((i % 8)) = 1 ] && echo "waiting: memory only $f % free (need $MIN_FREE %)"; sleep 15
 done
-[ "$(free)" -ge 50 ] || { echo "memory below 50 % free for 30 min: stop"; exit 3; }
+[ "$(free)" -ge "$MIN_FREE" ] || { echo "memory below $MIN_FREE % free for 30 min: stop"; exit 3; }
 [ "$(disk)" -ge 6 ] || { echo "disk below 6 GB: stop"; exit 3; }
 until mkdir /tmp/as-gpu.lock 2>/dev/null; do echo "lock held by: $(cat /tmp/as-gpu.lock/owner 2>/dev/null)"; sleep 20; done
 echo "c94 curate $MODE $$ $(date +%T)" > /tmp/as-gpu.lock/owner

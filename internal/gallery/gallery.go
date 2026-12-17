@@ -67,6 +67,12 @@ type Archetype struct {
 	// curated designed voice's reference and cloned its preview ("": Qwen3
 	// 1.7B VoiceDesign and Base; Irodori-TTS for Japanese ones, #172).
 	DesignModel string `json:"designModel,omitempty"`
+	// Source, SourceLicense and SourceRef record a commercially-licensed
+	// open-source human speech corpus when the bundled reference comes
+	// from recorded speech (Track B) instead of VoiceDesign synthesis.
+	Source        string `json:"source,omitempty"`
+	SourceLicense string `json:"sourceLicense,omitempty"`
+	SourceRef     string `json:"sourceRef,omitempty"`
 	// Legacy marks a voice of the earlier gallery: found by id, not listed.
 	Legacy bool `json:"legacy,omitempty"`
 }

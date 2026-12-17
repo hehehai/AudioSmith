@@ -17,6 +17,11 @@ own texts (app/e2e_curated_ja_test.go), the best of four seeds by what
 Qwen3-ASR heard (kana error rate), and the preview cloned from it on the
 same model, the recommended Japanese model of the Studio.
 
-Made by `scripts/make-curated-voices.sh` (threads #94, #172). Generated
-speech of no real person or character; Qwen3-TTS is Apache-2.0, Irodori-TTS
-MIT with its author's terms (see NOTICE).
+Made by `scripts/make-curated-voices.sh` and `scripts/fetch-recorded-refs.py`
+(threads #94, #172, #262). Entries with a `source` field in `curated.json`
+(such as `hanok-tutor`, derived from Zeroth-Korean CC-BY-4.0) ship a cleaned
+open-source human speech reference clip (`highpass=f=80`, silence trimmed,
+lightly denoised, `-18 LUFS` 24 kHz mono) and a preview cloned from it with
+Qwen3-TTS 1.7B Base; all other entries are synthetic speech of no real person
+or character (Qwen3-TTS is Apache-2.0, Irodori-TTS MIT with its author's
+terms; see NOTICE and THIRD-PARTY-NOTICES.txt).
