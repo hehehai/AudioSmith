@@ -565,6 +565,45 @@
       }
     },
     {
+      "id": "irodori-tts-v4.1-small-pdd-4step-8bit",
+      "label": "Irodori-TTS v4.1 Small PDD",
+      "name": "Japanese · Fast",
+      "summary": "Double-distilled Japanese (4-step PDD + fast 48 kHz decoder): clones a short clip, designs a voice from a Japanese description, laughs and sighs. Japanese only.",
+      "tags": ["clone", "design", "fast", "light"],
+      "family": "irodori_tts",
+      "repo": "actnowai/Irodori-TTS-v4.1-Small-PDD-4step-8bit",
+      "revision": "cb8f5a91fdfc859aeea06f3149147c53d7e664a8",
+      "tasks": ["tts"],
+      "about": "DeNA AI's double-distilled Irodori-TTS v4.1 Small (4-step PDD + w768-48k distilled DACVAE decoder): Japanese speech at 48 kHz that runs over 2x faster and uses about a third less memory than MF. Clones a reference clip without its transcript, designs a voice from a Japanese description, and voices laughs, sighs and breaths ([laughter], [sigh], [breath]). Japanese only. The authors' terms: no cloning or impersonating anyone without their consent, no deepfakes or misleading speech. AudioSmith's watermark stays on its audio.",
+      "languages": [
+        {"code": "ja"}
+      ],
+      "capabilities": ["clone", "cloneAudioOnly", "design", "voiceStyle", "duration", "nonVerbal", "seed"],
+      "nonVerbal": ["[laughter]", "[sigh]", "[breath]", "[confirmation-en]", "[question-en]", "[question-ah]", "[question-oh]", "[question-ei]", "[question-yi]", "[surprise-ah]", "[surprise-oh]", "[surprise-wa]", "[surprise-yo]", "[dissatisfaction-hnn]"],
+      "sampleRate": 48000,
+      "maxChars": 360,
+      "rtf": 7.3,
+      "size": 1209093910,
+      "files": [
+        {"path": "config.json", "size": 5396},
+        {"path": "model.safetensors", "size": 1016461794, "sha256": "e79b4dd5da1f894a728d6219d269427399479ac65e03b65421c32549857caaed"},
+        {"path": "dacvae/config.json", "size": 329},
+        {"path": "dacvae/model.safetensors", "size": 185907228, "sha256": "6de619b64e61cab7c0697be3aca8ed33943e5beb702ec2da1f18206da285cd30"},
+        {"path": "tokenizer/tokenizer.json", "size": 6718495},
+        {"path": "tokenizer/tokenizer_config.json", "size": 668}
+      ],
+      "minMemoryGB": 4,
+      "quantization": "8bit",
+      "licence": {
+        "id": "mit",
+        "name": "MIT",
+        "url": "https://huggingface.co/dena-ai/Irodori-TTS-v4.1-Small-PDD-4step",
+        "commercial": true,
+        "verified": true,
+        "note": "DeNA AI's Irodori-TTS-v4.1-Small-PDD-4step (revision 9bde6ee, checked 2026-12-16) and Semantic-DACVAE-Japanese-32dim-Distilled-Decoder w768-48k (revision 6f0939f, checked 2026-12-16): MIT, with the original model's ethical restrictions on top (no cloning or impersonating anyone without explicit consent; no deepfakes or misleading speech). Original DACVAE encoder derives from facebook/dacvae-watermarked (Apache-2.0) via Aratako/Semantic-DACVAE-Japanese-32dim (MIT); ModernBERT-ja-310m tokenizer is MIT. Converted to MLX 8-bit by scripts/convert-irodori-pdd-mlx.py; revision currently pins upstream PDD commit until weights are uploaded to actnowai/Irodori-TTS-v4.1-Small-PDD-4step-8bit. AudioSmith runs mlx-audio-swift's MIT port (engine patches 0013–0014)."
+      }
+    },
+    {
       "id": "qwen3-asr-0.6b-4bit",
       "label": "Qwen3-ASR 0.6B",
       "name": "Chinese & English transcription",

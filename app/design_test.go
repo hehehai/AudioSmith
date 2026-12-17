@@ -205,15 +205,15 @@ func TestDesignPage(t *testing.T) {
 
 func TestDesignModels(t *testing.T) {
 	// OmniVoice, Qwen3 VoiceDesign since the M1 smoke, VoxCPM2 since #165,
-	// Irodori-TTS (Japanese) since #170.
-	if ms := designModels(); len(ms) != 4 || ms[0].Repo != omni || ms[2].ID != "voxcpm2-8bit" || ms[3].ID != "irodori-tts-v4.1-small-mf-8bit" {
+	// Irodori-TTS MF (Japanese) since #170, Irodori-TTS PDD since #259.
+	if ms := designModels(); len(ms) != 5 || ms[0].Repo != omni || ms[2].ID != "voxcpm2-8bit" || ms[3].ID != "irodori-tts-v4.1-small-mf-8bit" || ms[4].ID != "irodori-tts-v4.1-small-pdd-4step-8bit" {
 		t.Fatalf("built-in design models %v", ms)
 	}
 	vdm := withDesignCatalog(t)
 	a, _ := newVoiceTestApp(t)
 	tt := ui.NewTester(a.view, 1200, 1800)
 	d := &a.design
-	if ms := designModels(); len(ms) != 4 || ms[1].Repo != vdm.Repo {
+	if ms := designModels(); len(ms) != 5 || ms[1].Repo != vdm.Repo {
 		t.Fatalf("design models %v", ms)
 	}
 	// Not downloaded here.

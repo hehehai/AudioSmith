@@ -38,7 +38,7 @@ func TestModelPickerFitsWindow(t *testing.T) {
 			t.Fatalf("%v: search field %v %v", sz, find, ok)
 		}
 		// Scroll the list to its end: the last model is fully in the window.
-		last := "Japanese · Natural" // the last of "Show all models"
+		last := "Japanese · Fast" // the last of "Show all models"
 		tt.Scroll(ui.Point{X: find.X + find.W/2, Y: find.Y + find.H + 60}, 0, 4000)
 		for range 3 {
 			tt.Frame()
