@@ -2018,6 +2018,144 @@
     "refGrade": "good"
   },
   {
+    "id": "marunouchi-desk",
+    "kind": "designed",
+    "uses": [
+      "announcing"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "ja",
+    "name": {
+      "en": "Marunouchi Desk",
+      "zh": "丸之内新闻台",
+      "ja": "丸の内ニュース",
+      "es": "Noticias Marunouchi"
+    },
+    "description": {
+      "en": "A poised, articulate Japanese male newsreader for evening bulletins and formal broadcasts.",
+      "zh": "沉稳清晰、字正腔圆的日语男声，适合晚间新闻与正式播报。",
+      "ja": "落ち着いた明瞭な発音の男性キャスター。ニュースや公式アナウンスに最適。",
+      "es": "Presentador japonés sereno y preciso para informativos y anuncios formales."
+    },
+    "persona": "A Japanese man in his forties with a deep, clear, composed baritone voice, speaking Japanese with crisp articulation and authoritative calm like an evening television news anchor.",
+    "sample": "次のニュースです。今夜から明日にかけて、関東地方は広く晴れる見込みです。",
+    "seed": 1388896240,
+    "ref": "昨日の夜、駅前のラーメン屋にすごい行列ができていて、気になって並んでみました。運ばれてきたら、いい香りがして最高でした！今度一緒に行きませんか？",
+    "refGrade": "good"
+  },
+  {
+    "id": "shibuya-keynote",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "ja",
+    "name": {
+      "en": "Shibuya Keynote",
+      "zh": "涩谷演示",
+      "ja": "渋谷プレゼン",
+      "es": "Presentación Shibuya"
+    },
+    "description": {
+      "en": "A crisp, approachable young Japanese man for product launches, demos, and tutorials.",
+      "zh": "干练明快、专业有亲和力的日语青年男声，适合产品发布、商务演示与教程讲解。",
+      "ja": "爽やかで説得力のある若い男性の声。製品発表やビジネス解説、チュートリアルに。",
+      "es": "Joven japonés dinámico y cercano para lanzamientos, demos y tutoriales."
+    },
+    "persona": "A Japanese man in his late twenties with a bright, confident, polished voice, speaking Japanese with clear energy and approachable professionalism like a tech product presenter.",
+    "sample": "新機能のデモを始めます。画面のボタンを押すだけで、編集がすぐ完了します。",
+    "seed": 1050042025,
+    "ref": "昨日の夜、駅前のラーメン屋にすごい行列ができていて、気になって並んでみました。運ばれてきたら、いい香りがして最高でした！今度一緒に行きませんか？",
+    "refGrade": "good"
+  },
+  {
+    "id": "shimokita-radio",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "ja",
+    "name": {
+      "en": "Shimokita Radio",
+      "zh": "下北泽电台",
+      "ja": "下北沢ラジオ",
+      "es": "Radio Shimokita"
+    },
+    "description": {
+      "en": "A relaxed, natural young Japanese man for casual podcasts and everyday chats.",
+      "zh": "松弛自然、有聊天感的日语青年男声，适合日常播客与轻松对谈。",
+      "ja": "気取らず自然な話し方の若い男性。日常系ポッドキャストや雑談トークにぴったり。",
+      "es": "Voz masculina japonesa relajada y cercana para pódcasts y charlas cotidianas."
+    },
+    "persona": "A Japanese man in his twenties with a warm, easygoing, natural voice, speaking Japanese casually and conversationally like a friendly late-night podcast host chatting with friends.",
+    "sample": "今夜も始まりました。仕事帰りに飲んだコーヒーが、すごくおいしかったです。",
+    "seed": 416015600,
+    "ref": "昨日の夜、駅前のラーメン屋にすごい行列ができていて、気になって並んでみました。運ばれてきたら、いい香りがして最高でした！今度一緒に行きませんか？",
+    "refGrade": "good"
+  },
+  {
+    "id": "kyoto-master",
+    "kind": "designed",
+    "uses": [
+      "narration",
+      "characters"
+    ],
+    "gender": "male",
+    "age": "elderly",
+    "language": "ja",
+    "name": {
+      "en": "Kyoto Master",
+      "zh": "京都老爷爷",
+      "ja": "京都のおじいちゃん",
+      "es": "Abuelo de Kioto"
+    },
+    "description": {
+      "en": "A warm, weathered elderly Japanese man for historical documentaries and traditional tales.",
+      "zh": "温和厚实、带岁月质感的日语老爷爷男声，适合历史纪录片与传统故事。",
+      "ja": "温かく深みのある年配男性の声。歴史ドキュメンタリーや昔話の語りに。",
+      "es": "Anciano japonés cálido y sereno para documentales históricos y cuentos tradicionales."
+    },
+    "persona": "An elderly Japanese grandfather in his seventies with a warm, resonant, gently weathered voice, speaking Japanese with calm wisdom and rich depth like a traditional storyteller.",
+    "sample": "京都の古い町には、昔から変わらない静かな暮らしがあります。",
+    "seed": 2020429433,
+    "ref": "昨日の夜、駅前のラーメン屋にすごい行列ができていて、気になって並んでみました。運ばれてきたら、いい香りがして最高でした！今度一緒に行きませんか？",
+    "refGrade": "good"
+  },
+  {
+    "id": "kurokage-actor",
+    "kind": "designed",
+    "uses": [
+      "characters",
+      "narration"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "ja",
+    "name": {
+      "en": "Kurokage Theater",
+      "zh": "黑影剧场",
+      "ja": "黒影の語り部",
+      "es": "Teatro Kurokage"
+    },
+    "description": {
+      "en": "A deep, magnetic Japanese baritone with dramatic tension for mystery audiobooks and film roles.",
+      "zh": "低沉磁性、富有戏剧张力的日语男声，适合悬疑有声书与影视角色。",
+      "ja": "低く渋い響きとドラマチックな迫力のある男性。ミステリー朗読や劇中キャラクターに。",
+      "es": "Barítono japonés grave y magnético con tensión dramática para misterio y personajes."
+    },
+    "persona": "A Japanese man in his forties with a deep, gravelly, magnetic low baritone voice, speaking Japanese with dramatic intensity and dark suspense like a thriller actor or mystery narrator.",
+    "sample": "隠された真実を知ったら、もう元の世界には戻れない。覚悟はあるか。",
+    "seed": 1238951965,
+    "ref": "昨日の夜、駅前のラーメン屋にすごい行列ができていて、気になって並んでみました。運ばれてきたら、いい香りがして最高でした！今度一緒に行きませんか？",
+    "refGrade": "good"
+  },
+  {
     "id": "ono_anna",
     "kind": "builtin",
     "model": "qwen3-tts-0.6b-customvoice-8bit",

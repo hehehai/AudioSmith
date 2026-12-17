@@ -67,7 +67,7 @@ Components (53)
   [45] Hugeicons @iconify-json/hugeicons 1.2.35 — MIT
   [46] Voice previews: Kokoro 82M 17 clips — Apache-2.0
   [47] Voice previews: Qwen3-TTS 12Hz 0.6B CustomVoice 8 clips — Apache-2.0
-  [48] Discover voices' clips: Qwen3-TTS 12Hz 1.7B VoiceDesign and Base 124 clips — Apache-2.0
+  [48] Discover voices' clips: Qwen3-TTS 12Hz 1.7B VoiceDesign and Base 134 clips — Apache-2.0
   [49] Discover voices' clips: Irodori-TTS v4.1 Small MF 14 clips — MIT
   [50] Discover voices' references: CML-TTS 12 clips — CC-BY-4.0
   [51] Discover voices' references: Thorsten-Voice 1 clips — CC0-1.0
@@ -2914,7 +2914,7 @@ The model's licence — Apache-2.0
 [The same text as LICENSE in [6] github.com/hehehai/actnowkit above.]
 
 ================================================================================
-[48] Discover voices' clips: Qwen3-TTS 12Hz 1.7B VoiceDesign and Base 124 clips
+[48] Discover voices' clips: Qwen3-TTS 12Hz 1.7B VoiceDesign and Base 134 clips
     Source:  https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
     Licence: Apache-2.0
     Note:    The curated voices' synthetic references and cloned previews (assets/gallery-voices/*.ogg): voices designed from written descriptions with Qwen3-TTS 1.7B VoiceDesign, and previews cloned from synthetic or open-source references with Qwen3-TTS 1.7B Base (https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base), made with AudioSmith's engine by scripts/make-curated-voices.sh.
