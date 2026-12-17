@@ -91,6 +91,29 @@ func (e Entry) DisplayName() string {
 	return i18n.X("model name", e.Name)
 }
 
+// ShortLabel is the model's concise technical name for model-management
+// cards: Label (falling back to ShortRepo(Repo) when Label is empty),
+// stripped of trailing parenthetical qualifiers such as "(voice clone)",
+// "(up to 4 speakers)", "(2507)", "(GGUF)" or "(MLX)".
+func (e Entry) ShortLabel() string {
+	s := strings.TrimSpace(e.Label)
+	if s == "" {
+		s = strings.TrimSpace(ShortRepo(e.Repo))
+	}
+	for strings.HasSuffix(s, ")") {
+		i := strings.LastIndex(s, "(")
+		if i <= 0 {
+			break
+		}
+		trimmed := strings.TrimSpace(s[:i])
+		if trimmed == "" {
+			break
+		}
+		s = trimmed
+	}
+	return s
+}
+
 // Description is the model's one line in the UI's language: its summary,
 // else its about text.
 func (e Entry) Description() string {

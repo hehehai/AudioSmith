@@ -2,9 +2,9 @@ package main
 
 // Reusing what other ActNow apps put in the model folder (family spec
 // §7.3, §7.9, §7.10.1, §7.10.2; internal/family reuse.go, licences.go):
-// the first run's reuse card, the Models page's "Shared across ActNow",
-// "Installed · Shared across ActNow" with [Use] and "In use by another
-// app" (no app names: actnowkit v0.22.1), the
+// the first run's reuse card, the Models page's "ActNow shared" badge,
+// [Use] for unclaimed shared models and "In use by another app" (no app
+// names: actnowkit v0.22.1), the
 // claim of a model AudioSmith loads without claiming it, and licences
 // accepted in another app. Other apps are named only when a release
 // build of one is installed (famOthers, spec §7.10); the claims are
@@ -107,8 +107,8 @@ func (a *app) modelShare(e catalog.Entry) (family.Share, []string) {
 }
 
 // installedBy names the app that installed e when AudioSmith does not
-// claim it (the page says "Installed · Shared across ActNow" with
-// [Use]); "" otherwise.
+// claim it (the page shows [Use] alongside the downloaded state and
+// ActNow shared badge); "" otherwise.
 func (a *app) installedBy(e catalog.Entry, m *modelState) string {
 	sh, _ := a.modelShare(e)
 	if m == nil || sh.Mine || len(sh.With) == 0 || m.downloading || m.local.State != hub.Downloaded {
@@ -117,20 +117,24 @@ func (a *app) installedBy(e catalog.Entry, m *modelState) string {
 	return sh.With[0]
 }
 
-// familyLine is the Models page's line under a model's facts: "Shared
-// across ActNow", "In use by another app"; "" when there is nothing to
-// say. It names no app (actnowkit v0.22.1): the list grows with the
-// family.
+// isSharedAcrossActNow reports whether e is downloaded and also claimed
+// by another installed ActNow release app (whether or not AudioSmith has
+// claimed it yet).
+func (a *app) isSharedAcrossActNow(e catalog.Entry, m *modelState) bool {
+	sh, _ := a.modelShare(e)
+	return m != nil && !m.downloading && m.local.State == hub.Downloaded && len(sh.With) > 0
+}
+
+// familyLine is the Models page's line under a model's facts: "In use by
+// another app" when another ActNow app holds it loaded; "" when there is
+// nothing to say. Shared-across-ActNow status is shown as a compact badge
+// next to the Downloaded state.
 func (a *app) familyLine(e catalog.Entry, m *modelState) string {
-	sh, loaded := a.modelShare(e)
-	var parts []string
-	if sh.Mine && len(sh.With) > 0 && m.local.State == hub.Downloaded {
-		parts = append(parts, i18n.T("Shared across ActNow"))
-	}
+	_, loaded := a.modelShare(e)
 	if len(loaded) > 0 {
-		parts = append(parts, i18n.T("In use by another app"))
+		return i18n.T("In use by another app")
 	}
-	return strings.Join(parts, " · ")
+	return ""
 }
 
 // useModel claims e, which another app installed, for AudioSmith ([Use]

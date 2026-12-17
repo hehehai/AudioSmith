@@ -136,8 +136,9 @@ func TestReuseCardUnnamed(t *testing.T) {
 }
 
 // "Choose models": nothing is claimed; the setup ends on the Models
-// page (no welcome line, which would leave it for the Studio), where Dicta's models say "Installed · Shared across ActNow" with [Use];
-// [Use] claims one, which is then "Shared with Dicta".
+// page (no welcome line, which would leave it for the Studio), where Dicta's
+// models show Downloaded + "ActNow shared" badge with [Use];
+// [Use] claims one, keeping the "ActNow shared" badge without duplicating a family line.
 func TestReuseChooseModels(t *testing.T) {
 	i18n.SetLocale("en")
 	stubMachine(t, 8, true)
@@ -170,7 +171,10 @@ func TestReuseChooseModels(t *testing.T) {
 	a.modelsFind = asr.DisplayName()
 	a.bump()
 	tt.Frame()
-	if !tt.HasText("Installed · Shared across ActNow") || !tt.HasText("Use") {
+	if got := a.modelStateText(asr, a.model(asr)); !strings.HasPrefix(got, "Downloaded") || !a.isSharedAcrossActNow(asr, a.model(asr)) {
+		t.Fatalf("models state %q shared=%v", got, a.isSharedAcrossActNow(asr, a.model(asr)))
+	}
+	if !tt.HasText("ActNow shared") || !tt.HasText("Use") || tt.HasText("Installed · Shared across ActNow") {
 		t.Fatalf("models page %q", tt.Texts())
 	}
 	if err := tt.Click("Use"); err != nil {
@@ -180,15 +184,18 @@ func TestReuseChooseModels(t *testing.T) {
 	if c, ok := tf.Claims(family.ReleaseBundleID).Find(refOf(asr)); !ok || c.Origin != models.OriginReused {
 		t.Errorf("Use: %+v %v", c, ok)
 	}
-	if !tt.HasText("Shared across ActNow") || tt.HasText("Installed · Shared across ActNow") {
+	if !tt.HasText("ActNow shared") || slices.Contains(tt.Texts(), "Use") || a.installedBy(asr, a.model(asr)) != "" || tt.HasText("Installed · Shared across ActNow") {
 		t.Errorf("after Use %q", tt.Texts())
+	}
+	if line := a.familyLine(asr, a.model(asr)); line != "" {
+		t.Errorf("unexpected family line after Use: %q", line)
 	}
 }
 
-// After "Remove from AudioSmith" (Dicta keeps the files) the model says
-// "Installed · Shared across ActNow" with [Use]; the engine loading it claims it
-// again (claimInUse), and the Models page says "Shared across ActNow",
-// "In use by another app" while Dicta holds it.
+// After "Remove from AudioSmith" (Dicta keeps the files) the model shows
+// Downloaded + "ActNow shared" badge with [Use]; the engine loading it claims it
+// again (claimInUse), and the Models page keeps the "ActNow shared" badge and
+// shows only "In use by another app" in familyLine while Dicta holds it.
 func TestRemovedModelReclaimedOnUse(t *testing.T) {
 	i18n.SetLocale("en")
 	a, _, tt := newTestApp(t)
@@ -204,7 +211,7 @@ func TestRemovedModelReclaimedOnUse(t *testing.T) {
 	a.modelsFind = asr.DisplayName()
 	a.bump()
 	tt.Frame()
-	if got := a.modelStateText(asr, a.model(asr)); got != "Installed · Shared across ActNow" || !tt.HasText("Use") {
+	if got := a.modelStateText(asr, a.model(asr)); !strings.HasPrefix(got, "Downloaded") || !a.isSharedAcrossActNow(asr, a.model(asr)) || !tt.HasText("ActNow shared") || !tt.HasText("Use") {
 		t.Errorf("after the removal: %q %q", got, tt.Texts())
 	}
 	a.claimInUse([]string{asr.Repo})
@@ -219,8 +226,11 @@ func TestRemovedModelReclaimedOnUse(t *testing.T) {
 	a.famRT = tf.fam.Runtime(family.RuntimeOptions{})
 	a.refreshFamily()
 	tt.Frame()
-	if line := a.familyLine(asr, a.model(asr)); line != "Shared across ActNow · In use by another app" || !tt.HasText(line) {
+	if line := a.familyLine(asr, a.model(asr)); line != "In use by another app" || !tt.HasText(line) {
 		t.Errorf("line %q, texts %q", line, tt.Texts())
+	}
+	if !tt.HasText("ActNow shared") || tt.HasText("Shared across ActNow · In use by another app") {
+		t.Errorf("badge/line mismatch: %q", tt.Texts())
 	}
 	if a.installedBy(asr, a.model(asr)) != "" || tt.HasText("Installed · Shared across ActNow") {
 		t.Error("still installed by Dicta")

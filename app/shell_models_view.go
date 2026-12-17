@@ -195,6 +195,9 @@ func (a *app) modelCard(e catalog.Entry) {
 			}
 			// Live (live.go): a download's percent follows its progress.
 			ui.Text(func() string { a.liveTick(); return a.modelStateText(e, m) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
+			if a.isSharedAcrossActNow(e, m) {
+				tagChip(i18n.X("model badge", "ActNow shared")).Tooltip(i18n.T("Shared across ActNow"))
+			}
 		})
 	}
 	narrow := a.pageWidth() < px(t, 640)
@@ -261,6 +264,9 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 	k := tok(t)
 	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 		ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+		if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) {
+			ui.Text(short).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+		}
 		modelTags(e, 0)
 		if e.Hidden {
 			tagChip(i18n.T("Preview"))
@@ -453,8 +459,8 @@ func (a *app) modelStateText(e catalog.Entry, m *modelState) string {
 	case !m.known:
 		return i18n.T("Checking…")
 	case m.local.State == hub.Downloaded:
-		if a.installedBy(e, m) != "" {
-			return i18n.T("Installed · Shared across ActNow") // family_reuse.go
+		if m.local.Bytes == 0 && a.installedBy(e, m) != "" {
+			return i18n.T("Downloaded")
 		}
 		return i18n.T("Downloaded · %s", mb(m.local.Bytes))
 	case m.local.State == hub.Partial:

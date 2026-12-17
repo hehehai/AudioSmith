@@ -131,9 +131,10 @@ func technicalIn(texts []string) []string {
 	return out
 }
 
-// TestModelNamesInUI: the Studio's picker (every model shown), the
-// Models page, ⌘E and the settings that choose a model show friendly
-// names only, in English and Chinese; the technical ones are in the
+// TestModelNamesInUI: the Studio's picker (every model shown), ⌘E and
+// the settings that choose a model show friendly names only, in all four
+// locales; the Models page shows each model's friendly name alongside
+// its concise ShortLabel, with the full technical identity in the
 // tooltip and the card's Details.
 func TestModelNamesInUI(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en") })
@@ -158,10 +159,14 @@ func TestModelNamesInUI(t *testing.T) {
 		}
 		a.pickerOpen = map[string]bool{}
 		openModels(a)
-		check("models page")
+		tt.Frame()
+		tt.Frame()
 		for _, e := range catalog.Builtin().Entries {
 			if !tt.HasText(e.DisplayName()) {
 				t.Errorf("%s models page lacks %q", loc, e.DisplayName())
+			}
+			if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) && !tt.HasText(short) {
+				t.Errorf("%s models page lacks short label %q for %s", loc, short, e.ID)
 			}
 		}
 		// Details tell what it is.
@@ -172,6 +177,7 @@ func TestModelNamesInUI(t *testing.T) {
 			t.Errorf("%s details: %q", loc, tt.Texts())
 		}
 		a.modelsDetail = nil
+		a.navigate("/studio")
 		a.switchOpen = true
 		a.bump()
 		check("⌘E")

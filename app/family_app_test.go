@@ -230,7 +230,7 @@ func TestNoFamilyWording(t *testing.T) {
 	// P3: no family lines, no [Use] (TestNoFamilyWordingFirstRun has the rest).
 	a.deleteModel(e, models.ThisApp) // the test build keeps the files
 	a.refreshFamily()
-	if m := a.model(e); a.familyLine(e, m) != "" || a.installedBy(e, m) != "" || a.modelStateText(e, m) != "Downloaded · 9 B" {
-		t.Errorf("models page: %q %q %q", a.familyLine(e, m), a.installedBy(e, m), a.modelStateText(e, m))
+	if m := a.model(e); a.familyLine(e, m) != "" || a.installedBy(e, m) != "" || a.isSharedAcrossActNow(e, m) || a.modelStateText(e, m) != "Downloaded · 9 B" {
+		t.Errorf("models page: %q %q shared=%v %q", a.familyLine(e, m), a.installedBy(e, m), a.isSharedAcrossActNow(e, m), a.modelStateText(e, m))
 	}
 }
