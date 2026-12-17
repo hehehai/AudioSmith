@@ -69,8 +69,23 @@ func TestStudioGallery(t *testing.T) {
 		g.limit = 60
 		done <- e.a.galleryResults()
 	})
-	if ui := <-done; ui.Total != page.Total || len(ui.Items) != len(page.Items) || ui.Items[0].ID != page.Items[0].ID {
+	if ui := <-done; ui.Total != page.Total || len(ui.Items) != len(page.Items) {
 		t.Fatalf("page state %d, search_voices %d", ui.Total, page.Total)
+	} else {
+		wantIDs := make([]string, len(page.Items))
+		gotIDs := make([]string, len(ui.Items))
+		for i := range page.Items {
+			wantIDs[i] = page.Items[i].ID
+			gotIDs[i] = ui.Items[i].ID
+		}
+		slices.Sort(wantIDs)
+		slices.Sort(gotIDs)
+		if !slices.Equal(gotIDs, wantIDs) {
+			t.Fatalf("page state ids %v != search_voices ids %v", gotIDs, wantIDs)
+		}
+		if pref := uiVoiceLang(); len(ui.Items) > 0 && !slices.Contains(ui.Items[0].Languages, pref) {
+			t.Fatalf("page state first item %s has languages %v, want UI language %q first", ui.Items[0].ID, ui.Items[0].Languages, pref)
+		}
 	}
 
 	id := page.Items[0].ID
