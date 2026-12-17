@@ -11,6 +11,7 @@ Commands:
 
 Supported compliant sources (commercial whitelist only):
   - cml-tts          (ylacombe/cml-tts, CC-BY-4.0, 24 kHz: es, fr, de)
+  - zeroth-korean    (OpenSLR SLR40 / kresnik/zeroth_korean, CC-BY-4.0, 16 kHz: ko)
   - common-voice-17  (fsicoli/common_voice_17_0, CC0-1.0, 48 kHz: es, fr, de, ko)
 """
 import argparse
@@ -237,6 +238,91 @@ def scan_cml_tts(lang, out_dir, max_speakers, proxy):
     print(f"\nSaved {len(results)} speaker candidates to {out_json}")
 
 
+def scan_zeroth_korean(out_dir, max_speakers, proxy):
+    raw_dir = os.path.join(out_dir, "raw")
+    os.makedirs(raw_dir, exist_ok=True)
+
+    # Probe spread offsets across train (22k rows, 105 speakers) and test (457 rows, 10 speakers).
+    probes = [("train", off) for off in (0, 500, 1200, 2000, 3000, 4200, 5500, 7000, 8600, 10200, 12000, 14000, 16000, 18000, 20000)]
+    probes += [("test", 0), ("test", 200)]
+
+    by_spk = {}
+    for split, off in probes:
+        if len(by_spk) >= max_speakers:
+            break
+        q = urllib.parse.urlencode({
+            "dataset": "kresnik/zeroth_korean", "config": "default", "split": split,
+            "offset": off, "length": 100,
+        })
+        url = f"https://datasets-server.huggingface.co/rows?{q}"
+        try:
+            data = http_get_json(url, proxy=proxy)
+        except Exception as e:
+            print(f"warn: {split} offset {off} failed: {e}", file=sys.stderr)
+            continue
+        for item in data.get("rows", []):
+            row = item.get("row", {})
+            spk = row.get("speaker_id")
+            if spk is None or spk in by_spk:
+                continue
+            text = (row.get("text") or "").strip()
+            audio = row.get("audio") or []
+            # Korean reading speed ~5.5–7 chars/sec (incl. spaces): 55–95 chars ≈ 8.5–14 s.
+            if not (55 <= len(text) <= 95):
+                continue
+            if not audio or not audio[0].get("src"):
+                continue
+            if re.search(r"[0-9A-Za-z\[\]{}<>@#*_]", text):
+                continue
+            by_spk[spk] = {
+                "source": "zeroth-korean",
+                "sourceLicense": "CC-BY-4.0",
+                "sourceRef": f"{split}/speaker_{spk}",
+                "speaker_id": spk,
+                "utt_id": row.get("id", ""),
+                "row_idx": item.get("row_idx"),
+                "text": text,
+                "audio_url": audio[0]["src"],
+            }
+            if len(by_spk) >= max_speakers:
+                break
+
+    results = []
+    for spk, rec in sorted(by_spk.items()):
+        flac_path = os.path.join(raw_dir, f"spk_{spk}.flac")
+        wav_path = os.path.join(raw_dir, f"spk_{spk}.wav")
+        try:
+            download_file(rec["audio_url"], flac_path, proxy=proxy)
+            subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", flac_path, "-ac", "1", "-c:a", "pcm_s16le", wav_path],
+                check=True,
+            )
+            os.remove(flac_path)
+            stats = analyze_wav(wav_path)
+        except Exception as e:
+            print(f"warn: spk {spk} download/analyze failed: {e}", file=sys.stderr)
+            continue
+        if not (8.0 <= stats["duration"] <= 14.8):
+            continue
+        rec.update(stats)
+        rec["wav_path"] = wav_path
+        rec["chars_per_sec"] = round(len(rec["text"]) / max(stats["duration"], 0.1), 2)
+        rec.pop("audio_url", None)
+        results.append(rec)
+        print(
+            f"spk={spk:4d} dur={stats['duration']:5.2f}s f0={stats['f0_hz']:5.1f}Hz "
+            f"snr={stats['snr_db']:4.1f}dB peak={stats['peak_db']:5.1f}dB "
+            f"cps={rec['chars_per_sec']:4.2f} | {rec['text'][:42]}",
+            flush=True,
+        )
+
+    results.sort(key=lambda r: (r["f0_hz"], -r["snr_db"]))
+    out_json = os.path.join(out_dir, "candidates.json")
+    with open(out_json, "w", encoding="utf-8") as fp:
+        json.dump(results, fp, ensure_ascii=False, indent=2)
+    print(f"\nSaved {len(results)} Zeroth-Korean speaker candidates to {out_json}")
+
+
 def run_clean(manifest_path, curate_out, denoise):
     """Manifest format:
     {
@@ -271,7 +357,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sc = sub.add_parser("scan")
-    sc.add_argument("--source", default="cml-tts", choices=["cml-tts"])
+    sc.add_argument("--source", default="cml-tts", choices=["cml-tts", "zeroth-korean"])
     sc.add_argument("--lang", required=True)
     sc.add_argument("--out", required=True)
     sc.add_argument("--max-speakers", type=int, default=32)
@@ -284,7 +370,10 @@ def main():
 
     args = ap.parse_args()
     if args.cmd == "scan":
-        scan_cml_tts(args.lang, args.out, args.max_speakers, args.proxy or None)
+        if args.source == "cml-tts":
+            scan_cml_tts(args.lang, args.out, args.max_speakers, args.proxy or None)
+        elif args.source == "zeroth-korean":
+            scan_zeroth_korean(args.out, args.max_speakers, args.proxy or None)
     elif args.cmd == "clean":
         run_clean(args.manifest, args.out, args.denoise)
 

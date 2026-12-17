@@ -1409,5 +1409,310 @@
       "zh": "俏皮的年轻日语女声，标准音色里的日语说话人。",
       "ja": "お茶目な若い日本語の女性。標準ボイスの日本語話者。"
     }
+  },
+  {
+    "id": "seoul-news-desk",
+    "kind": "designed",
+    "uses": [
+      "announcing"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "ko",
+    "name": {
+      "en": "Seoul News Desk",
+      "zh": "首尔新闻台",
+      "ja": "ソウルニュース",
+      "es": "Noticias de Seúl"
+    },
+    "description": {
+      "en": "A crisp, authoritative Korean news anchor.",
+      "zh": "吐字干脆、稳健权威的首尔女主播。",
+      "ja": "歯切れよく落ち着いた韓国のニュースキャスター。",
+      "es": "Presentadora de noticias coreana clara y serena."
+    },
+    "persona": "A Korean woman around thirty with a clear, crisp medium-bright voice and standard Seoul accent, speaking Korean with steady, authoritative broadcast pacing.",
+    "sample": "시청자 여러분, 안녕하십니까. 오늘 저녁 주요 뉴스를 전해드리겠습니다.",
+    "seed": 84729863,
+    "ref": "지난 주말에 친구랑 산에 올라갔는데, 한 시간이면 될 줄 알았거든요. 그런데 거의 세 시간이나 걸렸어요! 그래도 정상에서 본 경치가 정말 멋져서 하나도 후회 안 했어요.",
+    "refGrade": "good"
+  },
+  {
+    "id": "hangang-audiobook",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "ko",
+    "name": {
+      "en": "Hangang Audiobook",
+      "zh": "汉江有声书",
+      "ja": "漢江オーディオブック",
+      "es": "Audiolibro Hangang"
+    },
+    "description": {
+      "en": "A steady, warm Korean male narrator for long-form stories.",
+      "zh": "沉稳温和的韩语男声，适合长篇小说与传记朗读。",
+      "ja": "落ち着いて温かみのある韓国語男性ナレーター。",
+      "es": "Narrador coreano cálido y sereno para audiolibros."
+    },
+    "persona": "A Korean man in his forties with a warm, steady voice and natural breathing, speaking Korean clearly for long-form audiobooks and biographies.",
+    "sample": "비가 그친 뒤의 골목은 유난히 조용했고, 멀리서 기차 소리만 희미하게 들려왔다.",
+    "seed": 968820896,
+    "ref": "아침에 나와서야 우산을 안 가져온 걸 알았어요. 비가 갑자기 쏟아져서 옆에 있는 서점에 들어갔는데, 오랫동안 찾던 책을 거기서 발견했지 뭐예요!",
+    "refGrade": "good"
+  },
+  {
+    "id": "hongdae-podcast",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "ko",
+    "name": {
+      "en": "Hongdae Podcast",
+      "zh": "弘大播客",
+      "ja": "ホンデポッドキャスト",
+      "es": "Podcast de Hongdae"
+    },
+    "description": {
+      "en": "A breezy, smiling Seoul woman for casual podcasts.",
+      "zh": "爽朗带笑意的首尔女声，适合播客与日常闲聊。",
+      "ja": "明るく親しみやすいソウルの女性トーク声。",
+      "es": "Voz femenina de Seúl alegre y cercana para pódcasts."
+    },
+    "persona": "A Korean woman in her mid-twenties with a warm, lively Seoul voice and a natural smile in her tone, speaking Korean like chatting with a close friend at a cafe.",
+    "sample": "어제 진짜 재미있는 영화를 봤는데, 끝날 때까지 시간 가는 줄 몰랐어요!",
+    "seed": 199964406,
+    "ref": "아침에 나와서야 우산을 안 가져온 걸 알았어요. 비가 갑자기 쏟아져서 옆에 있는 서점에 들어갔는데, 오랫동안 찾던 책을 거기서 발견했지 뭐예요!",
+    "refGrade": "good"
+  },
+  {
+    "id": "gangnam-presenter",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "ko",
+    "name": {
+      "en": "Gangnam Presenter",
+      "zh": "江南演示官",
+      "ja": "江南プレゼンター",
+      "es": "Presentador de Gangnam"
+    },
+    "description": {
+      "en": "A confident, polished Korean male voice for business decks.",
+      "zh": "干练自信的职场韩语男声，适合发布会与商务汇报。",
+      "ja": "洗練された自信ある韓国語のビジネス発表向け男性声。",
+      "es": "Voz masculina coreana segura y profesional para presentaciones."
+    },
+    "persona": "A Korean man in his early thirties with a clear, confident, composed baritone, speaking Korean at a measured pace like a polished corporate presenter.",
+    "sample": "이번 분기 핵심 목표는 고객 경험을 한 단계 더 끌어올리는 것입니다.",
+    "seed": 1223190508,
+    "ref": "지난 주말에 친구랑 산에 올라갔는데, 한 시간이면 될 줄 알았거든요. 그런데 거의 세 시간이나 걸렸어요! 그래도 정상에서 본 경치가 정말 멋져서 하나도 후회 안 했어요.",
+    "refGrade": "good"
+  },
+  {
+    "id": "hanok-tutor",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "narration"
+    ],
+    "gender": "female",
+    "age": "middle_aged",
+    "language": "ko",
+    "name": {
+      "en": "Hanok Tutor",
+      "zh": "韩屋讲师",
+      "ja": "韓屋チューター",
+      "es": "Tutora Hanok"
+    },
+    "description": {
+      "en": "A patient, articulate Korean woman for lessons and tutorials.",
+      "zh": "亲切知性、条理清晰的韩语女讲师，适合课程与科普。",
+      "ja": "丁寧で分かりやすい韓国語の女性講師ボイス。",
+      "es": "Instructora coreana amable y clara para clases y tutoriales."
+    },
+    "persona": "A Korean woman around forty with a gentle, articulate, patient voice, speaking Korean clearly like an encouraging language tutor explaining a lesson.",
+    "sample": "오늘은 한국어 발음에서 가장 헷갈리기 쉬운 받침 규칙을 함께 살펴볼게요.",
+    "seed": 1801179048,
+    "ref": "전북경찰청 광역수사대는 일 일 공동공갈 혐의로 렌터카 직원 박모씨를 구속하고 소장 김모씨를 불구속 입건했다",
+    "refGrade": "good",
+    "source": "zeroth-korean",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "train/speaker_188"
+  },
+  {
+    "id": "moonlight-lullaby",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "ko",
+    "name": {
+      "en": "Moonlight Lullaby",
+      "zh": "月光摇篮",
+      "ja": "月明かりのゆりかご",
+      "es": "Arrullo Lunar"
+    },
+    "description": {
+      "en": "A soft, soothing Korean woman for bedtime stories.",
+      "zh": "轻柔舒缓的气声韩语女声，适合睡前故事与冥想。",
+      "ja": "優しくささやくような寝かしつけ向け韓国語女性声。",
+      "es": "Voz coreana suave y serena para cuentos antes de dormir."
+    },
+    "persona": "A Korean woman around thirty with a soft, airy, soothing voice, speaking Korean calmly and warmly like reading a gentle bedtime story under a dim lamp.",
+    "sample": "이제 눈을 감아 볼까요? 밤하늘의 별들이 조용히 이야기를 들려줄 거예요.",
+    "seed": 2025906435,
+    "ref": "아침에 나와서야 우산을 안 가져온 걸 알았어요. 비가 갑자기 쏟아져서 옆에 있는 서점에 들어갔는데, 오랫동안 찾던 책을 거기서 발견했지 뭐예요!",
+    "refGrade": "ok"
+  },
+  {
+    "id": "myeongdong-buzz",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "ko",
+    "name": {
+      "en": "Myeongdong Buzz",
+      "zh": "明洞快讯",
+      "ja": "明洞バズ",
+      "es": "Pulso de Myeongdong"
+    },
+    "description": {
+      "en": "An upbeat, energetic young Korean man for short videos.",
+      "zh": "节奏明快、富有感染力的元气韩语男声，适合短视频解说。",
+      "ja": "テンポよくエネルギッシュなショート動画向け韓国語男性声。",
+      "es": "Voz masculina coreana dinámica y entusiasta para vídeos cortos."
+    },
+    "persona": "A Korean man in his early twenties with a bright, energetic, expressive voice, speaking Korean at a brisk, lively pace like a tech reviewer on short-form video.",
+    "sample": "여러분, 이거 진짜 대박이에요! 단 삼 초 만에 결과가 완전히 달라집니다!",
+    "seed": 847763964,
+    "ref": "지난 주말에 친구랑 산에 올라갔는데, 한 시간이면 될 줄 알았거든요. 그런데 거의 세 시간이나 걸렸어요! 그래도 정상에서 본 경치가 정말 멋져서 하나도 후회 안 했어요.",
+    "refGrade": "good"
+  },
+  {
+    "id": "bukchon-elder",
+    "kind": "designed",
+    "uses": [
+      "narration",
+      "characters"
+    ],
+    "gender": "male",
+    "age": "elderly",
+    "language": "ko",
+    "name": {
+      "en": "Bukchon Elder",
+      "zh": "北村长者",
+      "ja": "北村の長老",
+      "es": "Anciano de Bukchon"
+    },
+    "description": {
+      "en": "A deep, weathered Korean grandfather for history and folklore.",
+      "zh": "宽厚沧桑的韩语爷爷，低沉缓慢，适合历史与民俗故事。",
+      "ja": "深みのある穏やかな韓国のおじいさんの語り声。",
+      "es": "Abuelo coreano de voz grave y pausada para historias y folclore."
+    },
+    "persona": "An elderly Korean grandfather around seventy with a deep, warm, slightly weathered voice, speaking Korean calmly and thoughtfully like sharing folk wisdom.",
+    "sample": "세월이 아무리 흘러도, 사람 사이의 정은 쉽게 변하지 않는 법이란다.",
+    "seed": 1718971812,
+    "ref": "아침에 나와서야 우산을 안 가져온 걸 알았어요. 비가 갑자기 쏟아져서 옆에 있는 서점에 들어갔는데, 오랫동안 찾던 책을 거기서 발견했지 뭐예요!",
+    "refGrade": "ok"
+  },
+  {
+    "id": "busan-noir",
+    "kind": "designed",
+    "uses": [
+      "characters"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "ko",
+    "name": {
+      "en": "Busan Noir",
+      "zh": "釜山暗影",
+      "ja": "釜山ノワール",
+      "es": "Noir de Busan"
+    },
+    "description": {
+      "en": "A gravelly, menacing Korean dramatic man for thrillers.",
+      "zh": "低沉沙哑、富有压迫感的韩语戏剧男声，适合悬疑与反派角色。",
+      "ja": "低くしゃがれた迫力ある韓国語ドラマ向け悪役声。",
+      "es": "Voz masculina coreana grave y amenazante para drama y suspense."
+    },
+    "persona": "A middle-aged Korean man around forty-five with a low, gravelly, commanding voice, speaking Korean with cold, restrained menace like a noir thriller antagonist.",
+    "sample": "아직도 모르겠나? 이 판은 처음부터 내가 짜 놓은 거라고.",
+    "seed": 844193128,
+    "ref": "아침에 나와서야 우산을 안 가져온 걸 알았어요. 비가 갑자기 쏟아져서 옆에 있는 서점에 들어갔는데, 오랫동안 찾던 책을 거기서 발견했지 뭐예요!",
+    "refGrade": "good"
+  },
+  {
+    "id": "jeju-grandma",
+    "kind": "designed",
+    "uses": [
+      "characters",
+      "narration"
+    ],
+    "gender": "female",
+    "age": "elderly",
+    "language": "ko",
+    "name": {
+      "en": "Jeju Grandma",
+      "zh": "济州外婆",
+      "ja": "済州のおばあちゃん",
+      "es": "Abuela de Jeju"
+    },
+    "description": {
+      "en": "A kindly, gentle Korean grandmother telling folk tales.",
+      "zh": "慈祥温暖的韩语老奶奶，声音柔和，适合民间故事。",
+      "ja": "優しく温かみのある韓国のおばあさんの昔話ボイス。",
+      "es": "Abuela coreana entrañable y dulce para cuentos tradicionales."
+    },
+    "persona": "An elderly Korean grandmother around seventy with a warm, gentle, slightly raspy voice, speaking Korean affectionately like telling old folk tales to her grandchildren.",
+    "sample": "오늘 밤에는 할머니가 제주도의 작은 마을 이야기를 들려줄게.",
+    "seed": 1442971051,
+    "ref": "지난 주말에 친구랑 산에 올라갔는데, 한 시간이면 될 줄 알았거든요. 그런데 거의 세 시간이나 걸렸어요! 그래도 정상에서 본 경치가 정말 멋져서 하나도 후회 안 했어요.",
+    "refGrade": "good"
+  },
+  {
+    "id": "daffodil-kid",
+    "kind": "designed",
+    "uses": [
+      "characters"
+    ],
+    "gender": "female",
+    "age": "child",
+    "language": "ko",
+    "name": {
+      "en": "Little Daffodil",
+      "zh": "小水仙",
+      "ja": "すいせんちゃん",
+      "es": "Pequeña Narciso"
+    },
+    "description": {
+      "en": "A bright, curious young Korean girl for animation.",
+      "zh": "清脆活泼的韩语小女孩，充满好奇心，适合童声与动画角色。",
+      "ja": "元気で好奇心いっぱいな韓国の女の子の声。",
+      "es": "Niña coreana vivaz y curiosa para animación y cuentos."
+    },
+    "persona": "A bright, cheerful young Korean child girl of eight with a clear, high, bouncy voice, speaking Korean with lively curiosity and playful excitement.",
+    "sample": "엄마, 저기 봐요! 공원에 강아지가 뛰어놀고 있어요! 같이 가도 돼요?",
+    "seed": 315950521,
+    "ref": "오늘 운동회에서 달리기를 했는데 제가 이등을 했어요! 마지막 바퀴에서 다리가 너무 아팠지만, 친구들이 응원해 줘서 끝까지 힘껏 달렸어요!",
+    "refGrade": "good"
   }
 ]

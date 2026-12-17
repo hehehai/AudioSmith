@@ -321,6 +321,14 @@ var recordedVoiceSources = map[string]recordedVoiceSource{
 		licName: "Apache License 2.0",
 		note:    "Cleaned human speech reference clips (assets/gallery-voices/<id>.ref.ogg for voices with source \"css10\" in internal/gallery/data/curated.json), derived from CSS10 (Park & Mulc, Apache-2.0): high-pass filtered, trimmed, loudness-normalised to -18 LUFS and encoded to 24 kHz mono Ogg Vorbis.",
 	},
+	"zeroth-korean": {
+		name:    "Discover voices' references: Zeroth-Korean",
+		url:     "https://openslr.org/40/",
+		spdx:    "CC-BY-4.0",
+		licFile: "third_party/licenses/texts/CC-BY-4.0.txt",
+		licName: "Creative Commons Attribution 4.0 International",
+		note:    "Cleaned 9–14 s human speech reference clips (assets/gallery-voices/<id>.ref.ogg for voices with source \"zeroth-korean\" in internal/gallery/data/curated.json), derived from Zeroth-Korean (Zeroth Project, Atlas Guide Inc. & Gridspace Inc., OpenSLR SLR40 / github.com/goodatlas/zeroth, CC BY 4.0): high-pass filtered at 80 Hz, outer silence trimmed, lightly denoised, loudness-normalised to -18 LUFS and encoded to 24 kHz mono Ogg Vorbis. Speakers are referenced only by anonymous dataset ids. Previews (<id>.preview.ogg) are cloned from these references with Qwen3-TTS 1.7B Base.",
+	},
 }
 
 // galleryVoices are the curated voices' clips of assets/gallery-voices

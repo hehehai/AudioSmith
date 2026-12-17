@@ -85,16 +85,13 @@ Discover voices' clips (assets/gallery-voices)
   Aratako's Irodori-TTS v4.1 Small MF (MIT License,
   https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF; mlx-community's
   8-bit conversion, with the author's terms: no cloning or impersonating
-  anyone without consent, no deepfakes). They are synthetic voices, not
-  recordings of people, and imitate no real person or character.
-  For curated voices whose curated.json entry names an open-source speech
-  corpus in `source` (starting with the four Spanish Track-B voices added on
-  2026-12-16: cervantes-narrator, latam-keynote, salamanca-prof, don-mateo),
-  `<id>.ref.ogg` is a cleaned 10–13 s human speech reference derived from
-  CML-TTS (Oliveira et al., OpenSLR SLR146 / huggingface.co/datasets/ylacombe/cml-tts,
-  Creative Commons Attribution 4.0 International, CC BY 4.0; speakers referenced
-  only by anonymous dataset ids), and `<id>.preview.ogg` is cloned from that
-  reference with Qwen3-TTS 12Hz 1.7B Base (Apache License 2.0).
+  anyone without consent, no deepfakes). The Korean voice hanok-tutor added
+  on 2026-12-17 uses a cleaned human speech reference clip derived from
+  Zeroth-Korean (Zeroth Project, Atlas Guide Inc. & Gridspace Inc., OpenSLR
+  SLR40 / https://openslr.org/40/, CC BY 4.0, anonymous speaker id only),
+  with its preview cloned using Qwen3-TTS 12Hz 1.7B Base; all other curated
+  voices are synthetic voices, not recordings of people, and imitate no real
+  person or character.
 
 VoxtNew (the logs' line selection and order, shell_logs_select.go,
 shell_logs_order.go)
