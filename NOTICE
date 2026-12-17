@@ -85,13 +85,18 @@ Discover voices' clips (assets/gallery-voices)
   Aratako's Irodori-TTS v4.1 Small MF (MIT License,
   https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF; mlx-community's
   8-bit conversion, with the author's terms: no cloning or impersonating
-  anyone without consent, no deepfakes). The Korean voice hanok-tutor added
-  on 2026-12-17 uses a cleaned human speech reference clip derived from
-  Zeroth-Korean (Zeroth Project, Atlas Guide Inc. & Gridspace Inc., OpenSLR
-  SLR40 / https://openslr.org/40/, CC BY 4.0, anonymous speaker id only),
-  with its preview cloned using Qwen3-TTS 12Hz 1.7B Base; all other curated
-  voices are synthetic voices, not recordings of people, and imitate no real
-  person or character.
+  anyone without consent, no deepfakes). The Spanish voices
+  (cervantes-narrator, latam-keynote, salamanca-prof, don-mateo) and French
+  voices (seine-audiobook, la-defense-pitch, sorbonne-guide,
+  grand-pere-henri) added on 2026-12-17 use cleaned human speech reference
+  clips derived from CML-TTS (Oliveira et al., OpenSLR SLR146 /
+  https://openslr.org/146/, CC BY 4.0, anonymous speaker ids only), and the
+  Korean voice hanok-tutor added on 2026-12-17 uses a cleaned human speech
+  reference clip derived from Zeroth-Korean (Zeroth Project, Atlas Guide
+  Inc. & Gridspace Inc., OpenSLR SLR40 / https://openslr.org/40/, CC BY
+  4.0, anonymous speaker id only), all with their previews cloned using
+  Qwen3-TTS 12Hz 1.7B Base; all other curated voices are synthetic voices,
+  not recordings of people, and imitate no real person or character.
 
 VoxtNew (the logs' line selection and order, shell_logs_select.go,
 shell_logs_order.go)

@@ -744,6 +744,319 @@
     }
   },
   {
+    "id": "paris-journal",
+    "kind": "designed",
+    "uses": [
+      "announcing"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "fr",
+    "name": {
+      "en": "Paris Journal",
+      "zh": "巴黎新闻台",
+      "ja": "パリ・ジャーナル",
+      "es": "Diario de París"
+    },
+    "description": {
+      "en": "A crisp, authoritative Parisian French male news anchor.",
+      "zh": "咬字严谨、音色清朗权威的巴黎标准法语男主播。",
+      "ja": "明瞭で信頼感のあるパリ標準フランス語の男性ニュースキャスター。",
+      "es": "Presentador de noticias masculino en francés de París, claro y autoritario."
+    },
+    "persona": "A French man in his mid-thirties with a crisp, clear, authoritative Parisian voice, speaking standard French like an evening television news anchor.",
+    "sample": "Bonsoir à toutes et à tous. Voici les principaux titres de l'actualité ce soir.",
+    "seed": 373309241,
+    "ref": "Hier soir, il y avait une queue énorme devant le petit restaurant de nouilles au coin de la rue. J'ai attendu moi aussi, et franchement, ça valait le coup ! Tu viens avec moi la prochaine fois ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "seine-audiobook",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "fr",
+    "name": {
+      "en": "Seine Audiobook",
+      "zh": "塞纳有声书",
+      "ja": "セーヌ朗読",
+      "es": "Audiolibro del Sena"
+    },
+    "description": {
+      "en": "A warm, refined middle-aged French baritone for literary audiobooks.",
+      "zh": "儒雅低沉、连诵自然优雅的法语有声书男声。",
+      "ja": "落ち着きのある上品なフランス語男性のオーディオブック朗読者。",
+      "es": "Voz masculina francesa cálida y refinada de mediana edad, ideal para audiolibros."
+    },
+    "persona": "A refined middle-aged French man in his mid-forties with a warm, deep baritone voice, speaking French smoothly and gracefully like a literary audiobook narrator.",
+    "sample": "La pluie fine dessinait des reflets dorés sur les pavés silencieux du vieux quartier.",
+    "seed": 53279133,
+    "ref": "Sylvie habitait le deuxième étage de sa maison, où des dispositions avaient été faites pour la loger ainsi que madame de Chargebaeuf, car le premier étage fut entièrement affecté à madame Rogron",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "french/speaker_1840"
+  },
+  {
+    "id": "lyon-cafe",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "fr",
+    "name": {
+      "en": "Lyon Café",
+      "zh": "里昂咖啡馆",
+      "ja": "リヨン・カフェ",
+      "es": "Café de Lyon"
+    },
+    "description": {
+      "en": "A playful, breezy young French woman for lifestyle podcasts and casual chats.",
+      "zh": "轻松俏皮、自然随性且富有呼吸感的法语生活播客女声。",
+      "ja": "軽やかで自然な息遣いのフランス語女性、日常トークやポッドキャスト向け。",
+      "es": "Voz femenina francesa joven, natural y desenfadada para pódcasts y charlas."
+    },
+    "persona": "A French woman in her late twenties with a light, playful, natural voice full of warmth and easy breath, speaking French casually like a friend chatting in a café.",
+    "sample": "Tu ne vas jamais croire ce qui m'est arrivé ce matin en allant chercher mon pain !",
+    "seed": 250769157,
+    "ref": "Hier soir, il y avait une queue énorme devant le petit restaurant de nouilles au coin de la rue. J'ai attendu moi aussi, et franchement, ça valait le coup ! Tu viens avec moi la prochaine fois ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "marseille-buddy",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "fr",
+    "name": {
+      "en": "Marseille Buddy",
+      "zh": "马赛对话",
+      "ja": "マルセイユ・トーク",
+      "es": "Amigo de Marsella"
+    },
+    "description": {
+      "en": "An upbeat, easygoing young French man for interviews and everyday banter.",
+      "zh": "开朗随和、语调明快真诚的法语青年男声，适合访谈与闲聊。",
+      "ja": "明るく気さくなフランス語の若い男性、対談や雑談に最適。",
+      "es": "Voz masculina francesa joven, alegre y cercana para entrevistas y charla diaria."
+    },
+    "persona": "A French man in his late twenties with a bright, upbeat, friendly and easygoing voice, speaking French sincerely and warmly like a podcast co-host.",
+    "sample": "Franchement, on devrait repartir en week-end au bord de la mer dès qu'il fait beau.",
+    "seed": 1678172279,
+    "ref": "Le week-end dernier, on a grimpé sur la colline derrière la ville. Je pensais qu'il faudrait une heure, mais on a mis presque trois heures ! La vue d'en haut était magnifique. Tu y es déjà allé ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "la-defense-pitch",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "narration"
+    ],
+    "gender": "female",
+    "age": "middle_aged",
+    "language": "fr",
+    "name": {
+      "en": "La Défense Pitch",
+      "zh": "拉德芳斯宣讲",
+      "ja": "ラ・デファンス発表",
+      "es": "Presentación La Défense"
+    },
+    "description": {
+      "en": "A poised, confident French executive woman for business briefings and demos.",
+      "zh": "干练自信、逻辑清晰优雅的法语商务演示女声。",
+      "ja": "知的で自信に満ちたフランス語女性、企業プレゼンや解説に最適。",
+      "es": "Voz femenina francesa profesional y segura para presentaciones empresariales."
+    },
+    "persona": "A poised middle-aged French woman in her early forties with a clear, confident, articulate executive voice, speaking French with elegance and precision for a business presentation.",
+    "sample": "Notre nouvelle approche permet d'allier simplicité d'usage et haute performance.",
+    "seed": 869016417,
+    "ref": "On voit quelquefois des gens qui, pauvres et mesquins, semblent se réveiller, passent subitement de l'indigence au faste, font des dépenses de toutes sortes, et deviennent tout à coup éclatants, prodigues et magnifiques",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "french/speaker_6381"
+  },
+  {
+    "id": "sorbonne-guide",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "fr",
+    "name": {
+      "en": "Sorbonne Guide",
+      "zh": "索邦导师",
+      "ja": "ソルボンヌ講師",
+      "es": "Guía de la Sorbona"
+    },
+    "description": {
+      "en": "A gentle, erudite French lecturer for museum guides and tutorials.",
+      "zh": "温和博学、语速匀称且重点突出的法语男讲师。",
+      "ja": "穏やかで知的なフランス語の男性講師、解説やミュージアムガイド向け。",
+      "es": "Profesor francés sereno y culto, ideal para tutoriales y visitas guiadas."
+    },
+    "persona": "A French man around forty with a gentle, articulate, scholarly voice, speaking French at an even pace with clear emphasis like a university lecturer or museum guide.",
+    "sample": "Observons ensemble comment cette technique a transformé l'architecture moderne.",
+    "seed": 1199183622,
+    "ref": "D'après des confidences antérieures de Charles d'Ernemont, qui les tenait de son père, les trésors se trouvaient cachés dans le jardin, entre la rotonde, le cadran solaire et le puits",
+    "refGrade": "good",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "french/speaker_9804"
+  },
+  {
+    "id": "etoile-douce",
+    "kind": "designed",
+    "uses": [
+      "narration"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "fr",
+    "name": {
+      "en": "Étoile Douce",
+      "zh": "柔星晚安",
+      "ja": "やさしい星",
+      "es": "Estrella Suave"
+    },
+    "description": {
+      "en": "A soft, soothing French woman for bedtime stories and calm meditation.",
+      "zh": "柔和舒缓、温暖轻柔的法语女声，适合睡前故事与冥想引导。",
+      "ja": "穏やかで優しいフランス語女性、寝かしつけの物語や瞑想ガイド向け。",
+      "es": "Voz femenina francesa suave y reconfortante para cuentos nocturnos y meditación."
+    },
+    "persona": "A French woman around thirty with a very soft, gentle, soothing and warm voice, speaking French calmly and tenderly like a bedtime storyteller.",
+    "sample": "Ferme doucement les yeux. La lune veille sur la forêt, et l'histoire commence.",
+    "seed": 1625247073,
+    "ref": "Le week-end dernier, on a grimpé sur la colline derrière la ville. Je pensais qu'il faudrait une heure, mais on a mis presque trois heures ! La vue d'en haut était magnifique. Tu y es déjà allé ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "flash-riviera",
+    "kind": "designed",
+    "uses": [
+      "announcing",
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "fr",
+    "name": {
+      "en": "Flash Riviera",
+      "zh": "蔚蓝快讯",
+      "ja": "リビエラ・フラッシュ",
+      "es": "Flash Riviera"
+    },
+    "description": {
+      "en": "A bright, energetic young French woman for short videos and lively promos.",
+      "zh": "青春活力、节奏轻快有感染力的法语短视频解说女声。",
+      "ja": "元気でテンポの良い若いフランス語女性、ショート動画や広告向け。",
+      "es": "Voz femenina francesa joven, vibrante y ágil para vídeos cortos y anuncios."
+    },
+    "persona": "A French woman in her early twenties with a bright, lively, energetic and engaging voice, speaking French briskly with infectious enthusiasm for short-form social videos.",
+    "sample": "Trois astuces toutes simples pour réussir vos croissants maison dès le premier essai !",
+    "seed": 2106096773,
+    "ref": "Le week-end dernier, on a grimpé sur la colline derrière la ville. Je pensais qu'il faudrait une heure, mais on a mis presque trois heures ! La vue d'en haut était magnifique. Tu y es déjà allé ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "grand-pere-henri",
+    "kind": "designed",
+    "uses": [
+      "narration",
+      "characters"
+    ],
+    "gender": "male",
+    "age": "elderly",
+    "language": "fr",
+    "name": {
+      "en": "Grandpa Henri",
+      "zh": "亨利爷爷",
+      "ja": "アンリおじいさん",
+      "es": "Abuelo Henri"
+    },
+    "description": {
+      "en": "A deep, kindly elderly French gentleman with unhurried storytelling warmth.",
+      "zh": "深沉慈祥、缓慢从容且充满故事感与温度的法语老先生。",
+      "ja": "深みがあり穏やかで温かなフランス語の老紳士、昔話や語りに最適。",
+      "es": "Anciano francés de voz grave, pausada y afectuosa, llena de calidez narrativa."
+    },
+    "persona": "An elderly French man in his seventies with a deep, warm, kindly weathered voice, speaking French calmly and warmly like a grandfather sharing fond memories.",
+    "sample": "À mon époque, on prenait le temps d'écouter le vent passer dans les oliviers.",
+    "seed": 1072033239,
+    "ref": "Et comme elle se taisait, il prit son sceptre d'or, et le lui posa sur le cou, et il la baisa et lui dit; Pourquoi ne me parlez-vous point",
+    "refGrade": "ok",
+    "source": "cml-tts",
+    "sourceLicense": "CC-BY-4.0",
+    "sourceRef": "french/speaker_10065"
+  },
+  {
+    "id": "comtesse-nuit",
+    "kind": "designed",
+    "uses": [
+      "characters"
+    ],
+    "gender": "female",
+    "age": "middle_aged",
+    "language": "fr",
+    "name": {
+      "en": "Night Countess",
+      "zh": "暗夜伯爵夫人",
+      "ja": "闇夜の伯爵夫人",
+      "es": "Condesa de la Noche"
+    },
+    "description": {
+      "en": "A low, poised, enigmatic French actress for suspense dramas and rivals.",
+      "zh": "低沉冷艳、从容神秘的法语戏剧女声，适合悬疑剧与对手角色。",
+      "ja": "低くミステリアスで気品あるフランス語の女性演技声、サスペンスや悪役向け。",
+      "es": "Voz femenina francesa grave, enigmática y serena para suspense y personajes dramáticos."
+    },
+    "persona": "A middle-aged French woman in her early forties with a low, cool, poised and enigmatic contralto voice, speaking French with theatrical restraint like a mysterious countess in a suspense drama.",
+    "sample": "Vous pensiez vraiment m'échapper si facilement ? Le jeu ne fait que commencer.",
+    "seed": 546299587,
+    "ref": "Le week-end dernier, on a grimpé sur la colline derrière la ville. Je pensais qu'il faudrait une heure, mais on a mis presque trois heures ! La vue d'en haut était magnifique. Tu y es déjà allé ?",
+    "refGrade": "good"
+  },
+  {
+    "id": "petit-leo",
+    "kind": "designed",
+    "uses": [
+      "characters"
+    ],
+    "gender": "male",
+    "age": "child",
+    "language": "fr",
+    "name": {
+      "en": "Little Léo",
+      "zh": "小莱奥",
+      "ja": "ちびレオ",
+      "es": "Pequeño Léo"
+    },
+    "description": {
+      "en": "A bright, curious young French boy for animations and picture-book stories.",
+      "zh": "声音清亮欢快、活泼好奇的法语小男孩，适合儿童动画与绘本故事。",
+      "ja": "明るく元気で好奇心旺盛なフランス語の男の子、アニメや絵本向け。",
+      "es": "Niño francés alegre, curioso y expresivo para animación y cuentos infantiles."
+    },
+    "persona": "A lively eight-year-old French boy with a bright, clear, cheerful and curious child's voice, speaking French excitedly like a kid in an animated story.",
+    "sample": "Regarde ! J'ai trouvé un énorme escargot dans le jardin après la pluie !",
+    "seed": 860740029,
+    "ref": "Il a neigé cette nuit ! Avec mes copains, on a fait un énorme bonhomme de neige dans la cour, et on lui a mis mon bonnet rouge. Il est rigolo, tu ne trouves pas ?",
+    "refGrade": "good"
+  },
+  {
     "id": "if_sara",
     "kind": "builtin",
     "model": "kokoro-82m-bf16",

@@ -28,9 +28,13 @@ func TestGalleryPage(t *testing.T) {
 	if !tt.HasText(itoa(all)+" voices") || !tt.HasText(first.Name.En) {
 		t.Fatalf("gallery: %q", tt.Texts())
 	}
-	// No preview model to choose, nothing more to load: all of them fit.
-	if len(g.page.Items) != all || g.page.Next != -1 {
-		t.Errorf("page: %d of %d, next %d", len(g.page.Items), all, g.page.Next)
+	// First page respects DefaultLimit pagination when gallery exceeds one page.
+	wantLen, wantNext := all, -1
+	if all > gallery.DefaultLimit {
+		wantLen, wantNext = gallery.DefaultLimit, gallery.DefaultLimit
+	}
+	if len(g.page.Items) != wantLen || g.page.Next != wantNext {
+		t.Errorf("page: %d of %d, next %d (want %d, next %d)", len(g.page.Items), all, g.page.Next, wantLen, wantNext)
 	}
 
 	// Search, a use case, a facet.
@@ -311,8 +315,8 @@ func TestGalleryCuratedAssets(t *testing.T) {
 		info, _ := f.Info()
 		total += info.Size()
 	}
-	if total > 6<<20 {
-		t.Errorf("bundle %d bytes, over 6 MB", total)
+	if total > 10<<20 {
+		t.Errorf("bundle %d bytes, over 10 MB", total)
 	}
 }
 
