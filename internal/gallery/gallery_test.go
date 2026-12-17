@@ -163,8 +163,16 @@ func TestNewValidates(t *testing.T) {
 func TestSearch(t *testing.T) {
 	g := Default()
 	all := g.Search(Query{})
-	if all.Total != g.Len() || len(all.Items) != g.Len() || all.Next != -1 {
-		t.Errorf("all: total %d items %d next %d", all.Total, len(all.Items), all.Next)
+	wantItems, wantNext := min(g.Len(), DefaultLimit), -1
+	if g.Len() > DefaultLimit {
+		wantNext = DefaultLimit
+	}
+	if all.Total != g.Len() || len(all.Items) != wantItems || all.Next != wantNext {
+		t.Errorf("all: total %d items %d next %d (want %d / %d / %d)", all.Total, len(all.Items), all.Next, g.Len(), wantItems, wantNext)
+	}
+	full := g.Search(Query{Limit: MaxLimit})
+	if full.Total != g.Len() || len(full.Items) != g.Len() || full.Next != -1 {
+		t.Errorf("full: total %d items %d next %d", full.Total, len(full.Items), full.Next)
 	}
 	if len(Facets) != 4 || len(all.Facets) != 4 {
 		t.Errorf("facets %v", Facets)
