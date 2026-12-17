@@ -102,21 +102,22 @@ func (a *app) home() string {
 // the snapshot tests pin it, snapshot_env_test.go).
 var diskFree = func(path string) int64 { return max(volume.Free(path), 0) }
 
-// dataCategories are the data folder's parts, by folder.
+// dataCategories are the data folder's parts, by folder. Titles are
+// translated at render time by storageCatTitle (storage_clean.go).
 func dataCategories() []storageCat {
 	return []storageCat{
-		{id: "takes", title: i18n.T("Takes"), dir: "clips"},
-		{id: "voices", title: i18n.T("Voices"), dir: "voices"},
-		{id: "references", title: i18n.T("Unsaved voice clips"), dir: "references"},
-		{id: "renders", title: i18n.T("Stories and audiobooks"), dir: "renders"},
-		{id: "chunks", title: i18n.T("Audiobook chunk cache"), dir: "longform-chunks"},
-		{id: "covers", title: i18n.T("Covers"), dir: "covers"},
-		{id: "dubs", title: i18n.T("Dubs"), dir: "dubs"},
-		{id: "transcripts", title: i18n.T("Transcripts"), dir: "transcripts"},
-		{id: "dictation", title: i18n.T("Dictation recordings"), dir: "dictation"},
-		{id: "workflows", title: i18n.T("Workflows"), dir: "workflows"},
-		{id: "tools", title: i18n.T("Tools (ffmpeg, yt-dlp)"), dir: "tools"},
-		{id: "agents", title: i18n.T("Agent files"), dir: "mcp"},
+		{id: "takes", dir: "clips"},
+		{id: "voices", dir: "voices"},
+		{id: "references", dir: "references"},
+		{id: "renders", dir: "renders"},
+		{id: "chunks", dir: "longform-chunks"},
+		{id: "covers", dir: "covers"},
+		{id: "dubs", dir: "dubs"},
+		{id: "transcripts", dir: "transcripts"},
+		{id: "dictation", dir: "dictation"},
+		{id: "workflows", dir: "workflows"},
+		{id: "tools", dir: "tools"},
+		{id: "agents", dir: "mcp"},
 	}
 }
 
@@ -149,14 +150,14 @@ func (a *app) loadStorage() {
 				}
 			}
 		}
-		r.cats = append(r.cats, storageCat{id: "database", title: i18n.T("Library database"), bytes: db})
+		r.cats = append(r.cats, storageCat{id: "database", bytes: db})
 		r.data, _ = treeSize(ctx, data, nil)
-		r.cats = append(r.cats, storageCat{id: "other", title: i18n.T("Other"), bytes: max(r.data-known-db, 0), dir: data})
+		r.cats = append(r.cats, storageCat{id: "other", bytes: max(r.data-known-db, 0), dir: data})
 		cb := cacheBytes(ctx, cache) // storage_clean.go
-		r.cats = append(r.cats, storageCat{id: "caches", title: i18n.T("Caches"), bytes: cb, dir: cache})
+		r.cats = append(r.cats, storageCat{id: "caches", bytes: cb, dir: cache})
 		if logs != "" {
 			lb, _ := treeSize(ctx, logs, nil)
-			r.cats = append(r.cats, storageCat{id: "logs", title: i18n.T("Logs"), bytes: lb, dir: logs})
+			r.cats = append(r.cats, storageCat{id: "logs", bytes: lb, dir: logs})
 		}
 		seen := map[string]bool{}
 		for _, e := range catalog.Builtin().Entries {
@@ -370,7 +371,7 @@ func (a *app) stRoomGroup(r *storageReport) {
 			stMuted(i18n.T("Data folder: %s · free on its disk: %s", humanBytes(r.data), humanBytes(r.free)))
 			ui.Box().Key("st-cats").Style(style.Columns(style.Tracks(style.Fr(1), style.Fixed(px(t, 90)), style.Fixed(px(t, 80)))), style.GapX(px(t, 12)), style.GapY(px(t, 6))).Children(func() {
 				for _, cat := range r.cats {
-					ui.Text(cat.title)
+					ui.Text(storageCatTitle(cat))
 					ui.Text(humanBytes(cat.bytes)).Style(style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
 					ui.Row().Key("cat-" + cat.id).Children(func() {
 						if !a.stClearButton(cat) { // storage_clean.go

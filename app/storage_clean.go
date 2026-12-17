@@ -153,6 +153,46 @@ func (a *app) cleared(freed int64, err error) {
 	a.loadStorage()
 }
 
+// storageCatTitle translates a storage category's name in the active locale.
+func storageCatTitle(cat storageCat) string {
+	switch cat.id {
+	case "takes":
+		return i18n.T("Takes")
+	case "voices":
+		return i18n.T("Voices")
+	case "references":
+		return i18n.T("Unsaved voice clips")
+	case "renders":
+		return i18n.T("Stories and audiobooks")
+	case "chunks":
+		return i18n.T("Audiobook chunk cache")
+	case "covers":
+		return i18n.T("Covers")
+	case "dubs":
+		return i18n.T("Dubs")
+	case "transcripts":
+		return i18n.T("Transcripts")
+	case "dictation":
+		return i18n.T("Dictation recordings")
+	case "workflows":
+		return i18n.T("Workflows")
+	case "tools":
+		return i18n.T("Tools (ffmpeg, yt-dlp)")
+	case "agents":
+		return i18n.T("Agent files")
+	case "database":
+		return i18n.T("Library database")
+	case "other":
+		return i18n.T("Other")
+	case "caches":
+		return i18n.T("Caches")
+	case "logs":
+		return i18n.T("Logs")
+	default:
+		return cat.title
+	}
+}
+
 // stClearButton is a category's Clear (true when it has one).
 func (a *app) stClearButton(cat storageCat) bool {
 	var clear func()
@@ -167,7 +207,7 @@ func (a *app) stClearButton(cat storageCat) bool {
 		return false
 	}
 	busy := len(a.activeJobs()) > 0
-	b := uiButton(i18n.T("Clear")).Key("st-clear-" + cat.id).Label(i18n.T("Clear %s", cat.title)).Disabled(busy || cat.bytes == 0)
+	b := uiButton(i18n.T("Clear")).Key("st-clear-" + cat.id).Label(i18n.T("Clear %s", storageCatTitle(cat))).Disabled(busy || cat.bytes == 0)
 	if busy {
 		b.Tooltip(i18n.T("Wait for the jobs in progress"))
 	}

@@ -131,7 +131,7 @@ func (a *app) networkSettings() {
 			})
 		}
 		a.sharedScope(famset.KeyHFEndpoints) // family_shared_view.go: the ActNow family's
-		settingRowNote("proxy", i18n.T("Proxy"), a.proxyInfo, func() {
+		settingRowNote("proxy", i18n.T("Proxy"), a.currentProxyInfo(), func() {
 			opts := proxyOptions()
 			pmSig := usePtr(a, &a.proxyMode)
 			uiSelect(pmSig, opts).Key("proxy-select").Label(i18n.T("Proxy")).Style(style.Width(px(t, 240))).OnChange(func() {

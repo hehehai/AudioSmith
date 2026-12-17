@@ -211,6 +211,7 @@ func (a *app) restoreLfDraft(p *lfPage) {
 			p.draftJSON = docJSON(&p.doc)
 			p.auto = d.Auto
 			a.autoLfModel(p)
+			a.syncLongformSampleLocale(p)
 		})
 	})
 }

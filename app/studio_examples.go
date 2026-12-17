@@ -74,13 +74,17 @@ func studioExamples() []studioExample {
 // when an example has it, else the interface's (Chinese, Japanese,
 // Spanish or English).
 func (a *app) exampleLang() string {
-	if l := a.studioVoiceLang(a.preset()); l != "" {
+	e := a.preset()
+	if a.studioAuto && a.studioVoice == "" && len(e.Languages) != 1 {
+		return localeBaseLang(i18n.Locale())
+	}
+	if l := a.studioVoiceLang(e); l != "" {
 		if l == "zh" || l == "en" || l == "ja" || l == "es" {
 			return l
 		}
 		return "en"
 	}
-	return catalog.BaseLanguage(i18n.Locale())
+	return localeBaseLang(i18n.Locale())
 }
 
 // fillExample puts example ex into the script (empty until then).

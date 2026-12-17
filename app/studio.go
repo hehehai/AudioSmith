@@ -235,6 +235,7 @@ func (a *app) restoreStudioDraft() {
 		a.post(func() {
 			if a.toDraft() == a.savedDraft {
 				a.applyStudioDraft(d)
+				a.syncStudioSampleLocale()
 			}
 			a.startAutoModel(true)
 		})

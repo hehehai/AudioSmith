@@ -92,9 +92,24 @@ func sourceKeys(t *testing.T) (keys map[string]string, dynamic []string) {
 				} else {
 					dynamic = append(dynamic, pos)
 				}
+			case "TIn":
+				if s, ok := lit(1); ok {
+					add(s)
+				} else {
+					dynamic = append(dynamic, pos)
+				}
 			case "N":
 				one, ok1 := lit(1)
 				other, ok2 := lit(2)
+				if ok1 && ok2 {
+					add(one)
+					add(other)
+				} else {
+					dynamic = append(dynamic, pos)
+				}
+			case "NIn":
+				one, ok1 := lit(2)
+				other, ok2 := lit(3)
 				if ok1 && ok2 {
 					add(one)
 					add(other)

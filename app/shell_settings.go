@@ -46,9 +46,14 @@ type settingsForm struct {
 	defaultModel    string // label
 	autoplaySetting bool
 
-	token     string // typed, not yet saved
-	tokenInfo string // where the token in use comes from
-	proxyInfo string // the proxy downloads use
+	token       string // typed, not yet saved
+	tokenInfo   string // fallback when tests set it directly
+	tokenLoaded bool
+	tokenSrc    hub.TokenSource
+	tokenMask   string
+	proxyInfo   string // fallback when tests set it directly
+	proxyLoaded bool
+	proxyDesc   string
 }
 
 // settingsSection is a page of the settings.
@@ -202,6 +207,7 @@ func (a *app) applyLocale() {
 		a.buildMenu()
 	}
 	a.loadSettingsForm() // its labels are translated
+	a.syncLocaleSamples()
 }
 
 // applyTheme sets the frame's theme from the appearance settings: a
@@ -321,17 +327,31 @@ func (a *app) loadTokenInfo() {
 	shared := a.lib.sharedHFToken() // family_keys.go: the family's, when used
 	a.async(func() {
 		tok, src := hub.TokenFrom(shared, hub.DefaultKeychain)
-		info := i18n.T("No token: gated models cannot download.")
-		switch src {
-		case hub.TokenEnv:
-			info = i18n.T("Using %s from $HF_TOKEN.", hub.MaskToken(tok))
-		case hub.TokenShared, hub.TokenKeychain: // both in the Keychain
-			info = i18n.T("Using %s from the Keychain.", hub.MaskToken(tok))
-		case hub.TokenCLI:
-			info = i18n.T("Using %s from huggingface-cli login.", hub.MaskToken(tok))
+		mask := ""
+		if tok != "" {
+			mask = hub.MaskToken(tok)
 		}
-		a.post(func() { a.tokenInfo = info })
+		a.post(func() {
+			a.tokenLoaded, a.tokenSrc, a.tokenMask = true, src, mask
+		})
 	})
+}
+
+// currentTokenInfo formats the loaded token source in the active locale.
+func (a *app) currentTokenInfo() string {
+	if !a.tokenLoaded {
+		return a.tokenInfo
+	}
+	switch a.tokenSrc {
+	case hub.TokenEnv:
+		return i18n.T("Using %s from $HF_TOKEN.", a.tokenMask)
+	case hub.TokenShared, hub.TokenKeychain: // both in the Keychain
+		return i18n.T("Using %s from the Keychain.", a.tokenMask)
+	case hub.TokenCLI:
+		return i18n.T("Using %s from huggingface-cli login.", a.tokenMask)
+	default:
+		return i18n.T("No token: gated models cannot download.")
+	}
 }
 
 // loadProxyInfo finds the proxy downloads use, in the background.
@@ -339,12 +359,21 @@ func (a *app) loadProxyInfo() {
 	mode := a.prefs.Models.Proxy
 	a.async(func() {
 		p := hub.DescribeProxy(mode)
-		info := i18n.T("Downloads connect directly.")
-		if p != "" {
-			info = i18n.T("Downloads go through %s.", p)
-		}
-		a.post(func() { a.proxyInfo = info })
+		a.post(func() {
+			a.proxyLoaded, a.proxyDesc = true, p
+		})
 	})
+}
+
+// currentProxyInfo formats the loaded proxy status in the active locale.
+func (a *app) currentProxyInfo() string {
+	if !a.proxyLoaded {
+		return a.proxyInfo
+	}
+	if a.proxyDesc != "" {
+		return i18n.T("Downloads go through %s.", a.proxyDesc)
+	}
+	return i18n.T("Downloads connect directly.")
 }
 
 // chooseCacheDir asks for the model folder.

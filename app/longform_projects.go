@@ -207,6 +207,7 @@ func (a *app) openLfProject(id string) {
 			p.saveName = pr.Title
 			p.render = d.Render
 			p.opened, p.listing = true, false
+			a.syncLongformSampleLocale(p)
 			a.navigate("/" + lfRoute(pr.Kind))
 		})
 	})

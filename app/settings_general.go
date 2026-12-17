@@ -133,7 +133,7 @@ func (a *app) modelSettings() {
 	})
 	settingGroup(i18n.T("Hugging Face token"), func() {
 		hf := hfKeySlot(a.prefs)
-		settingRowNote("token", i18n.T("Access token"), orDash(a.tokenInfo), func() {
+		settingRowNote("token", i18n.T("Access token"), orDash(a.currentTokenInfo()), func() {
 			if a.keyOffer(hf, true) { // family_keys_view.go: another ActNow app's token
 				return
 			}

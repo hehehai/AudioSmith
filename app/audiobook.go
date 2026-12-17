@@ -192,15 +192,7 @@ type lfUndoToast struct {
 // sampleManuscript is the Audiobook's sample: chapters, two voices,
 // pauses, styles and reactions.
 func sampleManuscript() string {
-	return i18n.T("# The Night Ferry") + "\n\n" +
-		i18n.T("The last ferry left the harbour at eleven. [pause 500ms] Fog had settled on the water like wool.") + "\n\n" +
-		"[voice:Ines]" + i18n.T("Is this the boat to Harrow Point?") + "\n\n" +
-		"[voice:Tomas][slow]" + i18n.T("It is the only boat,") + "[/slow] " + i18n.T("the ferryman said. [laughter] Sit anywhere you like.") + "\n\n" +
-		"[voice:default]" + i18n.T("She chose the bench by the lantern, and watched the lights of the town go out one by one.") + "\n\n" +
-		i18n.T("# Harrow Point") + "\n\n" +
-		i18n.T("By morning the fog had lifted. [pause 1s] The island was smaller than the map promised.") + "\n\n" +
-		"[voice:Ines][fast]" + i18n.T("We're here already?") + "[/fast] [sigh] " + i18n.T("I slept the whole way.") + "\n\n" +
-		"[voice:Tomas]" + i18n.T("Everyone does. The crossing is [emphasis]longer[/emphasis] than it looks. Mind the sign: it says [spell]NO[/spell] swimming.")
+	return sampleManuscriptIn(i18n.Locale())
 }
 
 // loadSample fills an empty manuscript with the sample.

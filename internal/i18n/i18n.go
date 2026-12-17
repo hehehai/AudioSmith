@@ -29,6 +29,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -41,7 +42,10 @@ type catalog struct {
 	messages map[string]string
 }
 
-var current atomic.Pointer[catalog]
+var (
+	current  atomic.Pointer[catalog]
+	catalogs sync.Map // tag -> *catalog
+)
 
 func init() { SetLocale("en") }
 
@@ -68,18 +72,27 @@ func Name(tag string) string {
 // Locale returns the active tag.
 func Locale() string { return current.Load().tag }
 
-// SetLocale activates the catalog for tag (Match(tag) when tag is not
-// supported exactly) and returns the tag in use.
-func SetLocale(tag string) string {
+func catalogFor(tag string) *catalog {
 	tag = Match(tag)
+	if v, ok := catalogs.Load(tag); ok {
+		return v.(*catalog)
+	}
 	c := &catalog{tag: tag, messages: map[string]string{}}
 	if data, err := localeFS.ReadFile("locales/" + tag + ".json"); err == nil {
 		if err := json.Unmarshal(data, &c.messages); err != nil {
 			panic("i18n: locales/" + tag + ".json: " + err.Error()) // caught by tests
 		}
 	}
+	actual, _ := catalogs.LoadOrStore(tag, c)
+	return actual.(*catalog)
+}
+
+// SetLocale activates the catalog for tag (Match(tag) when tag is not
+// supported exactly) and returns the tag in use.
+func SetLocale(tag string) string {
+	c := catalogFor(tag)
 	current.Store(c)
-	return tag
+	return c.tag
 }
 
 // Match maps a system or user locale ("zh-CN", "zh_Hans_CN", "ja-JP", "es-MX", "en-GB") to
@@ -105,7 +118,12 @@ func Match(tag string) string {
 
 // T translates msg and, when args are given, formats it with fmt.Sprintf.
 func T(msg string, args ...any) string {
-	return format(lookup(msg), args)
+	return format(lookupIn(current.Load(), msg), args)
+}
+
+// TIn translates msg in tag without changing the active locale.
+func TIn(tag, msg string, args ...any) string {
+	return format(lookupIn(catalogFor(tag), msg), args)
 }
 
 // X translates msg in a context, for one English text that needs two
@@ -124,21 +142,28 @@ func X(context, msg string, args ...any) string {
 // "Generate %d dubs"): one without a verb is not formatted, so the count
 // does not show as %!(EXTRA int=1).
 func N(n int, one, other string, args ...any) string {
+	return pluralIn(current.Load(), n, one, other, args)
+}
+
+// NIn is N for tag without changing the active locale.
+func NIn(tag string, n int, one, other string, args ...any) string {
+	return pluralIn(catalogFor(tag), n, one, other, args)
+}
+
+func pluralIn(c *catalog, n int, one, other string, args []any) string {
 	msg := other
-	if n == 1 {
-		if l := Locale(); l == "en" || l == "es" {
-			msg = one
-		}
+	if n == 1 && (c.tag == "en" || c.tag == "es") {
+		msg = one
 	}
-	s := lookup(msg)
+	s := lookupIn(c, msg)
 	if msg == one && !strings.Contains(s, "%") {
 		return s
 	}
 	return format(s, args)
 }
 
-func lookup(msg string) string {
-	if s, ok := current.Load().messages[msg]; ok && s != "" {
+func lookupIn(c *catalog, msg string) string {
+	if s, ok := c.messages[msg]; ok && s != "" {
 		return s
 	}
 	return msg

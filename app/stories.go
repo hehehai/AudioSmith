@@ -273,25 +273,17 @@ func (a *app) loadSampleStory(p *lfPage) {
 		}
 		return voices[i%len(voices)].ref
 	}
-	p.doc.Title = i18n.T("The Night Ferry")
+	title, specs := sampleStoryTexts(i18n.Locale())
+	p.doc.Title = title
 	if p.doc.Voice == "" {
 		p.doc.Voice = ref(0)
 	}
 	ines, tomas := core.NewID(time.Now()), core.NewID(time.Now())
 	p.doc.Cast = []services.CastMember{{ID: ines, Name: "Ines", Voice: ref(1)}, {ID: tomas, Name: "Tomas", Voice: ref(2)}}
-	line := func(who, text string) services.StoryLine {
-		return services.StoryLine{ID: newLineID(), Character: who, Text: text}
-	}
-	p.doc.Lines = []services.StoryLine{
-		{ID: newLineID(), Chapter: true, Text: i18n.T("The Night Ferry")},
-		line("", i18n.T("The last ferry left the harbour at eleven. [pause 500ms] Fog had settled on the water like wool.")),
-		line(ines, i18n.T("Is this the boat to Harrow Point?")),
-		line(tomas, "[slow]"+i18n.T("It is the only boat,")+"[/slow] "+i18n.T("the ferryman said. [laughter] Sit anywhere you like.")),
-		line("", i18n.T("She chose the bench by the lantern, and watched the lights of the town go out one by one.")),
-		{ID: newLineID(), Chapter: true, Text: i18n.T("Harrow Point")},
-		line("", i18n.T("By morning the fog had lifted. [pause 1s] The island was smaller than the map promised.")),
-		line(ines, "[fast]"+i18n.T("We're here already?")+"[/fast] [sigh] "+i18n.T("I slept the whole way.")),
-		line(tomas, i18n.T("Everyone does. The crossing is [emphasis]longer[/emphasis] than it looks. Mind the sign: it says [spell]NO[/spell] swimming.")),
+	who := []string{"", "", ines, tomas, "", "", "", ines, tomas}
+	p.doc.Lines = make([]services.StoryLine, len(specs))
+	for i, sp := range specs {
+		p.doc.Lines[i] = services.StoryLine{ID: newLineID(), Chapter: sp.chapter, Character: who[i], Text: sp.text}
 	}
 	p.doc.Lines[7].PauseAfter = 800
 	p.project, p.savedJSON, p.sel = "", "", -1
