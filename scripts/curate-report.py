@@ -70,7 +70,7 @@ def main():
                 and len(ccer) == 2 and max(ccer) <= 0.05
             rows.append(row)
             if row["usable"]:
-                key = (-(row["mos"] or 0), sum(ccer), 0 if row["grade"] == "good" else 1)
+                key = (-(row["mos"] or 0), sum(ccer), 0 if row["grade"] == "good" else 1, row["refCER"] or 0)
                 if best is None or key < best[0]:
                     best = (key, int(s[1:]))
         if best:

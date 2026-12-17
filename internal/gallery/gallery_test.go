@@ -18,8 +18,8 @@ import (
 // a preview line and its reference's text.
 func TestDefault(t *testing.T) {
 	g := Default()
-	if n := g.Len(); n < 40 || n > 50 {
-		t.Errorf("Len = %d, want about 45", n)
+	if n := g.Len(); n < 40 || n > 100 {
+		t.Errorf("Len = %d, want 40..100", n)
 	}
 	langs, uses, kinds := map[string]int{}, map[string]int{}, map[string]int{}
 	namesEn, namesZh := map[string]string{}, map[string]string{}
@@ -312,6 +312,35 @@ func TestPresets(t *testing.T) {
 		if p, ok := PresetByID(id); !ok || p.Attrs.IsAuto() {
 			t.Errorf("PresetByID(%s)", id)
 		}
+	}
+}
+
+func TestCuratedSourceValidation(t *testing.T) {
+	base := Archetype{
+		ID: "c-test-rec", Kind: KindDesigned, Uses: []string{"narration"},
+		Gender: "male", Age: "middle_aged", Languages: []string{"es"},
+		Name: tx("Test", "测试"), Description: tx("Desc", "描述"),
+		Persona: "A Spanish man in his forties.", Seed: 42,
+		Line: "Hola mundo.", RefText: "Hola mundo.", RefGrade: "good",
+	}
+	for _, lic := range []string{"CC-BY-4.0", "CC0-1.0", "Apache-2.0", "MIT"} {
+		a := base
+		a.Source, a.SourceLicense, a.SourceRef = "cml-tts", lic, "spanish/speaker_1"
+		if err := validateCurated(a); err != nil {
+			t.Errorf("licence %s should be allowed: %v", lic, err)
+		}
+	}
+	for _, bad := range []string{"", "CC-BY-NC-4.0", "CC-BY-SA-4.0", "CC-BY-NC-SA-4.0"} {
+		a := base
+		a.Source, a.SourceLicense = "cml-tts", bad
+		if err := validateCurated(a); err == nil {
+			t.Errorf("licence %q should be rejected", bad)
+		}
+	}
+	a := base
+	a.SourceLicense = "CC-BY-4.0"
+	if err := validateCurated(a); err == nil {
+		t.Error("sourceLicense without source should be rejected")
 	}
 }
 
