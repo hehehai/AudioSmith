@@ -201,3 +201,41 @@ func TestModelsPageKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestModelsPageCompactCardDetails verifies the compact model card
+// keeps download state and licence status together and toggles the
+// top-right Details button to expand and collapse technical details.
+func TestModelsPageCompactCardDetails(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	useFakeHub(t, a)
+	openModels(a)
+	tt.Frame()
+	if !tt.HasText("Not downloaded") || !tt.HasText("commercial use allowed") || !tt.HasText("Details") {
+		t.Fatalf("compact card missing expected metadata: %q", tt.Texts())
+	}
+	if tt.HasText("Technical name") {
+		t.Fatalf("details should start collapsed: %q", tt.Texts())
+	}
+	// Click the first card's top-right Details button (Kokoro).
+	if err := tt.Click("Details"); err != nil {
+		t.Fatalf("click Details to expand: %v", err)
+	}
+	tt.Frame()
+	if !a.modelsDetail["kokoro-82m-bf16"] {
+		t.Fatalf("expected kokoro details open, got %+v", a.modelsDetail)
+	}
+	if !tt.HasText("Technical name") || !tt.HasText("kokoro-82m-bf16") {
+		t.Fatalf("expanded details missing technical info: %q", tt.Texts())
+	}
+	// Click again to collapse.
+	if err := tt.Click("Details"); err != nil {
+		t.Fatalf("click Details to collapse: %v", err)
+	}
+	tt.Frame()
+	if a.modelsDetail["kokoro-82m-bf16"] {
+		t.Fatalf("expected kokoro details collapsed, got %+v", a.modelsDetail)
+	}
+	if tt.HasText("Technical name") {
+		t.Fatalf("details should be collapsed again: %q", tt.Texts())
+	}
+}

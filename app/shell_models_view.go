@@ -177,53 +177,85 @@ func modelKindOf(e catalog.Entry) int {
 func (a *app) modelCard(e catalog.Entry) {
 	c := ui.Current()
 	t := c.Theme()
+	k := tok(t)
 	m := a.model(e)
 	eng := a.engineSummary()
 	loaded := false
 	for _, r := range eng.Loaded {
 		loaded = loaded || r == e.Repo
 	}
-	state := func() {
-		ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-			st := m.local.State
-			switch {
-			case m.downloading:
-			case st == hub.Downloaded:
-				ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
-			case st == hub.Partial:
-				ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
-			}
-			// Live (live.go): a download's percent follows its progress.
-			ui.Text(func() string { a.liveTick(); return a.modelStateText(e, m) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
-			if a.isSharedAcrossActNow(e, m) {
-				tagChip(i18n.X("model badge", "ActNow shared")).Tooltip(i18n.T("Shared across ActNow"))
-			}
-		})
-	}
-	narrow := a.pageWidth() < px(t, 640)
-	card().Style(style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
-		ui.Row().Style(style.Gap(px(t, sp4)), style.Align(style.Start)).Children(func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp1))).Children(func() {
-				a.modelInfo(e, m, loaded)
-			})
-			if narrow {
-				return
-			}
-			ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp2)), style.Align(style.End)).Children(func() {
-				state()
-				ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-					a.modelActions(e, m, loaded)
+	card().Style(style.Padding(px(t, sp3), px(t, sp4)), style.Gap(px(t, sp2))).Children(func() {
+		ui.Column().Style(style.Gap(px(t, sp1))).Children(func() {
+			// Top row: name, tags and the top-right Details toggle.
+			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
+				ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+					ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+					if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) {
+						ui.Text(short).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+					}
+					modelTags(e, 0)
+					if e.Hidden {
+						tagChip(i18n.T("Preview"))
+					}
+					if e.NeedsReference {
+						tagChip(i18n.T("Needs a reference clip"))
+					}
+					if loaded {
+						ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
+							statusDot(style.Palette.Success)
+							ui.Text(i18n.T("In memory")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
+						})
+					}
 				})
+				a.modelDetailsToggle(e)
 			})
+			about := e.Description()
+			ui.Text(about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(about)
+			var facts []string
+			if n := len(e.Languages); n > 0 {
+				facts = append(facts, i18n.N(n, "%d language", "%d languages", n))
+			}
+			if n := len(e.VoiceIDs()); n > 0 {
+				facts = append(facts, i18n.N(n, "%d voice", "%d voices", n))
+			}
+			if s := catalog.HumanSize(e.Size); s != "" && !a.flashUnavailable(e) {
+				facts = append(facts, i18n.T("%s download", s))
+			}
+			if e.MinMemoryGB > 0 {
+				facts = append(facts, i18n.T("needs %g GB of memory", e.MinMemoryGB))
+			}
+			truncText(strings.Join(facts, " · ")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
+			if a.flashUnavailable(e) {
+				caption(flashUnavailableHint()).Style(style.TextColor(style.Palette.Warning))
+			}
+			if line := a.familyLine(e, m); line != "" {
+				truncText(line).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)) // family_reuse.go
+			}
 		})
-		if narrow {
-			// The state and the actions go under the description.
-			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-				state()
-				ui.Spacer()
+		// Bottom row: download state, ActNow shared badge, licence and actions.
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+				ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+					st := m.local.State
+					switch {
+					case m.downloading:
+					case st == hub.Downloaded:
+						ui.Icon(icons.CheckCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Success))
+					case st == hub.Partial:
+						ui.Icon(icons.DangerTriangle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Warning))
+					}
+					// Live (live.go): a download's percent follows its progress.
+					ui.Text(func() string { a.liveTick(); return a.modelStateText(e, m) }).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true))
+				})
+				if a.isSharedAcrossActNow(e, m) {
+					tagChip(i18n.X("model badge", "ActNow shared")).Tooltip(i18n.T("Shared across ActNow"))
+				}
+				a.modelLicenceMeta(e)
+			})
+			ui.Row().Style(style.NoShrink(true), style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 				a.modelActions(e, m, loaded)
 			})
-		}
+		})
 		if m.downloading {
 			// The bar and the bytes are live (live.go).
 			ui.ProgressBar(func() float64 {
@@ -241,7 +273,7 @@ func (a *app) modelCard(e catalog.Entry) {
 				}
 				return info
 			}
-			ui.Text(info).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text2)).Tooltip(info)
+			ui.Text(info).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)).Tooltip(info)
 		}
 		if m.err != "" && !m.downloading {
 			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Start)).Children(func() {
@@ -251,61 +283,52 @@ func (a *app) modelCard(e catalog.Entry) {
 					where: "Models › Model card", message: m.err})
 			})
 		}
+		if a.modelsDetail[e.ID] {
+			a.modelDetails(e)
+		}
 	})
 }
 
-// modelInfo describes an entry: its friendly name and tags, what it is
-// for, what it speaks and needs, whether its licence allows commercial
-// use, and under Details its technical identity (thread #45): the
-// technical name, family, quantisation, size, repo, revision, licence.
-func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
+// modelDetailsToggle is the top-right Details button that folds or
+// expands a.modelDetails(e) at the bottom of the card.
+func (a *app) modelDetailsToggle(e catalog.Entry) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
-		ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
-		if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) {
-			ui.Text(short).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
+	if a.modelsDetail == nil {
+		a.modelsDetail = map[string]bool{}
+	}
+	open := a.modelsDetail[e.ID]
+	label := i18n.T("Details")
+	b := ui.ButtonBase().Key("details").Style(
+		style.NoShrink(true),
+		style.Gap(px(t, 2)),
+		style.Align(style.Center),
+		style.Padding(px(t, 1), px(t, 4)),
+		style.Radius(px(t, radiusTag)),
+		style.Hover(style.Background(k.Hover)),
+	).Label(label).Checked(open)
+	b.Children(func() {
+		ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+		ic := icons.AltArrowRight
+		if open {
+			ic = icons.AltArrowDown
 		}
-		modelTags(e, 0)
-		if e.Hidden {
-			tagChip(i18n.T("Preview"))
-		}
-		if e.NeedsReference {
-			tagChip(i18n.T("Needs a reference clip"))
-		}
-		if loaded {
-			ui.Row().Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
-				statusDot(style.Palette.Success)
-				ui.Text(i18n.T("In memory")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2))
-			})
-		}
+		ui.Icon(ic.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
 	})
-	about := e.Description()
-	ui.Text(about).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(about)
-	var facts []string
-	if n := len(e.Languages); n > 0 {
-		facts = append(facts, i18n.N(n, "%d language", "%d languages", n))
-	}
-	if n := len(e.VoiceIDs()); n > 0 {
-		facts = append(facts, i18n.N(n, "%d voice", "%d voices", n))
-	}
-	if s := catalog.HumanSize(e.Size); s != "" && !a.flashUnavailable(e) {
-		facts = append(facts, i18n.T("%s download", s))
-	}
-	if e.MinMemoryGB > 0 {
-		facts = append(facts, i18n.T("needs %g GB of memory", e.MinMemoryGB))
-	}
-	truncText(strings.Join(facts, " · ")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
-	if a.flashUnavailable(e) {
-		caption(flashUnavailableHint()).Style(style.TextColor(style.Palette.Warning))
-	}
-	if line := a.familyLine(e, m); line != "" {
-		truncText(line).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2)) // family_reuse.go
-	}
+	b.OnClick(func() {
+		defer a.bump()
+		a.modelsDetail[e.ID] = !open
+	})
+}
 
-	// The licence.
-	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+// modelLicenceMeta renders the commercial-use indicator (and acceptance
+// status / Review licence button) inline alongside the download state.
+func (a *app) modelLicenceMeta(e catalog.Entry) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	ui.Row().Style(style.Gap(px(t, 6)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		lic := e.Licence
 		use := i18n.T("commercial use allowed")
 		color := style.Palette.Success
@@ -326,34 +349,7 @@ func (a *app) modelInfo(e catalog.Entry, m *modelState, loaded bool) {
 				})
 			}
 		}
-		if a.modelsDetail == nil {
-			a.modelsDetail = map[string]bool{}
-		}
-		open := a.modelsDetail[e.ID]
-		label := i18n.T("Details")
-		b := ui.ButtonBase().Key("details").Style(
-			style.Gap(px(t, 2)),
-			style.Align(style.Center),
-			style.Padding(px(t, 1), px(t, 4)),
-			style.Radius(px(t, radiusTag)),
-			style.Hover(style.Background(k.Hover)),
-		).Label(label).Checked(open)
-		b.Children(func() {
-			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
-			ic := icons.AltArrowRight
-			if open {
-				ic = icons.AltArrowDown
-			}
-			ui.Icon(ic.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text2))
-		})
-		b.OnClick(func() {
-			defer a.bump()
-			a.modelsDetail[e.ID] = !open
-		})
 	})
-	if a.modelsDetail[e.ID] {
-		a.modelDetails(e)
-	}
 }
 
 // modelDetails is the technical identity of a model, under its card's
