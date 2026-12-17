@@ -572,7 +572,7 @@
       "tags": ["clone", "design", "fast", "light"],
       "family": "irodori_tts",
       "repo": "actnowai/Irodori-TTS-v4.1-Small-PDD-4step-8bit",
-      "revision": "9bde6eee37bb859446b5d8c6e1b1865b56b9df56",
+      "revision": "cb8f5a91fdfc859aeea06f3149147c53d7e664a8",
       "tasks": ["tts"],
       "about": "DeNA AI's double-distilled Irodori-TTS v4.1 Small (4-step PDD + w768-48k distilled DACVAE decoder): Japanese speech at 48 kHz that runs over 2x faster and uses about a third less memory than MF. Clones a reference clip without its transcript, designs a voice from a Japanese description, and voices laughs, sighs and breaths ([laughter], [sigh], [breath]). Japanese only. The authors' terms: no cloning or impersonating anyone without their consent, no deepfakes or misleading speech. AudioSmith's watermark stays on its audio.",
       "languages": [
