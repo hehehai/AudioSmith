@@ -293,24 +293,60 @@ func voicePreviews(root string, linked map[string]bool) ([]component, error) {
 	return out, nil
 }
 
+// recordedVoiceSource describes a commercially-licensed open-source human
+// speech corpus used for Track-B curated voice references (<id>.ref.ogg).
+type recordedVoiceSource struct {
+	name    string
+	url     string
+	spdx    string
+	licFile string
+	licName string
+	note    string
+}
+
+var recordedVoiceSources = map[string]recordedVoiceSource{
+	"cml-tts": {
+		name:    "Discover voices' references: CML-TTS",
+		url:     "https://openslr.org/146/",
+		spdx:    "CC-BY-4.0",
+		licFile: "third_party/licenses/texts/CC-BY-4.0.txt",
+		licName: "Creative Commons Attribution 4.0 International",
+		note:    "Cleaned 10–13 s human speech reference clips (assets/gallery-voices/<id>.ref.ogg for voices with source \"cml-tts\" in internal/gallery/data/curated.json), derived from CML-TTS (Oliveira et al., OpenSLR SLR146 / huggingface.co/datasets/ylacombe/cml-tts, CC BY 4.0): high-pass filtered at 80 Hz, outer silence trimmed, loudness-normalised to -18 LUFS and encoded to 24 kHz mono Ogg Vorbis. Speakers are referenced only by anonymous dataset ids; no attempt is made to identify speakers. Previews (<id>.preview.ogg) are cloned from these references with Qwen3-TTS 1.7B Base.",
+	},
+	"css10": {
+		name:    "Discover voices' references: CSS10",
+		url:     "https://github.com/Kyubyong/css10",
+		spdx:    "Apache-2.0",
+		licFile: "third_party/licenses/texts/Apache-2.0.txt",
+		licName: "Apache License 2.0",
+		note:    "Cleaned human speech reference clips (assets/gallery-voices/<id>.ref.ogg for voices with source \"css10\" in internal/gallery/data/curated.json), derived from CSS10 (Park & Mulc, Apache-2.0): high-pass filtered, trimmed, loudness-normalised to -18 LUFS and encoded to 24 kHz mono Ogg Vorbis.",
+	},
+}
+
 // galleryVoices are the curated voices' clips of assets/gallery-voices
-// (thread #94): references and previews generated with Qwen3-TTS
-// VoiceDesign and Base, Apache-2.0 like the models; those of the voices
-// curated.json says Irodori-TTS made (designModel, thread #172), MIT like
-// that model.
+// (threads #94, #172, #261): synthetic references and previews generated
+// with Qwen3-TTS VoiceDesign/Base (Apache-2.0) or Irodori-TTS (MIT), plus
+// cleaned open-source human speech references (curated.json's source).
 func galleryVoices(root string) ([]component, error) {
 	files, err := filepath.Glob(filepath.Join(root, "assets", "gallery-voices", "*.ogg"))
 	if err != nil || len(files) == 0 {
 		return nil, err
 	}
-	irodori, err := irodoriVoices(root)
+	meta, err := curatedVoiceMeta(root)
 	if err != nil {
 		return nil, err
 	}
 	var qwen, iro int
+	srcCount := map[string]int{}
 	for _, f := range files {
-		id, _, _ := strings.Cut(filepath.Base(f), ".")
-		if irodori[id] {
+		id, rest, _ := strings.Cut(filepath.Base(f), ".")
+		m := meta[id]
+		if m.Source != "" && rest == "ref.ogg" {
+			if _, ok := recordedVoiceSources[m.Source]; !ok {
+				return nil, fmt.Errorf("assets/gallery-voices/%s: unknown recorded source %q (add it to recordedVoiceSources in internal/tools/thirdparty/extra.go)", filepath.Base(f), m.Source)
+			}
+			srcCount[m.Source]++
+		} else if strings.HasPrefix(m.DesignModel, "irodori-") {
 			iro++
 		} else {
 			qwen++
@@ -333,19 +369,37 @@ func galleryVoices(root string) ([]component, error) {
 			texts: []text{{name: "The model's licence (its code repository's, github.com/Aratako/Irodori-TTS; the model card states MIT)", body: mit}},
 		})
 	}
+	for _, src := range sortedKeys(srcCount) {
+		info := recordedVoiceSources[src]
+		body, err := readFile(root, info.licFile)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, component{
+			name: info.name, version: fmt.Sprintf("%d clips", srcCount[src]),
+			url: info.url, spdx: info.spdx,
+			notes: []string{info.note},
+			texts: []text{{name: info.licName, body: body}},
+		})
+	}
 	if qwen == 0 {
 		return out, nil
 	}
 	return append([]component{{
 		name: "Discover voices' clips: Qwen3-TTS 12Hz 1.7B VoiceDesign and Base", version: fmt.Sprintf("%d clips", qwen),
 		url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", spdx: "Apache-2.0",
-		notes: []string{"The curated voices' references and previews (assets/gallery-voices/*.ogg): voices designed from written descriptions with Qwen3-TTS 1.7B VoiceDesign, previews cloned from them with Qwen3-TTS 1.7B Base (https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base), made with AudioSmith's engine by scripts/make-curated-voices.sh. They are synthetic voices, not recordings of people."},
+		notes: []string{"The curated voices' synthetic references and cloned previews (assets/gallery-voices/*.ogg): voices designed from written descriptions with Qwen3-TTS 1.7B VoiceDesign, and previews cloned from synthetic or open-source references with Qwen3-TTS 1.7B Base (https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base), made with AudioSmith's engine by scripts/make-curated-voices.sh."},
 		texts: []text{{name: "The models' licence", body: apache}},
 	}}, out...), nil
 }
 
-// irodoriVoices are the ids of the curated voices Irodori-TTS made.
-func irodoriVoices(root string) (map[string]bool, error) {
+type curatedMeta struct {
+	DesignModel string
+	Source      string
+}
+
+// curatedVoiceMeta maps each curated voice id to its designModel and recorded source.
+func curatedVoiceMeta(root string) (map[string]curatedMeta, error) {
 	b, err := os.ReadFile(filepath.Join(root, "internal", "gallery", "data", "curated.json"))
 	if err != nil {
 		return nil, err
@@ -353,17 +407,16 @@ func irodoriVoices(root string) (map[string]bool, error) {
 	var specs []struct {
 		ID          string `json:"id"`
 		DesignModel string `json:"designModel"`
+		Source      string `json:"source"`
 	}
 	if err := json.Unmarshal(b, &specs); err != nil {
 		return nil, err
 	}
-	ids := map[string]bool{}
+	out := make(map[string]curatedMeta, len(specs))
 	for _, s := range specs {
-		if strings.HasPrefix(s.DesignModel, "irodori-") {
-			ids[s.ID] = true
-		}
+		out[s.ID] = curatedMeta{DesignModel: s.DesignModel, Source: s.Source}
 	}
-	return ids, nil
+	return out, nil
 }
 
 // familySounds are the dictation's sounds of official builds: React Bits

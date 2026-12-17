@@ -17,6 +17,12 @@ own texts (app/e2e_curated_ja_test.go), the best of four seeds by what
 Qwen3-ASR heard (kana error rate), and the preview cloned from it on the
 same model, the recommended Japanese model of the Studio.
 
-Made by `scripts/make-curated-voices.sh` (threads #94, #172). Generated
-speech of no real person or character; Qwen3-TTS is Apache-2.0, Irodori-TTS
-MIT with its author's terms (see NOTICE).
+Made by `scripts/make-curated-voices.sh` (threads #94, #172, #261). For
+voices without `source` in `curated.json`, the clips are synthetic speech
+of no real person or character (Qwen3-TTS is Apache-2.0, Irodori-TTS is
+MIT with its author's terms). For voices with `source` (Track B, starting
+with the four Spanish voices from CML-TTS in thread #261), `<id>.ref.ogg`
+is a cleaned reference clip from the named commercially-licensed open-source
+corpus (`scripts/fetch-recorded-refs.py`; CML-TTS is CC-BY-4.0, speakers
+referenced only by anonymous ids) and `<id>.preview.ogg` is cloned from it
+on Qwen3-TTS 1.7B Base (see NOTICE and THIRD-PARTY-NOTICES.txt).

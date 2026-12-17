@@ -167,10 +167,19 @@ func TestCuratedVoicesE2E(t *testing.T) {
 		l := curateLines[v.Languages[0]]
 		lines[v.ID] = map[string]string{"N": l[0], "C": l[1], "lang": v.Languages[0]}
 	}
-	if len(only) == 0 {
-		b, _ := json.MarshalIndent(lines, "", " ")
-		os.WriteFile(filepath.Join(out, "lines.json"), b, 0o644)
+	linesPath := filepath.Join(out, "lines.json")
+	if existing, err := os.ReadFile(linesPath); err == nil {
+		var prev map[string]map[string]string
+		if json.Unmarshal(existing, &prev) == nil {
+			for k, v := range prev {
+				if _, ok := lines[k]; !ok {
+					lines[k] = v
+				}
+			}
+		}
 	}
+	b, _ := json.MarshalIndent(lines, "", " ")
+	os.WriteFile(linesPath, b, 0o644)
 
 	lib := openTestLibraryWith(t, filepath.Join(out, "lib"), libraryOptions{})
 	h := &engineHost{bin: bin, logDir: filepath.Join(out, "logs")}
@@ -307,6 +316,10 @@ func TestCuratedVoicesE2E(t *testing.T) {
 	switch mode {
 	case "refs":
 		for i, v := range designed {
+			if v.Source != "" {
+				logStep("refs %d/%d %s (recorded source %s, skipped)", i+1, len(designed), v.ID, v.Source)
+				continue
+			}
 			voice, texts, lang := curateRefRecipe(v)
 			vdm, _ := curateModels(v)
 			for k := range seeds {
@@ -333,14 +346,27 @@ func TestCuratedVoicesE2E(t *testing.T) {
 				res := curateRef{ID: v.ID, Seed: curateSeed(v.ID, k), Best: -1}
 				var cands []*refCand
 				var checks []refcheck.Candidate
-				for j, text := range texts {
+				candTexts := texts
+				if v.Source != "" {
+					if mb, err := os.ReadFile(filepath.Join(dir, "cand0.meta.json")); err == nil {
+						var meta struct {
+							Text string `json:"text"`
+						}
+						if json.Unmarshal(mb, &meta) == nil && strings.TrimSpace(meta.Text) != "" {
+							candTexts = []string{strings.TrimSpace(meta.Text)}
+						}
+					} else {
+						continue
+					}
+				}
+				for j, text := range candTexts {
 					p := filepath.Join(dir, fmt.Sprintf("cand%d.wav", j))
 					if !have(p) {
 						continue
 					}
 					c := &refCand{text: text}
 					c.path, c.secs, c.check = tidyCandidate(p, filepath.Join(dir, "tidy"), text)
-					c.check.Truncated = refTakeLimit(vdm) > 0 && c.check.Raw.Seconds >= float64(refMaxTokens)/12.5-0.5
+					c.check.Truncated = v.Source == "" && refTakeLimit(vdm) > 0 && c.check.Raw.Seconds >= float64(refMaxTokens)/12.5-0.5
 					if c.path == "" {
 						continue
 					}

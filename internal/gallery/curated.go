@@ -70,24 +70,29 @@ var Languages = []string{"zh", "en", "ja", "ko", "es", "fr", "de", "it", "pt", "
 
 // curatedSpec is one entry of data/curated.json.
 type curatedSpec struct {
-	ID          string   `json:"id"`
-	Kind        string   `json:"kind"`
-	Uses        []string `json:"uses"`
-	Gender      string   `json:"gender"`
-	Age         string   `json:"age"`
-	Language    string   `json:"language"`
-	Name        vd.Text  `json:"name"`
-	Description vd.Text  `json:"description"`
-	Persona     string   `json:"persona"`
-	Seed        int64    `json:"seed"`
-	Sample      string   `json:"sample"`
-	RefText     string   `json:"ref"`
-	RefGrade    string   `json:"refGrade"`
-	Model       string   `json:"model"`
-	Speaker     string   `json:"speaker"`
-	DesignModel string   `json:"designModel"`
-	Tags        []string `json:"tags"`
+	ID            string   `json:"id"`
+	Kind          string   `json:"kind"`
+	Uses          []string `json:"uses"`
+	Gender        string   `json:"gender"`
+	Age           string   `json:"age"`
+	Language      string   `json:"language"`
+	Name          vd.Text  `json:"name"`
+	Description   vd.Text  `json:"description"`
+	Persona       string   `json:"persona"`
+	Seed          int64    `json:"seed"`
+	Sample        string   `json:"sample"`
+	RefText       string   `json:"ref"`
+	RefGrade      string   `json:"refGrade"`
+	Model         string   `json:"model"`
+	Speaker       string   `json:"speaker"`
+	DesignModel   string   `json:"designModel"`
+	Source        string   `json:"source"`
+	SourceLicense string   `json:"sourceLicense"`
+	SourceRef     string   `json:"sourceRef"`
+	Tags          []string `json:"tags"`
 }
+
+var allowedSourceLicenses = []string{"CC-BY-4.0", "CC0-1.0", "Apache-2.0", "MIT"}
 
 // BuildCurated reads the curated voices, in display order.
 func BuildCurated() ([]Archetype, error) {
@@ -103,6 +108,7 @@ func BuildCurated() ([]Archetype, error) {
 			Languages: []string{s.Language}, Tags: s.Tags, Seed: s.Seed,
 			Persona: strings.TrimSpace(s.Persona), Line: s.Sample, RefText: s.RefText, RefGrade: s.RefGrade,
 			Model: s.Model, Speaker: s.Speaker, DesignModel: s.DesignModel,
+			Source: s.Source, SourceLicense: s.SourceLicense, SourceRef: s.SourceRef,
 		}
 		if len(s.Uses) > 0 {
 			a.Category = s.Uses[0]
@@ -152,6 +158,10 @@ func validateCurated(a Archetype) error {
 			return fmt.Errorf("gallery: %s: reference grade %q (want good or ok)", a.ID, a.RefGrade)
 		case a.Model != "" || a.Speaker != "":
 			return fmt.Errorf("gallery: %s: a designed voice names no speaker", a.ID)
+		case a.Source != "" && !slices.Contains(allowedSourceLicenses, a.SourceLicense):
+			return fmt.Errorf("gallery: %s: recorded source %q needs a commercial whitelist licence (%v), got %q", a.ID, a.Source, allowedSourceLicenses, a.SourceLicense)
+		case a.Source == "" && (a.SourceLicense != "" || a.SourceRef != ""):
+			return fmt.Errorf("gallery: %s: sourceLicense/sourceRef without source", a.ID)
 		}
 	case KindBuiltin:
 		if a.Model == "" || a.Speaker == "" || a.Persona != "" || a.DesignModel != "" {
