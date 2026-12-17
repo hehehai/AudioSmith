@@ -352,6 +352,25 @@ func TestCuratedSourceValidation(t *testing.T) {
 	}
 }
 
+func TestSearchPreferLanguage(t *testing.T) {
+	g := Default()
+	for _, lang := range []string{"en", "ja", "es", "ko"} {
+		wantCount := g.Search(Query{Language: lang, Limit: MaxLimit}).Total
+		if wantCount == 0 {
+			t.Fatalf("no voices for %q", lang)
+		}
+		p := g.Search(Query{PreferLanguage: lang, Limit: MaxLimit})
+		if p.Total != g.Len() || len(p.Items) != g.Len() {
+			t.Fatalf("%s: prefer changed total %d != %d", lang, p.Total, g.Len())
+		}
+		for i := range wantCount {
+			if !slices.Contains(p.Items[i].Languages, lang) {
+				t.Fatalf("%s: item[%d] (%s) has languages %v, expected %s first", lang, i, p.Items[i].ID, p.Items[i].Languages, lang)
+			}
+		}
+	}
+}
+
 func BenchmarkSearch(b *testing.B) {
 	g := Default()
 	for b.Loop() {

@@ -32,12 +32,13 @@ const (
 
 // Query filters and pages the gallery. Empty fields don't filter.
 type Query struct {
-	Text     string // every word must occur in the name, description, persona, tags or facets (en, zh or ja)
-	Category string // a use case (or an earlier gallery category, mapped by CategoryID)
-	Gender   string
-	Age      string
-	Language string // BCP-47 primary subtag among the recommended languages
-	Featured bool   // featured archetypes only
+	Text           string // every word must occur in the name, description, persona, tags or facets (en, zh or ja)
+	Category       string // a use case (or an earlier gallery category, mapped by CategoryID)
+	Gender         string
+	Age            string
+	Language       string // BCP-47 primary subtag among the recommended languages
+	PreferLanguage string // BCP-47 primary subtag to place first without filtering (ignored when Language is set)
+	Featured       bool   // featured archetypes only
 	// Favorites restricts to favorites (FavoritesOnly) and is otherwise
 	// unused; nil means no favorites.
 	Favorites     FavoriteSet
@@ -190,6 +191,18 @@ func (g *Gallery) Search(q Query) Page {
 		if m.match(g, i, "") {
 			hits = append(hits, i)
 		}
+	}
+	if q.PreferLanguage != "" && q.Language == "" && len(hits) > 1 {
+		pref := make([]int, 0, len(hits))
+		rest := make([]int, 0, len(hits))
+		for _, idx := range hits {
+			if slices.Contains(g.items[idx].Languages, q.PreferLanguage) {
+				pref = append(pref, idx)
+			} else {
+				rest = append(rest, idx)
+			}
+		}
+		hits = append(pref, rest...)
 	}
 	p := Page{Total: len(hits), Offset: offset, Next: -1, Items: []Archetype{}}
 	if offset < len(hits) {

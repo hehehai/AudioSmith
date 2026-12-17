@@ -41,29 +41,56 @@ func facetTitle(f gallery.Facet) string {
 }
 
 // recommendedVoices are 「推荐」's voices for an interface language: the
-// curated voices that #91/#94's listening rated best, two per use case
-// where there are, in that language's voices first.
+// curated voices rated best, balanced across use cases and genders,
+// matching the interface language first.
 var recommendedVoices = map[string][]string{
 	"zh": {"serena", "headline-desk", "paper-lantern", "warm-uncle", "grandma-osmanthus", "dylan"},
 	"en": {"af_heart", "late-night-radio", "history-vault", "interviewer", "velvet-chapters", "trailer-thunder"},
-	// ja (thread #173): #172's Japanese voices first, then English's best.
-	"ja": {"bunko-reader", "yugata-newsroom", "natsu-senpai", "irori-granny", "tsukiyo-queen", "hoshizora-ehon"},
+	"ja": {"bunko-reader", "yugata-newsroom", "marunouchi-desk", "hoshizora-ehon", "natsu-senpai", "irori-granny"},
+	"es": {"madrid-anchor", "cervantes-narrator", "latam-keynote", "luna-serena", "salamanca-prof", "sol-express"},
+}
+
+// uiVoiceLang maps the active UI locale (e.g. "zh-Hans", "en", "ja", "es")
+// to the primary voice language code used for gallery recommendations and
+// default list prioritization.
+func uiVoiceLang() string {
+	l := strings.ToLower(strings.TrimSpace(i18n.Locale()))
+	if l == "" {
+		return "en"
+	}
+	if base, _, ok := strings.Cut(l, "-"); ok {
+		l = base
+	}
+	return l
 }
 
 // recommended are 「推荐」's voices for the interface's language.
 func recommended() []gallery.Archetype {
-	ids := recommendedVoices["en"]
-	switch l := i18n.Locale(); {
-	case strings.HasPrefix(l, "zh"):
-		ids = recommendedVoices["zh"]
-	case l == "ja":
-		ids = recommendedVoices["ja"]
+	langCode := uiVoiceLang()
+	ids, ok := recommendedVoices[langCode]
+	if ok {
+		var out []gallery.Archetype
+		for _, id := range ids {
+			if arch, found := gallery.Default().ByID(gallery.CuratedPrefix + id); found {
+				out = append(out, arch)
+			} else if arch, found := gallery.Default().ByID(id); found {
+				out = append(out, arch)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	// Fallback for any future UI locale: pick up to 6 voices in that language first.
+	p := gallery.Default().Search(gallery.Query{Language: langCode, Limit: 6})
+	if len(p.Items) > 0 {
+		return p.Items
 	}
 	var out []gallery.Archetype
-	for _, id := range ids {
-		if arch, ok := gallery.Default().ByID(gallery.CuratedPrefix + id); ok {
+	for _, id := range recommendedVoices["en"] {
+		if arch, found := gallery.Default().ByID(gallery.CuratedPrefix + id); found {
 			out = append(out, arch)
-		} else if arch, ok := gallery.Default().ByID(id); ok {
+		} else if arch, found := gallery.Default().ByID(id); found {
 			out = append(out, arch)
 		}
 	}

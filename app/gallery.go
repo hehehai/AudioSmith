@@ -78,14 +78,15 @@ func (a *app) galleryQuery() gallery.Query {
 // case and facet filters: the page's and the API's search_voices.
 func galleryFilterQuery(text, category string, f map[gallery.Facet]string) gallery.Query {
 	return gallery.Query{Text: text, Category: category,
-		Gender: f[gallery.FacetGender], Age: f[gallery.FacetAge], Language: f[gallery.FacetLanguage]}
+		Gender: f[gallery.FacetGender], Age: f[gallery.FacetAge], Language: f[gallery.FacetLanguage],
+		PreferLanguage: uiVoiceLang()}
 }
 
 // galleryResults searches when the query changed (in memory).
 func (a *app) galleryResults() gallery.Page {
 	g := &a.gallery
 	q := a.galleryQuery()
-	key := fmt.Sprintf("%q|%s|%d|%v|%v|%d", q.Text, q.Category, q.Limit, g.filters, g.favOnly, g.favVer)
+	key := fmt.Sprintf("%q|%s|%s|%d|%v|%v|%d", q.Text, q.Category, q.PreferLanguage, q.Limit, g.filters, g.favOnly, g.favVer)
 	if key != g.pageFor {
 		g.page, g.pageFor = gallery.Default().Search(q), key
 	}

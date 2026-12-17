@@ -35,17 +35,14 @@ func (a *app) modelsList() {
 	for i, k := range modelKinds {
 		labels[i] = k() + "  " + itoa(counts[i])
 	}
-	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		if a.pageWidth() < px(t, 520) {
-			cur := ui.NewSignal(labels[a.modelsKind])
-			uiSelect(cur, labels).Key("models-kind-select").Label(i18n.T("Kind of model")).Style(style.Width(px(t, 150)), style.NoShrink(true)).OnChange(func() {
-				a.modelsKind = max(slices.Index(labels, cur.Peek()), 0)
-				a.bump()
-			})
-		} else {
-			segmentedStyle(usePtr(a, &a.modelsKind), labels...).Key("models-kind").Label(i18n.T("Kind of model")).Style(style.NoShrink(true)).OnChange(a.bump)
-		}
-		ui.Spacer()
+	findSig := usePtr(a, &a.modelsFind)
+	ui.Row().Key("models-toolbar").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		cur := ui.NewSignal(labels[a.modelsKind])
+		uiSelect(cur, labels).Key("models-kind-select").Label(i18n.T("Kind of model")).Style(style.Width(px(t, 168)), style.NoShrink(true)).OnChange(func() {
+			a.modelsKind = max(slices.Index(labels, cur.Peek()), 0)
+			a.bump()
+		})
+		searchField("models-search", findSig, i18n.T("Search models by name, language or use"), 0).Label(i18n.T("Search models"))
 		iconButton(icons.Refresh, i18n.T("Look again at what is on disk")).OnClick(func() {
 			defer a.bump()
 			a.refreshModels()
@@ -60,10 +57,6 @@ func (a *app) modelsList() {
 				a.settingsReveal = "network" // under the list
 			})
 		})
-	})
-	findSig := usePtr(a, &a.modelsFind)
-	ui.Row().Children(func() {
-		searchField("models-search", findSig, i18n.T("Search models by name, language or use"), px(t, 420)).Label(i18n.T("Search models"))
 	})
 	ui.Column().Key("models-list-" + itoa(a.modelsKind)).Style(style.Gap(px(t, sp2))).Children(func() {
 		ui.Dynamic(func() {
