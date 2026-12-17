@@ -20,12 +20,67 @@ import (
 	"github.com/hehehai/actnowkit/models"
 )
 
+// modelLangTier scores how well e fits the active UI language langCode
+// (lower sorts earlier, preserving catalog order within each tier):
+//
+//	0: dedicated to langCode (e.g. Irodori-TTS for ja, English-only for en)
+//	   or recommended first for langCode
+//	1: supports langCode
+//	2: language-agnostic (no language list)
+//	3: other languages only
+func modelLangTier(e catalog.Entry, langCode string) int {
+	if len(e.Languages) == 0 {
+		return 2
+	}
+	p, _ := catalog.PresetFor(e.ID)
+	supports := false
+	visibleCount := 0
+	for _, l := range e.Languages {
+		base := catalog.BaseLanguage(l.Code)
+		if slices.Contains(p.HideLanguages, base) {
+			continue
+		}
+		visibleCount++
+		if base == langCode {
+			supports = true
+		}
+	}
+	if !supports {
+		return 3
+	}
+	if visibleCount == 1 {
+		return 0
+	}
+	if rec := catalog.Builtin().Recommended(catalog.WorkflowStudio, langCode); len(rec) > 0 && rec[0].ID == e.ID {
+		return 0
+	}
+	return 1
+}
+
+// orderModelsForLocale returns entries stably sorted so models best suited
+// to the active UI locale appear first within each model kind.
+func orderModelsForLocale(entries []catalog.Entry, locale string) []catalog.Entry {
+	langCode := catalog.BaseLanguage(locale)
+	if langCode == "" {
+		langCode = "en"
+	}
+	out := slices.Clone(entries)
+	slices.SortStableFunc(out, func(a, b catalog.Entry) int {
+		ka, kb := modelKindOf(a), modelKindOf(b)
+		if ka != kb {
+			return ka - kb
+		}
+		return modelLangTier(a, langCode) - modelLangTier(b, langCode)
+	})
+	return out
+}
+
 // modelsList is the head of Settings → Models & network (the Models
 // page it was): the catalogue by kind, searchable, each entry's card.
 func (a *app) modelsList() {
 	c := ui.Current()
 	t := c.Theme()
-	entries := catalog.Builtin().Entries
+	entries := orderModelsForLocale(catalog.Builtin().Entries, i18n.Locale())
 	counts := make([]int, len(modelKinds))
 	for _, e := range entries {
 		counts[0]++

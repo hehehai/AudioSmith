@@ -311,7 +311,9 @@ func TestPresets(t *testing.T) {
 	}{
 		{WorkflowStudio, "zh-Hans", []string{"qwen3-tts-0.6b-customvoice-8bit", "qwen3-tts-1.7b-base-8bit"}},
 		{WorkflowStudio, "en", []string{"kokoro-82m-bf16", "qwen3-tts-1.7b-base-8bit", "chatterbox-turbo-8bit"}},
-		{WorkflowStudio, "ja", []string{"kokoro-82m-bf16", "qwen3-tts-1.7b-base-8bit", "chatterbox-turbo-8bit"}},
+		{WorkflowStudio, "ja", []string{"irodori-tts-v4.1-small-pdd-4step-8bit", "irodori-tts-v4.1-small-mf-8bit", "qwen3-tts-0.6b-customvoice-8bit"}},
+		{WorkflowStudio, "es", []string{"qwen3-tts-0.6b-customvoice-8bit", "qwen3-tts-1.7b-base-8bit", "kokoro-82m-bf16"}},
+		{WorkflowStudio, "it", []string{"kokoro-82m-bf16", "qwen3-tts-1.7b-base-8bit", "chatterbox-turbo-8bit"}},
 		{WorkflowAudiobook, "zh", []string{"qwen3-tts-0.6b-base-8bit", "qwen3-tts-1.7b-base-8bit"}},
 		{WorkflowDub, "en", []string{"qwen3-tts-0.6b-base-8bit", "qwen3-tts-1.7b-base-8bit"}},
 		{WorkflowDesign, "zh", []string{"qwen3-tts-1.7b-voicedesign-4bit"}},

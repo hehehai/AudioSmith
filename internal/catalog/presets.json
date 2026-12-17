@@ -69,6 +69,57 @@
       "design": [
         "qwen3-tts-1.7b-voicedesign-4bit"
       ]
+    },
+    "ja": {
+      "studio": [
+        "irodori-tts-v4.1-small-pdd-4step-8bit",
+        "irodori-tts-v4.1-small-mf-8bit",
+        "qwen3-tts-0.6b-customvoice-8bit"
+      ],
+      "story": [
+        "irodori-tts-v4.1-small-pdd-4step-8bit",
+        "irodori-tts-v4.1-small-mf-8bit",
+        "qwen3-tts-1.7b-base-8bit"
+      ],
+      "audiobook": [
+        "irodori-tts-v4.1-small-pdd-4step-8bit",
+        "irodori-tts-v4.1-small-mf-8bit",
+        "qwen3-tts-0.6b-base-8bit"
+      ],
+      "dub": [
+        "qwen3-tts-0.6b-base-8bit",
+        "qwen3-tts-1.7b-base-8bit"
+      ],
+      "design": [
+        "qwen3-tts-1.7b-voicedesign-4bit",
+        "irodori-tts-v4.1-small-pdd-4step-8bit",
+        "irodori-tts-v4.1-small-mf-8bit"
+      ]
+    },
+    "es": {
+      "studio": [
+        "qwen3-tts-0.6b-customvoice-8bit",
+        "qwen3-tts-1.7b-base-8bit",
+        "kokoro-82m-bf16"
+      ],
+      "story": [
+        "qwen3-tts-1.7b-base-8bit",
+        "qwen3-tts-0.6b-customvoice-8bit",
+        "kokoro-82m-bf16"
+      ],
+      "audiobook": [
+        "qwen3-tts-0.6b-base-8bit",
+        "qwen3-tts-1.7b-base-8bit",
+        "kokoro-82m-bf16"
+      ],
+      "dub": [
+        "qwen3-tts-0.6b-base-8bit",
+        "qwen3-tts-1.7b-base-8bit"
+      ],
+      "design": [
+        "qwen3-tts-1.7b-voicedesign-4bit",
+        "voxcpm2-8bit"
+      ]
     }
   },
   "recommendByUse": {

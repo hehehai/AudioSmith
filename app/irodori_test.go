@@ -112,3 +112,38 @@ func TestIrodoriRecommendedInStudio(t *testing.T) {
 		t.Errorf("model switched to %s", a.preset().ID)
 	}
 }
+
+func TestOrderModelsForLocale(t *testing.T) {
+	entries := catalog.Builtin().Entries
+
+	firstTTS := func(locale string) string {
+		for _, e := range orderModelsForLocale(entries, locale) {
+			if modelKindOf(e) == 1 {
+				return e.ID
+			}
+		}
+		return ""
+	}
+	if got := firstTTS("ja"); got != "irodori-tts-v4.1-small-mf-8bit" && got != "irodori-tts-v4.1-small-pdd-4step-8bit" {
+		t.Fatalf("ja first TTS = %q, want Irodori-TTS", got)
+	}
+	if got := firstTTS("zh-Hans"); got != "qwen3-tts-0.6b-customvoice-8bit" {
+		t.Fatalf("zh-Hans first TTS = %q, want qwen3-tts-0.6b-customvoice-8bit", got)
+	}
+	if got := firstTTS("en"); got != "kokoro-82m-bf16" {
+		t.Fatalf("en first TTS = %q, want kokoro-82m-bf16", got)
+	}
+	if got := firstTTS("es"); got != "qwen3-tts-0.6b-customvoice-8bit" {
+		t.Fatalf("es first TTS = %q, want qwen3-tts-0.6b-customvoice-8bit", got)
+	}
+
+	// Verify ja and es studio recommendations prioritize language-fitting models.
+	jaRec := catalog.Builtin().Recommended(catalog.WorkflowStudio, "ja")
+	if len(jaRec) == 0 || jaRec[0].ID != "irodori-tts-v4.1-small-pdd-4step-8bit" {
+		t.Fatalf("ja studio recommended[0] = %v, want irodori-tts-v4.1-small-pdd-4step-8bit", jaRec)
+	}
+	esRec := catalog.Builtin().Recommended(catalog.WorkflowStudio, "es")
+	if len(esRec) == 0 || esRec[0].ID != "qwen3-tts-0.6b-customvoice-8bit" {
+		t.Fatalf("es studio recommended[0] = %v, want qwen3-tts-0.6b-customvoice-8bit", esRec)
+	}
+}
