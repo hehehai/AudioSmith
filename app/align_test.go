@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
@@ -85,35 +87,31 @@ func writeToneWAV(t *testing.T, path string, secs float64) {
 	}
 }
 
-// TestAlignTabSwitchAndEntry checks the shared Transcribe | Time alignment
-// header tabs, same-group route transition skipping, More sidebar entry,
-// and ⌘K palette entry.
-func TestAlignTabSwitchAndEntry(t *testing.T) {
+// TestAlignHeaderAndEntry checks that /transcripts and /align both use a
+// clean standard page header (no redundant center switcher), while the
+// sidebar More fold and ⌘K palette navigate cleanly to /align.
+func TestAlignHeaderAndEntry(t *testing.T) {
 	a, _, tt := newTestApp(t)
-	a.navigate("/transcripts")
-	tt.Frame()
-	if !tt.HasText("Transcribe") || !tt.HasText("Time alignment") {
-		t.Fatalf("transcripts header lacks tabs: %q", tt.Texts())
-	}
-	if !sameRouteTabGroup("/transcripts", "/align") {
-		t.Fatal("expected /transcripts and /align to share a route tab group")
-	}
-	if err := tt.Click("Time alignment"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.router.Path() != "/align" {
-		t.Fatalf("path = %q, want /align", a.router.Path())
-	}
-	if err := tt.Click("Transcribe"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.router.Path() != "/transcripts" {
-		t.Fatalf("path = %q, want /transcripts", a.router.Path())
+	if sameRouteTabGroup("/transcripts", "/align") {
+		t.Fatal("expected /transcripts and /align not to share a header tab group")
 	}
 
-	// Sidebar More fold lists Time alignment (collapse first if auto-expanded for /align).
+	a.navigate("/transcripts")
+	tt.Frame()
+	if _, ok := tt.Find("Speech and alignment"); ok {
+		t.Fatalf("transcripts header should not render Speech and alignment tabs")
+	}
+
+	a.navigate("/align")
+	tt.Frame()
+	if _, ok := tt.Find("Speech and alignment"); ok {
+		t.Fatalf("align header should not render Speech and alignment tabs")
+	}
+	if !tt.HasText("Time alignment") || !tt.HasText("Audio") || !tt.HasText("Import audio") {
+		t.Fatalf("align page missing expected controls: %q", tt.Texts())
+	}
+
+	// Sidebar More fold lists Time alignment and navigates to /align.
 	a.navigate("/home")
 	a.moreExpanded = false
 	a.bump()
@@ -122,8 +120,12 @@ func TestAlignTabSwitchAndEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Time alignment") {
-		t.Fatalf("More fold lacks Time alignment: %q", tt.Texts())
+	if err := tt.Click("Time alignment"); err != nil {
+		t.Fatalf("More fold lacks Time alignment: %v", err)
+	}
+	tt.Frame()
+	if a.router.Path() != "/align" {
+		t.Fatalf("path = %q, want /align", a.router.Path())
 	}
 
 	// ⌘K palette includes the quick action and page command.
@@ -138,6 +140,167 @@ func TestAlignTabSwitchAndEntry(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Time alignment") {
 		t.Fatalf("palette search lacks Time alignment: %q", tt.Texts())
+	}
+}
+
+// TestAlignAudioSelectorAndFileClear checks the single-row Audio control:
+// no redundant source toggle or floating Aligned badge, clean switching to an
+// imported file with Change audio + Remove, and clean fallback on clear.
+func TestAlignAudioSelectorAndFileClear(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	dir := t.TempDir()
+	audioPath := filepath.Join(dir, "sample.wav")
+	writeToneWAV(t, audioPath, 2.0)
+
+	// Empty takes state shows placeholder + Import audio button.
+	a.navigate("/align")
+	tt.Frame()
+	if tt.HasText("Audio source") || tt.HasText("Generated takes") {
+		t.Fatalf("unexpected legacy source switcher texts: %q", tt.Texts())
+	}
+	if !tt.HasText("No generated takes yet — import an audio file or drop one here") || !tt.HasText("Import audio") {
+		t.Fatalf("missing empty-take placeholder or Import audio: %q", tt.Texts())
+	}
+
+	// Importing a file switches to file mode (filename + Remove + Change audio).
+	a.alText = "Keep my script."
+	a.selectAlignFile(audioPath)
+	a.bump()
+	tt.Frame()
+	if !tt.HasText("sample.wav") || !tt.HasText("Change audio") {
+		t.Fatalf("imported file UI missing: %q", tt.Texts())
+	}
+	if err := tt.Click("Remove"); err != nil {
+		t.Fatalf("click Remove: %v", err)
+	}
+	tt.Frame()
+	if a.alSource != alignSourceTake || a.alFile != "" || a.alAudioPath != "" {
+		t.Fatalf("after clear: src=%d file=%q audio=%q", a.alSource, a.alFile, a.alAudioPath)
+	}
+	if a.alText != "Keep my script." {
+		t.Fatalf("clearing imported file with no take should keep transcript: %q", a.alText)
+	}
+	if !tt.HasText("Import audio") || tt.HasText("Change audio") {
+		t.Fatalf("UI did not return to take selector mode: %q", tt.Texts())
+	}
+
+	// With an aligned take selected, summary renders without a floating Aligned chip,
+	// and importing then clearing a file restores the previously selected take.
+	tk := alignedTake(t, a, "T-SEL", true)
+	a.openAlignForTake(tk)
+	tt.Frame()
+	if !tt.HasText("Hello world. 你好世界。 · 0:02") {
+		t.Fatalf("expected take summary with dot separator: %q", tt.Texts())
+	}
+	if tt.HasText("Aligned") {
+		t.Fatalf("input area should not show floating Aligned chip: %q", tt.Texts())
+	}
+	a.selectAlignFile(audioPath)
+	a.bump()
+	tt.Frame()
+	if !tt.HasText("sample.wav") || !tt.HasText("Change audio") {
+		t.Fatalf("expected file mode after import: %q", tt.Texts())
+	}
+	if err := tt.Click("Remove"); err != nil {
+		t.Fatalf("click Remove to restore take: %v", err)
+	}
+	tt.Frame()
+	if a.alSource != alignSourceTake || a.alTakeID != tk.ID || a.alResult == nil {
+		t.Fatalf("clearing file should restore selected take: src=%d id=%q res=%v", a.alSource, a.alTakeID, a.alResult)
+	}
+}
+
+// TestAlignWaveformClickDragAndPeaks checks real waveform peak loading (shared
+// take cache and bounded imported-file cache), click-to-seek, and drag-to-scrub
+// updating position, time display, and live word highlight.
+func TestAlignWaveformClickDragAndPeaks(t *testing.T) {
+	a, eng, tt := newTestApp(t)
+	tk := alignedTake(t, a, "T-WAVE", true)
+	a.openAlignForTake(tk)
+	tt.Frame()
+	tt.Frame()
+
+	// Take preview shares a.peaks[tk.ID].
+	if len(a.peaks[tk.ID]) != peakCount {
+		t.Fatalf("take peaks len = %d, want %d", len(a.peaks[tk.ID]), peakCount)
+	}
+	rect, ok := tt.Find("Waveform")
+	if !ok {
+		t.Fatal("Waveform control not found in preview transport")
+	}
+	if rect.W < 100 || rect.H < 38 || rect.H > 48 {
+		t.Fatalf("unexpected waveform rect: %+v", rect)
+	}
+
+	// Click at 25% of 2.0s -> ~0.50s ("world.").
+	pt := func(frac float32) ui.Point {
+		return ui.Point{X: rect.X + rect.W*frac, Y: rect.Y + rect.H/2}
+	}
+	tt.ClickAt(pt(0.25))
+	tt.Frame()
+	if a.pl.Current() != a.alignPlayID() {
+		t.Fatalf("click did not start align playback: current=%q", a.pl.Current())
+	}
+	if pos := a.alignPosition(); pos < 0.35 || pos > 0.70 {
+		t.Fatalf("click seek pos = %.3f, want ~0.50", pos)
+	}
+
+	// Drag from 20% to 70% (1.40s -> active word "好") and release at 80% (1.60s).
+	tt.Press(pt(0.20), 0)
+	tt.Frame()
+	if !a.alScrubbing {
+		t.Fatal("expected alScrubbing=true after PointerPress")
+	}
+	tt.MoveTo(pt(0.70))
+	tt.Frame()
+	if !a.alScrubbing {
+		t.Fatal("expected alScrubbing=true during PointerMove")
+	}
+	pos := a.alignPosition()
+	if pos < 1.30 || pos > 1.50 {
+		t.Fatalf("dragged pos = %.3f, want ~1.40", pos)
+	}
+	if got := activeWordIndex(a.alResult.Words, pos); got != 3 {
+		t.Fatalf("dragged active word = %d, want 3 (好)", got)
+	}
+	if !tt.HasText("0:01 / 0:02") {
+		t.Fatalf("transport clock did not reflect dragged time: %q", tt.Texts())
+	}
+	tt.Release(pt(0.80))
+	tt.Frame()
+	if a.alScrubbing {
+		t.Fatal("expected alScrubbing=false after PointerRelease")
+	}
+	if pos := a.alignPosition(); pos < 1.45 || pos > 1.85 {
+		t.Fatalf("released pos = %.3f, want ~1.60", pos)
+	}
+	a.pl.Stop()
+
+	// Imported local WAV loads peaks into bounded a.alPeaks cache.
+	dir := t.TempDir()
+	wavPath := filepath.Join(dir, "imported.wav")
+	writeToneWAV(t, wavPath, 2.0)
+	a.selectAlignFile(wavPath)
+	a.alText = "Hello world. 你好世界。"
+	a.bump()
+	tt.Frame()
+	if err := tt.Click("Start alignment"); err != nil {
+		t.Fatal(err)
+	}
+	job := eng.lastOf(t, services.KindAlign)
+	eng.succeed(job.ID, sampleAlignOutput(wavPath))
+	tt.Frame()
+	tt.Frame()
+	if len(a.alPeaks[wavPath]) != peakCount {
+		t.Fatalf("imported alPeaks len = %d, want %d", len(a.alPeaks[wavPath]), peakCount)
+	}
+
+	// Verify bounded eviction at alignPeakCacheMax.
+	for i := range alignPeakCacheMax + 4 {
+		a.storeAlignPeaks(fmt.Sprintf("/tmp/fake-%d.wav", i), []float32{0.5})
+	}
+	if len(a.alPeaks) > alignPeakCacheMax {
+		t.Fatalf("alPeaks exceeded cap: %d > %d", len(a.alPeaks), alignPeakCacheMax)
 	}
 }
 

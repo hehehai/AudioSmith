@@ -1,11 +1,10 @@
 package main
 
-// The Time alignment workbench view (/align) and the shared
-// "Transcribe | Time alignment" header switcher (used by /transcripts and
-// /align).
+// The Time alignment workbench view (/align).
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -20,34 +19,12 @@ import (
 	"github.com/hehehai/AudioSmith/internal/text"
 )
 
-// speechAlignTabs is the shared segmented tab bar in pageHead.center on
-// /transcripts (active=0) and /align (active=1). Same-group routing in
-// shell_routes.go switches in place without sliding.
-func (a *app) speechAlignTabs(active int) func() {
-	return func() {
-		t := curTheme(ui.Current())
-		sel := ui.NewSignal(active)
-		tabs := segmentedTabs("speech-align-tab", sel,
-			i18n.X("speech tab", "Transcribe"),
-			i18n.T("Time alignment"),
-		).Label(i18n.T("Speech and alignment")).Style(s.NoShrink(true), s.Height(headerControlH(t)))
-		tabs.OnChange(func() {
-			if sel.Peek() == 0 {
-				a.navigate("/transcripts")
-			} else {
-				a.navigate("/align")
-			}
-		})
-	}
-}
-
 // alignPage is /align: a compact single-screen alignment workbench.
 func (a *app) alignPage() {
 	c := ui.Current()
 	t := c.Theme()
 	pageHeaderBar(pageHead{
-		title:  pageTitle("/align"),
-		center: a.speechAlignTabs(1),
+		title: pageTitle("/align"),
 	})
 	scrollView(a, "align-main").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4)), s.MaxWidth(px(t, 920))).Children(func() {
@@ -82,34 +59,36 @@ func (a *app) alignNeedNotice() {
 		}, nil)
 }
 
-// alignInputCard is the source selector (take or file), transcript editor,
-// language picker, and primary action button.
+// alignInputCard is the audio selector (take dropdown or imported file,
+// with whole-card drag-and-drop), transcript editor, language picker, and
+// primary action button.
 func (a *app) alignInputCard() {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	busy := a.alJob != nil
+	over := ui.NewSignal(false)
 
-	card().Key("align-input-card").Style(s.Padding(px(t, sp4)), s.Gap(px(t, sp3))).Children(func() {
-		// Audio source switcher.
-		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.Text(i18n.T("Audio source")).Style(s.FontWeight(600), s.SingleLine(true))
-			ui.Spacer()
-			srcSig := usePtr(a, &a.alSource)
-			segmentedTabs("align-source", srcSig,
-				i18n.T("Generated takes"),
-				i18n.T("Import audio"),
-			).Label(i18n.T("Audio source")).Disabled(busy).Style(s.NoShrink(true)).OnChange(func() {
-				a.alSource = srcSig.Peek()
-				a.bump()
-			})
-		})
-
-		if a.alSource == alignSourceTake {
-			a.alignTakePicker(busy)
-		} else {
-			a.alignFilePicker(busy)
+	box := card().Key("align-input-card").Style(
+		s.Padding(px(t, sp4)), s.Gap(px(t, sp3)),
+		s.Dynamic(func() s.Attr {
+			if over.Get() {
+				return s.Of(s.BorderColor(k.Accent), s.Background(k.AccentSoft))
+			}
+			return s.Of(s.BorderColor(k.Line))
+		}),
+	)
+	box.OnFileDragOver(func(in bool) {
+		over.Set(in && !busy)
+	}).OnFileDrop(func(files []string) {
+		over.Set(false)
+		if !busy && len(files) > 0 {
+			a.alignDropped(files)
+			a.bump()
 		}
+	})
+	box.Children(func() {
+		a.alignAudioSection(busy)
 
 		// Transcript editor.
 		ui.Column().Key("align-text-wrap").Style(s.Gap(px(t, sp1))).Children(func() {
@@ -163,46 +142,93 @@ func (a *app) alignInputCard() {
 	})
 }
 
-// alignTakePicker selects an existing speech take.
-func (a *app) alignTakePicker(busy bool) {
+// alignAudioSection renders the single-row Audio selector: either a bordered
+// left-aligned generated-take dropdown + "Import audio", or the imported file
+// box with a clear × button + "Change audio".
+func (a *app) alignAudioSection(busy bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	takes := a.alignTakes()
-	if len(takes) == 0 {
-		ui.Row().Key("align-no-takes").Style(
-			s.Padding(px(t, sp3)), s.Radius(px(t, radiusControl)),
-			s.Background(k.Subtle), s.Gap(px(t, sp2)), s.Align(s.Center),
-		).Children(func() {
-			iconMark(icons.Soundwave, k.Text3, "")
-			ui.Text(i18n.T("No speech takes yet. Generate speech in Text to speech or import an audio file.")).
-				Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.Grow(1), s.MinWidth(0))
-		})
-		return
-	}
-	cur := a.findTake(a.alTakeID)
-	label := i18n.T("Choose a generated take")
-	if cur != nil {
-		label = alignTakeSummary(cur)
-	}
-	ui.Row().Key("align-take-row").Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
-		dropText(label, false).Key("align-take-picker").Label(i18n.T("Choose a generated take")).
-			Disabled(busy).Style(s.Grow(1), s.MinWidth(0)).Menu(func(m *ui.Menu) {
-			for _, tk := range takes {
-				tk := tk
-				itemLabel := alignTakeSummary(tk)
-				if tk.HasWords() {
-					itemLabel += " · " + i18n.T("Aligned")
-				}
-				m.Item(itemLabel).Checked(tk.ID == a.alTakeID).OnClick(func() {
+
+	ui.Column().Key("align-audio-wrap").Style(s.Gap(px(t, sp1))).Children(func() {
+		ui.Text(i18n.T("Audio")).Style(s.FontWeight(600), s.SingleLine(true))
+		ui.Row().Key("align-audio-row").Style(s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+			if a.alSource == alignSourceFile && a.alFile != "" {
+				ui.Row().Key("align-file-box").Style(
+					s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Align(s.Center), s.Gap(px(t, sp2)),
+					s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line),
+					s.Radius(px(t, radiusControl)),
+					s.Padding(px(t, 2), px(t, 4), px(t, 2), px(t, sp3)),
+					s.MinHeight(px(t, 32)),
+				).Children(func() {
+					ui.Icon(icons.Soundwave.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text2), s.NoShrink(true))
+					ui.Text(filepath.Base(a.alFile)).Style(
+						s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(k.Text), s.TextAlign(s.Start),
+					).Tooltip(a.alFile)
+					iconButton(icons.Close, i18n.T("Remove")).Key("align-clear-file").
+						Style(s.Width(px(t, 26)), s.Height(px(t, 26))).Disabled(busy).OnClick(func() {
+						defer a.bump()
+						a.clearAlignFile()
+					})
+				})
+				secondaryIconButton(icons.Import, i18n.T("Change audio")).Key("align-change-audio").
+					Label(i18n.T("Change audio")).Disabled(busy).Style(s.NoShrink(true)).OnClick(func() {
 					defer a.bump()
-					a.selectAlignTake(tk)
+					a.chooseAlignAudio()
+				})
+				return
+			}
+
+			takes := a.alignTakes()
+			cur := a.findTake(a.alTakeID)
+			label := i18n.T("Choose a generated take")
+			textCol := k.Text3
+			if len(takes) == 0 {
+				label = i18n.T("No generated takes yet — import an audio file or drop one here")
+			} else if cur != nil {
+				label = alignTakeSummary(cur)
+				textCol = k.Text
+			}
+			pick := ui.ButtonBase().Key("align-take-picker").Label(i18n.T("Choose a generated take")).
+				Disabled(busy || len(takes) == 0).
+				Style(
+					s.Grow(1), s.Shrink(1), s.MinWidth(0),
+					s.Justify(s.Start), s.Align(s.Center), s.Gap(px(t, sp2)),
+					s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line),
+					s.Radius(px(t, radiusControl)),
+					s.Padding(px(t, 6), px(t, sp3)),
+					s.MinHeight(px(t, 32)),
+					s.Hover(s.Background(k.Hover)),
+					s.Pressed(s.Background(k.Pressed)),
+				)
+			pick.Children(func() {
+				ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(textCol), s.TextAlign(s.Start))
+				ui.Icon(icons.AltArrowDown.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text3), s.NoShrink(true))
+			})
+			if len(takes) > 0 {
+				pick.Menu(func(m *ui.Menu) {
+					styleMenu(m)
+					for _, tk := range takes {
+						tk := tk
+						itemLabel := alignTakeSummary(tk)
+						if tk.HasWords() {
+							itemLabel += " · " + i18n.T("Aligned")
+						}
+						m.Item(itemLabel).Checked(tk.ID == a.alTakeID).OnClick(func() {
+							defer a.bump()
+							a.selectAlignTake(tk)
+						})
+					}
 				})
 			}
+			secondaryIconButton(icons.Import, i18n.T("Import audio")).Key("align-import-audio").
+				Label(i18n.T("Import audio")).Disabled(busy).Style(s.NoShrink(true)).OnClick(func() {
+				defer a.bump()
+				a.chooseAlignAudio()
+			})
 		})
-		if cur != nil && cur.HasWords() {
-			tagChip(i18n.T("Aligned")).Style(s.TextColor(k.AccentInk), s.Background(k.AccentSoft))
-		}
+		caption(i18n.T("Drop WAV, MP3, M4A, FLAC, OGG, or MP4 anywhere on this card")).
+			Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
 	})
 }
 
@@ -212,52 +238,9 @@ func alignTakeSummary(t *core.Take) string {
 		sum = t.ID
 	}
 	if t.AudioSeconds > 0 {
-		return fmt.Sprintf("%s (%s)", sum, clock(t.AudioSeconds))
+		return fmt.Sprintf("%s · %s", sum, clock(t.AudioSeconds))
 	}
 	return sum
-}
-
-// alignFilePicker lets the user drop or browse for an audio/video file.
-func (a *app) alignFilePicker(busy bool) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	zone := ui.Column().Key("align-drop-zone").Style(
-		s.Padding(px(t, sp3), px(t, sp4)),
-		s.Radius(px(t, radiusControl)),
-		s.Gap(px(t, sp2)),
-		s.Align(s.Center),
-		s.Justify(s.Center),
-	)
-	dropZone(t, zone, func(paths []string) {
-		if !busy {
-			a.alignDropped(paths)
-			a.bump()
-		}
-	})
-	zone.Children(func() {
-		if a.alFile != "" {
-			ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
-				fileChip("align-file-chip", icons.Soundwave, a.alFile, func() {
-					a.selectAlignFile("")
-				})
-				ghostButton(i18n.T("Change file")).Key("align-change-file").Disabled(busy).OnClick(func() {
-					defer a.bump()
-					a.chooseAlignAudio()
-				})
-			})
-			return
-		}
-		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true), s.Justify(s.Center)).Children(func() {
-			iconMark(icons.UploadMinimalistic, k.Text3, "")
-			ui.Text(i18n.T("Drop an audio or video file here")).Style(s.FontWeight(500), s.TextColor(k.Text))
-			ghostButton(i18n.T("Choose a file")).Key("align-choose-file").Disabled(busy).OnClick(func() {
-				defer a.bump()
-				a.chooseAlignAudio()
-			})
-		})
-		caption("WAV, MP3, M4A, FLAC, OGG, OPUS, MP4, MOV").Style(s.TextColor(k.Text3))
-	})
 }
 
 // alignLanguageButton picks the alignment language (default auto-detect).
@@ -366,12 +349,17 @@ func (a *app) alignPreviewCard() {
 	res := a.alResult
 	dur := a.alignDuration()
 	id := a.alignPlayID()
-	playing := a.pl.Playing(id)
-	pos := a.alignPosition()
-	if playing {
+	posSig := a.alignPosSig()
+	ui.Effect(func() {
+		_ = posSig.Get()
+		if !a.pl.Playing(id) || a.alScrubbing {
+			return
+		}
 		// Refresh live word highlight while playing; paused/hidden auto-gates.
-		a.refreshAfter(100 * time.Millisecond)
-	}
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(100*time.Millisecond, a.bumpAlignPos))
+		}
+	})
 	a.syncAlignExportLabel()
 
 	card().Key("align-preview-card").Style(s.Padding(px(t, sp4)), s.Gap(px(t, sp3))).Children(func() {
@@ -407,24 +395,23 @@ func (a *app) alignPreviewCard() {
 				})
 		})
 
-		// Playback transport + view switcher.
+		// Playback transport + waveform scrubber + view switcher.
 		ui.Row().Key("align-transport").Style(
 			s.Gap(px(t, sp3)), s.Align(s.Center), s.Wrap(true),
 			s.Padding(px(t, sp2), px(t, sp3)), s.Radius(px(t, radiusControl)), s.Background(k.Subtle),
 		).Children(func() {
-			playButton(playing, false, 36).Key("align-play").Disabled(a.alAudioPath == "").OnClick(func() {
-				defer a.bump()
-				a.alignTogglePlay()
+			ui.Dynamic(func() {
+				_ = posSig.Get()
+				playButton(a.pl.Playing(id), false, 36).Key("align-play").Disabled(a.alAudioPath == "").OnClick(func() {
+					a.alignTogglePlay()
+					a.bumpAlignPos()
+				})
 			})
-			seek := max(pos, 0)
-			seekSig := localPtr(&seek)
-			ui.Slider(seekSig, 0, max(dur, 0.01)).Key("align-seek").Style(s.Grow(1), s.MinWidth(px(t, 120))).
-				Label(i18n.T("Position")).Disabled(a.alAudioPath == "" || dur <= 0).OnChange(func() {
-				a.alignSeek(seekSig.Peek())
-				a.bump()
-			})
-			ui.Text(func() string { return clock(seekSig.Get()) + " / " + clock(dur) }).
-				Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(k.Text2), s.SingleLine(true), s.NoShrink(true))
+			a.alignWaveform(id, dur)
+			ui.Text(func() string {
+				_ = posSig.Get()
+				return clock(max(a.alignPosition(), 0)) + " / " + clock(dur)
+			}).Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(k.Text2), s.SingleLine(true), s.NoShrink(true))
 			viewSig := usePtr(a, &a.alViewMode)
 			segmentedTabs("align-view-mode", viewSig,
 				i18n.T("Follow along"),
@@ -437,11 +424,15 @@ func (a *app) alignPreviewCard() {
 
 		ui.Divider()
 
-		if a.alViewMode == alignViewTimeline {
-			a.alignTimelineView(res, pos)
-		} else {
-			a.alignFollowView(res, pos)
-		}
+		ui.Dynamic(func() {
+			_ = posSig.Get()
+			pos := a.alignPosition()
+			if a.alViewMode == alignViewTimeline {
+				a.alignTimelineView(res, pos)
+			} else {
+				a.alignFollowView(res, pos)
+			}
+		})
 	})
 }
 

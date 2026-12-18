@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -69,6 +70,12 @@ type alignState struct {
 	alViewMode, alWordLimit    int
 	alExportFmt, alExportLabel string
 	alExportLocale             string
+	alPeaks                    map[string][]float32
+	alPeaksPending             map[string]bool
+	alPeaksOrder               []string
+	alScrubbing                bool
+	alScrubFrac                float32
+	alPosRev                   *ui.Signal[int]
 }
 
 func (a *app) openAlign(lib *library) {
@@ -123,6 +130,7 @@ func (a *app) openAlignForTake(t *core.Take) {
 
 func (a *app) selectAlignTake(t *core.Take) {
 	a.stopAlignPlayback()
+	a.alSource, a.alFile = alignSourceTake, ""
 	a.alErr, a.alNeed, a.alWordLimit = "", nil, alignWordPage
 	if t == nil {
 		a.alTakeID, a.alAudioPath, a.alResult, a.alResultTake, a.alResultKey = "", "", nil, "", ""
@@ -140,10 +148,28 @@ func (a *app) selectAlignTake(t *core.Take) {
 }
 
 func (a *app) selectAlignFile(path string) {
+	if strings.TrimSpace(path) == "" {
+		a.clearAlignFile()
+		return
+	}
 	a.stopAlignPlayback()
 	a.alSource, a.alFile, a.alAudioPath = alignSourceFile, path, path
 	a.alTitle = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	a.alErr, a.alNeed, a.alWordLimit = "", nil, alignWordPage
+	a.alResult, a.alResultTake, a.alResultKey = nil, "", ""
+}
+
+// clearAlignFile leaves imported-file mode and returns to generated-take
+// selection, restoring the previously selected take when still present.
+func (a *app) clearAlignFile() {
+	a.stopAlignPlayback()
+	a.alSource, a.alFile = alignSourceTake, ""
+	a.alErr, a.alNeed, a.alWordLimit = "", nil, alignWordPage
+	if tk := a.findTake(a.alTakeID); tk != nil {
+		a.selectAlignTake(tk)
+		return
+	}
+	a.alTakeID, a.alAudioPath = "", ""
 	a.alResult, a.alResultTake, a.alResultKey = nil, "", ""
 }
 
@@ -385,6 +411,12 @@ func (a *app) alignDuration() float64 {
 }
 
 func (a *app) alignPosition() float64 {
+	if a.alScrubbing {
+		if dur := a.alignDuration(); dur > 0 {
+			return float64(a.alScrubFrac) * dur
+		}
+		return 0
+	}
 	id := a.alignPlayID()
 	if a.pl.Current() != id {
 		return -1
@@ -399,6 +431,7 @@ func (a *app) alignTogglePlay() {
 	if a.alAudioPath == "" {
 		return
 	}
+	a.alScrubbing = false
 	if err := a.pl.Toggle(a.alignPlayID(), a.alAudioPath); err != nil {
 		a.toastWarn(i18n.T("Cannot play: %v", err))
 	}
@@ -408,12 +441,11 @@ func (a *app) alignSeek(sec float64) {
 	if a.alAudioPath == "" {
 		return
 	}
+	a.alScrubbing = false
 	dur, id := a.alignDuration(), a.alignPlayID()
-	if a.pl.Current() != id || !a.pl.Playing(id) {
-		if err := a.pl.Toggle(id, a.alAudioPath); err != nil {
-			a.toastWarn(i18n.T("Cannot play: %v", err))
-			return
-		}
+	if err := a.pl.Play(id, a.alAudioPath); err != nil {
+		a.toastWarn(i18n.T("Cannot play: %v", err))
+		return
 	}
 	if dur > 0 {
 		a.pl.Seek(id, float32(min(max(sec/dur, 0), 1)))
@@ -421,6 +453,7 @@ func (a *app) alignSeek(sec float64) {
 }
 
 func (a *app) stopAlignPlayback() {
+	a.alScrubbing = false
 	if strings.HasPrefix(a.pl.Current(), "align:") {
 		a.pl.Stop()
 	}
