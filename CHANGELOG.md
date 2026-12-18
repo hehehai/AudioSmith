@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 — 2026-12-18
+
+### Changed
+- **Short model names on model cards**: each card in **Settings → Models & network** now shows the model's concise technical name next to its friendly name (for example `Qwen3-TTS 1.7B Base` or `Irodori-TTS v4.1 Small PDD`), so you can identify models at a glance without opening Details.
+- **Compact model card layout & ActNow shared badge**: moved the commercial-use / licence status inline beside the download state and the new compact **ActNow shared** badge, moved the **Details** toggle to the top-right corner of each card, and removed the separate licence/shared rows so model cards stay shorter and easier to scan.
+
 ## 0.5.1 — 2026-12-17
 
 ### Added
