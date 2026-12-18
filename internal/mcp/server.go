@@ -86,12 +86,12 @@ type Client struct {
 const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing leaves the Mac): text to speech, voices, " +
 	"transcription, audiobooks, stories, dubbing, voice isolation, exports, workflows.\n" +
 	"- generate_speech: text to a WAV; voice = a saved voice (list_voices), a built-in speaker (list_models) or empty; " +
-	"output \"file\" (+ filename) writes to the agents' folder, \"inline\" returns base64; instructions = delivery.\n" +
+	"output \"file\" (+ filename) writes to the agents' folder, \"inline\" returns base64; instructions = delivery; align: true / subtitle_format for word timestamps.\n" +
 	"- Music: list_music_models, list_music_styles, assist_music_writing (mode: write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
 	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model; honour any credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
 	"- Japanese character voices (model voicevox, while the user's VOICEVOX or AivisSpeech runs): the result's credit " +
 	"(\"VOICEVOX:<character>\") must be named wherever the audio is published; tell the user.\n" +
-	"- transcribe: path (absolute), timestamps: true for segments, speakers: true for who says what; export_transcript.\n" +
+	"- transcribe: path (absolute), timestamps: true for segments, speakers: true for who says what; export_transcript. Alignment: align_audio (file or take_id), get_take_timestamps.\n" +
 	"- Voices: design_voice_candidates then design_voice (description), describe_voice, check_reference then clone_voice " +
 	"(name, path; consent: true only after the user confirms the speaker agreed), search_voices, preview_voice, use_gallery_voice, " +
 	"update_voice, duplicate_voice, export_voice, import_voice, convert_voice.\n" +
@@ -99,7 +99,7 @@ const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing
 	"scene, directions, direct), render_longform, export_longform.\n" +
 	"- Dubbing: create_dub (path or url, target_languages), get_dub, edit_dub, run_dub, export_dub, batch_dub, list_batch.\n" +
 	"- isolate_voice then get_isolation (stems vocals, background, clean).\n" +
-	"- Library: list_projects, list_assets, list_takes, export_audio (format, loudness), list_samples, open_sample, " +
+	"- Library: list_projects, list_assets, list_takes, export_audio (format, loudness, also_save), list_samples, open_sample, " +
 	"list_workflows, run_workflow.\n" +
 	"- Tools: probe_media, detect_watermark, direct_performance, check_line_fit, get_settings, list_models, list_languages, check_health.\n" +
 	"- Long work returns job_id: get_job with wait_seconds (≤ 60) until done, then report its files; cancel_job stops it.\n" +
@@ -362,8 +362,13 @@ func (s *Server) addResources() {
 			}
 			var out []map[string]any
 			for _, t := range ts {
-				out = append(out, map[string]any{"id": t.ID, "created_at": t.CreatedAt, "text": t.Text, "model": t.Model,
-					"voice_id": t.VoiceID, "audio_seconds": round2(t.AudioSeconds), "audio_url": "/api/takes/" + t.ID + "/audio"})
+				item := map[string]any{"id": t.ID, "created_at": t.CreatedAt, "text": t.Text, "model": t.Model,
+					"voice_id": t.VoiceID, "audio_seconds": round2(t.AudioSeconds), "audio_url": "/api/takes/" + t.ID + "/audio"}
+				if t.HasWords() {
+					item["aligned"] = true
+					item["word_count"] = len(t.Render.Words)
+				}
+				out = append(out, item)
 			}
 			data, _ := json.MarshalIndent(map[string]any{"takes": out}, "", "  ")
 			return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: req.Params.URI, MIMEType: "application/json", Text: string(data)}}}, nil

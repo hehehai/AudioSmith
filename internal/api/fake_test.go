@@ -45,6 +45,7 @@ type fakeBackend struct {
 	transcripts map[string]core.Transcript
 	generated   []SpeakRequest
 	transcribed []services.TranscribeRequest
+	aligned     []services.AlignRequest
 	notReady    map[string]bool // repo → not downloaded
 	licence     map[string]bool // repo → licence needed
 	canEncode   bool
@@ -66,6 +67,7 @@ func newFake(t *testing.T) *fakeBackend {
 		NewID: func() string { return core.NewID(time.Now()) }})
 	f.sched.Register(services.KindRender, jobs.ExecutorFunc(f.render))
 	f.sched.Register(services.KindTranscribe, jobs.ExecutorFunc(f.transcribe))
+	f.sched.Register(services.KindAlign, jobs.ExecutorFunc(f.align))
 	f.sched.Register(proto.MethodMediaEncode, jobs.ExecutorFunc(f.encode))
 	if err := f.sched.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -194,7 +196,8 @@ func (f *fakeBackend) Generate(ctx context.Context, req SpeakRequest) (core.Take
 		return core.Take{}, "", fmt.Errorf("%s: %w", req.Model.Label, core.ErrNotDownloaded)
 	}
 	t := core.Take{ID: req.ID, Text: req.Text, Model: req.Model.Repo, Voice: req.Speaker, Language: req.Language,
-		Speed: req.Speed, Seed: req.Seed, File: req.ID + ".wav", CreatedAt: time.Now()}
+		Speed: req.Speed, Seed: req.Seed, File: req.ID + ".wav", CreatedAt: time.Now(),
+		Render: &core.TakeRender{Align: req.Align}}
 	if req.Voice != nil {
 		t.VoiceID = req.Voice.ID
 	}
@@ -244,10 +247,75 @@ func (f *fakeBackend) render(ctx context.Context, job jobs.Job, report func(jobs
 	f.mu.Lock()
 	t := p.Take
 	t.SampleRate, t.AudioSeconds, t.GenSeconds, t.JobID = rate, float64(frames)/float64(rate), 0.1, job.ID
+	var render core.TakeRender
+	if t.Render != nil {
+		render = *t.Render
+	}
+	if render.Align {
+		render.Aligner = services.DefaultAlignerRepo
+		render.Words = fakeAlignWords(t.Text, t.AudioSeconds)
+	}
+	t.Render = &render
 	f.takes[t.ID] = t
 	f.mu.Unlock()
 	return json.Marshal(services.RenderResult{Output: p.Output, SampleRate: rate, Channels: 1, Frames: int64(frames),
-		AudioSeconds: float64(frames) / float64(rate), Seconds: 0.1, Seed: 42})
+		AudioSeconds: float64(frames) / float64(rate), Seconds: 0.1, Seed: 42, Render: render})
+}
+
+func fakeAlignWords(text string, dur float64) []core.Word {
+	parts := strings.Fields(text)
+	if len(parts) == 0 {
+		return nil
+	}
+	if dur <= 0 {
+		dur = float64(len(parts)) * 0.4
+	}
+	step := dur / float64(len(parts))
+	out := make([]core.Word, len(parts))
+	for i, w := range parts {
+		out[i] = core.Word{Text: w, Start: float64(i) * step, End: float64(i+1) * step}
+	}
+	return out
+}
+
+func (f *fakeBackend) Align(ctx context.Context, req services.AlignRequest) (string, error) {
+	f.mu.Lock()
+	f.aligned = append(f.aligned, req)
+	f.mu.Unlock()
+	params, _ := json.Marshal(req)
+	return f.sched.Submit(ctx, jobs.Spec{Kind: services.KindAlign, Lane: jobs.LaneGPU, Priority: jobs.PriorityInteractive,
+		Params: params, Owner: services.AlignOwner + req.ID})
+}
+
+func (f *fakeBackend) align(ctx context.Context, job jobs.Job, _ func(jobs.Progress), _ func(json.RawMessage)) (json.RawMessage, error) {
+	var req services.AlignRequest
+	json.Unmarshal(job.Params, &req)
+	words := fakeAlignWords(req.Text, 1.6)
+	out := services.AlignOutput{
+		Audio:    req.Audio,
+		Text:     req.Text,
+		Language: firstNonEmpty(req.Language, "en"),
+		Model:    services.DefaultAlignerRepo,
+		Duration: 1.6,
+		Seconds:  0.05,
+		Words:    words,
+		Segments: []core.Segment{{Start: 0, End: 1.6, Text: req.Text, Words: words}},
+	}
+	if req.TakeID != "" && req.SaveToTake {
+		f.mu.Lock()
+		if t, ok := f.takes[req.TakeID]; ok {
+			r := core.TakeRender{}
+			if t.Render != nil {
+				r = *t.Render
+			}
+			r.Aligner = out.Model
+			r.Words = words
+			t.Render = &r
+			f.takes[req.TakeID] = t
+		}
+		f.mu.Unlock()
+	}
+	return json.Marshal(out)
 }
 
 func (f *fakeBackend) Takes(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {

@@ -39,7 +39,7 @@ var promptAgents = map[string]promptAgent{
 // mcpToolNames are the MCP server's tools and resources (internal/mcp).
 var (
 	mcpToolNames = append([]string{"generate_speech", "generate_music", "list_music_models", "list_music_styles", "polish_music", "assist_music_writing", "clone_voice", "design_voice", "describe_voice", "transcribe", "list_voices", "list_models", "list_languages", "check_health"},
-		append(mcpsrv.StudioTools, mcpsrv.KitTools...)...) // threads #35, #135
+		append(append(mcpsrv.StudioTools, mcpsrv.KitTools...), mcpsrv.AlignTools...)...) // threads #35, #135, #272
 	mcpResourceNames = []string{"voice://{id}", "history://recent"}
 )
 

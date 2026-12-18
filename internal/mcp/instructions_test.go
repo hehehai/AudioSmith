@@ -45,14 +45,15 @@ func TestInstructions(t *testing.T) {
 	// The arguments the instructions name, by tool.
 	for _, ta := range [][2]string{
 		{"generate_speech", "text"}, {"generate_speech", "voice"}, {"generate_speech", "output"},
-		{"generate_speech", "filename"}, {"generate_speech", "instructions"},
+		{"generate_speech", "filename"}, {"generate_speech", "instructions"}, {"generate_speech", "align"}, {"generate_speech", "subtitle_format"},
 		{"transcribe", "path"}, {"transcribe", "timestamps"},
+		{"align_audio", "file"}, {"align_audio", "take_id"}, {"get_take_timestamps", "take_id"},
 		{"clone_voice", "name"}, {"clone_voice", "path"}, {"clone_voice", "consent"},
 		{"design_voice", "description"}, {"describe_voice", "description"},
 		{"get_job", "wait_seconds"}, {"delete_item", "confirm"}, {"create_audiobook", "path"}, {"create_story", "text"},
 		{"create_dub", "path"}, {"create_dub", "target_languages"}, {"update_longform", "voice"}, {"update_longform", "cast"},
 		{"update_longform", "format"}, {"update_longform", "scene"}, {"update_longform", "directions"}, {"update_longform", "direct"},
-		{"export_audio", "format"}, {"export_audio", "loudness"},
+		{"export_audio", "format"}, {"export_audio", "loudness"}, {"export_audio", "also_save"},
 	} {
 		if !props[ta[0]][ta[1]] {
 			t.Errorf("%s has no argument %s", ta[0], ta[1])

@@ -274,7 +274,7 @@ func TestTools(t *testing.T) {
 		names = append(names, tl.Name)
 	}
 	slices.Sort(names)
-	want := append([]string{"assist_music_writing", "check_health", "clone_voice", "describe_voice", "design_voice", "generate_music", "generate_speech", "list_languages", "list_models", "list_music_models", "list_music_styles", "list_voices", "polish_music", "transcribe"}, append(StudioTools, KitTools...)...)
+	want := append([]string{"assist_music_writing", "check_health", "clone_voice", "describe_voice", "design_voice", "generate_music", "generate_speech", "list_languages", "list_models", "list_music_models", "list_music_styles", "list_voices", "polish_music", "transcribe"}, append(append(StudioTools, KitTools...), AlignTools...)...)
 	slices.Sort(want)
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools %v", names)
@@ -526,7 +526,7 @@ func TestStdioShim(t *testing.T) {
 	}
 	cs := shimSession(t, ProxyOptions{PortFile: pf, Client: "codex"})
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 14+len(StudioTools)+len(KitTools) {
+	if err != nil || len(tools.Tools) != 14+len(StudioTools)+len(KitTools)+len(AlignTools) {
 		t.Fatalf("tools %v %v", err, tools)
 	}
 	res := call(t, cs, "generate_speech", map[string]any{"text": "Through the shim.", "output": "inline"})

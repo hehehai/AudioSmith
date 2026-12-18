@@ -180,7 +180,10 @@ type SpeakRequest struct {
 	// Normalize applies "Even out volume" (mastering): off for API
 	// requests unless asked, so streamed audio equals the take.
 	Normalize bool
-	Bits      int // 16 (0), 24, 32 (float)
+	// Align runs forced alignment after synthesis to persist word-level
+	// timestamps onto the take.
+	Align bool
+	Bits  int // 16 (0), 24, 32 (float)
 	// Client names the agent asking (MCP, X-AudioSmith-Client), "" when
 	// it did not say.
 	Client string

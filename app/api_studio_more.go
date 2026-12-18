@@ -152,6 +152,9 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 	if err != nil {
 		return api.ExportJSON{}, notFound(err, "take", req.ID)
 	}
+	if alignFmt, ok := api.IsAlignExportFormat(req.Format); ok {
+		return b.exportTakeAlignment(ctx, t, req, alignFmt)
+	}
 	src := b.lib.svc.Takes.AudioPath(t)
 	info, err := services.AnalyzeAudio(src)
 	if err != nil {
@@ -228,8 +231,8 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 	if err != nil {
 		return api.ExportJSON{}, err
 	}
-	extras := map[string]bool{"script": req.Script, "subtitles": req.Subtitles}
-	if err := writeExtras(t, dst, res, extras); err != nil {
+	extraFiles, err := writeTakeCompanions(t, dst, res, req)
+	if err != nil {
 		return api.ExportJSON{}, err
 	}
 	title := strings.Join(strings.Fields(t.Text), " ")
@@ -237,15 +240,8 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 		title = string(r[:80]) + "…"
 	}
 	b.lib.svc.Library.RecordExport(ctx, core.Export{Kind: "take", SourceID: t.ID, Title: title, Path: dst, Format: ef.ext})
-	out := api.ExportJSON{Files: []string{dst}, Format: ef.id, Bytes: res.Bytes, Seconds: round2(res.Seconds), Loudness: round1(res.Loudness)}
-	base := strings.TrimSuffix(dst, filepath.Ext(dst))
-	for _, x := range []string{".txt", ".srt"} {
-		if (x == ".txt" && req.Script) || (x == ".srt" && req.Subtitles) {
-			if _, err := os.Stat(base + x); err == nil {
-				out.Files = append(out.Files, base+x)
-			}
-		}
-	}
+	files := append([]string{dst}, extraFiles...)
+	out := api.ExportJSON{Files: files, ExtraFiles: extraFiles, Format: ef.id, Bytes: res.Bytes, Seconds: round2(res.Seconds), Loudness: round1(res.Loudness)}
 	return out, nil
 }
 
