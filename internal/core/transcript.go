@@ -74,6 +74,14 @@ type TranscriptWord struct {
 	Prob  *float64 `json:"prob,omitempty"`
 }
 
+// Word is a timed word (alias of TranscriptWord, shared with TakeRender and
+// forced alignment).
+type Word = TranscriptWord
+
+// Segment is a timed stretch of speech (alias of TranscriptSegment, shared
+// with forced alignment).
+type Segment = TranscriptSegment
+
 // Text is the transcript as the segments read, edits included.
 func (t Transcript) Text() string {
 	return t.joined(-1)

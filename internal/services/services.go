@@ -121,7 +121,10 @@ type Services struct {
 	Library  *Library
 	// Music generates 48 kHz stereo music tracks and persists them to the
 	// takes library (M1-A, thread #190).
-	Music  *Music
+	Music *Music
+	// Align runs forced audio-text alignment jobs and standalone alignment
+	// calls (thread #270).
+	Align  *Align
 	takes  *Takes
 	drafts *Drafts
 }
@@ -167,6 +170,7 @@ func New(cfg Config) *Services {
 	}
 	s.Library = newLibrary(cfg, projects)
 	s.Music = newMusic(cfg)
+	s.Align = newAlign(cfg, s.takes)
 	return s
 }
 

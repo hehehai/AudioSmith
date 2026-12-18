@@ -133,6 +133,7 @@ type TakeRender struct {
 	Master      string `json:"master,omitempty"`      // mastering preset ("broadcast" = Even out volume); "" = none
 	NoNormalize bool   `json:"noNormalize,omitempty"` // numbers, dates… left as written
 	SeedPinned  bool   `json:"seedPinned,omitempty"`  // Seed was chosen by the user
+	Align       bool   `json:"align,omitempty"`       // run forced alignment after rendering for word timestamps
 
 	// Result.
 	Channels int          `json:"channels,omitempty"`
@@ -145,6 +146,10 @@ type TakeRender struct {
 	QCDone bool         `json:"qcDone,omitempty"`
 	// Watermarked: the file carries the invisible watermark (AudioSeal).
 	Watermarked bool `json:"watermarked,omitempty"`
+	// Aligner is the forced-aligner repo that timed Words; "" when none ran.
+	Aligner string `json:"aligner,omitempty"`
+	// Words are the word-level timestamps aligned to the take's audio.
+	Words []Word `json:"words,omitempty"`
 }
 
 // TakeChunk is one engine call of a render.
@@ -175,6 +180,11 @@ func (t *Take) RTF() float64 {
 		return 0
 	}
 	return t.AudioSeconds / t.GenSeconds
+}
+
+// HasWords reports whether the take carries word-level timestamps.
+func (t Take) HasWords() bool {
+	return t.Render != nil && len(t.Render.Words) > 0
 }
 
 // TakeQuery selects takes. The zero value is every take, newest first.

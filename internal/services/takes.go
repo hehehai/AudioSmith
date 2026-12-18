@@ -232,7 +232,7 @@ func renderRecipe(r *core.TakeRender) *core.TakeRender {
 	if r == nil {
 		return &core.TakeRender{Master: MasterDefault}
 	}
-	return &core.TakeRender{Bits: r.Bits, Master: r.Master, NoNormalize: r.NoNormalize, SeedPinned: r.SeedPinned}
+	return &core.TakeRender{Bits: r.Bits, Master: r.Master, NoNormalize: r.NoNormalize, SeedPinned: r.SeedPinned, Align: r.Align}
 }
 
 func (s *Takes) Generate(ctx context.Context, req core.TakeRequest) (string, error) {
@@ -257,8 +257,16 @@ func (s *Takes) Generate(ctx context.Context, req core.TakeRequest) (string, err
 	t.Render.SeedPinned = t.Seed != 0
 	info := s.model(t.Model)
 	info.FillDefaults(&t, "") // the take records what was used
-	params, err := json.Marshal(RenderParams{Take: t, Lang: info.Lang(t.Language, t.Voice),
-		Output: s.store.AudioPath(t), Stream: req.Stream || !req.Background})
+	rp := RenderParams{Take: t, Lang: info.Lang(t.Language, t.Voice),
+		Output: s.store.AudioPath(t), Stream: req.Stream || !req.Background}
+	if t.Render != nil && t.Render.Align {
+		if s.render != nil && s.render.aligner != "" {
+			rp.Aligner = s.render.aligner
+		} else {
+			rp.Aligner = DefaultAlignerRepo
+		}
+	}
+	params, err := json.Marshal(rp)
 	if err != nil {
 		return "", err
 	}

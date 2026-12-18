@@ -65,10 +65,11 @@ const (
 // diagnostic codes, which keep theirs) and of TakeRender.Issues (dsp/qc's
 // codes).
 const (
-	NoticeChunkShort  = "render.chunk_short"  // much shorter than its text: words may be missing (value: seconds, params expected)
-	NoticeChunkSilent = "render.chunk_silent" // no speech at all
-	NoticeChunkLong   = "render.chunk_long"   // much longer than its text: the model may have rambled
-	NoticePostSkipped = "render.post_skipped" // the engine's file could not be read: kept as it is
+	NoticeChunkShort   = "render.chunk_short"   // much shorter than its text: words may be missing (value: seconds, params expected)
+	NoticeChunkSilent  = "render.chunk_silent"  // no speech at all
+	NoticeChunkLong    = "render.chunk_long"    // much longer than its text: the model may have rambled
+	NoticePostSkipped  = "render.post_skipped"  // the engine's file could not be read: kept as it is
+	NoticeAlignSkipped = "render.align_skipped" // forced alignment skipped or failed (params: reason)
 )
 
 // MasterDefault is the mastering preset of "Even out volume".
@@ -94,6 +95,9 @@ type RenderParams struct {
 	// (ModelInfo.Defaults): "" (the Studio, the API), "story",
 	// "audiobook", "dub".
 	Workflow string `json:"workflow,omitempty"`
+	// Aligner is the forced-aligner repo to run after writing the final
+	// WAV when Take.Render.Align is true; "" skips alignment.
+	Aligner string `json:"aligner,omitempty"`
 }
 
 // RenderResult is a take.render job's result.
@@ -458,6 +462,20 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 	if notice != nil {
 		warnings = append(warnings, *notice)
 	}
+	var alignedWords []core.Word
+	var alignedBy string
+	if p.Take.Render != nil && p.Take.Render.Align && p.Aligner != "" {
+		wds, warn, err := r.alignRendered(ctx, job, &p, takeChunks, out.seconds(), report)
+		if err != nil {
+			return nil, err
+		}
+		if warn != nil {
+			warnings = append(warnings, *warn)
+		} else {
+			alignedWords = wds
+			alignedBy = p.Aligner
+		}
+	}
 
 	res := RenderResult{
 		Output: p.Output, SampleRate: out.rate, Channels: out.channels, Frames: out.frames,
@@ -473,6 +491,8 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 	res.Render.Chunks, res.Render.Warnings = takeChunks, warnings
 	res.Render.Issues, res.Render.QCDone = out.issues, out.qcDone
 	res.Render.Watermarked = marked
+	res.Render.Aligner = alignedBy
+	res.Render.Words = alignedWords
 	if r.credit != nil {
 		res.Credit = r.credit(ctx, t.Model, t.Voice)
 	}
