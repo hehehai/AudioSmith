@@ -159,6 +159,8 @@ func skillModules() map[string]skillModule {
 			"create_dub", "get_dub", "edit_dub", "run_dub", "export_dub"),
 		m("/transcripts", i18n.T("transcripts of recordings and videos, with times and speakers."),
 			i18n.T("Editing a transcript and its clean-up only in the app."), "transcribe", "export_transcript"),
+		m("/align", i18n.T("aligns audio with a known transcript to get word-level timestamps, read-along highlights and subtitles."),
+			"", "align_audio", "get_take_timestamps", "export_audio"),
 		m("/isolate", i18n.T("the voices of an audio or video file alone, its music and effects, and the voices denoised."), "",
 			"isolate_voice", "get_isolation", "delete_item"),
 		m("/music", i18n.T("vocal songs and instrumentals from a style prompt and optional lyrics."), "",
