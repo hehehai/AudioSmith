@@ -189,6 +189,9 @@ func recipeRows(t *core.Take) [][2]string {
 			numbers = i18n.T("Left as written")
 		}
 		add(i18n.T("Numbers"), numbers)
+		if t.HasWords() {
+			add(i18n.T("Timestamps"), i18n.N(len(r.Words), "%d word", "%d words", len(r.Words)))
+		}
 	}
 	add(i18n.T("File"), fileDetails(t))
 	add(i18n.T("Made"), i18n.DateTime(t.CreatedAt))

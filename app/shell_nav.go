@@ -495,6 +495,7 @@ func (a *app) moreMenu(open *bool) {
 	t := curTheme(c)
 	k := tok(t)
 	about := map[string]string{
+		"/align":     i18n.T("Align audio and text for word-level timestamps"),
 		"/workflows": i18n.T("Chain steps: transcribe, translate, speak, export"),
 		"/batch":     i18n.T("Dub many videos in one go"),
 		"/calls":     i18n.T("Phone calls in a voice, through Twilio"),

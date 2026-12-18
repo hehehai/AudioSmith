@@ -120,6 +120,7 @@ func (a *app) studioChanges() []string {
 	add(a.seedPinned, i18n.T("Seed"))
 	add(!a.evenOut, i18n.T("Even out volume"))
 	add(!a.normalize, i18n.T("Read numbers as words"))
+	add(a.alignWords, i18n.T("Word-level timestamps"))
 	return out
 }
 
@@ -129,7 +130,7 @@ func (a *app) restoreRecommended() {
 	defer a.bump()
 	a.temperature, a.topP, a.steps, a.guidance = 0, 0, 0, 0
 	a.speed, a.duration, a.seedPinned = 1, 0, false
-	a.evenOut, a.normalize = true, true
+	a.evenOut, a.normalize, a.alignWords = true, true, false
 }
 
 // shown is a parameter as a control shows it: the form's value, else the

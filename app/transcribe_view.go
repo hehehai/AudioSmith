@@ -43,7 +43,7 @@ func (a *app) transcribePage() {
 	t := c.Theme()
 	a.trNarrow = a.pageWidth() < px(t, 560)
 	a.trTight = a.pageWidth() < px(t, 760)
-	head := pageHead{title: pageTitle("/transcripts"), count: listCount(len(a.trList), true)}
+	head := pageHead{title: pageTitle("/transcripts"), count: listCount(len(a.trList), true), center: a.speechAlignTabs(0)}
 	if len(a.trList) > 0 {
 		head.search = &headSearch{key: "tr-search", value: &a.trQuery, placeholder: i18n.T("Search transcripts"), changed: a.searchTranscripts}
 	}

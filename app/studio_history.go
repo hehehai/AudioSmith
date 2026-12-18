@@ -124,6 +124,16 @@ func (a *app) takeHandoffs(m *ui.Menu, tk *core.Take, history bool) {
 		defer a.bump()
 		a.openExport(tk) // export_dialog.go
 	})
+	if tk.Origin != core.TakeMusic && tk.Music == nil {
+		alignLabel := i18n.T("Align timestamps")
+		if tk.HasWords() {
+			alignLabel = i18n.T("Time preview")
+		}
+		m.Item(alignLabel).OnClick(func() {
+			defer a.bump()
+			a.openAlignForTake(tk)
+		})
+	}
 	if history {
 		m.Item(i18n.T("Reuse settings")).OnClick(func() {
 			a.reuse(tk)

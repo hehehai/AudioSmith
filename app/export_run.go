@@ -12,11 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/egoist/mygo"
 	"github.com/hehehai/AudioSmith/internal/core"
-	"github.com/hehehai/AudioSmith/internal/doc/subtitle"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/ffmpeg"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -96,8 +94,85 @@ func (a *app) exportTo(f *exportForm, dst string) {
 	})
 }
 
+// exportTimingChoose saves only the selected subtitle/timestamp files
+// without re-encoding the audio.
+func (a *app) exportTimingChoose(f *exportForm) {
+	if !f.hasTiming() {
+		return
+	}
+	formats := f.selectedTimingFormats()
+	if len(formats) == 0 {
+		if f.take.HasWords() {
+			formats = []string{services.AlignFormatJSON}
+		} else {
+			formats = []string{services.AlignFormatSRT}
+		}
+	}
+	ext := services.AlignExportExt(formats[0])
+	name := f.baseName() + "." + ext
+	o := mygo.SaveDialogOptions{
+		Title:       i18n.T("Export timestamps only"),
+		DefaultPath: name,
+		Filters:     fileTypes(strings.ToUpper(ext), ext),
+	}
+	a.saveFileOr(exportSaveDir, o, func(dst string) {
+		a.exportTimingTo(f, dst, formats)
+	})
+}
+
+func (a *app) exportTimingTo(f *exportForm, dst string, formats []string) {
+	kind, prefs := f.kind.id, f.prefs()
+	a.updateSettings(func(s *settings.Settings) {
+		if s.Export.Audio == nil {
+			s.Export.Audio = map[string]settings.AudioExport{}
+		}
+		s.Export.Audio[kind] = prefs
+	})
+	tk := f.take
+	f.open = false
+	if a.exp == f {
+		a.exp = nil
+	}
+	a.background(func() {
+		al := services.TakeAlignment(tk, 0, tk.AudioSeconds)
+		title := exportTitle(tk.Text)
+		base := strings.TrimSuffix(dst, filepath.Ext(dst))
+		firstOut := dst
+		var err error
+		for i, fmtID := range formats {
+			var data []byte
+			data, err = services.ExportAlignment(al, fmtID, title)
+			if err != nil {
+				break
+			}
+			ext := services.AlignExportExt(fmtID)
+			outPath := base + "." + ext
+			if len(formats) == 1 {
+				outPath = dst
+				if filepath.Ext(outPath) == "" {
+					outPath += "." + ext
+				}
+			}
+			if i == 0 {
+				firstOut = outPath
+			}
+			if err = os.WriteFile(outPath, data, 0o644); err != nil {
+				break
+			}
+		}
+		a.post(func() {
+			if err != nil {
+				a.toastWarn(i18n.T("Export failed: %v", err))
+			} else {
+				a.toast(i18n.T("Saved %s", filepath.Base(firstOut)))
+			}
+		})
+	})
+}
+
 // writeExtras saves the chosen extras beside dst: the script (.txt) and
-// subtitles from the take's chunks (.srt), timed to the audio written.
+// subtitle/timestamp formats calibrated to the exported audio's trim offset
+// and duration via services.TakeAlignment.
 func writeExtras(t core.Take, dst string, res services.ExportedAudio, on map[string]bool) error {
 	base := strings.TrimSuffix(dst, filepath.Ext(dst))
 	if on["script"] {
@@ -105,43 +180,33 @@ func writeExtras(t core.Take, dst string, res services.ExportedAudio, on map[str
 			return err
 		}
 	}
-	if on["subtitles"] && t.Render != nil && len(t.Render.Chunks) > 0 {
-		var segs []subtitle.Segment
-		for _, ch := range t.Render.Chunks {
-			start, end := max(ch.Start-res.Offset, 0), min(ch.End-res.Offset, res.Seconds)
-			if txt := strings.TrimSpace(markupRE.ReplaceAllString(ch.Text, " ")); txt != "" && end > start {
-				segs = append(segs, subtitle.Segment{Start: secs(start), End: secs(end), Text: strings.Join(strings.Fields(txt), " ")})
+	var formats []string
+	for _, x := range []string{"subtitles", "vtt", "ass", "lrc", "json"} {
+		if on[x] {
+			if fmtID, ok := timingExtraFormat(x); ok {
+				formats = append(formats, fmtID)
 			}
 		}
-		cues, _ := subtitle.Split(segs, subtitle.Defaults(subtitleLang(t)))
-		var b strings.Builder
-		if err := subtitle.WriteSRT(&b, cues); err != nil {
+	}
+	if len(formats) == 0 {
+		return nil
+	}
+	al := services.TakeAlignment(t, res.Offset, res.Seconds)
+	if len(al.Words) == 0 && len(al.Segments) == 0 {
+		return nil
+	}
+	title := exportTitle(t.Text)
+	for _, fmtID := range formats {
+		data, err := services.ExportAlignment(al, fmtID, title)
+		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(base+".srt", []byte(b.String()), 0o644); err != nil {
+		outPath := base + "." + services.AlignExportExt(fmtID)
+		if err := os.WriteFile(outPath, data, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
-
-// subtitleLang is the language the subtitles' line lengths follow: the
-// take's when it is a BCP-47 tag, else "zh" for a script in Chinese.
-func subtitleLang(t core.Take) string {
-	if l := strings.ToLower(t.Language); len(l) >= 2 && len(l) <= 7 && !strings.Contains(l, " ") {
-		return l
-	}
-	for _, r := range t.Text {
-		if unicode.Is(unicode.Han, r) {
-			return "zh"
-		}
-		if unicode.Is(unicode.Hiragana, r) || unicode.Is(unicode.Katakana, r) {
-			return "ja"
-		}
-	}
-	return "en"
 }
 
 // exportEncoder writes the formats other than WAV: M4A with the engine's

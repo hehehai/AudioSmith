@@ -56,6 +56,7 @@ var navGroups = []navGroup{
 
 // morePages are the tools under "··· More" (a menu after the tools).
 var morePages = []navPage{
+	{"/align", "Time alignment", alignIcon},    // align.go
 	{"/workflows", "Workflows", workflowsIcon}, // workflow_pages.go
 	{"/batch", "Batch", batchIcon},             // dub_pages.go
 	{"/calls", "Calls", callsIcon},             // calls_pages.go
@@ -132,6 +133,9 @@ func (a *app) navBadge(path string) string {
 	if path == "/music" {
 		return a.musicBadge()
 	}
+	if path == "/align" {
+		return a.alignBadge()
+	}
 	return ""
 }
 
@@ -150,6 +154,8 @@ func pageTitle(path string) string {
 		return i18n.T("Tasks")
 	case "/transcripts": // M2
 		return i18n.T("Speech to text")
+	case "/align":
+		return i18n.T("Time alignment")
 	case "/music":
 		return i18n.T("Music")
 	case "/more":
@@ -244,6 +250,11 @@ func (a *app) pages() {
 			render(func() {
 				r.Title(i18n.T("Speech to text"))
 				a.transcribePage()
+			})
+		case r.Match("/align"): // Forced alignment workbench: align_view.go
+			render(func() {
+				r.Title(i18n.T("Time alignment"))
+				a.alignPage()
 			})
 		case r.Match("/transcripts/{id}"): // 0.5 F2: a transcript
 			render(func() {

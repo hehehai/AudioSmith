@@ -69,9 +69,10 @@ type studioState struct {
 	autoplay bool
 
 	// Audio quality.
-	steps     float64 // diffusion steps (models with Steps); 0 = the model's
-	evenOut   bool    // master with services.MasterDefault
-	normalize bool    // read numbers, dates… as words
+	steps      float64 // diffusion steps (models with Steps); 0 = the model's
+	evenOut    bool    // master with services.MasterDefault
+	normalize  bool    // read numbers, dates… as words
+	alignWords bool    // auto-align word timestamps after synthesis
 	// Voice controls: a pinned seed makes takes repeatable.
 	seedPinned bool
 	seed       float64
@@ -148,6 +149,7 @@ type studioDraft struct {
 	Bits        int       `json:"bits,omitempty"`
 	RawVolume   bool      `json:"rawVolume,omitempty"`   // Even out volume off
 	NoNormalize bool      `json:"noNormalize,omitempty"` // normalisation off
+	AlignWords  bool      `json:"alignWords,omitempty"`  // auto-align word timestamps
 	SeedPinned  bool      `json:"seedPinned,omitempty"`
 	Seed        float64   `json:"seed,omitempty"`
 	Recent      [4]string `json:"recentLanguages"`
@@ -162,7 +164,7 @@ func (s *studioState) toDraft() studioDraft {
 		Temperature: s.temperature, TopP: s.topP, MaxTokens: s.maxTokens,
 		RefAudio: s.refAudio, RefText: s.refText, Duration: s.duration,
 		Steps: s.steps, Bits: studioBits, RawVolume: !s.evenOut,
-		NoNormalize: !s.normalize, SeedPinned: s.seedPinned, Seed: s.seed, Recent: s.recentLangs,
+		NoNormalize: !s.normalize, AlignWords: s.alignWords, SeedPinned: s.seedPinned, Seed: s.seed, Recent: s.recentLangs,
 		Guidance: s.guidance}
 }
 
@@ -187,7 +189,7 @@ func (s *studioState) applyDraft(d studioDraft) {
 		s.temperature, s.topP = 0, 0
 	}
 	s.refAudio, s.refText, s.duration = d.RefAudio, d.RefText, d.Duration
-	s.steps, s.evenOut, s.normalize = d.Steps, !d.RawVolume, !d.NoNormalize
+	s.steps, s.evenOut, s.normalize, s.alignWords = d.Steps, !d.RawVolume, !d.NoNormalize, d.AlignWords
 	s.seedPinned, s.seed, s.recentLangs = d.SeedPinned, d.Seed, d.Recent
 	s.guidance = d.Guidance
 	s.script.reset(s.text)
@@ -396,6 +398,7 @@ func (a *app) recipe(now time.Time) core.Take {
 		Render: &core.TakeRender{
 			Bits:        studioBits, // the bit depth is chosen at export
 			NoNormalize: !a.normalize,
+			Align:       a.alignWords,
 		},
 	}
 	if a.evenOut {
@@ -473,8 +476,9 @@ func (a *app) reuse(t *core.Take) {
 	if r := t.Render; r != nil {
 		a.evenOut = r.Master != "" && r.Master != "raw"
 		a.normalize = !r.NoNormalize
+		a.alignWords = r.Align
 	} else {
-		a.evenOut, a.normalize = false, true
+		a.evenOut, a.normalize, a.alignWords = false, true, false
 	}
 	a.showPage("studio")
 }

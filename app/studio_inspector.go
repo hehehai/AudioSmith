@@ -283,6 +283,27 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 	formRow("even-out-row", i18n.T("Even out volume"), i18n.T("Masters the take to broadcast loudness (−18 LUFS)."), func() {
 		ui.Switch(usePtr(a, &a.evenOut), "").Key("even-out").Label(i18n.T("Even out volume"))
 	})
+	formRow("align-words-row", i18n.T("Word-level timestamps"), i18n.T("Automatically align every word after generating audio, for read-along preview and subtitle/timestamp export."), func() {
+		ui.Switch(usePtr(a, &a.alignWords), "").Key("align-words").Label(i18n.T("Word-level timestamps"))
+	})
+	if a.alignWords {
+		if e, ok := catalog.Builtin().ByID(catalog.DefaultAlign); ok {
+			if ready, known := a.modelOnDisk(e); known && !ready {
+				m := a.model(e)
+				dl := i18n.T("Download")
+				if m.downloading {
+					dl = i18n.T("Downloading…")
+				}
+				ui.Row().Key("align-words-need").Style(mygostyle.Gap(px(t, sp2)), mygostyle.Align(mygostyle.Center)).Children(func() {
+					caption(i18n.T("Needs %s", modelRef(e))).Style(mygostyle.TextColor(mygostyle.Palette.Warning), mygostyle.Grow(1), mygostyle.MinWidth(0))
+					ghostIconButton(icons.DownloadMinimalistic, dl).Key("studio-align-download").Label(dl).Disabled(m.downloading).OnClick(func() {
+						defer a.bump()
+						a.download(e)
+					})
+				})
+			}
+		}
+	}
 }
 
 // studioSummary is the generate bar's caption: the model and the voice

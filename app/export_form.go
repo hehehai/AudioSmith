@@ -31,12 +31,12 @@ type exportKind struct {
 // exportKinds are the kinds of takes History holds.
 var exportKinds = map[string]exportKind{
 	// A take of the Studio: for editing (24-bit), with its script and
-	// subtitles.
-	core.TakeStudio: {id: "take", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script", "subtitles"}},
+	// subtitles / word-level timestamps.
+	core.TakeStudio: {id: "take", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script", "subtitles", "vtt", "ass", "lrc", "json"}},
 	// A take an agent asked for (Local API, MCP): as the API writes them.
-	core.TakeAPI: {id: "api", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 16}, tags: true, extras: []string{"script", "subtitles"}},
+	core.TakeAPI: {id: "api", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 16}, tags: true, extras: []string{"script", "subtitles", "vtt", "ass", "lrc", "json"}},
 	// A recording spoken again in another voice (Tools → Convert).
-	core.TakeConvert: {id: "convert", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script"}},
+	core.TakeConvert: {id: "convert", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script", "subtitles", "vtt", "ass", "lrc", "json"}},
 	// A voice's preview or sample: a short clip, plain audio.
 	core.TakeVoice: {id: "voice", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 16}},
 	// A generated music track (M1-A): 24-bit WAV by default.
@@ -217,6 +217,53 @@ func (f *exportForm) loudKey() string {
 // extraOn says whether an extra is chosen.
 func (f *exportForm) extraOn(x string) bool { return f.extras[x] != nil && *f.extras[x] }
 
+// hasTiming reports whether the take has word-level or chunk-level timings.
+func (f *exportForm) hasTiming() bool {
+	return f.take.HasWords() || (f.take.Render != nil && len(f.take.Render.Chunks) > 0)
+}
+
+func timingExtraFormat(x string) (string, bool) {
+	switch x {
+	case "subtitles":
+		return services.AlignFormatSRT, true
+	case "vtt":
+		return services.AlignFormatVTT, true
+	case "ass":
+		return services.AlignFormatASS, true
+	case "lrc":
+		return services.AlignFormatLRC, true
+	case "json":
+		return services.AlignFormatJSON, true
+	}
+	return "", false
+}
+
+func isTimingExtra(x string) bool {
+	_, ok := timingExtraFormat(x)
+	return ok
+}
+
+// selectedTimingFormats returns the alignment format IDs checked in the dialog.
+func (f *exportForm) selectedTimingFormats() []string {
+	var out []string
+	for _, x := range f.extrasShown() {
+		if fmtID, ok := timingExtraFormat(x); ok && f.extraOn(x) {
+			out = append(out, fmtID)
+		}
+	}
+	return out
+}
+
+// baseName is the sanitized file stem without extension.
+func (f *exportForm) baseName() string {
+	base := strings.TrimSpace(f.name)
+	base = strings.TrimSuffix(base, "."+f.fmt_().ext)
+	if base == "" {
+		base = "AudioSmith"
+	}
+	return safeName(base)
+}
+
 // options are the services' settings for the export.
 func (f *exportForm) options() services.AudioExport {
 	ef := f.fmt_()
@@ -298,12 +345,7 @@ func (f *exportForm) estimate() int64 {
 
 // fileName is the name the save panel proposes.
 func (f *exportForm) fileName() string {
-	base := strings.TrimSpace(f.name)
-	base = strings.TrimSuffix(base, "."+f.fmt_().ext)
-	if base == "" {
-		base = "AudioSmith"
-	}
-	return safeName(base) + "." + f.fmt_().ext
+	return f.baseName() + "." + f.fmt_().ext
 }
 
 // safeName replaces the characters a file name may not hold.

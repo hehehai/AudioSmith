@@ -252,12 +252,26 @@ func (a *app) exportFileRows(f *exportForm, ef exportFormat) {
 		})
 	}
 	if extras := f.extrasShown(); len(extras) > 0 {
-		sectionTitle(i18n.T("Also save"))
-		ui.Column().Key("ex-extras").Style(s.Gap(px(t, sp2)), s.Padding(px(t, 2), 0)).Children(func() {
-			for _, x := range extras {
-				ui.Checkbox(localPtr(f.extras[x]), extraLabel(x, ef.ext)).Key("ex-extra-" + x).OnChange(a.bumpLater)
+		ui.Row().Style(s.Gap(px(t, sp2)), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			sectionTitle(i18n.T("Also save"))
+			if f.take.HasWords() {
+				tagChip(i18n.T("Includes word-level timestamps")).Style(s.TextColor(k.AccentInk), s.Background(k.AccentSoft))
 			}
 		})
+		ui.Column().Key("ex-extras").Style(s.Gap(px(t, sp2)), s.Padding(px(t, 2), 0)).Children(func() {
+			for _, x := range extras {
+				ui.Checkbox(localPtr(f.extras[x]), extraLabel(x, f.take.HasWords())).Key("ex-extra-" + x).OnChange(a.bumpLater)
+			}
+		})
+		if f.hasTiming() {
+			ui.Row().Key("ex-timing-row").Style(s.Padding(px(t, sp1), 0, 0), s.Gap(px(t, sp2)), s.Align(s.Center)).Children(func() {
+				uiButton(i18n.T("Export timestamps only")).Key("ex-timing-only").
+					Tooltip(i18n.T("Save subtitles and timestamps without re-encoding audio")).OnClick(func() {
+					defer a.bump()
+					a.exportTimingChoose(f)
+				})
+			})
+		}
 	}
 }
 
@@ -320,7 +334,7 @@ func (a *app) exportAdvancedRows(f *exportForm, ef exportFormat) {
 func (f *exportForm) extrasShown() []string {
 	var out []string
 	for _, x := range f.kind.extras {
-		if x == "subtitles" && (f.take.Render == nil || len(f.take.Render.Chunks) == 0) {
+		if isTimingExtra(x) && !f.hasTiming() {
 			continue
 		}
 		out = append(out, x)
@@ -329,12 +343,23 @@ func (f *exportForm) extrasShown() []string {
 }
 
 // extraLabel names an extra.
-func extraLabel(x, ext string) string {
+func extraLabel(x string, wordLevel bool) string {
 	switch x {
 	case "script":
 		return i18n.T("The script, as a text file (.txt)")
 	case "subtitles":
 		return i18n.T("Subtitles timed to the audio (.srt)")
+	case "vtt":
+		return i18n.T("Web subtitles (.vtt)")
+	case "ass":
+		return i18n.T("SubStation Alpha subtitles (.ass)")
+	case "lrc":
+		return i18n.T("LRC timeline (.lrc)")
+	case "json":
+		if wordLevel {
+			return i18n.T("Word-level timestamps (.json)")
+		}
+		return i18n.T("Segment timestamps (.json)")
 	}
 	return x
 }

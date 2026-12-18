@@ -95,6 +95,9 @@ func (a *app) paletteQuick() []paletteRow {
 			a.navigate("/transcripts")
 			a.chooseTranscribeFile()
 		}},
+		{key: "q-align", group: g, icon: alignIcon, title: i18n.T("Align audio and text"), sub: pageTitle("/align"), run: func() {
+			a.navigate("/align")
+		}},
 		{key: "q-voice", group: g, icon: cloneIcon, title: i18n.T("New voice"), sub: i18n.T("Quick clone or design"), run: func() { a.navigate("/voices/new") }},
 		{key: "q-story", group: g, icon: storiesIcon, title: i18n.X("create", "New story"), sub: pageTitle("/stories"), run: func() { a.lfEntryNew("/stories") }},
 		{key: "q-book", group: g, icon: audiobookIcon, title: i18n.X("create", "New audiobook"), sub: pageTitle("/audiobook"), run: func() { a.lfEntryNew("/audiobook") }},

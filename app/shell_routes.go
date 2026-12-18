@@ -87,6 +87,8 @@ func routeTabGroup(path string) string {
 		return "developers"
 	case "/voices/discover", "/voices/mine":
 		return "voices"
+	case "/transcripts", "/align":
+		return "transcripts"
 	}
 	return ""
 }

@@ -263,6 +263,27 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 					labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), narrow).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
 				})
 			} else {
+				tk := t
+				ui.Dynamic(func() {
+					narrow := studio && a.studioNarrow()
+					if tk.HasWords() {
+						b := labelOrIcon(icons.ClockCircle, i18n.T("Time preview"), narrow).Key("take-align-preview").
+							Tooltip(i18n.T("Preview word-level highlights and export timestamps"))
+						if !narrow {
+							b.Style(style.Background(k.AccentSoft), style.TextColor(k.AccentInk))
+						}
+						b.OnClick(func() {
+							defer a.bump()
+							a.openAlignForTake(tk)
+						})
+					} else {
+						labelOrIcon(icons.ClockCircle, i18n.T("Align timestamps"), narrow).Key("take-align-open").
+							Tooltip(i18n.T("Open in Time alignment with this take's audio and text")).OnClick(func() {
+							defer a.bump()
+							a.openAlignForTake(tk)
+						})
+					}
+				})
 				checked := t.Render != nil && t.Render.QCDone
 				check := iconToggle(icons.Pulse2, a.checkOpen[t.ID] && checked, i18n.T("Check audio")).
 					Tooltip(i18n.T("Look for clipping, silences and jumps in loudness"))
