@@ -151,6 +151,8 @@ type takeOut struct {
 	Key           string  `json:"key,omitempty"`
 	TimeSignature string  `json:"time_signature,omitempty"`
 	Credit        string  `json:"credit,omitempty"`
+	Aligned       bool    `json:"aligned,omitempty"`
+	WordCount     int     `json:"word_count,omitempty"`
 }
 
 func isMusicTake(t core.Take) bool { return t.Origin == core.TakeMusic || t.Music != nil }
@@ -231,6 +233,10 @@ func (s *Server) listTakes(ctx context.Context, req *sdk.CallToolRequest, in lis
 			Origin:       t.Origin,
 			File:         s.o.Backend.TakeAudio(t),
 			Credit:       t.Credit,
+		}
+		if t.HasWords() {
+			item.Aligned = true
+			item.WordCount = len(t.Render.Words)
 		}
 		if isMusicTake(t) {
 			item.Kind = "music"
@@ -521,7 +527,7 @@ func (s *Server) addStudioTools() {
 	sdk.AddTool(s.srv, add("use_gallery_voice", "Use a gallery voice",
 		"Save a voice from Discover voices to My voices (as its Use voice does) and say which models speak it."), s.useGalleryVoice)
 	sdk.AddTool(s.srv, add("export_audio", "Export a take",
-		"Export a take with the Export audio dialog's options: format, sample rate, channels, loudness target, trim, bit depth or bitrate, tags, script and subtitles."), s.exportAudio)
+		"Export a take with the Export audio dialog's options (format, sample rate, channels, loudness, trim, tags, also_save companion subtitles/timestamps) or standalone subtitle/timestamp formats (srt, vtt, ass, lrc, timestamps_json, md)."), s.exportAudio)
 	sdk.AddTool(s.srv, add("export_transcript", "Export a transcript", "Save a transcript as TXT, Markdown (md, md-plain), SRT, VTT, ASS or JSON."), s.exportTranscript)
 	sdk.AddTool(s.srv, add("list_workflows", "List workflows", "The saved workflows (WorkflowStudio): their steps, inputs and last run."), s.listWorkflows)
 	sdk.AddTool(s.srv, add("run_workflow", "Run a workflow",

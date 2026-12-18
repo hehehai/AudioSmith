@@ -104,21 +104,22 @@ type GalleryUseIn struct {
 
 // TakeExport writes a take with the Export audio dialog's options.
 type TakeExport struct {
-	ID         string `json:"take_id" jsonschema:"The take (generate_speech's take_id, or list_takes)."`
-	Format     string `json:"format,omitempty" jsonschema:"wav (default), m4a, mp3, flac or opus (mp3, flac and opus need ffmpeg; m4a the engine)."`
-	Bits       int    `json:"bits,omitempty" jsonschema:"wav: 16, 24 or 32 (float); flac: 16 or 24. Default 24 (wav), 16 (flac)."`
-	Bitrate    int    `json:"bitrate_kbps,omitempty" jsonschema:"m4a 128/192/256, mp3 128/192/320, opus 64/96/128; 0: the format's default."`
-	SampleRate int    `json:"sample_rate,omitempty" jsonschema:"44100 or 48000; 0: the take's (opus is always 48000)."`
-	Channels   int    `json:"channels,omitempty" jsonschema:"1 (mono) or 2 (stereo); 0: the take's."`
-	Loudness   string `json:"loudness,omitempty" jsonschema:"podcast (−16 LUFS), speech (−18 LUFS), broadcast (−23 LUFS) or off (default)."`
-	Trim       bool   `json:"trim,omitempty" jsonschema:"Trim leading and trailing silence."`
-	Title      string `json:"title,omitempty" jsonschema:"Title tag (not wav)."`
-	Artist     string `json:"artist,omitempty" jsonschema:"Artist tag (not wav)."`
-	Script     bool   `json:"script,omitempty" jsonschema:"Also save the text beside it (.txt)."`
-	Subtitles  bool   `json:"subtitles,omitempty" jsonschema:"Also save subtitles beside it (.srt), timed to the audio."`
-	Dir        string `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
-	Filename   string `json:"filename,omitempty" jsonschema:"The file's name (no folders); empty: from the text."`
-	Output     string `json:"-"`
+	ID         string   `json:"take_id" jsonschema:"The take (generate_speech's take_id, or list_takes)."`
+	Format     string   `json:"format,omitempty" jsonschema:"wav (default), m4a, mp3, flac, opus (audio), or srt, vtt, ass, lrc, timestamps_json, md (subtitles/timestamps only)."`
+	Bits       int      `json:"bits,omitempty" jsonschema:"wav: 16, 24 or 32 (float); flac: 16 or 24. Default 24 (wav), 16 (flac)."`
+	Bitrate    int      `json:"bitrate_kbps,omitempty" jsonschema:"m4a 128/192/256, mp3 128/192/320, opus 64/96/128; 0: the format's default."`
+	SampleRate int      `json:"sample_rate,omitempty" jsonschema:"44100 or 48000; 0: the take's (opus is always 48000)."`
+	Channels   int      `json:"channels,omitempty" jsonschema:"1 (mono) or 2 (stereo); 0: the take's."`
+	Loudness   string   `json:"loudness,omitempty" jsonschema:"podcast (−16 LUFS), speech (−18 LUFS), broadcast (−23 LUFS) or off (default)."`
+	Trim       bool     `json:"trim,omitempty" jsonschema:"Trim leading and trailing silence."`
+	Title      string   `json:"title,omitempty" jsonschema:"Title tag (not wav)."`
+	Artist     string   `json:"artist,omitempty" jsonschema:"Artist tag (not wav)."`
+	Script     bool     `json:"script,omitempty" jsonschema:"Also save the text beside it (.txt)."`
+	Subtitles  bool     `json:"subtitles,omitempty" jsonschema:"Also save subtitles beside it (.srt), timed to the audio."`
+	AlsoSave   []string `json:"also_save,omitempty" jsonschema:"Companion files to save beside the audio: srt, vtt, ass, lrc, json, md or txt, timed to the exported audio."`
+	Dir        string   `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
+	Filename   string   `json:"filename,omitempty" jsonschema:"The file's name (no folders); empty: from the text."`
+	Output     string   `json:"-"`
 }
 
 // --- workflows -------------------------------------------------------------------------

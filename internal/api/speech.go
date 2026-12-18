@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +43,7 @@ type SpeechParams struct {
 	Seed                                                       int64
 	Steps                                                      int
 	Normalize                                                  bool
+	Align                                                      bool
 	Bits                                                       int
 	// RefAudio (a readable path) clones without saving a voice.
 	RefAudio, RefText string
@@ -136,7 +138,7 @@ func (s *Server) prepare(ctx context.Context, p SpeechParams) (SpeakRequest, []s
 		Instructions: strings.TrimSpace(p.Instructions), Language: strings.TrimSpace(p.Language),
 		RefAudio: p.RefAudio, RefText: p.RefText,
 		Speed: p.Speed, Temperature: p.Temperature, TopP: p.TopP, Guidance: p.Guidance, Exaggeration: p.Exaggeration,
-		Duration: p.Duration, Seed: p.Seed, Steps: p.Steps, Normalize: p.Normalize, Bits: p.Bits, Background: p.Background, Client: p.Client}
+		Duration: p.Duration, Seed: p.Seed, Steps: p.Steps, Normalize: p.Normalize, Align: p.Align, Bits: p.Bits, Background: p.Background, Client: p.Client}
 	name := vc.Speaker
 	switch {
 	case vc.Saved != nil:
@@ -233,6 +235,12 @@ func (sp *Speech) Wait(ctx context.Context, onChunk func(proto.ChunkParams) erro
 	if res.Credit != "" {
 		t.Credit = res.Credit
 	}
+	if res.Render.Aligner != "" || len(res.Render.Words) > 0 || len(res.Render.Chunks) > 0 ||
+		len(res.Render.Warnings) > 0 || len(res.Render.Issues) > 0 ||
+		res.Render.Bits != 0 || res.Render.Master != "" || res.Render.Align {
+		r := res.Render
+		t.Render = &r
+	}
 	out := res.Output
 	if out == "" {
 		out = sp.s.b.TakeAudio(t)
@@ -241,6 +249,11 @@ func (sp *Speech) Wait(ctx context.Context, onChunk func(proto.ChunkParams) erro
 	// history next (list_takes, list_assets) must find it.
 	if err := sp.s.b.TakeSaved(ctx, t.ID); err != nil {
 		return SpeechResult{}, err
+	}
+	if !t.HasWords() {
+		if saved, err := sp.s.b.Take(ctx, t.ID); err == nil && saved.Render != nil {
+			t.Render = saved.Render
+		}
 	}
 	return SpeechResult{Take: t, Output: out}, nil
 }
@@ -277,4 +290,18 @@ func speechHeaders(h http.Header, sp *Speech) {
 		h.Set("X-AudioSmith-Replaced-By", r.ReplacedBy)
 		h.Set("X-AudioSmith-Warning", r.Warning)
 	}
+}
+
+// alignHeaders reports forced-alignment status in HTTP response headers.
+func alignHeaders(h http.Header, t core.Take, requested bool) {
+	if !requested && !t.HasWords() {
+		return
+	}
+	if t.HasWords() {
+		h.Set("X-AudioSmith-Aligned", "true")
+		h.Set("X-AudioSmith-Word-Count", strconv.Itoa(len(t.Render.Words)))
+		return
+	}
+	h.Set("X-AudioSmith-Aligned", "false")
+	h.Set("X-AudioSmith-Word-Count", "0")
 }

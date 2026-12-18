@@ -296,6 +296,9 @@ func skillReference() string {
 	line("# " + i18n.T("AudioSmith's tools"))
 	line("")
 	line(i18n.T("Every tool of the MCP server audiosmith with all its arguments; (required) marks the ones it needs. Paths are absolute paths on this Mac (~/ works). Errors start with a code (SKILL.md, Check first)."))
+	line("")
+	line(i18n.T("Forced alignment & subtitles: pass %s and %s (srt, vtt, ass, lrc, json or md) to %s to get word timestamps and a companion subtitle file beside the WAV; read saved timestamps anytime with %s; export audio plus companion files via %s with %s; or align any existing file/take with %s (HTTP: %s, %s, %s).",
+		q("align: true"), q(`subtitle_format: "srt"`), q("generate_speech"), q("get_take_timestamps"), q("export_audio"), q(`also_save: ["srt","vtt","json"]`), q("align_audio"), q("POST /v1/audio/align"), q("GET /v1/takes/{id}/timestamps"), q("POST /v1/takes/{id}/align")))
 	for _, area := range skillAreaOrder {
 		line("")
 		line("## " + areaTitle(area))

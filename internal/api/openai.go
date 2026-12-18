@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 )
 
@@ -47,8 +48,10 @@ type speechBody struct {
 	Guidance      *float64 `json:"guidance_scale"`
 	Exaggeration  *float64 `json:"exaggeration"`
 	Normalize     *bool    `json:"normalize"`
-	Instruct      string   `json:"instruct"`    // = instructions
-	Description   string   `json:"description"` // = instructions, for design models
+	Align         bool     `json:"align"`
+	WordTimings   bool     `json:"word_timings"` // alias for align
+	Instruct      string   `json:"instruct"`     // = instructions
+	Description   string   `json:"description"`  // = instructions, for design models
 	ReferenceText string   `json:"ref_text"`
 }
 
@@ -84,6 +87,7 @@ func (b speechBody) params() SpeechParams {
 	if b.Normalize != nil {
 		p.Normalize = *b.Normalize
 	}
+	p.Align = b.Align || b.WordTimings
 	return p
 }
 
@@ -170,15 +174,15 @@ func (s *Server) v1Speech(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	s.answerSpeech(w, r, sp, format, sse, p.Normalize, len(b.Input))
+	s.answerSpeech(w, r, sp, format, sse, p.Normalize, p.Align, len(b.Input))
 }
 
 // answerSpeech sends a take as format: streamed as it is made (pcm and
-// wav, unless normalized: the whole take is needed first), as SSE events,
-// or as a file once it is made.
-func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech, format string, sse, normalize bool, chars int) {
+// wav, unless normalized or aligned: the whole take is needed first), as
+// SSE events, or as a file once it is made.
+func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech, format string, sse, normalize, align bool, chars int) {
 	ctx := r.Context()
-	live := (format == FormatPCM || format == FormatWAV) && !normalize
+	live := (format == FormatPCM || format == FormatWAV) && !normalize && !align
 	lw := &liveWriter{w: w, format: format, sse: sse, sp: sp}
 	var onChunk func(proto.ChunkParams) error
 	if live || sse {
@@ -203,6 +207,8 @@ func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech
 		return
 	}
 	// Not streamed: the whole file.
+	lw.alignTake = &res.Take
+	lw.alignRequested = align
 	path := res.Output
 	switch format {
 	case FormatPCM:
@@ -221,6 +227,7 @@ func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		speechHeaders(w.Header(), sp)
 		creditHeader(w.Header(), res.Take)
+		alignHeaders(w.Header(), res.Take, align)
 		w.Header().Set("X-AudioSmith-Seed", strconv.FormatInt(res.Take.Seed, 10))
 		w.WriteHeader(http.StatusOK)
 		w.Write(data)
@@ -277,6 +284,7 @@ func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech
 	}
 	speechHeaders(w.Header(), sp)
 	creditHeader(w.Header(), res.Take)
+	alignHeaders(w.Header(), res.Take, align)
 	w.Header().Set("X-AudioSmith-Seed", strconv.FormatInt(res.Take.Seed, 10))
 	w.WriteHeader(http.StatusOK)
 	io.Copy(w, f)
@@ -284,12 +292,14 @@ func (s *Server) answerSpeech(w http.ResponseWriter, r *http.Request, sp *Speech
 
 // liveWriter streams a take's audio as it is made.
 type liveWriter struct {
-	w       http.ResponseWriter
-	format  string
-	sse     bool
-	sp      *Speech
-	started bool
-	conv    *pcmConverter
+	w              http.ResponseWriter
+	format         string
+	sse            bool
+	sp             *Speech
+	started        bool
+	conv           *pcmConverter
+	alignTake      *core.Take
+	alignRequested bool
 }
 
 func (lw *liveWriter) headers() {
@@ -302,6 +312,10 @@ func (lw *liveWriter) headers() {
 	}
 	h.Set("X-Accel-Buffering", "no")
 	speechHeaders(h, lw.sp)
+	if lw.alignTake != nil {
+		creditHeader(h, *lw.alignTake)
+		alignHeaders(h, *lw.alignTake, lw.alignRequested)
+	}
 	lw.w.WriteHeader(http.StatusOK)
 }
 

@@ -71,7 +71,9 @@ type TakeJSON struct {
 	AudioURL     string    `json:"audio_url"`
 	// Credit is the attribution the audio must carry when published (a
 	// VOICEVOX character's, thread #171).
-	Credit string `json:"credit,omitempty"`
+	Credit    string `json:"credit,omitempty"`
+	Aligned   bool   `json:"aligned,omitempty"`
+	WordCount int    `json:"word_count,omitempty"`
 }
 
 func takeJSON(t core.Take) TakeJSON {
@@ -81,6 +83,10 @@ func takeJSON(t core.Take) TakeJSON {
 		Starred: t.Starred, ProjectID: t.ProjectID, JobID: t.JobID, AudioURL: "/api/takes/" + t.ID + "/audio", Credit: t.Credit}
 	if e, ok := catalog.Builtin().ByRepo(t.Model); ok {
 		j.ModelID = e.ID
+	}
+	if t.HasWords() {
+		j.Aligned = true
+		j.WordCount = len(t.Render.Words)
 	}
 	return j
 }

@@ -31,8 +31,10 @@ type generateBody struct {
 	Guidance     float64  `json:"guidance"`
 	Exaggeration float64  `json:"exaggeration"`
 	// Normalize ("Even out volume") is on unless false, as in the Studio.
-	Normalize *bool `json:"normalize"`
-	Bits      int   `json:"bits"`
+	Normalize   *bool `json:"normalize"`
+	Align       bool  `json:"align"`
+	WordTimings bool  `json:"word_timings"`
+	Bits        int   `json:"bits"`
 	// Wait for the take (default); false answers 202 with the job at once.
 	Wait       *bool `json:"wait"`
 	Background bool  `json:"background"`
@@ -50,7 +52,7 @@ func (s *Server) generate(w http.ResponseWriter, r *http.Request) {
 	}
 	p := SpeechParams{Text: b.Text, Model: b.Model, Voice: string(b.Voice), Instructions: b.Instructions, Language: b.Language,
 		Speed: b.Speed, Seed: b.Seed, Duration: b.Duration, Steps: b.Steps, Temperature: b.Temperature, TopP: b.TopP,
-		Guidance: b.Guidance, Exaggeration: b.Exaggeration, Normalize: b.Normalize == nil || *b.Normalize, Bits: b.Bits,
+		Guidance: b.Guidance, Exaggeration: b.Exaggeration, Normalize: b.Normalize == nil || *b.Normalize, Align: b.Align || b.WordTimings, Bits: b.Bits,
 		Client: r.Header.Get(HeaderClient), Background: b.Background}
 	sp, err := s.StartSpeech(r.Context(), p)
 	if err != nil {
@@ -72,6 +74,7 @@ func (s *Server) generate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	speechHeaders(w.Header(), sp)
+	alignHeaders(w.Header(), res.Take, p.Align)
 	out := map[string]any{"take": takeJSON(res.Take), "job_id": sp.JobID, "ignored": sp.Ignored}
 	sp.addReplaced(out)
 	writeJSON(w, http.StatusOK, out)

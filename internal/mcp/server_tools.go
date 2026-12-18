@@ -23,32 +23,40 @@ import (
 )
 
 type speechIn struct {
-	Text         string  `json:"text" jsonschema:"What to say. Markup like [pause 500ms] works; [laughter] on models with non-verbal tags."`
-	Voice        string  `json:"voice,omitempty" jsonschema:"A saved voice (id or name, see list_voices), a built-in speaker of the model, or an OpenAI voice name. Empty: this agent's voice from AudioSmith's settings, else the model's default."`
-	Model        string  `json:"model,omitempty" jsonschema:"A model id from list_models. Empty: AudioSmith's default (or one that can speak the voice)."`
-	Language     string  `json:"language,omitempty" jsonschema:"BCP-47 code (en, zh, fr…). Empty: the voice's or the model's."`
-	Instructions string  `json:"instructions,omitempty" jsonschema:"How to say it (instruct models), or, without a voice on a design model, the voice to design."`
-	Speed        float64 `json:"speed,omitempty" jsonschema:"Speaking rate, 0.5–2 (1 = normal)."`
-	Seed         int64   `json:"seed,omitempty" jsonschema:"Seed, for a reproducible take."`
-	Duration     float64 `json:"duration,omitempty" jsonschema:"Target length in seconds (OmniVoice)."`
-	Steps        int     `json:"steps,omitempty" jsonschema:"Diffusion steps (OmniVoice): 8 draft, 16, 32 quality."`
-	Normalize    bool    `json:"normalize,omitempty" jsonschema:"Even out volume (mastering)."`
-	Output       string  `json:"output,omitempty" jsonschema:"inline (base64 audio in the result), file (a WAV in AudioSmith's MCP folder), or both. Empty: AudioSmith's setting."`
-	Filename     string  `json:"filename,omitempty" jsonschema:"Name of the WAV written in file mode (no folders)."`
+	Text           string  `json:"text" jsonschema:"What to say. Markup like [pause 500ms] works; [laughter] on models with non-verbal tags."`
+	Voice          string  `json:"voice,omitempty" jsonschema:"A saved voice (id or name, see list_voices), a built-in speaker of the model, or an OpenAI voice name. Empty: this agent's voice from AudioSmith's settings, else the model's default."`
+	Model          string  `json:"model,omitempty" jsonschema:"A model id from list_models. Empty: AudioSmith's default (or one that can speak the voice)."`
+	Language       string  `json:"language,omitempty" jsonschema:"BCP-47 code (en, zh, fr…). Empty: the voice's or the model's."`
+	Instructions   string  `json:"instructions,omitempty" jsonschema:"How to say it (instruct models), or, without a voice on a design model, the voice to design."`
+	Speed          float64 `json:"speed,omitempty" jsonschema:"Speaking rate, 0.5–2 (1 = normal)."`
+	Seed           int64   `json:"seed,omitempty" jsonschema:"Seed, for a reproducible take."`
+	Duration       float64 `json:"duration,omitempty" jsonschema:"Target length in seconds (OmniVoice)."`
+	Steps          int     `json:"steps,omitempty" jsonschema:"Diffusion steps (OmniVoice): 8 draft, 16, 32 quality."`
+	Normalize      bool    `json:"normalize,omitempty" jsonschema:"Even out volume (mastering)."`
+	Align          bool    `json:"align,omitempty" jsonschema:"Run forced alignment after synthesis to attach word-level timestamps to the take."`
+	SubtitleFormat string  `json:"subtitle_format,omitempty" jsonschema:"Also return formatted timestamps (srt, vtt, ass, lrc, json or md); implies align: true and writes a companion file beside the WAV in file/both mode."`
+	Output         string  `json:"output,omitempty" jsonschema:"inline (base64 audio in the result), file (a WAV in AudioSmith's MCP folder), or both. Empty: AudioSmith's setting."`
+	Filename       string  `json:"filename,omitempty" jsonschema:"Name of the WAV written in file mode (no folders)."`
 }
 
 type speechOut struct {
-	TakeID       string   `json:"take_id"`
-	Model        string   `json:"model"`
-	Voice        string   `json:"voice,omitempty"`
-	AudioSeconds float64  `json:"audio_seconds"`
-	GenSeconds   float64  `json:"generation_seconds"`
-	SampleRate   int      `json:"sample_rate"`
-	Seed         int64    `json:"seed,omitempty"`
-	File         string   `json:"file,omitempty"`
-	AudioURL     string   `json:"audio_url"`
-	Ignored      []string `json:"ignored,omitempty"`
-	Note         string   `json:"note,omitempty"`
+	TakeID       string      `json:"take_id"`
+	Model        string      `json:"model"`
+	Voice        string      `json:"voice,omitempty"`
+	AudioSeconds float64     `json:"audio_seconds"`
+	GenSeconds   float64     `json:"generation_seconds"`
+	SampleRate   int         `json:"sample_rate"`
+	Seed         int64       `json:"seed,omitempty"`
+	File         string      `json:"file,omitempty"`
+	AudioURL     string      `json:"audio_url"`
+	Aligned      bool        `json:"aligned,omitempty"`
+	WordCount    int         `json:"word_count,omitempty"`
+	Words        []core.Word `json:"words,omitempty"`
+	Subtitle     string      `json:"subtitle,omitempty"`
+	SubtitleFile string      `json:"subtitle_file,omitempty"`
+	AlignWarning string      `json:"align_warning,omitempty"`
+	Ignored      []string    `json:"ignored,omitempty"`
+	Note         string      `json:"note,omitempty"`
 	// ReplacedBy and Warning: the request named a removed model.
 	ReplacedBy string `json:"replaced_by,omitempty"`
 	Warning    string `json:"warning,omitempty"`
@@ -69,8 +77,16 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	if mode != "inline" && mode != "file" && mode != "both" {
 		return nil, nil, errors.New("invalid_request: output is inline, file or both")
 	}
+	subFmt := strings.ToLower(strings.TrimSpace(in.SubtitleFormat))
+	if subFmt != "" {
+		var err error
+		if subFmt, err = api.AlignFormat("subtitle_format", subFmt); err != nil {
+			return nil, nil, toolError(err)
+		}
+	}
+	wantAlign := in.Align || subFmt != ""
 	sp, err := s.o.API.StartSpeech(ctx, api.SpeechParams{Text: in.Text, Model: in.Model, Voice: in.Voice, Instructions: in.Instructions,
-		Language: in.Language, Speed: in.Speed, Seed: in.Seed, Duration: in.Duration, Steps: in.Steps, Normalize: in.Normalize, Client: c.id})
+		Language: in.Language, Speed: in.Speed, Seed: in.Seed, Duration: in.Duration, Steps: in.Steps, Normalize: in.Normalize, Align: wantAlign, Client: c.id})
 	if err != nil {
 		return nil, nil, toolError(err)
 	}
@@ -87,6 +103,15 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	if res.Take.Credit != "" {
 		out.Credit = res.Take.Credit
 		out.Note = "Credit the audio as \"" + res.Take.Credit + "\" wherever it is published (the character's terms)."
+	}
+	if res.Take.HasWords() {
+		out.Aligned = true
+		out.WordCount = len(res.Take.Render.Words)
+		if wantAlign {
+			out.Words = res.Take.Render.Words
+		}
+	} else if wantAlign {
+		out.AlignWarning = firstNonEmpty(alignWarningOf(res.Take), "forced alignment did not produce word timestamps")
 	}
 	var extra []sdk.Content
 	if mode == "inline" || mode == "both" {
@@ -107,6 +132,21 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 			return nil, nil, err
 		}
 		out.File = path
+	}
+	if subFmt != "" && (res.Take.HasWords() || (res.Take.Render != nil && len(res.Take.Render.Chunks) > 0)) {
+		al := services.TakeAlignment(res.Take, 0, 0)
+		data, err := services.ExportAlignment(al, subFmt, clip(res.Take.Text, 60))
+		if err != nil {
+			return nil, nil, err
+		}
+		out.Subtitle = string(data)
+		if out.File != "" {
+			subPath := strings.TrimSuffix(out.File, filepath.Ext(out.File)) + "." + services.AlignExportExt(subFmt)
+			if err := writeBytesAtomic(subPath, data); err != nil {
+				return nil, nil, err
+			}
+			out.SubtitleFile = subPath
+		}
 	}
 	return result(out, extra...)
 }
@@ -499,4 +539,5 @@ func (s *Server) addTools() {
 		Description: "Whether AudioSmith's engine is ready, starting or down, and its device."}, s.checkHealth)
 	s.addStudioTools() // thread #35: studio.go
 	s.addKitTools()    // thread #135: kit.go, kit_more.go
+	s.addAlignTools()  // thread #272: align.go
 }

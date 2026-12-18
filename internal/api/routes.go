@@ -22,8 +22,10 @@ func (s *Server) routes() {
 	s.handle("GET /docs/{file}", accessPublic, s.docsAsset)
 	s.handle("GET /{$}", accessPublic, s.root)
 
-	// OpenAI.
+	// OpenAI & v1.
+	s.handle("GET /v1", accessPublic, s.v1Discovery)
 	s.handle("POST /v1/audio/speech", accessConsume, s.v1Speech)
+	s.handle("POST /v1/audio/align", accessConsume, s.v1Align)
 	s.handle("POST /v1/audio/music", accessConsume, s.v1Music)
 	s.handle("GET /v1/music/models", accessConsume, s.v1MusicModels)
 	s.handle("POST /v1/audio/transcriptions", accessConsume, s.v1Transcriptions)
@@ -31,6 +33,11 @@ func (s *Server) routes() {
 	s.handle("GET /v1/models", accessConsume, s.v1Models)
 	s.handle("GET /v1/models/{id}", accessConsume, s.v1Model)
 	s.handle("GET /v1/audio/voices", accessConsume, s.v1Voices)
+	s.handle("GET /v1/takes", accessAdmin, s.listTakes)
+	s.handle("GET /v1/takes/{id}", accessAdmin, s.getTake)
+	s.handle("GET /v1/takes/{id}/timestamps", accessConsume, s.takeTimestamps)
+	s.handle("POST /v1/takes/{id}/align", accessConsume, s.alignTake)
+	s.handle("POST /v1/takes/{id}/export", accessAdmin, s.httpExportTake)
 
 	// Native.
 	s.handle("GET /api/voices", accessConsume, s.listVoices)
@@ -44,6 +51,8 @@ func (s *Server) routes() {
 	s.handle("GET /api/takes", accessAdmin, s.listTakes)
 	s.handle("GET /api/takes/{id}", accessAdmin, s.getTake)
 	s.handle("GET /api/takes/{id}/audio", accessConsume, s.takeAudio)
+	s.handle("GET /api/takes/{id}/timestamps", accessConsume, s.takeTimestamps)
+	s.handle("POST /api/takes/{id}/align", accessConsume, s.alignTake)
 	s.handle("DELETE /api/takes/{id}", accessAdmin, s.deleteTake)
 
 	s.handle("GET /api/transcripts", accessAdmin, s.listTranscripts)

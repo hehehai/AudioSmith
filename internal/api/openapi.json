@@ -279,6 +279,22 @@
                   "type": "integer"
                 },
                 "description": "The seed used (not on live streams)."
+              },
+              "X-AudioSmith-Aligned": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                },
+                "description": "Whether forced alignment succeeded and attached word-level timestamps to the take."
+              },
+              "X-AudioSmith-Word-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Number of aligned words saved on the take."
               }
             },
             "content": {
@@ -539,20 +555,48 @@
                   "prompt"
                 ],
                 "properties": {
-                  "prompt": { "type": "string" },
-                  "lyrics": { "type": "string" },
-                  "instrumental": { "type": "boolean" },
-                  "duration": { "type": "number" },
-                  "language": { "type": "string" },
-                  "model": { "type": "string" },
-                  "bpm": { "type": "integer" },
-                  "key": { "type": "string" },
-                  "time_signature": { "type": "string" },
-                  "seed": { "type": "integer" },
-                  "steps": { "type": "integer" },
-                  "guidance": { "type": "number" },
-                  "score_abc": { "type": "string" },
-                  "normalize": { "type": "boolean" }
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "lyrics": {
+                    "type": "string"
+                  },
+                  "instrumental": {
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "type": "number"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "bpm": {
+                    "type": "integer"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "time_signature": {
+                    "type": "string"
+                  },
+                  "seed": {
+                    "type": "integer"
+                  },
+                  "steps": {
+                    "type": "integer"
+                  },
+                  "guidance": {
+                    "type": "number"
+                  },
+                  "score_abc": {
+                    "type": "string"
+                  },
+                  "normalize": {
+                    "type": "boolean"
+                  }
                 }
               }
             }
@@ -598,8 +642,16 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "object": { "type": "string" },
-                    "data": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+                    "object": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
                   }
                 }
               }
@@ -4128,6 +4180,587 @@
           }
         }
       }
+    },
+    "/v1": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "v1 endpoint discovery",
+        "operationId": "v1Discovery",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audio/align": {
+      "post": {
+        "tags": [
+          "OpenAI"
+        ],
+        "summary": "Forced audio-text alignment",
+        "operationId": "alignAudio",
+        "description": "Align an uploaded audio/video file (multipart/form-data) or an existing take / local audio_path (application/json) against text to produce word-level timestamps and subtitles.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "response_format": {
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "srt",
+                      "vtt",
+                      "ass",
+                      "lrc",
+                      "md"
+                    ]
+                  }
+                },
+                "required": [
+                  "file",
+                  "text"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlignResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/takes": {
+      "get": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "List takes (v1)",
+        "operationId": "v1ListTakes",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Full text of the script."
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "voice_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "starred",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "1–500, default 50"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/takes/{id}": {
+      "get": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Get a take (v1)",
+        "operationId": "v1GetTake",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Take"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/takes/{id}/timestamps": {
+      "get": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Get take timestamps (v1)",
+        "operationId": "v1GetTakeTimestamps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "srt",
+                "vtt",
+                "ass",
+                "lrc",
+                "md"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlignResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/takes/{id}/align": {
+      "post": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Align a take (v1)",
+        "operationId": "v1AlignTake",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeAlignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlignResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/takes/{id}/export": {
+      "post": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Export a take (v1)",
+        "operationId": "v1ExportTake",
+        "description": "Export a take as audio (with optional companion subtitle/timestamp files via also_save) or standalone subtitles/timestamps.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeExport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exported"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/takes/{id}/timestamps": {
+      "get": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Get take timestamps",
+        "operationId": "getTakeTimestamps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "srt",
+                "vtt",
+                "ass",
+                "lrc",
+                "md"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlignResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/takes/{id}/align": {
+      "post": {
+        "tags": [
+          "Takes"
+        ],
+        "summary": "Align a take",
+        "operationId": "alignTake",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Take id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeAlignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlignResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4279,6 +4912,14 @@
           "description": {
             "type": "string",
             "description": "Same as instructions (design models)."
+          },
+          "align": {
+            "type": "boolean",
+            "description": "AudioSmith: run forced alignment after synthesis to persist word-level timestamps on the take (disables live streaming so alignment headers are populated)."
+          },
+          "word_timings": {
+            "type": "boolean",
+            "description": "Alias for align."
           }
         },
         "required": [
@@ -4838,6 +5479,14 @@
           "background": {
             "type": "boolean",
             "description": "Queue behind interactive work."
+          },
+          "align": {
+            "type": "boolean",
+            "description": "Run forced alignment after synthesis to persist word-level timestamps on the take."
+          },
+          "word_timings": {
+            "type": "boolean",
+            "description": "Alias for align."
           }
         },
         "required": [
@@ -4959,6 +5608,14 @@
           },
           "audio_url": {
             "type": "string"
+          },
+          "aligned": {
+            "type": "boolean",
+            "description": "True when word-level timestamps are saved on this take."
+          },
+          "word_count": {
+            "type": "integer",
+            "description": "Number of aligned words saved on this take."
           }
         },
         "required": [
@@ -6096,6 +6753,13 @@
           },
           "loudness_lufs": {
             "type": "number"
+          },
+          "extra_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Companion files written beside the audio (from also_save, script, or subtitles)."
           }
         },
         "required": [
@@ -7201,7 +7865,7 @@
         "properties": {
           "format": {
             "type": "string",
-            "description": "wav (default), m4a, mp3, flac or opus (mp3, flac and opus need ffmpeg; m4a the engine)."
+            "description": "wav (default), m4a, mp3, flac, opus (audio), or srt, vtt, ass, lrc, timestamps_json, md (subtitles/timestamps only)."
           },
           "bits": {
             "type": "integer",
@@ -7250,6 +7914,23 @@
           "filename": {
             "type": "string",
             "description": "The file's name (no folders); empty: from the text."
+          },
+          "also_save": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "srt",
+                "vtt",
+                "ass",
+                "lrc",
+                "json",
+                "timestamps_json",
+                "md",
+                "txt"
+              ]
+            },
+            "description": "Companion subtitle/timestamp/script files to write beside the exported audio, calibrated to its trimmed offset and duration."
           }
         }
       },
@@ -7610,6 +8291,167 @@
           },
           "project": {
             "$ref": "#/components/schemas/Longform"
+          }
+        }
+      },
+      "AlignWord": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "prob": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end"
+        ]
+      },
+      "AlignSegment": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlignWord"
+            }
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "text"
+        ]
+      },
+      "AlignResponse": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "take_id": {
+            "type": "string"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlignWord"
+            }
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlignSegment"
+            }
+          }
+        },
+        "required": [
+          "duration",
+          "text",
+          "words",
+          "segments"
+        ]
+      },
+      "AlignRequest": {
+        "type": "object",
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "description": "Existing take id; omits text to use the take's text."
+          },
+          "audio_path": {
+            "type": "string",
+            "description": "Absolute local path to an audio or video file (loopback or API key only)."
+          },
+          "text": {
+            "type": "string",
+            "description": "Transcript text (required for audio_path; optional override for take_id)."
+          },
+          "language": {
+            "type": "string",
+            "description": "Optional BCP-47 language code."
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "srt",
+              "vtt",
+              "ass",
+              "lrc",
+              "md"
+            ],
+            "default": "json"
+          },
+          "save_to_take": {
+            "type": "boolean",
+            "description": "Persist timestamps back onto take_id (default true when take_id is set)."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Re-run alignment even if take_id already has saved word timestamps."
+          }
+        }
+      },
+      "TakeAlignRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Optional text override; defaults to the take's text."
+          },
+          "language": {
+            "type": "string",
+            "description": "Optional BCP-47 language code."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Force re-alignment even if word timestamps already exist."
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "srt",
+              "vtt",
+              "ass",
+              "lrc",
+              "md"
+            ],
+            "default": "json"
           }
         }
       }

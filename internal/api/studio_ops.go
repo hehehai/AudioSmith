@@ -333,9 +333,15 @@ func (s *Server) ExportTake(ctx context.Context, req TakeExport) (ExportJSON, er
 	if strings.TrimSpace(req.ID) == "" {
 		return ExportJSON{}, errInvalid("take_id", "take_id is empty.")
 	}
-	if err := checkFormat("format", req.Format, "wav", "m4a", "mp3", "flac", "opus"); err != nil {
+	if err := checkFormat("format", req.Format, "wav", "m4a", "mp3", "flac", "opus",
+		"srt", "vtt", "ass", "lrc", "timestamps_json", "md"); err != nil {
 		return ExportJSON{}, err
 	}
+	alsoSave, err := NormalizeAlsoSave(req.AlsoSave)
+	if err != nil {
+		return ExportJSON{}, err
+	}
+	req.AlsoSave = alsoSave
 	if err := checkFormat("loudness", req.Loudness, "podcast", "speech", "broadcast", "off"); err != nil {
 		return ExportJSON{}, err
 	}

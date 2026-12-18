@@ -66,11 +66,11 @@ var skillAreas = map[string]string{
 	"generate_speech": areaSpeech, "generate_music": areaSpeech, "list_music_models": areaSpeech, "list_music_styles": areaSpeech, "polish_music": areaSpeech, "assist_music_writing": areaSpeech,
 	"list_voices": areaSpeech, "list_models": areaSpeech, "list_languages": areaSpeech,
 	"design_voice": areaSpeech, "describe_voice": areaSpeech, "clone_voice": areaSpeech, "search_voices": areaSpeech, "use_gallery_voice": areaSpeech,
-	"transcribe": areaText, "export_transcript": areaText,
+	"transcribe": areaText, "export_transcript": areaText, "align_audio": areaText,
 	"create_audiobook": areaLongform, "create_story": areaLongform, "get_longform": areaLongform, "update_longform": areaLongform,
 	"render_longform": areaLongform, "export_longform": areaLongform,
 	"create_dub": areaDub, "get_dub": areaDub, "edit_dub": areaDub, "run_dub": areaDub, "export_dub": areaDub, "batch_dub": areaDub, "list_batch": areaDub,
-	"list_projects": areaLibrary, "list_takes": areaLibrary, "export_audio": areaLibrary, "delete_item": areaLibrary,
+	"list_projects": areaLibrary, "list_takes": areaLibrary, "get_take_timestamps": areaLibrary, "export_audio": areaLibrary, "delete_item": areaLibrary,
 	"list_workflows": areaWorkflow, "run_workflow": areaWorkflow,
 	"get_job": areaJobs, "cancel_job": areaJobs, "check_health": areaJobs,
 	// Thread #135: the toolkit.

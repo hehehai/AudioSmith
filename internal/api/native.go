@@ -17,6 +17,7 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/services"
 	vd "github.com/hehehai/AudioSmith/internal/voicedesign"
 )
 
@@ -40,8 +41,11 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		"source_url":  SourceURL,
 		"license":     License,
 		"endpoints": map[string]string{
-			"openai_base_url": "/v1", "speech": "/v1/audio/speech", "transcriptions": "/v1/audio/transcriptions",
-			"translations": "/v1/audio/translations", "models": "/v1/models", "voices": "/v1/audio/voices",
+			"openai_base_url": "/v1", "speech": "/v1/audio/speech", "align": "/v1/audio/align",
+			"transcriptions": "/v1/audio/transcriptions", "translations": "/v1/audio/translations",
+			"models": "/v1/models", "voices": "/v1/audio/voices",
+			"takes": "/v1/takes", "take_timestamps": "/v1/takes/{id}/timestamps",
+			"take_align": "/v1/takes/{id}/align", "take_export": "/v1/takes/{id}/export",
 			"generate": "/api/generate", "tts_stream": "/ws/tts", "job_events": "/api/jobs/{id}/events",
 			"mcp": "/mcp", "mcp_stdio": "AudioSmith.app/Contents/MacOS/AudioSmith --mcp-stdio",
 			"openapi": "/openapi.json", "docs": "/docs", "health": "/health",
@@ -51,9 +55,10 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 			"speech_stream":  []string{"audio", "sse"},
 			"pcm":            "audio/pcm;rate=24000;encoding=s16le;channels=1",
 			"transcriptions": []string{"json", "text", "verbose_json", "srt", "vtt"},
+			"align":          services.AlignFormats,
 		},
 		"features": map[string]bool{
-			"streaming_tts": true, "word_timestamps": true, "voice_cloning": true, "voice_design": true,
+			"streaming_tts": true, "word_timestamps": true, "forced_alignment": true, "voice_cloning": true, "voice_design": true,
 			"translations_via_llm": true, "mcp": s.mcp.Load() != nil,
 		},
 		"limits": map[string]int{"openai_input_chars": MaxOpenAIInput, "input_chars": MaxInput, "upload_bytes": MaxUpload},
@@ -62,6 +67,34 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 			"csrf_header": HeaderCSRF, "pin_header": HeaderPIN, "client_header": HeaderClient,
 		},
 		"engine": s.b.Status(),
+	})
+}
+
+// v1Discovery is GET /v1: lists the v1 endpoints and supported formats.
+func (s *Server) v1Discovery(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"name":    "AudioSmith",
+		"version": s.o.Version,
+		"endpoints": map[string]string{
+			"speech":          "/v1/audio/speech",
+			"align":           "/v1/audio/align",
+			"music":           "/v1/audio/music",
+			"music_models":    "/v1/music/models",
+			"transcriptions":  "/v1/audio/transcriptions",
+			"translations":    "/v1/audio/translations",
+			"voices":          "/v1/audio/voices",
+			"models":          "/v1/models",
+			"takes":           "/v1/takes",
+			"take":            "/v1/takes/{id}",
+			"take_timestamps": "/v1/takes/{id}/timestamps",
+			"take_align":      "/v1/takes/{id}/align",
+			"take_export":     "/v1/takes/{id}/export",
+		},
+		"formats": map[string]any{
+			"align": services.AlignFormats,
+		},
+		"openapi": "/openapi.json",
+		"docs":    "/docs",
 	})
 }
 

@@ -268,9 +268,10 @@ type LongformExport struct {
 
 // ExportJSON is what an export wrote.
 type ExportJSON struct {
-	Files    []string `json:"files"`
-	Format   string   `json:"format"`
-	Bytes    int64    `json:"bytes,omitempty"`
-	Seconds  float64  `json:"seconds,omitempty"`
-	Loudness float64  `json:"loudness_lufs,omitempty"`
+	Files      []string `json:"files"`
+	ExtraFiles []string `json:"extra_files,omitempty"`
+	Format     string   `json:"format"`
+	Bytes      int64    `json:"bytes,omitempty"`
+	Seconds    float64  `json:"seconds,omitempty"`
+	Loudness   float64  `json:"loudness_lufs,omitempty"`
 }

@@ -205,7 +205,7 @@ func apiRecipe(req api.SpeakRequest, fill func(*core.Take, *core.Voice, catalog.
 	if req.Normalize {
 		master = services.MasterDefault
 	}
-	t.Render = &core.TakeRender{Bits: req.Bits, Master: master, SeedPinned: req.Seed != 0}
+	t.Render = &core.TakeRender{Bits: req.Bits, Master: master, SeedPinned: req.Seed != 0, Align: req.Align}
 	t.Language = apiModelLanguage(e, req.Language)
 	instr := strings.TrimSpace(req.Instructions)
 	switch {
