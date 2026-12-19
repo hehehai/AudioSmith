@@ -29,7 +29,8 @@ import (
 var promptSlugs = []string{"claude-code", "codex", "cursor", "workbuddy", "dsh", "qwen", "gemini-cli", "mcp"}
 
 func skillTestEnv(e integEnv) promptEnv {
-	return promptEnv{integEnv: e, Voices: []string{"Narrator", "Ann"}, Bindings: map[string]string{"claude-code": "Narrator"}, Dir: "/Users/me/AudioSmith/mcp"}
+	return promptEnv{integEnv: e, Voices: []string{"Narrator", "Ann"}, Bindings: map[string]string{"claude-code": "Narrator"}, Dir: "/Users/me/AudioSmith/mcp",
+		Version: "test", SkillRev: skillRevision("test")}
 }
 
 // frontmatter parses a SKILL.md's frontmatter as the skill writes it:
@@ -93,9 +94,29 @@ func TestAgentSkill(t *testing.T) {
 	if init := cs.InitializeResult(); init == nil || init.Instructions != mcp.Instructions {
 		t.Error("initialize has no instructions")
 	}
+	healthRes, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "check_health"})
+	if err != nil || healthRes.IsError {
+		t.Fatalf("check_health: %v %+v", err, healthRes)
+	}
+	var health struct {
+		Version       string `json:"version"`
+		SkillRevision string `json:"skill_revision"`
+	}
+	if tc, ok := healthRes.Content[0].(*sdk.TextContent); !ok || json.Unmarshal([]byte(tc.Text), &health) != nil {
+		t.Fatalf("check_health body: %+v", healthRes.Content)
+	}
+	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(health.SkillRevision) || health.SkillRevision != skillRevision(health.Version) {
+		t.Fatalf("check_health skill_revision=%q version=%q want=%q", health.SkillRevision, health.Version, skillRevision(health.Version))
+	}
+	if skillRevision("0.5.3") == skillRevision("0.5.4") {
+		t.Error("skillRevision did not change across versions")
+	}
 
 	for _, lang := range []string{"en", "zh-Hans", "ja", "es"} {
 		i18n.SetLocale(lang)
+		if got := skillRevision(health.Version); got != health.SkillRevision {
+			t.Errorf("%s: skillRevision=%q != check_health %q (must be locale-independent)", lang, got, health.SkillRevision)
+		}
 		// The tools as the skill explains them = the server's.
 		var names []string
 		for _, tl := range skillTools() {
@@ -157,7 +178,8 @@ func TestAgentSkill(t *testing.T) {
 					"licence_required", "needs_reference", "/v1/audio/speech", "response_format=srt", "confirm: true", "wait_seconds: 30",
 					"confirm_required", "busy", "job_id", "longform:…", "dub:…", "workflow:…", "reference/tools.md", `format: "m4b"`,
 					`target_languages: ["en"]`, `loudness: "podcast"`, "/api/jobs/{id}?wait=30",
-					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "generate_music", "polish_music", "align_audio", "align: true", "md-plain"} {
+					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "generate_music", "polish_music", "align_audio", "align: true", "md-plain",
+					"skill_revision", health.SkillRevision, "update_available", "/api/agent-skill?agent=" + slug + "&file=SKILL.md"} {
 					if lang == "zh-Hans" && w == "port 4000" {
 						w = "端口 4000"
 					}
@@ -264,9 +286,14 @@ func TestAgentSkill(t *testing.T) {
 					t.Errorf("%s %s: language", lang, slug)
 				}
 				p.Base = "http://127.0.0.1:4555"
-				if s2 := agentSkill(slug, p); strings.Contains(s2, "4000") || !strings.Contains(s2, "http://127.0.0.1:4555/mcp") {
-					t.Errorf("%s: the port did not follow", slug)
+				if s2 := agentSkill(slug, p); strings.Contains(s2, "4000") || !strings.Contains(s2, "http://127.0.0.1:4555/mcp") || !strings.Contains(s2, health.SkillRevision) {
+					t.Errorf("%s: the port did not follow or skill_revision changed", slug)
 				}
+			}
+			// GET /api/agent-skill serves the exact same skill_revision as check_health.
+			served, err := e.b.AgentSkill(context.Background(), slug, "SKILL.md")
+			if err != nil || !strings.Contains(served, health.SkillRevision) {
+				t.Errorf("%s %s: AgentSkill missing check_health skill_revision %q: %v", lang, slug, health.SkillRevision, err)
 			}
 		}
 		// A real YAML parser agrees, when there is one.

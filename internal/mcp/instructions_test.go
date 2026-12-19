@@ -64,7 +64,8 @@ func TestInstructions(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"127.0.0.1", "licence_required", "model_not_downloaded", "needs_reference", "voice://{id}", "history://recent", "consent: true", "timestamps: true",
-		"job_id", "confirm: true", "confirm_required", "busy", "SoulX-Podcast", "93 curated"} {
+		"job_id", "confirm: true", "confirm_required", "busy", "SoulX-Podcast", "93 curated",
+		"skill_revision", "update_available", "/api/agent-skill"} {
 		if !strings.Contains(Instructions, s) {
 			t.Errorf("the instructions lack %q", s)
 		}

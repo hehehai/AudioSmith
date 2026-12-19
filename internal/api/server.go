@@ -31,6 +31,12 @@ type Options struct {
 	Bus   *core.Bus
 	// Version is the app's version, for /health and the spec.
 	Version string
+	// SkillRevision returns a short fingerprint of this build's agent
+	// skill and MCP tool docs for /health; nil = omitted.
+	SkillRevision func() string
+	// UpdateAvailable returns a cached newer app version from the
+	// in-app updater (empty = none) without network I/O; nil = omitted.
+	UpdateAvailable func() string
 	// Logf reports server errors; nil = log.Printf.
 	Logf func(format string, args ...any)
 	// Seen is told when a client's request passed the checks (not the

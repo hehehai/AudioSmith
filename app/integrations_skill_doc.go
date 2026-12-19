@@ -7,6 +7,8 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,7 +21,50 @@ import (
 	"github.com/hehehai/AudioSmith/internal/api"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
+	mcpsrv "github.com/hehehai/AudioSmith/internal/mcp"
 )
+
+// skillBaseHash is the canonical English fingerprint of the skill template,
+// tool reference and MCP instructions, computed once at init while i18n is
+// in its default "en" locale (before any goroutine or UI locale switch).
+var skillBaseHash [32]byte
+
+func init() {
+	canonical := promptEnv{
+		integEnv: integEnv{Base: "http://127.0.0.1:3901", Exe: "AudioSmith"},
+		Dir:      "/AudioSmith/mcp",
+		Version:  "canonical",
+		SkillRev: "canonical",
+	}
+	h := sha256.New()
+	h.Write([]byte(mcpsrv.Instructions))
+	h.Write([]byte{0})
+	h.Write([]byte(agentSkill("mcp", canonical)))
+	h.Write([]byte{0})
+	h.Write([]byte(skillReference()))
+	copy(skillBaseHash[:], h.Sum(nil))
+}
+
+// skillVersion normalizes an app version for skill metadata ("dev" when empty).
+func skillVersion(version string) string {
+	if v := strings.TrimSpace(version); v != "" {
+		return v
+	}
+	return "dev"
+}
+
+// skillRevision returns a 12-char lowercase hex SHA-256 fingerprint for this
+// build's version, MCP instructions, SKILL.md template and tool reference.
+// It is locale-independent, goroutine-safe, and ignores dynamic per-Mac state
+// (voices, port, sandbox dir) so changing a voice does not flag the skill as
+// stale.
+func skillRevision(version string) string {
+	h := sha256.New()
+	h.Write([]byte(skillVersion(version)))
+	h.Write([]byte{0})
+	h.Write(skillBaseHash[:])
+	return hex.EncodeToString(h.Sum(nil))[:12]
+}
 
 // skillDoc is a file of the skill: its path in the skill's folder and
 // its text.
@@ -100,6 +145,12 @@ func agentSkill(slug string, p promptEnv) string {
 		return strings.Join(out, ", ")
 	}
 
+	ver := skillVersion(p.Version)
+	rev := p.SkillRev
+	if rev == "" {
+		rev = skillRevision(ver)
+	}
+
 	line("---")
 	line("name: " + skillName)
 	line("description: " + yamlString(skillDescription()))
@@ -113,11 +164,17 @@ func agentSkill(slug string, p promptEnv) string {
 	item(i18n.T("AudioSmith must be open with its Local API on. %s (or %s) answers %s when ready (%s: wait and retry; %s: engine down, ask the user). If refused, ask the user to open AudioSmith and enable Settings → Integrations → Run the Local API (port %s); run %s only with their OK.",
 		q("check_health"), q("curl -sS "+p.Base+"/health"), q(`"status":"ok"`), q(`"starting"`), q(`"unavailable"`), p.port(), q("open -a AudioSmith")))
 	item(i18n.T("If /health answers but no audiosmith tools appear, MCP is not set up yet: point the user to AudioSmith → Integrations and use the Local API meanwhile."))
+	item(i18n.T("Skill & MCP sync: if %s returns a different %s or %s than recorded under On this Mac, AudioSmith's tools or skill have changed—tell the user and let them decide whether to resync (never overwrite local skill files without consent). With their OK, fetch %s and %s (backing up existing files first) or ask them to update from AudioSmith → Developers; if the MCP client cached older tools, reconnect the MCP session.",
+		q("check_health"), q("version"), q("skill_revision"), q("GET "+skillPath+"?agent="+slug+"&file=SKILL.md"), q("file="+skillRefPath)))
+	item(i18n.T("App updates: if %s returns %s, briefly tell the user a newer AudioSmith version is available and let them decide whether to update in AudioSmith → Settings → About (never auto-update the app).",
+		q("check_health"), q("update_available")))
 	item(i18n.T("Error codes: %s / %s (ask user to accept licence or download in Models), %s / %s / %s (wait and retry), %s (use a cloned voice or another model), %s (check list_voices), %s (a prior step is needed), %s (ask user first), %s, %s (needs ffmpeg/engine).",
 		q("licence_required"), q("model_not_downloaded"), q("engine_unavailable"), q("queue_timeout"), q("busy"), q("needs_reference"), q("voice_not_found"), q("not_ready"), q("confirm_required"), q("invalid_request"), q("unsupported_format")))
 
 	head(i18n.T("On this Mac"))
 	item(i18n.T("Local API: %s; MCP server: %s.", p.Base, p.mcpURL()))
+	item(i18n.T("Generated for AudioSmith %s (%s %s); sync from %s (and %s).",
+		q(ver), q("skill_revision"), q(rev), q("GET "+skillPath+"?agent="+slug+"&file=SKILL.md"), q(skillRefPath)))
 	if ag.Client != "" {
 		item(i18n.T("AudioSmith knows you as %s (the header %s).", q(ag.Client), q(api.HeaderClient)))
 	}

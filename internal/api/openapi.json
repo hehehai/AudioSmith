@@ -6177,6 +6177,14 @@
           "engine": {
             "$ref": "#/components/schemas/EngineStatus"
           },
+          "skill_revision": {
+            "type": "string",
+            "description": "Short fingerprint (12-char lowercase hex SHA-256) of this build's agent skill and MCP tool surface; omitted when unavailable."
+          },
+          "update_available": {
+            "type": "string",
+            "description": "Newer AudioSmith version already cached by the in-app updater (when Available, Downloading or Ready); omitted when none is known. Never triggers a network check."
+          },
           "source_url": {
             "type": "string",
             "format": "uri",

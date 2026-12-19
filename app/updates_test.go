@@ -586,3 +586,61 @@ func changelogVersions(s string) []string {
 	}
 	return out
 }
+
+// TestUpdatesHealthAvailableVersion verifies that a.apiSrv.Health() reflects
+// the in-app updater's cached available version (Available/Downloading/Ready),
+// omits it when no update is available, and is race-free under concurrent reads.
+func TestUpdatesHealthAvailableVersion(t *testing.T) {
+	useMemKeys(t)
+	e := newUpdatesApp(t, "0.5.3", true)
+	e.a.updateSettings(func(s *settings.Settings) { s.API.Enabled = false })
+	e.a.startAPI(t.TempDir())
+	t.Cleanup(e.a.stopAPI)
+
+	h := e.a.apiSrv.Health()
+	if h.UpdateAvailable != "" || h.SkillRevision != skillRevision("0.5.3") {
+		t.Fatalf("initial health: %+v", h)
+	}
+
+	e.feed.offer("0.5.4")
+	e.a.updates.mgr.Check(context.Background())
+	e.tt.Frame()
+	if got := e.a.apiSrv.Health().UpdateAvailable; got != "0.5.4" {
+		t.Fatalf("after Check (Available): UpdateAvailable=%q, want 0.5.4", got)
+	}
+
+	// Concurrent reads while transitioning Downloading -> Ready -> UpToDate.
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					got := e.a.apiSrv.Health().UpdateAvailable
+					if got != "" && got != "0.5.4" {
+						t.Errorf("unexpected UpdateAvailable: %q", got)
+					}
+				}
+			}
+		}()
+	}
+	e.a.setUpdateState(akup.State{Phase: akup.Downloading, Current: "0.5.3", Release: &akup.Release{Version: "0.5.4"}})
+	if got := e.a.apiSrv.Health().UpdateAvailable; got != "0.5.4" {
+		t.Errorf("Downloading: UpdateAvailable=%q, want 0.5.4", got)
+	}
+	e.a.setUpdateState(akup.State{Phase: akup.Ready, Current: "0.5.3", Release: &akup.Release{Version: "0.5.4"}})
+	if got := e.a.apiSrv.Health().UpdateAvailable; got != "0.5.4" {
+		t.Errorf("Ready: UpdateAvailable=%q, want 0.5.4", got)
+	}
+	e.a.setUpdateState(akup.State{Phase: akup.UpToDate, Current: "0.5.3"})
+	if got := e.a.apiSrv.Health().UpdateAvailable; got != "" {
+		t.Errorf("UpToDate: UpdateAvailable=%q, want empty", got)
+	}
+	close(stop)
+	wg.Wait()
+}

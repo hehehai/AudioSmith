@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -561,6 +563,79 @@ func TestAllJobEvents(t *testing.T) {
 		}
 	}
 	t.Fatal("no succeeded event")
+}
+
+func TestHealthSkillRevisionAndUpdateAvailable(t *testing.T) {
+	f := newFake(t)
+	var avail atomic.Pointer[string]
+	srv := New(Options{
+		Backend:       f,
+		Sched:         f.sched,
+		Bus:           f.bus,
+		Version:       "0.5.3",
+		SkillRevision: func() string { return "0123456789ab" },
+		UpdateAvailable: func() string {
+			if p := avail.Load(); p != nil {
+				return *p
+			}
+			return ""
+		},
+		Logf: t.Logf,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	var raw map[string]any
+	resp := do(t, ts, "GET", "/health", nil, &raw)
+	if resp.StatusCode != 200 || raw["skill_revision"] != "0123456789ab" {
+		t.Fatalf("without update: %d %v", resp.StatusCode, raw)
+	}
+	if _, ok := raw["update_available"]; ok {
+		t.Fatalf("update_available must be omitted when empty: %v", raw)
+	}
+
+	v := "0.5.4"
+	avail.Store(&v)
+	raw = nil
+	resp = do(t, ts, "GET", "/health", nil, &raw)
+	if resp.StatusCode != 200 || raw["update_available"] != "0.5.4" || raw["skill_revision"] != "0123456789ab" {
+		t.Fatalf("with update: %d %v", resp.StatusCode, raw)
+	}
+
+	// Nil callbacks omit both fields (backward compatible).
+	_, tsPlain := f.server()
+	raw = nil
+	do(t, tsPlain, "GET", "/health", nil, &raw)
+	if _, ok := raw["skill_revision"]; ok {
+		t.Fatalf("nil SkillRevision should omit skill_revision: %v", raw)
+	}
+	if _, ok := raw["update_available"]; ok {
+		t.Fatalf("nil UpdateAvailable should omit update_available: %v", raw)
+	}
+
+	// Concurrent reads while update state flips (verified under -race).
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 25 {
+				h := srv.Health()
+				if h.SkillRevision != "0123456789ab" || (h.UpdateAvailable != "" && h.UpdateAvailable != "0.5.4") {
+					t.Errorf("unexpected health: %+v", h)
+				}
+			}
+		}()
+	}
+	for i := range 25 {
+		if i%2 == 0 {
+			avail.Store(nil)
+		} else {
+			v := "0.5.4"
+			avail.Store(&v)
+		}
+	}
+	wg.Wait()
 }
 
 var _ = settings.DefaultAPIPort

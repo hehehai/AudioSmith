@@ -21,6 +21,13 @@ type Health struct {
 	Status  string `json:"status"` // "ok", "starting", "unavailable"
 	Version string `json:"version"`
 	Engine  Status `json:"engine"`
+	// SkillRevision is a short fingerprint of this build's agent skill
+	// and MCP tool surface, so an agent can notice when its local skill
+	// copy is behind the running app.
+	SkillRevision string `json:"skill_revision,omitempty"`
+	// UpdateAvailable is a newer AudioSmith version already cached by
+	// the in-app updater (empty when none is known).
+	UpdateAvailable string `json:"update_available,omitempty"`
 	// SourceURL and License: where to get AudioSmith's source, and its
 	// licence (AGPL-3.0 §13).
 	SourceURL string `json:"source_url"`
@@ -31,6 +38,12 @@ type Health struct {
 func (s *Server) Health() Health {
 	st := s.b.Status()
 	h := Health{Status: "ok", Version: s.o.Version, Engine: st, SourceURL: SourceURL, License: License}
+	if s.o.SkillRevision != nil {
+		h.SkillRevision = s.o.SkillRevision()
+	}
+	if s.o.UpdateAvailable != nil {
+		h.UpdateAvailable = s.o.UpdateAvailable()
+	}
 	switch st.State {
 	case StateStarting, StateRestarting:
 		h.Status = "starting"

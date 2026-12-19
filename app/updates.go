@@ -112,6 +112,9 @@ type appUpdates struct {
 
 	stop   context.CancelFunc
 	autoOn atomic.Bool // "check automatically", read by the manager's loop
+	// availableVersion caches the newer release version (when Phase is
+	// Available, Downloading or Ready) for goroutine-safe reads by /health.
+	availableVersion atomic.Pointer[string]
 }
 
 // useUpdates is the real updater; it runs in main, before App.Run.
@@ -159,7 +162,11 @@ func (a *app) connectUpdates() {
 	}
 	u.connected = true
 	u.st = u.mgr.State()
-	u.mgr.Subscribe(func(st akup.State) { a.post(func() { a.setUpdateState(st) }) })
+	u.syncAvailable(u.st)
+	u.mgr.Subscribe(func(st akup.State) {
+		u.syncAvailable(st)
+		a.post(func() { a.setUpdateState(st) })
+	})
 	if a.win != nil && u.enabled() {
 		ctx, cancel := context.WithCancel(context.Background())
 		u.stop = cancel
@@ -212,11 +219,49 @@ func (a *app) keepUpdaterChoices() {
 // enabled says whether this build can update itself.
 func (u *appUpdates) enabled() bool { return u.mgr != nil && u.st.Phase != akup.Disabled }
 
+// availableUpdateVersion returns the cached newer version from st when an
+// update is available, downloading or ready to restart; "" otherwise.
+func availableUpdateVersion(st akup.State) string {
+	switch st.Phase {
+	case akup.Available, akup.Downloading, akup.Ready:
+		if st.Release != nil {
+			return strings.TrimSpace(st.Release.Version)
+		}
+	}
+	return ""
+}
+
+// syncAvailable updates the atomic cached version from st.
+func (u *appUpdates) syncAvailable(st akup.State) {
+	if u == nil {
+		return
+	}
+	v := availableUpdateVersion(st)
+	if v == "" {
+		u.availableVersion.Store(nil)
+		return
+	}
+	u.availableVersion.Store(&v)
+}
+
+// available returns the cached newer version ("" when none is known). Safe
+// to call from any goroutine without network I/O.
+func (u *appUpdates) available() string {
+	if u == nil {
+		return ""
+	}
+	if p := u.availableVersion.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
 // setUpdateState takes the manager's new state.
 func (a *app) setUpdateState(st akup.State) {
 	u := a.updates
 	prev := u.st
 	u.st = st
+	u.syncAvailable(st)
 	if !st.CheckedAt.IsZero() && !st.CheckedAt.Equal(prev.CheckedAt) && st.Phase != akup.Failed {
 		at := st.CheckedAt
 		a.updateSettings(func(s *settings.Settings) { s.Updates.LastCheck = at })

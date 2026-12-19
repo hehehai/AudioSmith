@@ -99,9 +99,13 @@ func (a *app) startAPI(dataDir string) {
 	a.apiData = dataDir
 	b := a.newAPIBackend(dataDir)
 	b.cleanTemp()
-	srv := api.New(api.Options{Backend: b, Sched: a.lib.sched, Bus: a.lib.bus, Version: a.version,
-		Seen:         func(time.Time) { a.requestRedraw() }, // Developers shows it (apiLastRequest)
-		ShareChanged: func() { a.post(a.refreshShare) },     // the PIN's lock (code review 11-03 M1)
+	ver := a.version
+	upd := a.updates
+	srv := api.New(api.Options{Backend: b, Sched: a.lib.sched, Bus: a.lib.bus, Version: ver,
+		SkillRevision:   func() string { return skillRevision(ver) },
+		UpdateAvailable: func() string { return upd.available() },
+		Seen:            func(time.Time) { a.requestRedraw() }, // Developers shows it (apiLastRequest)
+		ShareChanged:    func() { a.post(a.refreshShare) },     // the PIN's lock (code review 11-03 M1)
 	})
 	m := mcpsrv.New(mcpsrv.Options{API: srv, Backend: b, Version: a.version})
 	m.OnAgentConnected(func(bool) { a.postBackground(a.updateTray) })     // the menu bar icon's violet dot

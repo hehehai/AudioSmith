@@ -120,7 +120,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	fillApp := &app{}
 	fillApp.lib = lib
 	b := &apiBackend{lib: lib, tr: tr, sup: sup, version: "test", tmp: filepath.Join(dir, "api-tmp"), data: dir, fill: fillApp.fillVoice}
-	srv := api.New(api.Options{Backend: b, Sched: lib.sched, Bus: lib.bus, Version: "test", Logf: t.Logf})
+	srv := api.New(api.Options{Backend: b, Sched: lib.sched, Bus: lib.bus, Version: "test",
+		SkillRevision: func() string { return skillRevision("test") }, Logf: t.Logf})
 	srv.MountMCP(mcpsrv.New(mcpsrv.Options{API: srv, Backend: b}).Handler())
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() {

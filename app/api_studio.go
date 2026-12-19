@@ -450,7 +450,7 @@ func (b *apiBackend) skillEnv(ctx context.Context) promptEnv {
 		dir = filepath.Join(b.data, "mcp")
 	}
 	e := integEnv{Base: "http://127.0.0.1:" + strconv.Itoa(st.API.LoopbackPort()), Exe: appExecutable(), NeedKey: st.API.RequireKey}
-	return promptEnvFrom(e, st, voices, dir)
+	return promptEnvFrom(e, st, voices, dir, b.version)
 }
 
 // modelsFor lists the speech models (ids) that can speak v.

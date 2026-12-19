@@ -87,14 +87,14 @@ type Client struct {
 // the Integrations page makes (integrations_skill.go), so that an agent
 // without the skill knows the basics; TestInstructions keeps the tools
 // and arguments they name real.
-const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX; nothing leaves the Mac): TTS, music, voices, " +
+const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX, offline): TTS, music, voices, " +
 	"transcription, alignment, audiobooks, stories/podcasts, dubbing, voice isolation, exports, workflows.\n" +
-	"- generate_speech: text to WAV; voice = saved voice (list_voices), built-in speaker (list_models) or empty; " +
-	"output \"file\" (+ filename) saves to the agents' folder, \"inline\" returns base64; instructions = delivery; " +
-	"align: true / subtitle_format for word timestamps. Dialogue models also work single-turn with a saved cloned voice (ref_text for SoulX/MOSS).\n" +
+	"- generate_speech: text to WAV; voice = saved (list_voices), built-in (list_models) or empty; " +
+	"output \"file\" (+ filename) saves to agents' folder, \"inline\" = base64; instructions = delivery; " +
+	"align: true / subtitle_format for word timestamps. Dialogue models work single-turn with a cloned voice (ref_text for SoulX/MOSS).\n" +
 	"- Music: list_music_models, list_music_styles, assist_music_writing (write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
 	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model, align, subtitle_format; honour credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
-	"- Japanese character voices (voicevox, while VOICEVOX/AivisSpeech runs): name the result's credit (\"VOICEVOX:<character>\") when published.\n" +
+	"- Japanese voices (voicevox, when VOICEVOX/AivisSpeech runs): credit \"VOICEVOX:<character>\" when published.\n" +
 	"- transcribe: path (absolute), timestamps: true, speakers: true; export_transcript (txt/md/md-plain/srt/vtt/ass/json). " +
 	"Alignment: align_audio (file or take_id), get_take_timestamps.\n" +
 	"- Voices: design_voice_candidates, design_voice (description), describe_voice, check_reference, clone_voice " +
@@ -106,9 +106,10 @@ const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX; 
 	"- Dubbing: create_dub (path or url, target_languages), get_dub, edit_dub, run_dub (align), export_dub (word_timestamps, lrc/json), batch_dub, list_batch.\n" +
 	"- isolate_voice, get_isolation (vocals, background, clean).\n" +
 	"- Library/History: list_projects, list_assets (History files), list_takes, export_audio (format, loudness, also_save), list_samples, open_sample, list_workflows, run_workflow.\n" +
-	"- Tools: probe_media, detect_watermark, direct_performance, check_line_fit, get_settings, list_models, list_languages, check_health.\n" +
-	"- Long work returns job_id: get_job (wait_seconds <= 60) until done; cancel_job stops it. Use tools, never click the UI.\n" +
-	"- delete_item and download_model need confirm: true only after the user explicitly says yes.\n" +
+	"- Tools: probe_media, detect_watermark, direct_performance, check_line_fit, get_settings, list_models, list_languages, " +
+	"check_health (returns version, skill_revision & update_available: if skill is behind or app update exists, tell user to sync via /api/agent-skill or update in AudioSmith; never auto-update).\n" +
+	"- Long work returns job_id: get_job (wait_seconds <= 60) until done; cancel_job stops it. Never click UI.\n" +
+	"- delete_item, download_model need confirm: true after user explicitly says yes.\n" +
 	"Errors: licence_required/model_not_downloaded -> Models (or download_model with OK); engine_unavailable/queue_timeout/busy -> retry; " +
 	"needs_reference -> cloned voice or another model; confirm_required -> ask user. Only 127.0.0.1; report output paths. Resources: voice://{id}, history://recent."
 

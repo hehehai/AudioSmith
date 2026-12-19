@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -652,4 +653,72 @@ func TestDialogueModelSingleTurnAndListModels(t *testing.T) {
 	if vvRes.IsError {
 		t.Errorf("vibevoice-1.5b with CloneNoText failed: %s", textOf(vvRes))
 	}
+}
+
+// TestCheckHealthVersionFields verifies check_health exposes skill_revision
+// and update_available when provided, omits them when empty, and is race-free
+// under concurrent calls.
+func TestCheckHealthVersionFields(t *testing.T) {
+	f := newFake(t)
+	var avail atomic.Pointer[string]
+	a := api.New(api.Options{
+		Backend:       f,
+		Sched:         f.sched,
+		Bus:           f.bus,
+		Version:       "0.5.3",
+		SkillRevision: func() string { return "abcdef012345" },
+		UpdateAvailable: func() string {
+			if p := avail.Load(); p != nil {
+				return *p
+			}
+			return ""
+		},
+		Logf: t.Logf,
+	})
+	m := New(Options{API: a, Backend: f, Version: "0.5.3"})
+	a.MountMCP(m.Handler())
+	ts := httptest.NewServer(a.Handler())
+	t.Cleanup(ts.Close)
+
+	cs := connect(t, ts.URL, "claude-code", nil)
+	res := call(t, cs, "check_health", nil)
+	if res.IsError {
+		t.Fatalf("check_health: %s", textOf(res))
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(textOf(res)), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if raw["version"] != "0.5.3" || raw["skill_revision"] != "abcdef012345" {
+		t.Fatalf("unexpected health: %v", raw)
+	}
+	if _, ok := raw["update_available"]; ok {
+		t.Fatalf("update_available should be omitted when empty: %v", raw)
+	}
+
+	v := "0.5.4"
+	avail.Store(&v)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 10 {
+				r := call(t, cs, "check_health", nil)
+				if r.IsError {
+					t.Errorf("check_health error: %s", textOf(r))
+					return
+				}
+				var got map[string]any
+				if err := json.Unmarshal([]byte(textOf(r)), &got); err != nil {
+					t.Errorf("json: %v", err)
+					return
+				}
+				if got["skill_revision"] != "abcdef012345" || got["update_available"] != "0.5.4" {
+					t.Errorf("unexpected health: %v", got)
+				}
+			}
+		}()
+	}
+	wg.Wait()
 }

@@ -61,6 +61,8 @@ type promptEnv struct {
 	Voices   []string          // saved voices' names
 	Bindings map[string]string // client → its voice's name (Settings → Local API)
 	Dir      string            // the folder generate_speech writes to
+	Version  string            // running AudioSmith version (empty → "dev")
+	SkillRev string            // skillRevision(Version), matching GET /health's skill_revision
 }
 
 // promptVoices is how many saved voices a prompt names.
@@ -90,13 +92,14 @@ func promptNames(names []string) string {
 
 // promptEnvOf is the prompt's environment of the app now.
 func (a *app) promptEnvOf() promptEnv {
-	return promptEnvFrom(a.integEnvOf(), a.prefs, a.voices, a.apiSandbox())
+	return promptEnvFrom(a.integEnvOf(), a.prefs, a.voices, a.apiSandbox(), a.version)
 }
 
 // promptEnvFrom is a prompt's environment from the settings and the saved
 // voices (in the library's order), on any goroutine (the API's skill).
-func promptEnvFrom(e integEnv, st settings.Settings, voices []core.Voice, dir string) promptEnv {
-	p := promptEnv{integEnv: e, Bindings: map[string]string{}, Dir: dir}
+func promptEnvFrom(e integEnv, st settings.Settings, voices []core.Voice, dir, version string) promptEnv {
+	v := skillVersion(version)
+	p := promptEnv{integEnv: e, Bindings: map[string]string{}, Dir: dir, Version: v, SkillRev: skillRevision(v)}
 	names := map[string]string{}
 	for _, v := range voices {
 		p.Voices = append(p.Voices, v.Name)

@@ -124,7 +124,7 @@ func skillTools() []skillTool {
 			arg(i18n.T("A model id; empty: every speech model (models that speak more than 100 languages are named once, with their count)."), "model"),
 			arg(i18n.T("Only languages whose code or name contains this (zh, Chinese, 中文…)."), "query"),
 		}},
-		{Name: "check_health", Lead: i18n.T("whether AudioSmith's engine is ready, starting or unavailable. No arguments.")},
+		{Name: "check_health", Lead: i18n.T("whether AudioSmith's engine is ready, starting or unavailable, plus version, skill_revision and any cached update_available. No arguments.")},
 		// Thread #35: the app's modules.
 		{Name: "search_voices", Lead: i18n.T("search Discover voices (93 curated multilingual voices) with filters."), Args: []skillArg{
 			arg(i18n.T("Words that must all occur in a voice's name, description, persona or tags (English or Chinese)."), "query"),

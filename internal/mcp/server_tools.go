@@ -554,7 +554,7 @@ func (s *Server) addTools() {
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_languages", Title: "List languages",
 		Description: "Languages a model speaks (or every speech model)."}, s.listLanguages)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "check_health", Title: "Check health",
-		Description: "Whether AudioSmith's engine is ready, starting or down, and its device."}, s.checkHealth)
+		Description: "Whether AudioSmith's engine is ready, starting or down, its device, version, skill_revision and any cached update_available."}, s.checkHealth)
 	s.addStudioTools() // thread #35: studio.go
 	s.addKitTools()    // thread #135: kit.go, kit_more.go
 	s.addAlignTools()  // thread #272: align.go
