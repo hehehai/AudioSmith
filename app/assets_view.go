@@ -141,7 +141,7 @@ func (a *app) historyPage() {
 				return
 			}
 			if p.failed {
-				ui.Button(i18n.T("Retry")).OnClick(func() { p.clear(); a.bump() })
+				uiButton(i18n.T("Retry")).OnClick(func() { p.clear(); a.bump() })
 				return
 			}
 			if len(all) == 0 && !filtered {
@@ -160,9 +160,9 @@ func (a *app) historyPage() {
 			if total > takePageSize {
 				last := (total - 1) / takePageSize
 				ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Justify(style.Center), style.Padding(px(t, sp2))).Children(func() {
-					ui.Button(i18n.T("Back")).Disabled(p.index == 0).OnClick(func() { a.assetPage(p.index - 1); a.bump() })
+					uiButton(i18n.T("Back")).Disabled(p.index == 0).OnClick(func() { a.assetPage(p.index - 1); a.bump() })
 					caption(fmt.Sprintf("%d / %d", p.index+1, last+1))
-					ui.Button(i18n.T("Next")).Disabled(p.index == last).OnClick(func() { a.assetPage(p.index + 1); a.bump() })
+					uiButton(i18n.T("Next")).Disabled(p.index == last).OnClick(func() { a.assetPage(p.index + 1); a.bump() })
 				})
 			}
 		})
