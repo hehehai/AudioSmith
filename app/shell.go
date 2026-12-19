@@ -173,9 +173,17 @@ func (a *app) openShell(lib *library) {
 	})
 	core.On(a.bus, func(core.LicenceChanged) { a.loadAcceptances() })
 	core.On(a.bus, func(core.LogAppended) {
-		// Many lines may come at once: one redraw for all of them.
+		// Many lines may come at once: one redraw for all of them, and
+		// only when a logs view is visible (never bumping a.rev to tear
+		// down the sidebar or open popovers on background log traffic).
 		if a.logsDirty.CompareAndSwap(false, true) {
-			a.post(func() { a.logsDirty.Store(false) })
+			a.post(func() {
+				a.logsDirty.Store(false)
+				a.markNoRefresh()
+				if a.logsVisible() {
+					a.queueLogsRefresh()
+				}
+			})
 		}
 	})
 	a.applyLocale()
@@ -380,7 +388,11 @@ func (a *app) view() {
 					}),
 					style.NoShrink(true),
 				).Children(func() {
-					a.logsView(true)
+					ui.Dynamic(func() {
+						_ = a.rev.Get()
+						_ = a.logsRev.Get()
+						a.logsView(true)
+					})
 				})
 			})
 		})

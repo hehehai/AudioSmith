@@ -46,7 +46,15 @@ func (a *app) lfRenderBar(p *lfPage) {
 			switch {
 			case running:
 				ui.Spinner()
-				ui.Text(a.renderStatus(r)).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				renderID := r.rec.ID
+				ui.Text(func() string {
+					a.liveTick()
+					cur := a.lfRenders[renderID]
+					if cur == nil {
+						cur = r
+					}
+					return a.renderStatus(cur)
+				}).Style(style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				secondaryIconButton(icons.Stop, i18n.T("Stop")).Label(i18n.T("Stop")).Disabled(r.body.Stopping).OnClick(func() {
 					defer a.bump()
 					a.stopLf(p)
@@ -147,11 +155,11 @@ func (a *app) renderStatus(r *lfRender) string {
 	return i18n.T("Synthesizing chapter %d of %d", cur, len(b.Chapters))
 }
 
-// chapterTracker: elapsed, ETA, a bar, and every chapter's state.
-func (a *app) chapterTracker(r *lfRender) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
+// renderFraction returns the overall progress fraction (0..1) for r.
+func renderFraction(r *lfRender) float64 {
+	if r == nil {
+		return 0
+	}
 	b := &r.body
 	total, done := 0.0, 0.0
 	for _, ch := range b.Chapters {
@@ -170,16 +178,36 @@ func (a *app) chapterTracker(r *lfRender) {
 	if b.Assembling || r.rec.State == core.RenderDone {
 		frac = 1
 	}
+	return frac
+}
+
+// chapterTracker: elapsed, ETA, a bar, and every chapter's state.
+func (a *app) chapterTracker(r *lfRender) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	renderID := r.rec.ID
+	curRender := func() *lfRender {
+		if cur := a.lfRenders[renderID]; cur != nil {
+			return cur
+		}
+		return r
+	}
 	if r.rec.State == core.RenderRunning {
 		a.everySecond() // the clock, a live part (live.go)
 	}
 	fillCard().Style(style.Padding(px(t, sp3)), style.Gap(px(t, sp2))).Children(func() {
-		ui.ProgressBar(frac).Label(i18n.T("Render progress"))
+		ui.ProgressBar(func() float64 {
+			a.liveTick()
+			return renderFraction(curRender())
+		}).Label(i18n.T("Render progress"))
 		ui.Text(func() string {
 			a.liveTick()
-			now := time.Now()
+			cur := curRender()
+			b := &cur.body
+			now := a.now()
 			info := i18n.T("%d of %d chapters", b.Done(), len(b.Chapters))
-			if !b.Started.IsZero() && r.rec.State == core.RenderRunning {
+			if !b.Started.IsZero() && cur.rec.State == core.RenderRunning {
 				info += " · " + i18n.T("elapsed %s", lfClock(now.Sub(b.Started)))
 				if eta, ok := services.ETA(b, now); ok && !b.Assembling {
 					info += " · " + i18n.T("~%s left", lfClock(eta))
@@ -189,21 +217,29 @@ func (a *app) chapterTracker(r *lfRender) {
 		}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 		ui.ScrollView().Key("lf-chapters").Style(style.MaxHeight(px(t, 200))).Children(func() {
 			ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
-				for i, ch := range b.Chapters {
+				for i, ch := range r.body.Chapters {
+					idx := i
 					title := ch.Title
 					if title == "" {
 						title = i18n.T("Chapter %d", i+1)
 					}
-					extra := ""
-					switch ch.State {
-					case services.ChapterRendering:
-						extra = " · " + strconv.Itoa(int(ch.Fraction*100)) + "%"
-					case services.ChapterCached:
-						extra = " · " + i18n.T("cached")
-					case services.ChapterFailed:
-						extra = " · " + i18n.T("failed: %s", jobErrorText(ch.Error))
-					case services.ChapterStopped:
-						extra = " · " + i18n.T("stopped")
+					chapterText := func() string {
+						cur := ch
+						if cr := curRender(); idx < len(cr.body.Chapters) {
+							cur = cr.body.Chapters[idx]
+						}
+						extra := ""
+						switch cur.State {
+						case services.ChapterRendering:
+							extra = " · " + strconv.Itoa(int(cur.Fraction*100)) + "%"
+						case services.ChapterCached:
+							extra = " · " + i18n.T("cached")
+						case services.ChapterFailed:
+							extra = " · " + i18n.T("failed: %s", jobErrorText(cur.Error))
+						case services.ChapterStopped:
+							extra = " · " + i18n.T("stopped")
+						}
+						return title + extra
 					}
 					ui.Row().Key("ch-"+strconv.Itoa(i)).Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.MinHeight(px(t, 22))).Children(func() {
 						ui.Box().Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
@@ -222,7 +258,14 @@ func (a *app) chapterTracker(r *lfRender) {
 								statusDot(k.G[5])
 							}
 						})
-						truncText(title+extra).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
+						if ch.State == services.ChapterRendering {
+							ui.Text(func() string {
+								a.liveTick()
+								return chapterText()
+							}).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.FontSize(px(t, fsCaption)), style.Grow(1))
+						} else {
+							truncText(chapterText()).Style(style.FontSize(px(t, fsCaption)), style.Grow(1))
+						}
 					})
 				}
 			})

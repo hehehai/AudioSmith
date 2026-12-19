@@ -22,6 +22,14 @@ import (
 // logLines is how many lines the logs view shows at most.
 const logLines = 500
 
+// logsVisible reports whether any logs view is currently on screen.
+func (a *app) logsVisible() bool {
+	if a.logsPanel {
+		return true
+	}
+	return a.settingsOpen && a.setRouter != nil && a.setRouter.Path() == "/logs"
+}
+
 // logsSettings is Settings → Logs (the Logs page before 0.5 F1): the
 // panel's switch, then the log, as tall as the section (which does not
 // scroll: settings_dialog.go).
@@ -40,7 +48,10 @@ func (a *app) logsSettings() {
 		})
 	})
 	ui.Column().Key("logs-box").Style(style.Grow(1), style.MinHeight(px(t, 160)), style.Radius(px(t, radiusCard)), style.BorderWidth(1), style.BorderColor(tok(t).Line), style.Overflow(style.Clip)).Children(func() {
-		a.logsView(false)
+		ui.Dynamic(func() {
+			_ = a.logsRev.Get()
+			a.logsView(false)
+		})
 	})
 }
 

@@ -240,8 +240,8 @@ func (a *app) notify(sev core.Severity, title, body, link string) {
 func (a *app) noticeCentreIn(maxH func() float32) {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.Column().Style(s.Gap(px(t, sp2)), s.Padding(0, px(t, 4))).Children(func() {
-		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Gap(px(t, sp2)), s.Padding(0, px(t, 4)), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			sectionHeading(i18n.T("Notifications")).Style(s.Grow(1))
 			ghostButton(i18n.T("Mark all read")).Disabled(len(a.notices) == 0).OnClick(func() {
 				defer a.bump()
@@ -262,7 +262,7 @@ func (a *app) noticeCentreIn(maxH func() float32) {
 			ui.Text(i18n.T("Nothing new.")).Style(s.TextColor(s.Palette.TextMuted), s.Padding(px(t, 8), 0))
 			return
 		}
-		ui.ScrollView().Style(s.MaxHeight(maxH)).Children(func() {
+		ui.ScrollView().Style(s.MaxHeight(maxH), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Column().Style(s.Gap(px(t, 6))).Children(func() {
 				for _, n := range a.notices {
 					a.noticeRow(n)
