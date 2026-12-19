@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/doc"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
@@ -87,10 +88,13 @@ type AssembleResult struct {
 	Cues     string        `json:"cues"`   // the cue sheet (.txt)
 	Report   string        `json:"report"` // loudness report (.json)
 	// Loudness is the book's own; each chapter has its report in its sidecar.
-	Loudness    LoudnessReport `json:"loudness"`
-	Stems       []Stem         `json:"stems,omitempty"`
-	Encoded     string         `json:"encoded,omitempty"` // the M4B
-	EncodeError string         `json:"encodeError,omitempty"`
+	Loudness    LoudnessReport    `json:"loudness"`
+	Stems       []Stem            `json:"stems,omitempty"`
+	Encoded     string            `json:"encoded,omitempty"` // the M4B
+	EncodeError string            `json:"encodeError,omitempty"`
+	Aligner     string            `json:"aligner,omitempty"`
+	Words       []core.Word       `json:"words,omitempty"`
+	Warnings    []core.TakeNotice `json:"warnings,omitempty"`
 }
 
 // BookChapter is a chapter of the book.
@@ -202,6 +206,33 @@ func (a assembler) Run(ctx context.Context, job jobs.Job, report func(jobs.Progr
 		secs := float64(at) / float64(rate)
 		res.Chapters = append(res.Chapters, BookChapter{Title: spec.Chapters[i].Title, File: c.Output, Start: start, Seconds: secs, Report: c.Report})
 		rendered = append(rendered, doc.RenderedChapter{Title: spec.Chapters[i].Title, Duration: time.Duration(secs * float64(time.Second)), OK: true})
+		if len(c.Words) > 0 {
+			if res.Aligner == "" && c.Aligner != "" {
+				res.Aligner = c.Aligner
+			}
+			for _, w := range c.Words {
+				res.Words = append(res.Words, core.Word{
+					Text:  w.Text,
+					Start: round3(w.Start + start),
+					End:   round3(w.End + start),
+					Prob:  w.Prob,
+				})
+			}
+		}
+		for _, wn := range c.Warnings {
+			if wn.Code == NoticeAlignSkipped {
+				dup := false
+				for _, prev := range res.Warnings {
+					if prev.Code == wn.Code && prev.Params["reason"] == wn.Params["reason"] {
+						dup = true
+						break
+					}
+				}
+				if !dup {
+					res.Warnings = append(res.Warnings, wn)
+				}
+			}
+		}
 	}
 	if err := book.Close(); err != nil {
 		abort()

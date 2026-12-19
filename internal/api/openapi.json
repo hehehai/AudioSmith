@@ -596,6 +596,22 @@
                   },
                   "normalize": {
                     "type": "boolean"
+                  },
+                  "align": {
+                    "type": "boolean",
+                    "description": "Run forced alignment on vocal lyrics after generation to attach word-level timestamps (default false)."
+                  },
+                  "subtitle_format": {
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "srt",
+                      "vtt",
+                      "ass",
+                      "lrc",
+                      "md"
+                    ],
+                    "description": "Also return formatted lyric timestamps (implies align: true)."
                   }
                 }
               }
@@ -6692,6 +6708,12 @@
                     },
                     "error": {
                       "type": "string"
+                    },
+                    "aligned": {
+                      "type": "boolean"
+                    },
+                    "word_count": {
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -6707,6 +6729,18 @@
               },
               "created_at": {
                 "type": "string"
+              },
+              "aligned": {
+                "type": "boolean"
+              },
+              "word_count": {
+                "type": "integer"
+              },
+              "aligner": {
+                "type": "string"
+              },
+              "align_warning": {
+                "type": "string"
               }
             },
             "required": [
@@ -6718,6 +6752,10 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "align_words": {
+            "type": "boolean",
+            "description": "Automatically align word-level timestamps when rendering (default false)."
           }
         },
         "required": [
@@ -6874,6 +6912,18 @@
                 },
                 "flagged": {
                   "type": "integer"
+                },
+                "aligned": {
+                  "type": "boolean"
+                },
+                "word_count": {
+                  "type": "integer"
+                },
+                "aligner": {
+                  "type": "string"
+                },
+                "align_warning": {
+                  "type": "string"
                 }
               }
             }
@@ -6927,6 +6977,10 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "align_words": {
+            "type": "boolean",
+            "description": "Automatically align word-level timestamps when mixing dubbed tracks (default false)."
           }
         },
         "required": [
@@ -7584,6 +7638,10 @@
           "dialogue_model": {
             "type": "string",
             "description": "soulx (default) or moss."
+          },
+          "align_words": {
+            "type": "boolean",
+            "description": "true: run forced alignment after rendering chapters to persist word-level timestamps (default false)."
           }
         }
       },
@@ -7612,6 +7670,10 @@
               "chapter",
               "index"
             ]
+          },
+          "align": {
+            "type": "boolean",
+            "description": "Run forced alignment on rendered chapters to attach word-level timestamps (default false; overrides the project setting for this render when set)."
           }
         }
       },
@@ -7624,7 +7686,7 @@
           },
           "format": {
             "type": "string",
-            "description": "m4b (rendered with format m4b), wav (default), mp3 or opus (need ffmpeg), chapters (one WAV per chapter), cues (chapter times, .txt) or stems (one WAV per character)."
+            "description": "m4b (rendered with format m4b), wav (default), mp3 or opus (need ffmpeg), chapters (one WAV per chapter), cues (chapter times, .txt), stems (one WAV per character), or word-level timestamps srt, vtt, ass, lrc, json (requires a render made with align: true)."
           },
           "bits": {
             "type": "integer",
@@ -7685,6 +7747,10 @@
           "through": {
             "type": "string",
             "description": "How far to run now: transcript, translation, dub (default: the whole dub) or none."
+          },
+          "align": {
+            "type": "boolean",
+            "description": "Run forced alignment on dubbed speech tracks for word-level timestamps (default false)."
           }
         }
       },
@@ -7716,6 +7782,10 @@
               "type": "string"
             },
             "description": "Only re-render these line ids; empty: the lines that changed."
+          },
+          "align": {
+            "type": "boolean",
+            "description": "Run forced alignment on dubbed speech tracks for word-level timestamps (overrides the project setting when set)."
           }
         }
       },
@@ -7771,6 +7841,10 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "align_words": {
+            "type": "boolean",
+            "description": "Run forced alignment on dubbed speech tracks when mixing (default false)."
           }
         }
       },
@@ -7779,7 +7853,7 @@
         "properties": {
           "format": {
             "type": "string",
-            "description": "mp4 (the video with dubbed audio tracks), wav, m4a or mp3 (a dubbed track; mp3 needs ffmpeg), srt, vtt or ass (subtitles), stems or segments (ZIP), burn (MP4 with burnt-in subtitles; needs ffmpeg)."
+            "description": "mp4 (the video with dubbed audio tracks), wav, m4a or mp3 (a dubbed track; mp3 needs ffmpeg), srt, vtt or ass (subtitles), lrc or json (word-level timestamps when aligned), stems or segments (ZIP), burn (MP4 with burnt-in subtitles; needs ffmpeg)."
           },
           "language": {
             "type": "string",
@@ -7815,6 +7889,10 @@
           "filename": {
             "type": "string",
             "description": "The file's name (no folders); empty: from the title and language."
+          },
+          "word_timestamps": {
+            "type": "boolean",
+            "description": "For srt, vtt and ass: use forced-aligned word-level timestamps when available (default false keeps segment timing)."
           }
         },
         "required": [

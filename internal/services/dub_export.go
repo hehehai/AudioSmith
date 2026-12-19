@@ -45,10 +45,12 @@ type ExportRequest struct {
 	Tracks  []string `json:"tracks,omitempty"`
 	Default string   `json:"default,omitempty"`
 	// Dual subtitles (translated + original); Subtitles adds soft
-	// subtitle tracks to an MP4.
-	Dual      bool `json:"dual,omitempty"`
-	Subtitles bool `json:"subtitles,omitempty"`
-	Bits      int  `json:"bits,omitempty"` // WAV
+	// subtitle tracks to an MP4; WordTimestamps uses forced-aligned word
+	// timings for SRT/VTT/ASS when available (default false keeps segment timing).
+	Dual           bool `json:"dual,omitempty"`
+	Subtitles      bool `json:"subtitles,omitempty"`
+	WordTimestamps bool `json:"wordTimestamps,omitempty"`
+	Bits           int  `json:"bits,omitempty"` // WAV
 	// Output is the file to write (absolute).
 	Output string `json:"output"`
 }
@@ -130,6 +132,8 @@ func (s *Dubs) Export(ctx context.Context, req ExportRequest, progress func(floa
 	switch req.Format {
 	case dub.ExportSRT, dub.ExportVTT, dub.ExportASS:
 		err = x.subtitles()
+	case dub.ExportLRC, dub.ExportJSON:
+		err = x.alignment()
 	case dub.ExportWAV, dub.ExportM4A, dub.ExportMP3:
 		err = x.audio()
 	case dub.ExportBurn: // M7a: ffmpeg draws the subtitles of lang into the video, with lang's track
@@ -177,11 +181,32 @@ func (x *dubExport) track(l string) (dub.Track, error) {
 
 func (x *dubExport) subtitles() error {
 	req := x.req
-	data, err := x.p.Subtitles(dub.SubtitleOptions{Format: req.Format, Lang: x.lang, Dual: req.Dual, Split: !req.Dual && req.Format != dub.ExportASS})
+	data, err := x.p.Subtitles(dub.SubtitleOptions{
+		Format:         req.Format,
+		Lang:           x.lang,
+		Dual:           req.Dual,
+		Split:          !req.Dual && req.Format != dub.ExportASS && !req.WordTimestamps,
+		WordTimestamps: req.WordTimestamps && !req.Dual,
+	})
 	if err != nil {
 		return err
 	}
 	return writeAtomic(req.Output, data)
+}
+
+func (x *dubExport) alignment() error {
+	al := DubTrackAlignment(x.p, x.lang)
+	if len(al.Words) == 0 {
+		return &jobs.Error{
+			Code:    DubCodeNotAligned,
+			Message: "This track has no word-level timestamps yet: enable Word-level timestamps in Generate → Advanced and generate again.",
+		}
+	}
+	data, err := ExportAlignment(al, x.req.Format, x.p.Title)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(x.req.Output, data)
 }
 
 // audio writes the language's track as WAV, M4A (the engine) or MP3

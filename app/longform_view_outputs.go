@@ -74,6 +74,17 @@ func (a *app) lfOutputs(p *lfPage) {
 				}
 				truncText(meta).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 			})
+			hasWords := services.RenderHasWords(r.body)
+			if hasWords {
+				rr := r
+				b := iconButton(icons.ClockCircle, i18n.T("Time preview")).Key("lf-align-preview").
+					Tooltip(i18n.T("Preview word-level highlights and export timestamps"))
+				b.Style(style.Background(k.AccentSoft), style.TextColor(k.AccentInk))
+				b.OnClick(func() {
+					defer a.bump()
+					a.openAlignOutput(out.Book, rr.rec.Title, rr.body.Spec.Lang, services.RenderAlignment(rr.rec, rr.body))
+				})
+			}
 			dropButton(icons.Export, i18n.T("Save")).Style(style.NoShrink(true)).Menu(func(m *ui.Menu) {
 				m.Submenu(i18n.T("Whole book"), func(m *ui.Menu) {
 					if out.Encoded != "" {
@@ -99,6 +110,26 @@ func (a *app) lfOutputs(p *lfPage) {
 					defer a.bump()
 					a.saveOutput(r, "cues", out.Cues, "txt", 0)
 				})
+				if hasWords {
+					rr := r
+					m.Submenu(i18n.T("Timestamps and subtitles"), func(m *ui.Menu) {
+						for _, item := range []struct {
+							fmtID, label string
+						}{
+							{services.AlignFormatSRT, i18n.T("Subtitles (.srt)")},
+							{services.AlignFormatVTT, i18n.T("WebVTT subtitles (.vtt)")},
+							{services.AlignFormatASS, i18n.T("ASS karaoke subtitles (.ass)")},
+							{services.AlignFormatLRC, i18n.T("Synchronised lyrics (.lrc)")},
+							{services.AlignFormatJSON, i18n.T("Word timestamps (.json)")},
+						} {
+							fmtID := item.fmtID
+							m.Item(item.label).OnClick(func() {
+								defer a.bump()
+								a.saveRenderAlignment(rr, fmtID)
+							})
+						}
+					})
+				}
 				if len(out.Stems) > 0 {
 					m.Submenu(i18n.T("Stems"), func(m *ui.Menu) {
 						for _, s := range out.Stems {
@@ -134,6 +165,12 @@ func (a *app) lfOutputs(p *lfPage) {
 			ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
 				iconMark(icons.DangerTriangle, style.Palette.Warning, "")
 				caption(i18n.T("No M4B: %s", out.EncodeError)).Style(style.TextColor(style.Palette.Warning), style.Grow(1), style.MinWidth(0))
+			})
+		}
+		if warn := lfAlignWarningText(r.body); warn != "" {
+			ui.Row().Key("lf-align-warn").Style(style.Gap(px(t, 6))).Children(func() {
+				iconMark(icons.DangerTriangle, style.Palette.Warning, "")
+				caption(warn).Style(style.TextColor(style.Palette.Warning), style.Grow(1), style.MinWidth(0))
 			})
 		}
 		a.loudnessReport(p, r)

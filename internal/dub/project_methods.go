@@ -339,7 +339,15 @@ func (p *Project) Clone() *Project {
 	if p.Tracks != nil {
 		q.Tracks = make(map[string]Track, len(p.Tracks))
 		for k, t := range p.Tracks {
-			t.Lines = maps.Clone(t.Lines)
+			if t.Lines != nil {
+				lines := make(map[string]Render, len(t.Lines))
+				for lk, r := range t.Lines {
+					r.Words = slices.Clone(r.Words)
+					lines[lk] = r
+				}
+				t.Lines = lines
+			}
+			t.Words = slices.Clone(t.Words)
 			t.DialogueTakes = maps.Clone(t.DialogueTakes)
 			if t.QC != nil {
 				qc := *t.QC

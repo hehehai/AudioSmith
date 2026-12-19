@@ -161,6 +161,8 @@ func dubWarningText(code string) string {
 		return i18n.T("Some conversation lines were made line by line: the dialogue model did not say them clearly.")
 	case services.DubWarnLinesFlagged:
 		return i18n.T("Some lines were not heard clearly, or not in their language, even made again: listen to the lines marked Listen.")
+	case services.DubWarnAlignSkipped:
+		return i18n.T("Word-level alignment was skipped; the dubbed audio is unaffected.")
 	}
 	return code
 }

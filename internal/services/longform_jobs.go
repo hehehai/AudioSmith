@@ -271,6 +271,9 @@ func (lr *liveRender) applyAssembly(j jobs.Job) bool {
 		var res AssembleResult
 		if err := json.Unmarshal(j.Result, &res); err == nil {
 			b.Output = &res
+			b.Aligner = res.Aligner
+			b.Words = res.Words
+			b.Warnings = res.Warnings
 			lr.rec.AudioSeconds = res.Seconds
 		}
 		b.Assembling, b.Assembled, durable = false, 1, true
@@ -342,6 +345,7 @@ func applyChapter(c *RenderChapter, j jobs.Job, now time.Time) bool {
 			c.State = ChapterCached
 		}
 		c.File, c.AudioSeconds, c.Seconds, c.Chunks, c.Cached = r.Output, r.AudioSeconds, r.Seconds, r.Chunks, r.Cached
+		c.Aligner, c.Words, c.Warnings = r.Aligner, r.Words, r.Warnings
 		c.Finished = j.Finished
 		if c.Finished.IsZero() {
 			c.Finished = now

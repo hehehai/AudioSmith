@@ -260,6 +260,9 @@ type Settings struct {
 	// SoulX-Podcast).
 	Dialogue      string `json:"dialogue,omitempty"`
 	DialogueModel string `json:"dialogueModel,omitempty"`
+	// AlignWords runs forced alignment on the dubbed speech track to store
+	// word-level timestamps (off by default).
+	AlignWords bool `json:"alignWords,omitempty"`
 
 	Export ExportPrefs `json:"export"`
 }
@@ -353,6 +356,12 @@ type Track struct {
 	// DialogueTakes count the times a dialogue stretch was made again
 	// whole (「整段重录」: another seed), by its first line's id.
 	DialogueTakes map[string]int `json:"dialogueTakes,omitempty"`
+	// Words are word-level timestamps of the dubbed speech track when
+	// Settings.AlignWords is enabled; Aligner names the aligner repo;
+	// AlignWarning records a non-fatal reason when alignment was skipped.
+	Words        []Word `json:"words,omitempty"`
+	Aligner      string `json:"aligner,omitempty"`
+	AlignWarning string `json:"alignWarning,omitempty"`
 }
 
 // How a track's background was made.
@@ -398,6 +407,8 @@ type Render struct {
 	// with a warning, to listen to.
 	Flag  string `json:"flag,omitempty"`
 	Heard string `json:"heard,omitempty"`
+	// Words are word-level timestamps of this rendered line (project timeline).
+	Words []Word `json:"words,omitempty"`
 }
 
 // How a line was made (Render.Via).

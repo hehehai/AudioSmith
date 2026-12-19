@@ -244,7 +244,8 @@ func (b *apiBackend) longformJSON(ctx context.Context, p core.Project, d service
 	e := entryFor(d.Model)
 	out := api.LongformJSON{ID: p.ID, Kind: kindName(p.Kind), Title: firstOf(d.Title, p.Title), Model: e.ID, Voice: d.Voice,
 		VoiceName: voiceLabel(voices, d.Voice), Language: d.Language, Format: firstOf(d.Format, services.FormatWAV), Speed: d.Speed, Stems: d.Stems,
-		Chapters: []api.ChapterJSON{}, Updated: p.UpdatedAt,
+		AlignWords: d.Production.AlignWords,
+		Chapters:   []api.ChapterJSON{}, Updated: p.UpdatedAt,
 		Book: api.BookJSON{Author: d.Book.Author, Narrator: d.Book.Narrator, Year: d.Book.Year, Genre: d.Book.Genre,
 			Description: d.Book.Description, Cover: d.Book.Cover, Loudness: d.Book.Loudness}}
 	for i, ch := range spec.Chapters {
@@ -370,7 +371,7 @@ func renderJSON(r core.Render, body *services.RenderBody, chapters int) api.Rend
 	j := api.RenderJSON{ID: r.ID, JobID: services.OwnerLongform + r.ID, State: string(r.State), Created: r.CreatedAt,
 		Partial: chapters > 0 && len(body.Chapters) < chapters}
 	for _, c := range body.Chapters {
-		rc := api.RenderChapterOut{Title: c.Title, State: c.State, File: c.File, Seconds: round1(c.AudioSeconds)}
+		rc := api.RenderChapterOut{Title: c.Title, State: c.State, File: c.File, Seconds: round1(c.AudioSeconds), Aligned: len(c.Words) > 0, WordCount: len(c.Words)}
 		if c.Error != nil {
 			rc.Error = c.Error.Code + ": " + c.Error.Message
 		}
@@ -392,6 +393,15 @@ func renderJSON(r core.Render, body *services.RenderBody, chapters int) api.Rend
 			}
 			j.Stems[s.Character] = s.File
 		}
+	}
+	if services.RenderHasWords(*body) {
+		al := services.RenderAlignment(r, *body)
+		j.Aligned = true
+		j.WordCount = len(al.Words)
+		j.Aligner = al.Model
+	}
+	if warn := services.LongformAlignWarning(*body); warn != "" {
+		j.AlignWarning = warn
 	}
 	return j
 }

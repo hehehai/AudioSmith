@@ -49,6 +49,7 @@ func (a *app) lfChanges(p *lfPage) []string {
 	add(p.kind == core.ProjectStory && pr.NoLevel, i18n.T("Even out each voice"))
 	add(p.kind == core.ProjectStory && pr.NoEmotionGaps, i18n.T("Pauses follow the emotion"))
 	add(p.kind == core.ProjectStory && pr.NoTracks, i18n.T("Each character's part in one go"))
+	add(pr.AlignWords, i18n.T("Word-level timestamps"))
 	return out
 }
 
@@ -110,6 +111,7 @@ func (a *app) lfAdvanced(p *lfPage, locked bool) {
 				})
 			}
 			a.lfProduction(p, locked)
+			a.alignWordsRow(page, &d.Production.AlignWords, locked, nil)
 			formRow("book-stems-row", i18n.T("A stem per character"), i18n.T("Each character's lines on the book's timeline, silent elsewhere, for mixing. As large as the book per character."), func() {
 				ui.Switch(usePtr(a, &d.Stems), "").Key("book-stems").Label(i18n.T("A stem per character")).Disabled(locked)
 			})

@@ -151,7 +151,7 @@ func (s *Server) ExportLongform(ctx context.Context, req LongformExport) (Export
 	if strings.TrimSpace(req.ID) == "" && strings.TrimSpace(req.Render) == "" {
 		return ExportJSON{}, errInvalid("project_id", "project_id is empty.")
 	}
-	if err := checkFormat("format", req.Format, "m4b", "wav", "mp3", "opus", "chapters", "cues", "stems"); err != nil {
+	if err := checkFormat("format", req.Format, "m4b", "wav", "mp3", "opus", "chapters", "cues", "stems", "srt", "vtt", "ass", "lrc", "json"); err != nil {
 		return ExportJSON{}, err
 	}
 	if req.Bits != 0 && req.Bits != 16 && req.Bits != 24 && req.Bits != 32 {
@@ -238,8 +238,8 @@ func (s *Server) EditDub(ctx context.Context, req DubEdit) (DubJSON, error) {
 	if strings.TrimSpace(req.ID) == "" {
 		return DubJSON{}, errInvalid("dub_id", "dub_id is empty.")
 	}
-	if len(req.Segments) == 0 && len(req.Cast) == 0 && len(req.Names) == 0 && req.Dialogue == "" && req.DialogueModel == "" {
-		return DubJSON{}, errInvalid("segments", "Nothing to change: give segments, cast, names or dialogue.")
+	if len(req.Segments) == 0 && len(req.Cast) == 0 && len(req.Names) == 0 && req.Dialogue == "" && req.DialogueModel == "" && req.AlignWords == nil {
+		return DubJSON{}, errInvalid("segments", "Nothing to change: give segments, cast, names, dialogue or align_words.")
 	}
 	return st.EditDub(ctx, req)
 }
@@ -253,7 +253,7 @@ func (s *Server) ExportDub(ctx context.Context, req DubExport) (JobJSON, error) 
 	if strings.TrimSpace(req.ID) == "" {
 		return JobJSON{}, errInvalid("dub_id", "dub_id is empty.")
 	}
-	if err := checkFormat("format", req.Format, "mp4", "wav", "m4a", "mp3", "srt", "vtt", "ass", "stems", "segments", "burn"); err != nil || req.Format == "" {
+	if err := checkFormat("format", req.Format, "mp4", "wav", "m4a", "mp3", "srt", "vtt", "ass", "lrc", "json", "stems", "segments", "burn"); err != nil || req.Format == "" {
 		if err == nil {
 			err = errInvalid("format", "format is empty.")
 		}

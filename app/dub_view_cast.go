@@ -188,6 +188,23 @@ func (a *app) dubGeneratePanel() {
 		ui.Row().Key("track-"+l).Style(mygostyle.Gap(px(t, 6)), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Text(dubLangName(l)).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
 			ui.Text(state).Style(mygostyle.FontSize(px(t, fsMicro)), mygostyle.TextColor(tok(t).Text2), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MinWidth(0), mygostyle.Shrink(1)).Tooltip(state)
+			if services.DubTrackHasWords(p, l) && (tr.Speech != "" || tr.File != "") {
+				langCode, rel := l, tr.Speech
+				if rel == "" {
+					rel = tr.File
+				}
+				b := iconButton(icons.ClockCircle, i18n.T("Time preview")).Key("dub-align-preview-" + langCode).
+					Tooltip(i18n.T("Preview word-level highlights and export timestamps"))
+				b.Style(mygostyle.Background(tok(t).AccentSoft), mygostyle.TextColor(tok(t).AccentInk))
+				b.OnClick(func() {
+					defer a.bump()
+					audio := rel
+					if a.dubSvc != nil {
+						audio = a.dubSvc.Path(p.ID, rel)
+					}
+					a.openAlignOutput(audio, p.Title, langCode, services.DubTrackAlignment(p, langCode))
+				})
+			}
 		})
 	}
 	// Verify is in the editor's toolbar.
@@ -258,6 +275,10 @@ func (a *app) dubVoiceControls(caps services.DubModelCaps, locked bool) {
 			})
 		})
 	}
+	a.alignWordsRowCallback("dub", p.Settings.AlignWords, locked, func(v bool) {
+		a.dubSettings(func(s *dub.Settings) { s.AlignWords = v })
+		a.bump()
+	})
 }
 
 // dubTimingHelp explains a timing strategy.

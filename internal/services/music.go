@@ -50,6 +50,7 @@ type MusicRequest struct {
 	Guidance      float64
 	ScoreABC      string
 	Normalize     bool
+	AlignWords    bool   // align vocal lyrics after generation (off by default)
 	Client        string // API/MCP client name, if any
 	OnProgress    func(music.Progress)
 }
@@ -71,6 +72,8 @@ func (MusicProgress) Topic() string { return "music.progress" }
 type Music struct {
 	genSlot     chan struct{} // a local generation must not overlap another via API/MCP
 	takes       store.Takes
+	takeSvc     *Takes
+	align       *Align
 	bus         *core.Bus
 	licences    core.LicenceService
 	ready       func(context.Context, string) error
@@ -358,6 +361,13 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 	}
 	if s.bus != nil {
 		s.bus.Publish(core.TakeCreated{Take: take})
+	}
+	if req.AlignWords && !req.Instrumental {
+		aligned, aerr := s.alignMusicTake(ctx, take, outPath, req.Lyrics, req.Language, onProgress)
+		if aerr != nil {
+			return aligned, aerr
+		}
+		take = aligned
 	}
 	return take, nil
 }

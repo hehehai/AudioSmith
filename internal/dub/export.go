@@ -19,13 +19,15 @@ const (
 	ExportSRT      = "srt"      // subtitles (dual: translated + original)
 	ExportVTT      = "vtt"      //
 	ExportASS      = "ass"      // karaoke subtitles (word highlight)
+	ExportLRC      = "lrc"      // synchronized lyrics/lines with word-aligned start times
+	ExportJSON     = "json"     // word-level timestamps JSON
 	ExportStems    = "stems"    // ZIP: dubbed speech, background, original voices
 	ExportSegments = "segments" // ZIP: every rendered line
 	ExportBurn     = "burn"     // MP4 with burnt-in subtitles: needs ffmpeg (not yet)
 )
 
 // ExportFormats in the order the export panel lists them.
-var ExportFormats = []string{ExportMP4, ExportWAV, ExportM4A, ExportMP3, ExportSRT, ExportVTT, ExportASS, ExportStems, ExportSegments, ExportBurn}
+var ExportFormats = []string{ExportMP4, ExportWAV, ExportM4A, ExportMP3, ExportSRT, ExportVTT, ExportASS, ExportLRC, ExportJSON, ExportStems, ExportSegments, ExportBurn}
 
 // ExportExt is the file extension of a format.
 func ExportExt(format string) string {

@@ -305,16 +305,24 @@ type SubtitleOptions struct {
 	// Split makes Netflix-style cues (≤ 42 characters a line, ≤ 2 lines,
 	// ≤ 17 characters a second; less for CJK) instead of a cue per line.
 	Split bool
+	// WordTimestamps uses forced-aligned word timings from the dubbed
+	// track when present (default false keeps segment timing).
+	WordTimestamps bool
 }
 
 // Cues are the subtitles of the project in lang ("" = the source): one
 // per segment with text, or Netflix-style cues with Split. Translated
-// lines are timed by their segment; source words keep their timings
-// while the text is as transcribed (karaoke), else words are spread
-// evenly.
+// lines are timed by their segment (or by aligned words when
+// WordTimestamps is true and the track carries them); source words keep
+// their timings while the text is as transcribed (karaoke), else words
+// are spread evenly.
 func (p *Project) Cues(o SubtitleOptions) []subtitle.Cue {
 	var segs []subtitle.Segment
 	var dual []string
+	var track Track
+	if o.Lang != "" && o.WordTimestamps {
+		track = p.Track(o.Lang)
+	}
 	for _, s := range p.Segments {
 		txt := s.Text
 		if o.Lang != "" {
@@ -328,6 +336,18 @@ func (p *Project) Cues(o SubtitleOptions) []subtitle.Cue {
 		if o.Lang == "" && len(s.Words) > 0 {
 			for _, w := range s.Words {
 				seg.Words = append(seg.Words, subtitle.Word{Text: w.Text, Start: dur(w.Start), End: dur(w.End)})
+			}
+		} else if o.Lang != "" && o.WordTimestamps {
+			lineWords := alignedWordsForSegment(track, s)
+			if len(lineWords) > 0 {
+				seg.Start = dur(lineWords[0].Start)
+				seg.End = dur(lineWords[len(lineWords)-1].End)
+				if seg.End < seg.Start {
+					seg.End = seg.Start
+				}
+				for _, w := range lineWords {
+					seg.Words = append(seg.Words, subtitle.Word{Text: w.Text, Start: dur(w.Start), End: dur(w.End)})
+				}
 			}
 		}
 		segs = append(segs, seg)
@@ -424,3 +444,27 @@ func firstText(p *Project) Segment {
 }
 
 func dur(s float64) time.Duration { return time.Duration(math.Round(s * float64(time.Second))) }
+
+func alignedWordsForSegment(tr Track, s Segment) []Word {
+	if r, ok := tr.Lines[s.ID]; ok && len(r.Words) > 0 {
+		return r.Words
+	}
+	if len(tr.Words) == 0 {
+		return nil
+	}
+	start, end := s.Start, s.End
+	if r, ok := tr.Lines[s.ID]; ok && r.Length > 0 {
+		if r.Start > 0 || s.Start == 0 {
+			start = r.Start
+		}
+		end = start + r.Length
+	}
+	var out []Word
+	for _, w := range tr.Words {
+		mid := (w.Start + w.End) / 2
+		if mid >= start-0.02 && mid <= end+0.02 {
+			out = append(out, w)
+		}
+	}
+	return out
+}

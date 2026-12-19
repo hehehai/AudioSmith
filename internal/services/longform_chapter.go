@@ -44,6 +44,19 @@ func (cr chapterRenderer) once(ctx context.Context, job jobs.Job, p *ChapterPara
 	// A resumed render keeps a chapter made from the same program.
 	if old, err := ReadChapter(p.Output); err == nil && old.Key == key {
 		if fi, err := os.Stat(p.Output); err == nil && fi.Size() > 44 {
+			if p.Production.AlignWords && len(old.Words) == 0 {
+				words, aligner, notice, aerr := cr.r.alignChapter(ctx, job, p, &old, report)
+				if aerr != nil {
+					return nil, aerr
+				}
+				old.Words, old.Aligner = words, aligner
+				if notice != nil {
+					old.Warnings = append(old.Warnings, *notice)
+				}
+				if data, merr := json.Marshal(old); merr == nil {
+					_ = writeFileAtomic(Sidecar(p.Output), data)
+				}
+			}
 			old.Reused, old.Seconds = true, time.Since(started).Seconds()
 			report(jobs.Progress{Stage: "cached", Fraction: 1, AudioSeconds: old.AudioSeconds})
 			return json.Marshal(old)

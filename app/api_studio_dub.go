@@ -159,6 +159,9 @@ func (b *apiBackend) CreateDub(ctx context.Context, req api.DubCreate) (out api.
 	if req.KeepBackground != nil {
 		p.Settings.KeepBackground = *req.KeepBackground
 	}
+	if req.Align != nil {
+		p.Settings.AlignWords = *req.Align
+	}
 	through := req.Through
 	if through != "none" {
 		if err := b.dubReady(ctx, p, dubStage(through)); err != nil {
@@ -220,7 +223,8 @@ func (b *apiBackend) Dub(ctx context.Context, q api.DubQuery) (api.DubJSON, erro
 	active, _ := b.dubs.Active(ctx, p.ID)
 	out := api.DubJSON{ID: p.ID, Title: p.Title, Source: firstOf(p.Source.Path, p.Source.URL), Duration: round1(p.Source.Duration),
 		SourceLang: p.SourceLang, Detected: p.Detected, Targets: p.Targets, Phase: string(p.Phase()), Translator: p.Settings.Translator,
-		Batch: p.Batch != "", Running: len(active) > 0, JobID: services.DubOwner + p.ID, Updated: p.UpdatedAt}
+		AlignWords: p.Settings.AlignWords,
+		Batch:      p.Batch != "", Running: len(active) > 0, JobID: services.DubOwner + p.ID, Updated: p.UpdatedAt}
 	if e, ok := catalog.Builtin().ByRepo(p.Settings.Model); ok {
 		out.Model = e.ID
 	} else {
@@ -250,7 +254,15 @@ func (b *apiBackend) Dub(ctx context.Context, q api.DubQuery) (api.DubJSON, erro
 		if out.Tracks == nil {
 			out.Tracks = map[string]api.DubTrackJSON{}
 		}
-		tj := api.DubTrackJSON{File: b.dubs.Path(p.ID, t.File), Speech: b.dubs.Path(p.ID, t.Speech), Seconds: round1(t.Seconds)}
+		tj := api.DubTrackJSON{
+			File:         b.dubs.Path(p.ID, t.File),
+			Speech:       b.dubs.Path(p.ID, t.Speech),
+			Seconds:      round1(t.Seconds),
+			Aligned:      len(t.Words) > 0,
+			WordCount:    len(t.Words),
+			Aligner:      t.Aligner,
+			AlignWarning: t.AlignWarning,
+		}
 		if t.QC != nil {
 			tj.Flagged = t.QC.Flagged
 		}
@@ -307,10 +319,22 @@ func (b *apiBackend) RunDub(ctx context.Context, req api.DubRun) (api.JobJSON, e
 	if req.Through == "verify" && !slices.ContainsFunc(p.Languages(), func(l string) bool { return p.Tracks[l].File != "" }) {
 		return api.JobJSON{}, errNotReady("There is no dubbed track to verify yet: run the dub first.")
 	}
+	if req.Align != nil && p.Settings.AlignWords != *req.Align {
+		p, err = b.dubs.Update(ctx, p.ID, func(q *dub.Project) error {
+			q.Settings.AlignWords = *req.Align
+			return nil
+		})
+		if err != nil {
+			return api.JobJSON{}, notFound(err, "dub", req.ID)
+		}
+	}
 	if err := b.dubReady(ctx, p, through); err != nil {
 		return api.JobJSON{}, err
 	}
 	rr := services.RunRequest{Through: through, Langs: req.Languages, Only: req.Segments, Priority: jobs.PriorityNormal}
+	if req.Align != nil && *req.Align {
+		rr.Force = append(rr.Force, dub.StageMix)
+	}
 	if req.Retranslate {
 		rr.Force = append(rr.Force, dub.StageTranslate)
 	}
