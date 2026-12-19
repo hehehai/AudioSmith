@@ -205,6 +205,9 @@ func (a *app) storyDialoguePick(p *lfPage) *pickerDialogue {
 		Cur:    e,
 		Pick: func(x catalog.Entry) {
 			d.Production.Dialogue, d.Production.DialogueModel = true, x.Repo
+			if x.Family == "soulx_podcast" {
+				d.Production.DialogueTags = true
+			}
 			p.open["scene"] = true // Performance: the references, the download
 		},
 		Off: func() { d.Production.Dialogue = false },
@@ -231,6 +234,12 @@ func (a *app) storyDialogue(p *lfPage, locked bool) {
 		},
 	}, locked)
 	if on {
+		if e.Family == "soulx_podcast" {
+			formRow("perf-dialogue-tags-row", i18n.T("Emotion reactions"),
+				i18n.T("Adds natural laughter or sighs on lines with strong happy or sad emotions; inline [laughter], [sigh], [breath] and [cough] tags are always kept."), func() {
+					ui.Switch(usePtr(a, &d.Production.DialogueTags), "").Key("perf-dialogue-tags").Label(i18n.T("Emotion reactions")).Disabled(locked)
+				})
+		}
 		a.storyDialogueRefs(p, locked) // stories_dialogue_refs.go (#83)
 	}
 	switch m := a.model(e); {

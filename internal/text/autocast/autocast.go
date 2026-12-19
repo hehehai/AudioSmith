@@ -56,7 +56,7 @@ type Options struct {
 
 var reserved = map[string]bool{
 	"pause": true, "voice": true, "slow": true, "fast": true, "emphasis": true, "spell": true, "em": true,
-	"break": true, "breath": true, "whisper": true, "laughter": true, "laugh": true, "sigh": true,
+	"break": true, "breath": true, "breathing": true, "cough": true, "coughing": true, "whisper": true, "laughter": true, "laugh": true, "sigh": true,
 	"confirmation-en": true, "question-en": true, "question-ah": true, "question-oh": true, "question-ei": true,
 	"question-yi": true, "surprise-ah": true, "surprise-oh": true, "surprise-wa": true, "surprise-yo": true,
 	"dissatisfaction-hnn": true, "music": true, "applause": true, "silence": true, "inaudible": true,

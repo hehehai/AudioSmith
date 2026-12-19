@@ -74,7 +74,7 @@ func (cr chapterRenderer) program(ctx context.Context, p *ChapterParams, info Mo
 	// own steps) as the fallback.
 	dialogued := map[int]*dialogueStep{}
 	if p.Production.Dialogue && p.Production.DialogueModel != "" && r.engine != nil {
-		d, err := cr.dialogues(p, pg.take, pg.planOf, pg.lineSteps, tracked, info, modelPath, r.model(p.Production.DialogueModel))
+		d, err := cr.dialogues(p, pg.take, pg.planOf, pg.planDialogue, pg.lineSteps, tracked, info, modelPath, r.model(p.Production.DialogueModel))
 		if err != nil {
 			return nil, "", nil, err
 		}
@@ -95,7 +95,7 @@ func (cr chapterRenderer) program(ctx context.Context, p *ChapterParams, info Mo
 	}
 	for li := 0; li < len(p.Lines); li++ {
 		if li > 0 {
-			gap := pg.gapBefore(li)
+			gap := pg.gapBeforeLine(li, dialogued)
 			steps = append(steps, chapterStep{silence: gap, line: li})
 			fmt.Fprintf(h, "gap %g\x00", gap)
 		}
@@ -197,6 +197,22 @@ func (pg *chapterProgram) planOf(t core.Take, say string) plan.Plan {
 	return pl
 }
 
+// planDialogue plans a turn's text for a dialogue model: normalises
+// written forms and applies the lexicon while stripping unsupported
+// speed/markup tags (SoulX-Podcast's own paralinguistic tags are extracted
+// and restored around this call by story_dialogue.go).
+func (pg *chapterProgram) planDialogue(t core.Take, say string) plan.Plan {
+	info := pg.info
+	lang := pg.p.Lang
+	if lang == "" {
+		lang = info.Lang(t.Language, t.Voice)
+	}
+	return plan.Build(say, plan.Options{
+		Lang: lang, NonVerbal: false, Speed: false, Voices: true,
+		MaxChars: info.MaxChars, MaxCharsCJK: info.MaxCharsCJK, Lexicon: pg.dict,
+	})
+}
+
 // lineSteps are the steps of line li's spans, each step's key part
 // written to key.
 func (pg *chapterProgram) lineSteps(li int, key io.Writer) ([]chapterStep, error) {
@@ -231,6 +247,23 @@ func (pg *chapterProgram) lineSteps(li int, key io.Writer) ([]chapterStep, error
 		}
 	}
 	return out, nil
+}
+
+// gapBeforeLine is the silence before line li, using tighter podcast
+// transitions between consecutive SoulX-Podcast turns in the same segment.
+func (pg *chapterProgram) gapBeforeLine(li int, dialogued map[int]*dialogueStep) float64 {
+	p := pg.p
+	l, prev := p.Lines[li], p.Lines[li-1]
+	curD, prevD := dialogued[li], dialogued[li-1]
+	if curD != nil && prevD != nil && curD.seg == prevD.seg && !curD.seg.job.oneTrack {
+		if curD.seg != nil && (l.Block > 0 && prev.Block == l.Block) {
+			return dialogueTurnGap(PacingDialogue, prev, l, false)
+		}
+		if pg.paced {
+			return dialogueTurnGap(p.Production.Pacing, prev, l, !p.Production.NoEmotionGaps)
+		}
+	}
+	return pg.gapBefore(li)
 }
 
 // gapBefore is the silence before line li.

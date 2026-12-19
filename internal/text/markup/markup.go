@@ -86,9 +86,9 @@ const (
 )
 
 // DefaultNonVerbal is the non-verbal tag vocabulary recognised by default:
-// OmniVoice's 13 tags plus [breath].
+// OmniVoice's 13 tags plus [breath] and [cough] (SoulX-Podcast / Irodori).
 var DefaultNonVerbal = []string{
-	"laughter", "sigh", "breath",
+	"laughter", "sigh", "breath", "cough",
 	"confirmation-en",
 	"question-en", "question-ah", "question-oh", "question-ei", "question-yi",
 	"surprise-ah", "surprise-oh", "surprise-wa", "surprise-yo",

@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -37,6 +38,9 @@ func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogu
 			d.Production.Dialogue = v
 			if v {
 				d.Production.DialogueModel = e.Repo
+				if d.Kind == core.ProjectStory && e.Family == "soulx_podcast" {
+					d.Production.DialogueTags = true
+				}
 			}
 			a.bump()
 		})
@@ -55,6 +59,9 @@ func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogu
 				if i := slices.Index(names, cur); i >= 0 {
 					e = choices[i]
 					d.Production.DialogueModel = e.Repo
+					if d.Kind == core.ProjectStory && e.Family == "soulx_podcast" {
+						d.Production.DialogueTags = true
+					}
 				}
 			})
 		})

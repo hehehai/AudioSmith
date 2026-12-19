@@ -37,10 +37,13 @@ func OneTrack(family string) bool {
 // other text (Chars, 6 a word).
 type Limits struct{ Speakers, Turns, CJK, Chars int }
 
-// LimitsFor are a dialogue model family's segment limits: SoulX-Podcast 4
-// voices, 16 lines, about 90 s; MOSS-TTSD speaks a segment in one call,
-// about 60 s at most (a longer call risks the GPU watchdog and a harder
-// cut), up to its five voices; VibeVoice the same, up to its four.
+// LimitsFor are a dialogue model family's segment limits: SoulX-Podcast
+// maintains a sliding context window (forward_longform: maxTurnSize 10,
+// turnTokensThreshold 6192), so up to 4 voices, 64 turns, 3200 CJK /
+// 9600 Latin characters stay in one continuous session; MOSS-TTSD speaks
+// a segment in one call, about 60 s at most (a longer call risks the GPU
+// watchdog and a harder cut), up to its five voices; VibeVoice the same,
+// up to its four.
 func LimitsFor(family string) Limits {
 	switch family {
 	case FamilyMossTTSD:
@@ -48,7 +51,7 @@ func LimitsFor(family string) Limits {
 	case FamilyVibeVoice:
 		return Limits{Speakers: 4, Turns: 24, CJK: 240, Chars: 720}
 	}
-	return Limits{Speakers: 4, Turns: 16, CJK: 400, Chars: 1200}
+	return Limits{Speakers: 4, Turns: 64, CJK: 3200, Chars: 9600}
 }
 
 // Item is a line to group.

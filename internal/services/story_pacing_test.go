@@ -533,3 +533,34 @@ func TestStoryInstructSent(t *testing.T) {
 		t.Fatalf("calls %+v", calls)
 	}
 }
+
+func TestDialogueTurnGapsAndInterjections(t *testing.T) {
+	line := func(who, voice, text string) LineSpec {
+		return LineSpec{Character: who, Spans: []SpanSpec{{Voice: voice, Character: who, Text: text}}}
+	}
+	a, b := "HostA", "HostB"
+	if !shortInterjection(line(b, "b", "真的假的？")) || !shortInterjection(line(b, "b", "[laughter] 对对对！")) || !shortInterjection(line(b, "b", "Wait, really?")) {
+		t.Error("expected short interjections")
+	}
+	if shortInterjection(line(b, "b", "我觉得这件事情其实还可以再聊深入一点。")) || shortInterjection(line(b, "b", "I think we should look closer at that.")) {
+		t.Error("long lines must not be short interjections")
+	}
+	for _, c := range []struct {
+		name      string
+		pacing    string
+		prev, cur LineSpec
+		want      float64
+	}{
+		{"trailing", PacingDialogue, line(a, "a", "我本来以为……"), line(b, "b", "结果完全不是这样！"), 0.03},
+		{"interjection", PacingDialogue, line(a, "a", "我昨天居然碰见他了。"), line(b, "b", "[laughter]真的吗？"), 0.06},
+		{"question", PacingDialogue, line(a, "a", "你觉得这个方案怎么样？"), line(b, "b", "我觉得整体思路挺清晰的。"), 0.08},
+		{"same", PacingDialogue, line(a, "a", "先说第一点。"), line(a, "a", "再说第二点。"), 0.09},
+		{"statement", PacingDialogue, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.14},
+		{"reading_scale", PacingReading, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.196},
+		{"explicit_pause", PacingDialogue, LineSpec{Character: a, PauseAfter: 600, Spans: []SpanSpec{{Voice: "a", Text: "停一下。"}}}, line(b, "b", "好。"), 0.6},
+	} {
+		if got := dialogueTurnGap(c.pacing, c.prev, c.cur, false); math.Abs(got-c.want) > 0.001 {
+			t.Errorf("%s: got %.3f, want %.3f", c.name, got, c.want)
+		}
+	}
+}

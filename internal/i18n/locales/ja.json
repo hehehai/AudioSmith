@@ -4462,5 +4462,8 @@
   "−23 LUFS (broadcast)": "−23 LUFS（放送）",
   "≈ %s": "≈ %s",
   "≈ %s of audio": "オーディオ約%s",
-  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘＋スクロールまたはピンチでズーム · ⇧＋スクロールまたは横スワイプでパン · ダブルクリックで全体表示（⌘0）"
+  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘＋スクロールまたはピンチでズーム · ⇧＋スクロールまたは横スワイプでパン · ダブルクリックで全体表示（⌘0）",
+  "Cough": "咳払い",
+  "Emotion reactions": "感情リアクション",
+  "Adds natural laughter or sighs on lines with strong happy or sad emotions; inline [laughter], [sigh], [breath] and [cough] tags are always kept.": "強い喜びや悲しみのセリフに自然な笑い声やため息を自動で加えます。テキスト内の [laughter]、[sigh]、[breath]、[cough] タグは常に保持されます。"
 }

@@ -378,9 +378,18 @@ func (dr dialogueRunner) check(ctx context.Context, j *dialogueJob, k int, path 
 	if err != nil {
 		return err
 	}
+	tags := countSoulXTags(j.turnText(k))
 	w, c := text.Count(j.texts[k])
 	want := text.Estimate(w, c).Seconds()
-	if got := buf.Seconds(); want > 0 && (got < dialogueMinRatio*want || got > dialogueMaxRatio*want) {
+	got := buf.Seconds()
+	if want == 0 && tags > 0 {
+		if got <= 0 || got > max(float64(tags)*3.0, 5.0) {
+			return fmt.Errorf("%.1f s for %d tag(s): %w", got, tags, errDialogueLength)
+		}
+		return nil
+	}
+	maxDur := dialogueMaxRatio*want + float64(tags)*1.5
+	if want > 0 && (got < dialogueMinRatio*want || got > maxDur) {
 		return fmt.Errorf("%.1f s for %.1f s of text: %w", got, want, errDialogueLength)
 	}
 	if dr.recognizer == "" {

@@ -18,9 +18,14 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
+	"github.com/hehehai/AudioSmith/internal/dsp/edit"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 )
+
+// dialogueTrim trims dead silence at the edges of SoulX-Podcast turns
+// gently so natural pre-speech inhales and trailing breaths stay intact.
+var dialogueTrim = edit.TrimOptions{ThresholdDB: -56, Window: 0.010, Keep: 0.065, Fade: 0.012}
 
 // once plans and renders the chapter with info's chunk limits.
 func (cr chapterRenderer) once(ctx context.Context, job jobs.Job, p *ChapterParams, info ModelInfo, modelPath string, report func(jobs.Progress)) (json.RawMessage, error) {
@@ -169,7 +174,14 @@ func (cx *chapterRun) run(s chapterStep) error {
 			cx.res.Cached++
 		}
 	}
-	buf, trimmed, lead, err := st.loadChunk(c.path)
+	var buf, trimmed dsp.Buffer
+	var lead int
+	var err error
+	if s.dialogue != nil && !s.dialogue.seg.job.oneTrack {
+		buf, trimmed, lead, err = st.loadChunkWith(c.path, dialogueTrim)
+	} else {
+		buf, trimmed, lead, err = st.loadChunk(c.path)
+	}
 	if err != nil {
 		os.Remove(c.path) // unreadable: made again next time
 		return &jobs.Error{Code: CodeRenderFailed, Message: fmt.Sprintf("chunk %d of %d: %v", cx.i, cx.n, err), Retryable: true}

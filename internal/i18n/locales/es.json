@@ -4462,5 +4462,8 @@
   "−23 LUFS (broadcast)": "−23 LUFS (emisión)",
   "≈ %s": "≈ %s",
   "≈ %s of audio": "≈ %s de audio",
-  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘+desplazar o pellizcar para hacer zoom · ⇧+desplazar o deslizar lateralmente para mover · doble clic para ajustar (⌘0)"
+  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘+desplazar o pellizcar para hacer zoom · ⇧+desplazar o deslizar lateralmente para mover · doble clic para ajustar (⌘0)",
+  "Cough": "Tos ligera",
+  "Emotion reactions": "Reacciones emocionales",
+  "Adds natural laughter or sighs on lines with strong happy or sad emotions; inline [laughter], [sigh], [breath] and [cough] tags are always kept.": "Añade risas o suspiros naturales en las líneas con emociones fuertes de alegría o tristeza; las etiquetas [laughter], [sigh], [breath] y [cough] del texto siempre se conservan."
 }
