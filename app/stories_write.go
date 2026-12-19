@@ -31,14 +31,16 @@ const storyWriteSkill llm.Skill = "story_write"
 const storyWriteTimeout = 3 * time.Minute
 
 // storyWritePrompt asks for the draft.
-const storyWritePrompt = `You write short scripts for a voice studio. From the user's description, write one scene for two or three characters, 8 to 14 lines in all.
+const storyWritePrompt = `You write lively, spoken scripts for a voice studio (podcasts, dialogues and short audio scenes). From the user's description, write one scene for two or three characters, 10 to 16 lines in all.
 Answer with the script only, in this format, one item per line:
 # Title
 [voice:Name] What this character says.
-A line without a tag is narration, read by the narrator.
+A line without a tag is narration, read by the narrator (omit narration for podcasts or pure conversations).
 Rules:
 - Write in the language of the description.
-- Written language: no filler words (um, uh, er, 嗯, 啊, 呃, 那个, 就是说), no slang, no colloquial padding, no repetition.
+- Conversational back-and-forth: short, speakable turns that pick up on the previous speaker's words, with natural questions, quick interjections and follow-ups instead of stiff written monologues.
+- Clean speech with no filler words (um, uh, er, 嗯, 啊, 呃, 那个, 就是说) and no mindless repetition.
+- Where a moment genuinely calls for it (at most 2 to 4 times in the scene), sprinkle inline tags [laughter], [sigh] or [breath] naturally inside a character's line.
 - No stage directions, sound effects, emojis or Markdown other than the title line.
 - Short names, the same spelling every time.`
 

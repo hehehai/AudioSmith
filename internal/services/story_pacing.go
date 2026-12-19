@@ -29,6 +29,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/hehehai/AudioSmith/internal/text"
 )
 
 // Pacing presets (Production.Pacing).
@@ -118,6 +120,104 @@ func TurnGap(g TurnGaps, prev, cur LineSpec) float64 {
 		ms = g.Question
 	}
 	return float64(ms) / 1000
+}
+
+// dialogueTurnGaps are tighter turn-to-turn silences (ms) for consecutive
+// SoulX-Podcast turns within the same dialogue segment: because each turn
+// already keeps ~65 ms of natural onset/release breath at its edges, the
+// inserted silence stays brisk like a real podcast conversation.
+var dialogueTurnGaps = TurnGaps{
+	Same:      90,
+	Question:  80,
+	Statement: 140,
+	Trailing:  30,
+	Narration: 450,
+	Paragraph: 700,
+}
+
+// shortInterjectionGapMs caps the gap before a quick speaker-change
+// reaction ("真的吗？", "对对对！", "Wait, really?") in SoulX dialogue.
+const shortInterjectionGapMs = 60
+
+// shortInterjection reports whether l is a brief spoken reaction/backchannel
+// (at most 6 CJK chars or 3 spaced words, excluding markup tags).
+func shortInterjection(l LineSpec) bool {
+	if len(l.Spans) == 0 {
+		return false
+	}
+	var b strings.Builder
+	for _, sp := range l.Spans {
+		b.WriteString(stripTags(sp.Text))
+	}
+	s := stripAngleTags(b.String())
+	w, c := text.Count(s)
+	return c+w > 0 && c+w*2 <= 6
+}
+
+// stripAngleTags drops <|...|> native tags from text.
+func stripAngleTags(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if strings.HasPrefix(s[i:], "<|") {
+			if end := strings.Index(s[i+2:], "|>"); end >= 0 && end <= 32 {
+				i += end + 4
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
+// dialogueTurnGap is the silence (seconds) between two consecutive
+// SoulX-Podcast turns in the same segment under pacing, scaled gently for
+// Reading/Relaxed presets and emotion pacing. Paragraph/narration breaks
+// and explicit PauseAfter keep their standard gaps.
+func dialogueTurnGap(pacing string, prev, cur LineSpec, useEmotion bool) float64 {
+	if prev.PauseAfter > 0 {
+		return float64(prev.PauseAfter) / 1000
+	}
+	kind := TurnOf(prev, cur)
+	if kind == TurnParagraph || kind == TurnNarration {
+		g, ok := GapsOf(pacing)
+		if !ok {
+			g = turnGaps[PacingDialogue]
+		}
+		gap := TurnGap(g, prev, cur)
+		if useEmotion {
+			return emotionGap(gap, prev, cur)
+		}
+		return gap
+	}
+	ms := dialogueTurnGaps.Statement
+	switch kind {
+	case TurnTrailing:
+		ms = dialogueTurnGaps.Trailing
+	case TurnSame:
+		ms = dialogueTurnGaps.Same
+	case TurnQuestion:
+		ms = dialogueTurnGaps.Question
+	}
+	if !sameSpeaker(prev, cur) && shortInterjection(cur) && ms > shortInterjectionGapMs {
+		ms = shortInterjectionGapMs
+	}
+	scale := 1.0
+	switch pacing {
+	case PacingReading:
+		scale = 1.4
+	case PacingRelaxed:
+		scale = 1.9
+	}
+	gap := math.Round(float64(ms)*scale) / 1000
+	if useEmotion && (prev.Emotion != "" || cur.Emotion != "") {
+		f := math.Pow(EmotionGapFactor(cur.Emotion, cur.Intensity), 0.6) * math.Pow(EmotionGapFactor(prev.Emotion, prev.Intensity), 0.4)
+		if lineEnding(prev) == endTrailing {
+			f = min(f, 1)
+		}
+		gap = math.Round(min(max(gap*f, 0.02), max(gap, emotionGapMax))*1000) / 1000
+	}
+	return max(gap, 0.02)
 }
 
 // sameSpeaker: the same character in the same voice (the last span of

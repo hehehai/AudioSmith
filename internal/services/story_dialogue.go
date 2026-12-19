@@ -7,8 +7,9 @@ package services
 // stretch; narration stays on the story's model. One tts.dialogue job
 // speaks a segment: consecutive character lines of a chapter (a short
 // narration line between them does not end it; a long one does), within
-// the model's limits (internal/dialogue: SoulX-Podcast 4 voices, 16
-// lines, about 90 s; MOSS-TTSD 5 voices, VibeVoice 4, 24 lines, about 60 s), made by
+// the model's limits (internal/dialogue: SoulX-Podcast 4 voices, 64
+// lines, 3200 CJK / 9600 chars via its sliding window; MOSS-TTSD 5 voices,
+// VibeVoice 4, 24 lines, about 60 s), made by
 // the shared runner (dialogue_run.go). SoulX-Podcast writes each line to
 // its own file, so nothing is cut; MOSS-TTSD and VibeVoice speak the segment
 // as one track, cut at the lines with the forced aligner (dialogue_run_mixed.go).
@@ -131,11 +132,132 @@ func dialogueTag(l LineSpec) string {
 	return ""
 }
 
+// soulxBracketTags maps script non-verbal tags (lower-case, without
+// brackets) to SoulX-Podcast's native special tokens.
+var soulxBracketTags = map[string]string{
+	"laughter":  "<|laughter|>",
+	"laugh":     "<|laughter|>",
+	"sigh":      "<|sigh|>",
+	"breath":    "<|breathing|>",
+	"breathing": "<|breathing|>",
+	"cough":     "<|coughing|>",
+	"coughing":  "<|coughing|>",
+}
+
+// soulxNativeTags are SoulX-Podcast's native paralinguistic special tokens
+// accepted directly in script text.
+var soulxNativeTags = map[string]bool{
+	"<|laughter|>":        true,
+	"<|sigh|>":            true,
+	"<|breathing|>":       true,
+	"<|coughing|>":        true,
+	"<|chuckling|>":       true,
+	"<|sighing|>":         true,
+	"<|throat_clearing|>": true,
+}
+
+// isSoulXBracketTag reports whether bracketed tag (e.g. "[laughter]") is
+// supported by SoulX-Podcast.
+func isSoulXBracketTag(tag string) bool {
+	if !strings.HasPrefix(tag, "[") || !strings.HasSuffix(tag, "]") {
+		return false
+	}
+	_, ok := soulxBracketTags[strings.ToLower(strings.TrimSpace(tag[1:len(tag)-1]))]
+	return ok
+}
+
+// extractSoulXTags finds SoulX-Podcast paralinguistic tags ([laughter],
+// [laugh], [sigh], [breath], [breathing], [cough], [coughing] and native
+// <|...|> tokens) in raw, returning a stripped version for clean spoken
+// text / ASR checks, a placeholder-protected version for normalisation and
+// lexicon lowering, and the list of canonical native tags. Inline
+// [[word|say]] overrides are left untouched.
+func extractSoulXTags(raw string) (stripped, protected string, tags []string) {
+	var st, pr strings.Builder
+	for i := 0; i < len(raw); {
+		if strings.HasPrefix(raw[i:], "[[") {
+			if end := strings.Index(raw[i+2:], "]]"); end >= 0 {
+				seg := raw[i : i+2+end+2]
+				st.WriteString(seg)
+				pr.WriteString(seg)
+				i += len(seg)
+				continue
+			}
+		}
+		if raw[i] == '[' {
+			if end := strings.IndexByte(raw[i+1:], ']'); end >= 0 {
+				inner := raw[i+1 : i+1+end]
+				if !strings.ContainsAny(inner, "[\n\r") {
+					if native, ok := soulxBracketTags[strings.ToLower(strings.TrimSpace(inner))]; ok {
+						st.WriteByte(' ')
+						fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
+						tags = append(tags, native)
+						i += end + 2
+						continue
+					}
+				}
+			}
+		}
+		if strings.HasPrefix(raw[i:], "<|") {
+			if end := strings.Index(raw[i+2:], "|>"); end >= 0 && end <= 32 {
+				tok := raw[i : i+2+end+2]
+				if soulxNativeTags[tok] {
+					st.WriteByte(' ')
+					fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
+					tags = append(tags, tok)
+					i += len(tok)
+					continue
+				}
+			}
+		}
+		st.WriteByte(raw[i])
+		pr.WriteByte(raw[i])
+		i++
+	}
+	if len(tags) == 0 {
+		return raw, raw, nil
+	}
+	return st.String(), pr.String(), tags
+}
+
+// restoreSoulXTags substitutes extractSoulXTags placeholders back to
+// SoulX-Podcast's native <|...|> tokens.
+func restoreSoulXTags(s string, tags []string) string {
+	for idx, tok := range tags {
+		s = strings.ReplaceAll(s, fmt.Sprintf("\uE000%d\uE001", idx), tok)
+	}
+	return s
+}
+
+// countSoulXTags returns how many native SoulX paralinguistic tokens s has.
+func countSoulXTags(s string) int {
+	n := 0
+	for i := 0; i < len(s); {
+		j := strings.Index(s[i:], "<|")
+		if j < 0 {
+			break
+		}
+		i += j
+		end := strings.Index(s[i+2:], "|>")
+		if end >= 0 && end <= 32 && soulxNativeTags[s[i:i+2+end+2]] {
+			n++
+			i += end + 4
+			continue
+		}
+		i += 2
+	}
+	return n
+}
+
+// hasSoulXTag reports whether s already contains a SoulX native tag.
+func hasSoulXTag(s string) bool { return countSoulXTags(s) > 0 }
+
 // dialogues plans the chapter's segments: by line, its step. lineSteps
 // gives each line's own steps (its fallback) unless fallback has a step
 // for it (its character track).
 func (cr chapterRenderer) dialogues(p *ChapterParams,
 	take func(int, SpanSpec, string) (core.Take, *int64, map[string]string, error), planOf func(core.Take, string) plan.Plan,
+	planDialogue func(core.Take, string) plan.Plan,
 	lineSteps func(int, io.Writer) ([]chapterStep, error), fallback map[int]*trackStep, info ModelInfo, modelPath string,
 	dialogueInfo ModelInfo) (map[int]*dialogueStep, error) {
 	out := map[int]*dialogueStep{}
@@ -178,9 +300,20 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 			if err != nil {
 				return nil, err
 			}
-			say := spokenText(planOf(t, sp.Text))
-			if say == "" {
-				say = stripTags(sp.Text)
+			say, tagged := "", ""
+			if !oneTrack {
+				stripped, protected, tags := extractSoulXTags(sp.Text)
+				if len(tags) > 0 {
+					say = spokenText(planDialogue(t, stripped))
+					tagged = restoreSoulXTags(spokenText(planDialogue(t, protected)), tags)
+				}
+			}
+			if tagged == "" {
+				say = spokenText(planDialogue(t, sp.Text))
+				if say == "" {
+					say = stripTags(sp.Text)
+				}
+				tagged = say
 			}
 			if j.lang == "" {
 				j.lang = "en"
@@ -188,9 +321,8 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 					j.lang = "zh"
 				}
 			}
-			tagged := say
-			if p.Production.DialogueTags && !oneTrack { // SoulX-Podcast's tags
-				tagged = dialogueTag(l) + say
+			if p.Production.DialogueTags && !oneTrack && !hasSoulXTag(tagged) { // SoulX-Podcast's tags
+				tagged = dialogueTag(l) + tagged
 			}
 			j.speakers = append(j.speakers, k)
 			j.texts = append(j.texts, say)

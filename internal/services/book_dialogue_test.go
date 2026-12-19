@@ -150,6 +150,17 @@ func TestBookBlockGaps(t *testing.T) {
 	}
 }
 
+func TestBookBlockAllowsSoulXParalinguisticTags(t *testing.T) {
+	d := bookOf("[对话]\n伊内丝：[laughter] 真的吗？[breath] 快说说。\nTomas：[sigh] 好吧，[cough] 先喝口水。\n[/对话]")
+	_, probs, blocks := CompileBook(&d, testVoices())
+	if len(blocks) != 1 || len(blocks[0].Tags) != 0 {
+		t.Fatalf("SoulX tags should not warn as unsupported: blocks=%+v probs=%+v", blocks, probs)
+	}
+	if slices.Contains(codesOf(probs), ProblemDialogueTags) {
+		t.Errorf("unexpected ProblemDialogueTags: %v", codesOf(probs))
+	}
+}
+
 func TestBlockLanguage(t *testing.T) {
 	for _, c := range []struct {
 		book, words, lang string

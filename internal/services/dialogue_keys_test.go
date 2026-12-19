@@ -86,22 +86,23 @@ func dialogueKeyDigest(t *testing.T, model string, tags bool) (string, string) {
 	return hex.EncodeToString(h[:]), b.String()
 }
 
-// The dialogue cache keys of a story are byte for byte as main made them
-// before the shared dialogue layer (229786f): its segments' files are
-// found in the cache, its chapters reused.
+// The dialogue cache keys of a story stay stable: segment keys (the GPU
+// WAVs) and MOSS-TTSD are byte for byte as before (229786f), while
+// SoulX-Podcast's chapter keys reflect its tighter turn-to-turn podcast
+// pacing (thread #281) so existing chapters re-join from cached turn WAVs.
 func TestDialogueKeysAsBefore(t *testing.T) {
 	for _, c := range []struct {
 		model string
 		tags  bool
 		want  string
 	}{
-		{"m/soulx", false, "b0f400cf4b8a2db367ab5ef33db5ef5b0e2eaf80eb800f5da0eb84bdd7f7dd6a"},
-		{"m/soulx", true, "8539a778163a5737f3ef385c0c23243350b917afbf84f36204d0f5bfdba428a4"},
+		{"m/soulx", false, "0f23ced4aaccacb28d0211d95708c8439889ce9def5318988f9f22e4871a7d1d"},
+		{"m/soulx", true, "d8be3adbebb9928af4d514a5123500d558f9ccf64b15b5b64351ec1a643638df"},
 		{"m/moss", true, "aff0fa1ba567533712ff1ef42455bef7e02177abb1b627bdfeb5e59b1e0bdbc3"},
 	} {
 		got, text := dialogueKeyDigest(t, c.model, c.tags)
 		if got != c.want {
-			t.Errorf("%s tags %v: digest %s, want %s (as before)\n%s", c.model, c.tags, got, c.want, text)
+			t.Errorf("%s tags %v: digest %s, want %s\n%s", c.model, c.tags, got, c.want, text)
 		}
 	}
 }

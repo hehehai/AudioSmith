@@ -64,7 +64,7 @@ func (f *fakeDialogue) executor(method string) jobs.Executor {
 				out := filepath.Join(p.OutputDir, fmt.Sprintf("turn-%03d.wav", i))
 				buf := dsptest.Concat(dsptest.Silence(24000, 1, 0.05), dsptest.Sine(24000, 1, 200, -14, text.Estimate(w, c).Seconds(), 0))
 				wav.WriteFile(out, buf, wav.Float32, wav.Options{})
-				f.said[out] = stripTags(t.Text)
+				f.said[out] = stripAngleTags(stripTags(t.Text))
 				if f.garble != nil && f.garble(len(f.calls), t.Text) {
 					f.said[out] = "嗯嗯啊啊"
 				}
@@ -97,14 +97,81 @@ func TestDialogueGroups(t *testing.T) {
 		t.Errorf("groups %s", got)
 	}
 	var many []LineSpec
-	for i := range 20 {
+	for i := range 70 {
 		many = append(many, l("kid", "kid", fmt.Sprintf("第%d句。", i)))
 	}
-	if g := dialogueGroups(many, dialogue.LimitsFor("soulx_podcast")); len(g) != 2 || len(g[0]) != 16 {
+	if g := dialogueGroups(many, dialogue.LimitsFor("soulx_podcast")); len(g) != 2 || len(g[0]) != 64 {
 		t.Errorf("turn limit: %v", g)
 	}
 	if dialogueTag(LineSpec{Emotion: EmotionHappy, Intensity: 2}) != "<|laughter|>" || dialogueTag(LineSpec{Emotion: EmotionSad, Intensity: 1}) != "" {
 		t.Error("tags")
+	}
+}
+
+// SoulX-Podcast preserves and converts inline paralinguistic tags
+// ([laughter]/[laugh], [sigh], [breath]/[breathing], [cough]/[coughing]
+// and native <|...|> tokens) while still normalising numbers, applying the
+// lexicon, stripping unsupported tags ([slow]/[whisper]) and keeping clean
+// spoken text for ASR checks without double-tagging from DialogueTags.
+func TestSoulXParalinguisticPassthrough(t *testing.T) {
+	e := newLongformEnv(t, t.TempDir(), false)
+	defer e.close()
+	fd := &fakeDialogue{said: map[string]string{}}
+	r := e.svc.Longform.render
+	r.engine, r.recognizer = fd.executor, "m/asr"
+	r.models = func(repo string) ModelInfo {
+		if repo == "m/soulx" {
+			return ModelInfo{Traits: TraitsFor("soulx_podcast", []string{"dialogue", "nonVerbal"}).WithCatalog(0, []string{"[laughter]", "[sigh]", "[breath]", "[cough]"}), Revision: "rs"}
+		}
+		return kokoroInfo(repo)
+	}
+	refA := filepath.Join(e.dir, "a.wav")
+	refB := filepath.Join(e.dir, "b.wav")
+	wav.WriteFile(refA, dsptest.Sine(24000, 1, 220, -14, 5, 0), wav.Float32, wav.Options{})
+	wav.WriteFile(refB, dsptest.Sine(24000, 1, 300, -14, 5, 0), wav.Float32, wav.Options{})
+	prod := DefaultStoryProduction()
+	prod.Dialogue, prod.DialogueModel, prod.DialogueTags = true, "m/soulx", true
+	spec := LongformSpec{Kind: core.ProjectStory, Title: "播客", Model: "m/kokoro", Lang: "zh", Seed: 7,
+		Voices: map[string]core.Take{
+			"a": {RefAudio: refA, RefText: "你好，欢迎收听。"},
+			"b": {RefAudio: refB, RefText: "今天聊点轻松的。"},
+		},
+		Lexicon: []LexiconEntry{{Word: "AudioSmith", Say: "奥迪欧史密斯"}},
+		Chapters: []ChapterSpec{{Lines: []LineSpec{
+			{ID: "1", Character: "A", Emotion: EmotionHappy, Intensity: 2, Spans: []SpanSpec{{Voice: "a", Character: "A", Text: "[laughter] 欢迎回到 AudioSmith 2025年节目！"}}},
+			{ID: "2", Character: "B", Emotion: EmotionSteady, Intensity: 0, Spans: []SpanSpec{{Voice: "b", Character: "B", Text: "[laugh]真的吗？[breath] [slow]慢慢说[/slow]。"}}},
+			{ID: "3", Character: "A", Emotion: EmotionSad, Intensity: 2, Spans: []SpanSpec{{Voice: "a", Character: "A", Text: "唉，[sigh] 今天太累了，[cough] 嗓子干。"}}},
+			{ID: "4", Character: "B", Emotion: EmotionSteady, Intensity: 0, Spans: []SpanSpec{{Voice: "b", Character: "B", Text: "<|laughter|>别硬撑着，[breathing]先歇会儿，[coughing]喝口水。"}}},
+			{ID: "5", Character: "A", Emotion: EmotionHappy, Intensity: 2, Spans: []SpanSpec{{Voice: "a", Character: "A", Text: "好嘞，听你的！"}}},
+		}}},
+		Production: prod, Audition: true}
+	rr, err := e.svc.Longform.Start(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body := e.wait(t, rr.ID)
+	if st := body.Chapters[0].State; st != "done" {
+		t.Fatalf("chapter %+v", body.Chapters[0])
+	}
+	if len(fd.calls) != 1 || len(fd.calls[0].Turns) != 5 {
+		t.Fatalf("calls %+v", fd.calls)
+	}
+	got := make([]string, len(fd.calls[0].Turns))
+	for i, turn := range fd.calls[0].Turns {
+		got[i] = turn.Text
+	}
+	want := []string{
+		"<|laughter|>欢迎回到奥迪欧史密斯二零二五年节目！",
+		"<|laughter|>真的吗？<|breathing|>慢慢说。",
+		"唉，<|sigh|>今天太累了，<|coughing|>嗓子干。",
+		"<|laughter|>别硬撑着，<|breathing|>先歇会儿，<|coughing|>喝口水。",
+		"<|laughter|>好嘞，听你的！",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("SoulX turns:\n got %q\nwant %q", got, want)
+	}
+	if countSoulXTags(got[3]) != 3 {
+		t.Errorf("countSoulXTags = %d, want 3", countSoulXTags(got[3]))
 	}
 }
 

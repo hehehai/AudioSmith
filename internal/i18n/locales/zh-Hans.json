@@ -4462,5 +4462,8 @@
   "−23 LUFS (broadcast)": "−23 LUFS（广播）",
   "≈ %s": "约 %s",
   "≈ %s of audio": "约 %s 音频",
-  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘+滚轮或双指捏合缩放 · ⇧+滚轮或双指横扫平移 · 双击全部显示（⌘0）"
+  "⌘+scroll or pinch to zoom · ⇧+scroll or swipe sideways to pan · double-click to fit (⌘0)": "⌘+滚轮或双指捏合缩放 · ⇧+滚轮或双指横扫平移 · 双击全部显示（⌘0）",
+  "Cough": "轻咳",
+  "Emotion reactions": "情绪自动反应",
+  "Adds natural laughter or sighs on lines with strong happy or sad emotions; inline [laughter], [sigh], [breath] and [cough] tags are always kept.": "在开心或难过等较强情绪的台词中自动加入自然笑声或叹气；文本中手写的 [laughter]、[sigh]、[breath]、[cough] 标签始终保留。"
 }

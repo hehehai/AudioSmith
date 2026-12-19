@@ -15,7 +15,7 @@ func timed(voice string, start, secs float64) Item {
 }
 
 func TestLimitsFor(t *testing.T) {
-	if l := LimitsFor("soulx_podcast"); l != (Limits{4, 16, 400, 1200}) {
+	if l := LimitsFor("soulx_podcast"); l != (Limits{4, 64, 3200, 9600}) {
 		t.Errorf("SoulX %+v", l)
 	}
 	if l := LimitsFor(FamilyMossTTSD); l != (Limits{5, 24, 240, 720}) {
@@ -38,12 +38,25 @@ func TestGroupStory(t *testing.T) {
 	if got := fmt.Sprint(Group(items, LimitsFor("soulx_podcast"), StoryRules)); got != "[[1 3 4] [6 7 8 9] [10]]" {
 		t.Errorf("groups %s", got)
 	}
+	// Long-form podcast: 30 turns (~1500 CJK chars) stay in one continuous SoulX segment.
+	var podcast []Item
+	for i := range 30 {
+		podcast = append(podcast, turn([]string{"host", "guest"}[i%2], repeat("好", 50)))
+	}
+	if g := Group(podcast, LimitsFor("soulx_podcast"), StoryRules); len(g) != 1 || len(g[0]) != 30 {
+		t.Errorf("long podcast split prematurely: %v", g)
+	}
 	var many []Item
-	for i := range 20 {
+	for i := range 70 {
 		many = append(many, turn("kid", fmt.Sprintf("第%d句。", i)))
 	}
-	if g := Group(many, LimitsFor("soulx_podcast"), StoryRules); len(g) != 2 || len(g[0]) != 16 {
+	if g := Group(many, LimitsFor("soulx_podcast"), StoryRules); len(g) != 2 || len(g[0]) != 64 {
 		t.Errorf("turn limit: %v", g)
+	}
+	// SoulX CJK limit: > 3200 CJK chars starts a second segment.
+	longSoulX := []Item{turn("a", repeat("好", 2000)), turn("b", repeat("好", 1500))}
+	if g := Group(longSoulX, LimitsFor("soulx_podcast"), StoryRules); len(g) != 2 {
+		t.Errorf("SoulX CJK limit: %v", g)
 	}
 	// Text limits: 60 s of Chinese for MOSS-TTSD, other text by words.
 	long := []Item{turn("a", repeat("好", 200)), turn("b", repeat("好", 100))}

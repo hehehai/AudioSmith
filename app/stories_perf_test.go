@@ -361,3 +361,42 @@ func TestDialogueChoice(t *testing.T) {
 		t.Errorf("by name: %+v", e)
 	}
 }
+
+func TestDialogueTagsSoulXUI(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	tt.Resize(1100, 1100)
+	a.sys = &sysInfo{Memory: 32 << 30}
+	a.navigate("/stories")
+	p := a.lfStories
+	kittenDoc(&p.doc)
+	p.open["scene"] = true
+	a.bump()
+	tt.Frame()
+	if tt.HasText("Emotion reactions") {
+		t.Fatal("Emotion reactions shown with whole dialogue off")
+	}
+	soulx, ok := dialogueByName("soulx")
+	if !ok {
+		t.Fatal("soulx missing")
+	}
+	dl := a.storyDialoguePick(p)
+	if dl == nil {
+		t.Fatal("no storyDialoguePick")
+	}
+	dl.Pick(soulx)
+	a.bump()
+	tt.Frame()
+	if !p.doc.Production.Dialogue || !p.doc.Production.DialogueTags {
+		t.Fatalf("enabling SoulX whole dialogue should enable DialogueTags: %+v", p.doc.Production)
+	}
+	if !tt.HasText("Emotion reactions") {
+		t.Fatalf("Emotion reactions row missing for SoulX: %q", tt.Texts())
+	}
+	// Switching to MOSS hides the SoulX-only Emotion reactions toggle.
+	p.doc.Production.DialogueModel = "actnowai/MOSS-TTSD-v1.0-MLX-8bit"
+	a.bump()
+	tt.Frame()
+	if tt.HasText("Emotion reactions") {
+		t.Fatalf("Emotion reactions should not show for MOSS: %q", tt.Texts())
+	}
+}

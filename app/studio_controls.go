@@ -66,6 +66,8 @@ func nonVerbalLabel(tag string) string {
 		return i18n.T("Sigh")
 	case "breath":
 		return i18n.T("Breath")
+	case "cough":
+		return i18n.T("Cough")
 	case "confirmation-en":
 		return i18n.T("Agreement (“mm-hm”)")
 	case "dissatisfaction-hnn":

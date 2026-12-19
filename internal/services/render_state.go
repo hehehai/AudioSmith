@@ -331,6 +331,11 @@ func (st *renderState) appendChunk(path string, b plan.Break) (start, end, voice
 // the first chunk sets) and trims its edges: lead is how many frames
 // went from its start.
 func (st *renderState) loadChunk(path string) (buf, trimmed dsp.Buffer, lead int, err error) {
+	return st.loadChunkWith(path, edit.TrimOptions{})
+}
+
+// loadChunkWith reads a chunk's audio and trims its edges with trim.
+func (st *renderState) loadChunkWith(path string, trim edit.TrimOptions) (buf, trimmed dsp.Buffer, lead int, err error) {
 	buf, _, err = wav.ReadFile(path)
 	if err != nil {
 		return buf, buf, 0, err
@@ -351,8 +356,8 @@ func (st *renderState) loadChunk(path string) (buf, trimmed dsp.Buffer, lead int
 	if buf.Rate != st.rate || buf.Channels != st.channels {
 		buf = resample.Convert(buf, st.rate, st.channels, resample.Good)
 	}
-	lead, _ = edit.TrimRange(buf, edit.TrimOptions{})
-	return buf, edit.Trim(buf, edit.TrimOptions{}), lead, nil
+	lead, _ = edit.TrimRange(buf, trim)
+	return buf, edit.Trim(buf, trim), lead, nil
 }
 
 // appendLoaded joins a loaded chunk (as trimmed, or whole when the edges
