@@ -20,6 +20,7 @@ import (
 // or a drawer when the window is narrow).
 func (a *app) storiesPage() {
 	p := a.lfStories
+	a.autosaveLf(p)
 	a.lfToasts()
 	if !a.lfEditing(p) {
 		a.lfEntryPage(p) // longform_entry.go (0.5 F5)

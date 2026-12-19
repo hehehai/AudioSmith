@@ -26,6 +26,7 @@ type uiSync struct {
 	uiCtx            *ui.Context
 	rev              *ui.Signal[int]
 	toastRev         *ui.Signal[int]
+	logsRev          *ui.Signal[int]
 	textInputFocused *ui.Signal[bool]
 	ptrs             map[any]ptrBinding
 	localPulls       map[any]func()
@@ -60,6 +61,9 @@ func (a *app) initUI() {
 	}
 	if a.toastRev == nil {
 		a.toastRev = ui.NewSignal(0)
+	}
+	if a.logsRev == nil {
+		a.logsRev = ui.NewSignal(0)
 	}
 	if a.live == nil {
 		a.live = ui.NewSignal(0) // live.go

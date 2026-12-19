@@ -42,6 +42,23 @@ type navState struct {
 	sideSearchState
 }
 
+// sidebarChromeKey rebuilds the sidebar skeleton only when locale,
+// appearance, or UI scale changes — never on routine a.rev bumps.
+type sidebarChromeKey struct {
+	locale string
+	dark   bool
+	scale  float32
+}
+
+// navSelKey rebuilds the ui.Sidebar items only when the active nav item
+// or Settings dialog state changes (so progress/status/log bumps never
+// tear down SidebarItem nodes mid-click).
+type navSelKey struct {
+	nav      string
+	settings bool
+}
+
+// railMode reports whether the icon rail is active.
 func (a *app) railMode() bool { return a.prefs.Appearance.Rail }
 
 func (a *app) setRail(on bool) {
@@ -140,6 +157,19 @@ func (a *app) sidebarFrame(page func()) {
 			}
 		}
 	}
+	chromeKey := ui.NewMemo(func() sidebarChromeKey {
+		_ = a.rev.Get()
+		t := c.Theme()
+		return sidebarChromeKey{locale: i18n.Locale(), dark: t.Dark, scale: px(t, 1)}
+	})
+	ui.Effect(func() {
+		_ = a.rev.Get()
+		if a.uiCtx != c || isRail.Get() {
+			return
+		}
+		a.saveClosedSections()
+		saveSidebarWidth(px(ui.Untrack(c.Theme), 1))
+	})
 
 	ui.Row().Key("sidebar-frame").Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 		ui.Column().Key("sidebar-pane").Style(
@@ -165,7 +195,7 @@ func (a *app) sidebarFrame(page func()) {
 				if isRail.Get() {
 					ui.Column().Key("sidebar-rail-body").Style(style.Grow(1), style.MinHeight(0), sidebarContentMotion(a)).Children(func() {
 						ui.Dynamic(func() {
-							_ = a.rev.Get()
+							_ = chromeKey.Get()
 							if a.uiCtx != c {
 								return
 							}
@@ -181,13 +211,10 @@ func (a *app) sidebarFrame(page func()) {
 					sidebarContentMotion(a),
 				).Children(func() {
 					ui.Dynamic(func() {
-						_ = a.rev.Get()
-						t := c.Theme()
+						_ = chromeKey.Get()
 						if a.uiCtx != c {
 							return
 						}
-						a.saveClosedSections()
-						saveSidebarWidth(px(t, 1))
 						a.sidebar()
 					})
 				})
@@ -260,26 +287,30 @@ func (a *app) sidebarFrame(page func()) {
 // tooltips, a badge as a dot. The foot's icons stand under the pages.
 func (a *app) navRail() {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
-	if bar := c.TitleBar().Get(); bar.Left > 0 { // the rail is built again as it changes
-		// The traffic lights sit at the top of the rail: the button goes
-		// under them, in a row of its own.
-		ui.Box().Style(style.Height(titleBarHeight), style.NoShrink(true)).DragWindow()
-		ui.Row().Style(style.NoShrink(true), style.Justify(style.Center)).Children(func() {
-			iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show the sidebar")).OnClick(func() {
-				defer a.bump()
-				a.setRail(false)
+	hasTraffic := ui.NewMemo(func() bool { return c.TitleBar().Get().Left > 0 })
+	ui.Dynamic(func() {
+		if hasTraffic.Get() {
+			// The traffic lights sit at the top of the rail: the button goes
+			// under them, in a row of its own.
+			ui.Box().Style(style.Height(titleBarHeight), style.NoShrink(true)).DragWindow()
+			ui.Row().Style(style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+				iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show the sidebar")).OnClick(func() {
+					defer a.bump()
+					a.setRail(false)
+				})
 			})
-		})
-	} else {
+			return
+		}
 		ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true), style.Align(style.End), style.Justify(style.Center), style.Padding(0, 0, px(t, sp1), 0)).DragWindow().Children(func() {
 			iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show the sidebar")).OnClick(func() {
 				defer a.bump()
 				a.setRail(false)
 			})
 		})
-	}
+	})
+	moreOpen := usePtr(a, &a.railMore)
 	scrollView(a, "nav-rail").Style(style.Grow(1)).Children(func() {
 		ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, sp1), 0)).Children(func() {
 			a.railSearch() // shell_search.go
@@ -293,40 +324,85 @@ func (a *app) navRail() {
 				}
 			}
 			more := ui.Box().Key("rail-more-box").Children(func() {
-				a.railButton("rail/more", icons.MenuDots, i18n.T("More"), i18n.T("More tools"), isMorePage(a.nav) || a.railMore, a.moreBadge(), func() {
-					a.railMore = !a.railMore
-					a.bump()
+				a.railButtonDyn("rail/more", icons.MenuDots, i18n.T("More"), i18n.T("More tools"),
+					func() bool { _ = a.rev.Get(); return isMorePage(a.nav) || moreOpen.Get() },
+					func() string { _ = a.rev.Get(); return a.moreBadge() },
+					func() {
+						moreOpen.Set(!a.railMore)
+						a.pullPtr(&a.railMore)
+					})
+			})
+			sidePopover(more, moreOpen, func() {
+				ui.Dynamic(func() {
+					_ = a.rev.Get()
+					a.moreMenu(&a.railMore)
 				})
 			})
-			sidePopover(more, usePtr(a, &a.railMore), func() { a.moreMenu(&a.railMore) })
 		})
 	})
+	updateText := ui.NewMemo(func() string {
+		_ = a.rev.Get()
+		return a.updateLine()
+	})
 	ui.Column().Style(style.Align(style.Center), style.Gap(px(t, 2)), style.Padding(px(t, 6), 0, px(t, 10))).Children(func() {
-		a.updateRailButton() // updates_view.go
+		ui.Dynamic(func() {
+			if updateText.Get() != "" {
+				a.updateRailButton() // updates_view.go
+			}
+		})
 		for _, p := range footPages {
 			a.railItem(p.path, p.icon, pageTitle(p.path))
 		}
-		a.railButton("rail/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"), a.settingsOpen, "", func() { a.navigate("/settings") })
+		a.railButtonDyn("rail/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"),
+			func() bool { _ = a.rev.Get(); return a.settingsOpen },
+			nil,
+			func() { a.navigate("/settings") })
 		a.tasksBell(true) // shell_bell.go
 	})
 }
 
 // railItem is a page's icon in the rail.
 func (a *app) railItem(path string, ic icons.Icon, title string) {
-	tip := title
+	tipText := title
 	if k := pageKeys(path); k != "" {
-		tip += " (" + k + ")"
+		tipText += " (" + k + ")"
 	}
-	selected := !a.settingsOpen && a.nav == path
-	a.railButton("rail"+path, ic, title, tip, selected, a.navBadge(path), func() { a.navigate(path) })
+	a.railButtonDyn("rail"+path, ic, title, tipText,
+		func() bool { _ = a.rev.Get(); return !a.settingsOpen && a.nav == path },
+		func() string { _ = a.rev.Get(); return a.navBadge(path) },
+		func() { a.openPage(path) })
 }
 
-// railButton is a button of the rail: Bold on the pressed face while
-// selected, a dot for a badge.
+// railButton is a static-state wrapper around railButtonDyn.
 func (a *app) railButton(key string, ic icons.Icon, label, tip string, selected bool, badge string, click func()) {
+	a.railButtonDyn(key, ic, label, tip,
+		func() bool { return selected },
+		func() string { return badge },
+		func() {
+			defer a.bump()
+			click()
+		})
+}
+
+// railButtonDyn is a persistent button of the rail or sidebar footer:
+// Bold on the pressed face while selected, a dot for a badge, reactive
+// without tearing down the button node on routine a.rev bumps.
+func (a *app) railButtonDyn(key string, ic icons.Icon, label, tip string, selected func() bool, badge func() string, click func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
+	selMemo := ui.NewMemo(func() bool {
+		if selected == nil {
+			return false
+		}
+		return selected()
+	})
+	badgeMemo := ui.NewMemo(func() string {
+		if badge == nil {
+			return ""
+		}
+		return badge()
+	})
 	b := ui.ButtonBase().Key(key).Style(
 		style.Width(px(t, 36)),
 		style.Height(px(t, 32)),
@@ -334,24 +410,29 @@ func (a *app) railButton(key string, ic icons.Icon, label, tip string, selected 
 		style.Align(style.Center),
 		style.Justify(style.Center),
 		style.Hover(style.Background(k.Hover)),
+		style.Dynamic(func() style.Attr {
+			if selMemo.Get() {
+				return style.Of(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
+			}
+			return style.Attr{}
+		}),
 	).Tooltip(tip).Label(label)
-	if selected {
-		b.Style(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
-	}
 	b.Children(func() {
-		col := k.Text2
-		if selected {
-			col = k.Text
-		}
-		ui.Icon(ic.Get(selected)).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
-		if badge != "" {
-			ui.Box().Style(style.Position(style.Absolute), style.Top(px(t, 4)), style.Right(px(t, 5)), style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Accent))
-		}
+		ui.Dynamic(func() {
+			sel := selMemo.Get()
+			col := k.Text2
+			if sel {
+				col = k.Text
+			}
+			ui.Icon(ic.Get(sel)).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
+		})
+		ui.Dynamic(func() {
+			if badgeMemo.Get() != "" {
+				ui.Box().Style(style.Position(style.Absolute), style.Top(px(t, 4)), style.Right(px(t, 5)), style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Accent))
+			}
+		})
 	})
-	b.OnClick(func() {
-		defer a.bump()
-		click()
-	})
+	b.OnClick(click)
 }
 
 // syncNav makes the sidebar follow the router (Back, deep links, ⌘1…),
@@ -379,7 +460,7 @@ func (a *app) syncNav(path string) {
 
 func (a *app) sidebar() {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
 	ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true), style.Align(style.Center), style.Justify(style.End), style.Padding(0, px(t, sp2), 0, 0)).DragWindow().Children(func() {
 		iconButtonBelow(icons.SidebarMinimalistic, i18n.T("Show icons only")).OnClick(func() {
@@ -388,68 +469,93 @@ func (a *app) sidebar() {
 		})
 	})
 	a.sideSearch() // shell_search.go
-	item := func(p navPage, badge string) ui.Element {
-		sel := p.path == a.nav && !a.settingsOpen || p.path == "/settings" && a.settingsOpen
-		it := navItem(p.path, p.icon.Get(sel), pageTitle(p.path), sel)
-		if !sel {
-			it.Style(style.TextColor(k.G[8]))
-		}
-		if keys := pageKeys(p.path); keys != "" {
-			it.Tooltip(tip(pageTitle(p.path), keys))
-		}
-		if badge != "" {
-			it.Children(func() { ui.Badge(badge) })
-		}
-		return it
-	}
 	navSig := usePtr(a, &a.nav)
+	selKey := ui.NewMemo(func() navSelKey {
+		_ = a.rev.Get()
+		return navSelKey{nav: a.nav, settings: a.settingsOpen}
+	})
 	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		ui.Sidebar(navSig, func() {
-			for _, g := range navGroups {
-				if g.id == "" {
-					for _, p := range g.pages {
-						item(p, a.navBadge(p.path))
-					}
-					continue
+		ui.Dynamic(func() {
+			cur := selKey.Get()
+			item := func(p navPage) ui.Element {
+				sel := p.path == cur.nav && !cur.settings || p.path == "/settings" && cur.settings
+				it := navItem(p.path, p.icon.Get(sel), pageTitle(p.path), sel)
+				if !sel {
+					it.Style(style.TextColor(k.G[8]))
 				}
-				open := a.sectionOpen(g.id)
-				openSig := usePtr(a, open)
-				initCollapseState(openSig)
-				ui.SidebarSection(groupTitle(g.id), openSig, func() {
-					ui.Column().Key("nav-sec-body-"+g.id).Style(style.Gap(px(t, 2)), style.NoShrink(true), collapseMotion(a, openSig)).Children(func() {
-						for _, p := range g.pages {
-							item(p, a.navBadge(p.path))
+				if keys := pageKeys(p.path); keys != "" {
+					it.Tooltip(tip(pageTitle(p.path), keys))
+				}
+				path := p.path
+				badgeSig := ui.NewMemo(func() string {
+					_ = a.rev.Get()
+					return a.navBadge(path)
+				})
+				it.Children(func() {
+					ui.Dynamic(func() {
+						if b := badgeSig.Get(); b != "" {
+							ui.Badge(b)
 						}
-						a.moreFold(item)
 					})
-				}).Key("nav-"+g.id).
-					// MyGo 1.0 pads a section after the first by 12 above: 0.10's had none.
-					Style(style.Padding(0), style.Margin(px(t, 14), 0, 0, 0))
+				})
+				return it
 			}
-		}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
-			a.pullPtr(&a.nav)
-			if a.nav == "/more" {
-				// Toggle More reactively via its signal so ui.Show plays its
-				// enter/exit collapse transition without rebuilding the sidebar.
-				a.moreExpanded = !a.moreExpanded
-				usePtr(a, &a.moreExpanded).Set(a.moreExpanded)
-				a.nav = a.navShown
-				navSig.Set(a.navShown)
-				return
-			}
-			defer a.bump()
-			a.navClicked()
+			ui.Sidebar(navSig, func() {
+				for _, g := range navGroups {
+					if g.id == "" {
+						for _, p := range g.pages {
+							item(p)
+						}
+						continue
+					}
+					open := a.sectionOpen(g.id)
+					openSig := usePtr(a, open)
+					initCollapseState(openSig)
+					ui.SidebarSection(groupTitle(g.id), openSig, func() {
+						ui.Column().Key("nav-sec-body-"+g.id).Style(style.Gap(px(t, 2)), style.NoShrink(true), collapseMotion(a, openSig)).Children(func() {
+							for _, p := range g.pages {
+								item(p)
+							}
+							a.moreFold(item)
+						})
+					}).Key("nav-"+g.id).
+						// MyGo 1.0 pads a section after the first by 12 above: 0.10's had none.
+						Style(style.Padding(0), style.Margin(px(t, 14), 0, 0, 0))
+				}
+			}).Style(style.Grow(1), style.MinHeight(0), style.Background(style.Transparent), style.Padding(0, px(t, 10), px(t, sp4))).Label(i18n.T("Sections")).OnChange(func() {
+				a.pullPtr(&a.nav)
+				if a.nav == "/more" {
+					// Toggle More reactively via its signal so ui.Show plays its
+					// enter/exit collapse transition without rebuilding the sidebar.
+					a.moreExpanded = !a.moreExpanded
+					usePtr(a, &a.moreExpanded).Set(a.moreExpanded)
+					a.nav = a.navShown
+					navSig.Set(a.navShown)
+					return
+				}
+				defer a.bump()
+				a.navClicked()
+			})
 		})
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(px(t, 20)), ui.GradientFill(ui.LinearGradient{From: k.Sidebar.Alpha(0), To: k.Sidebar, Angle: 180})).PassThrough(true)
 	})
+	updateText := ui.NewMemo(func() string {
+		_ = a.rev.Get()
+		return a.updateLine()
+	})
 	ui.Column().Style(style.NoShrink(true), style.Gap(px(t, sp1)), style.Padding(px(t, sp1), 0, px(t, 6))).Children(func() {
 		ui.Column().Style(style.Padding(0, px(t, 10))).Children(func() {
-			a.updateEntry()
+			ui.Dynamic(func() {
+				if updateText.Get() != "" {
+					a.updateEntry()
+				}
+			})
 		})
 		ui.Row().Key("nav-foot").Style(style.Gap(px(t, 4)), style.Align(style.Center), style.Padding(0, px(t, 10))).Role(ui.RoleGroup).Label(i18n.T("Developers and Settings")).Children(func() {
-			a.railButton("foot/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"), a.settingsOpen, "", func() {
-				a.openPage("/settings")
-			})
+			a.railButtonDyn("foot/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"),
+				func() bool { _ = a.rev.Get(); return a.settingsOpen },
+				nil,
+				func() { a.openPage("/settings") })
 			for _, p := range footPages {
 				path := p.path
 				title := pageTitle(path)
@@ -457,9 +563,10 @@ func (a *app) sidebar() {
 				if keys := pageKeys(path); keys != "" {
 					tTip = tip(title, keys)
 				}
-				a.railButton("foot"+path, p.icon, title, tTip, !a.settingsOpen && a.nav == path, a.navBadge(path), func() {
-					a.openPage(path)
-				})
+				a.railButtonDyn("foot"+path, p.icon, title, tTip,
+					func() bool { _ = a.rev.Get(); return !a.settingsOpen && a.nav == path },
+					func() string { _ = a.rev.Get(); return a.navBadge(path) },
+					func() { a.openPage(path) })
 			}
 			ui.Spacer()
 			a.tasksBell(false)
@@ -488,89 +595,4 @@ func (a *app) openPage(path string) {
 		path = "/voices/" + a.voicesTabPath()
 	}
 	a.navigate(path)
-}
-
-// moreBadge is the badge of "··· More": its pages' (a running batch, a
-// live call), the first there is.
-func (a *app) moreBadge() string {
-	for _, p := range morePages {
-		if b := a.navBadge(p.path); b != "" {
-			return b
-		}
-	}
-	return ""
-}
-
-// moreMenu is "··· More"'s menu: the tools the sidebar does not list,
-// each with its icon, title and what it does; open closes it.
-func (a *app) moreMenu(open *bool) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	about := map[string]string{
-		"/align":     i18n.T("Align audio and text for word-level timestamps"),
-		"/workflows": i18n.T("Chain steps: transcribe, translate, speak, export"),
-		"/batch":     i18n.T("Dub many videos in one go"),
-		"/calls":     i18n.T("Phone calls in a voice, through Twilio"),
-	}
-	ui.Column().Style(style.Width(px(t, 280)), style.Gap(px(t, 2)), style.Padding(px(t, 4))).Role(ui.RoleList).Label(i18n.T("More tools")).Children(func() {
-		ui.Text(i18n.T("More tools")).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.Text3), style.Padding(px(t, 4), px(t, sp2)))
-		for _, p := range morePages {
-			title := pageTitle(p.path)
-			row := ui.ButtonBase().Key("more"+p.path).Style(
-				style.Gap(px(t, sp3)),
-				style.Align(style.Center),
-				style.Padding(px(t, 7), px(t, sp2)),
-				style.Radius(px(t, radiusControl)),
-				style.Hover(style.Background(k.Hover)),
-			).Label(title)
-			row.Children(func() {
-				ui.Box().Style(style.Width(px(t, 30)), style.Height(px(t, 30)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-					ui.Icon(p.icon.Linear).Style(style.Width(px(t, 16)), style.Height(px(t, 16)), style.TextColor(k.Text))
-				})
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 1))).Children(func() {
-					ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-						ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-						if b := a.navBadge(p.path); b != "" {
-							ui.Badge(b)
-						}
-					})
-					ui.Text(about[p.path]).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				})
-			})
-			row.OnClick(func() {
-				defer a.bump()
-				*open = false
-				a.navigate(p.path)
-			})
-		}
-	})
-}
-
-// unreadNotices is how many notifications are unread (the bell's dot).
-func (a *app) unreadNotices() int {
-	n := 0
-	for _, x := range a.notices {
-		if !x.Read {
-			n++
-		}
-	}
-	return n
-}
-
-// navItem is a sidebar item: its icon in the secondary grey, the chosen
-// page's in the text colour on the pressed grey, focused or not, hovered
-// or not. MyGo 1.0 draws a SidebarItem's icon in the accent, the chosen
-// one's in the accent's text colour (white) while the sidebar has the
-// focus, with an accent ground under the pointer: 0.10 had a theme of the
-// sidebar's own around the items for that (lost in the migration).
-func navItem(id string, icon *ui.SVG, label string, chosen bool) ui.Element {
-	t := curTheme(ui.Current())
-	k := tok(t)
-	it := ui.SidebarItem(id, icon, label).Style(style.Radius(px(t, radiusTag)), style.Padding(px(t, 5), px(t, sp2)))
-	if chosen {
-		return it.IconColor(k.Text).Style(style.Background(k.Pressed), style.FontWeight(600), style.TextColor(k.Text),
-			style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)))
-	}
-	return it.IconColor(k.Text2).Style(style.Background(style.Transparent), style.Hover(style.Background(k.G[2])), style.Pressed(style.Background(k.G[3])))
 }

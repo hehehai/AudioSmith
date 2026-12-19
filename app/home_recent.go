@@ -28,10 +28,30 @@ const (
 
 // homeFollow marks Recent stale when the library changes: a take, a
 // project, a render or a dub (perf review 11-02 H1: it was read every
-// 5 s while Home showed).
+// 5 s while Home showed). Progress-only RenderChanged ticks of an
+// already-running render do not affect Recent and never bump a.rev.
 func (a *app) homeFollow(bus *core.Bus) {
-	bus.Subscribe(func(core.Event) { a.post(func() { a.homeUI.changed++ }) },
-		"take.", core.ProjectChanged{}.Topic(), core.RenderChanged{}.Topic(), services.DubChanged{}.Topic())
+	bus.Subscribe(func(ev core.Event) {
+		if rc, ok := ev.(core.RenderChanged); ok && !rc.Deleted && rc.Render.State == core.RenderRunning {
+			a.post(func() {
+				if prev := a.lfRenders[rc.Render.ID]; prev != nil && prev.rec.State == core.RenderRunning {
+					a.markNoRefresh()
+					return
+				}
+				a.homeUI.changed++
+				if a.router == nil || a.router.Path() != "/home" {
+					a.markNoRefresh()
+				}
+			})
+			return
+		}
+		a.post(func() {
+			a.homeUI.changed++
+			if a.router == nil || a.router.Path() != "/home" {
+				a.markNoRefresh()
+			}
+		})
+	}, "take.", core.ProjectChanged{}.Topic(), core.RenderChanged{}.Topic(), services.DubChanged{}.Topic())
 }
 
 // stale reports whether the library changed since Recent was read.

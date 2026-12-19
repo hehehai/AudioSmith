@@ -66,6 +66,33 @@ func (a *app) sortRecent() {
 	slices.SortFunc(a.lfRecent, func(x, y string) int { return strings.Compare(y, x) })
 }
 
+// renderProgressOnly reports whether cur differs from old only by live
+// progress (chapter fractions, audio seconds, or assembly fraction) while
+// remaining in the exact same running shape.
+func renderProgressOnly(old, cur *lfRender) bool {
+	if old == nil || cur == nil {
+		return false
+	}
+	if old.rec.State != core.RenderRunning || cur.rec.State != core.RenderRunning {
+		return false
+	}
+	if old.rec.Title != cur.rec.Title || old.rec.Kind != cur.rec.Kind || old.rec.Audition != cur.rec.Audition {
+		return false
+	}
+	if old.body.Stopping != cur.body.Stopping || old.body.Assembling != cur.body.Assembling {
+		return false
+	}
+	if len(old.body.Chapters) != len(cur.body.Chapters) {
+		return false
+	}
+	for i := range old.body.Chapters {
+		if old.body.Chapters[i].State != cur.body.Chapters[i].State || old.body.Chapters[i].Title != cur.body.Chapters[i].Title {
+			return false
+		}
+	}
+	return true
+}
+
 // renderChanged follows a render.
 func (a *app) renderChanged(ev core.RenderChanged) {
 	if ev.Deleted {
@@ -84,6 +111,10 @@ func (a *app) renderChanged(ev core.RenderChanged) {
 	}
 	if old != nil && old.rec.State == core.RenderRunning && lr.rec.State != core.RenderRunning {
 		a.renderEnded(lr)
+		return
+	}
+	if renderProgressOnly(old, lr) {
+		a.markLive()
 	}
 }
 

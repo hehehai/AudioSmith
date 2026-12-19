@@ -102,5 +102,11 @@ func (a *app) sideSearch() {
 // railSearch is the rail's magnifier: it opens the palette.
 func (a *app) railSearch() {
 	label := i18n.T("Search everything")
-	a.railButton("rail/search", icons.Magnifer, label, tip(label, "⌘K"), a.paletteOpen, "", a.openPalette)
+	a.railButtonDyn("rail/search", icons.Magnifer, label, tip(label, "⌘K"),
+		func() bool { _ = a.rev.Get(); return a.paletteOpen },
+		nil,
+		func() {
+			a.openPalette()
+			a.bump()
+		})
 }

@@ -6,12 +6,13 @@ import "github.com/egoist/mygo/ui"
 // changes); explicit Hide and minimize also have native events, even when
 // the surface was already out of sight. Clear each reason independently.
 type mainRefresh struct {
-	native  *ui.Signal[mainAway]
-	hidden  ui.Reader[bool]
-	paused  bool
-	pending refreshKind
-	frame   *ui.FrameLoop
-	posting bool
+	native      *ui.Signal[mainAway]
+	hidden      ui.Reader[bool]
+	paused      bool
+	pending     refreshKind
+	logsPending bool
+	frame       *ui.FrameLoop
+	posting     bool
 }
 
 type mainAway uint8
@@ -101,13 +102,34 @@ func (a *app) watchMainRefresh(c *ui.Context) {
 
 func (a *app) flushMainRefresh() {
 	pending := a.refresh.pending
+	logsPending := a.refresh.logsPending
 	a.refresh.pending = 0
+	a.refresh.logsPending = false
 	switch pending {
 	case refreshAll:
 		a.bump()
 	case refreshLive:
 		a.bumpLive()
 	}
+	if logsPending && a.logsRev != nil && a.logsVisible() {
+		a.logsRev.Set(a.logsRev.Peek() + 1)
+	}
+}
+
+// queueLogsRefresh schedules a single batched logsRev update on the next
+// frame without triggering a.rev or tearing down the sidebar/popovers.
+func (a *app) queueLogsRefresh() {
+	r := &a.refresh
+	r.logsPending = true
+	if r.frame == nil || r.paused || r.frame.Running() {
+		return
+	}
+	r.frame.Start()
+	a.uiCtx.Post(func() {
+		if !r.paused && r.frame.Running() {
+			a.flushMainRefresh()
+		}
+	})
 }
 
 // The data mutations (including tray/recording actions) are never delayed.
@@ -115,10 +137,13 @@ func (a *app) flushMainRefresh() {
 // a later live-only update, and a nested post cannot clear its parent's mark.
 func (a *app) posted(fn func()) {
 	r := &a.refresh
-	wasPosting, wasLive := r.posting, a.liveOnly
-	r.posting, a.liveOnly = true, false
-	defer func() { r.posting, a.liveOnly = wasPosting, wasLive }()
+	wasPosting, wasLive, wasNoRefresh := r.posting, a.liveOnly, a.noRefresh
+	r.posting, a.liveOnly, a.noRefresh = true, false, false
+	defer func() { r.posting, a.liveOnly, a.noRefresh = wasPosting, wasLive, wasNoRefresh }()
 	fn()
+	if a.noRefresh {
+		return
+	}
 	kind := refreshAll
 	if a.liveOnly {
 		kind = refreshLive
