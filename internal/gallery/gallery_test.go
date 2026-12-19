@@ -236,6 +236,13 @@ func TestSearch(t *testing.T) {
 			t.Errorf("%q: no Japanese voice", q)
 		}
 	}
+	// Broader use-case keywords stay searchable even after category labels
+	// were shortened for compact filter chips.
+	for _, q := range []string{"audiobook", "podcast", "ads", "news", "有声书", "播客", "童声", "广告"} {
+		if r := g.Search(Query{Text: q}); r.Total == 0 {
+			t.Errorf("use-case keyword %q finds nothing", q)
+		}
+	}
 	if r := g.Search(Query{Text: "zzzz-nothing"}); r.Total != 0 {
 		t.Error("nonsense found something")
 	}

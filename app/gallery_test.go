@@ -48,7 +48,7 @@ func TestGalleryPage(t *testing.T) {
 	a.bump()
 	tt.Frame()
 	chars := gallery.Default().Search(gallery.Query{Category: "characters"}).Total
-	if err := tt.Click("Characters & kids " + itoa(chars)); err != nil { // a use case chip
+	if err := tt.Click("Characters " + itoa(chars)); err != nil { // a use case chip
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Frame()
