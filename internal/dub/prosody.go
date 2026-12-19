@@ -55,22 +55,43 @@ type MirrorResult struct {
 // Mirror measures the lines in audio (the separated voices if there are)
 // and fills the empty directions. It changes p.
 func (p *Project) Mirror(audio dsp.Buffer) MirrorResult {
-	res := MirrorResult{Applied: map[string]string{}}
 	if audio.Frames() == 0 {
-		return res
+		return MirrorResult{Applied: map[string]string{}}
+	}
+	res, _ := p.MirrorReader(audio.Rate, int64(audio.Frames()), func(from, to int64) (dsp.Buffer, error) {
+		return audio.Slice(int(from), int(to)), nil
+	})
+	return res
+}
+
+// MirrorReader measures each segment by calling read(from, to) for only that
+// segment's frame range (mono at rate Hz), avoiding loading an entire long
+// audio file into memory at once. It changes p.
+func (p *Project) MirrorReader(rate int, totalFrames int64, read func(from, to int64) (dsp.Buffer, error)) (MirrorResult, error) {
+	res := MirrorResult{Applied: map[string]string{}}
+	if rate <= 0 || totalFrames <= 0 || read == nil {
+		return res, nil
 	}
 	type measured struct {
 		i int
 		p analysis.Prosody
 	}
 	bySpeaker := map[string][]measured{}
+	minFrames := int64(rate / 4)
 	for i, s := range p.Segments {
-		from := dsp.FramesAt(s.Start, audio.Rate)
-		to := min(dsp.FramesAt(s.End, audio.Rate), audio.Frames())
-		if to-from < audio.Rate/4 {
+		from := int64(dsp.FramesAt(s.Start, rate))
+		to := min(int64(dsp.FramesAt(s.End, rate)), totalFrames)
+		if from < 0 {
+			from = 0
+		}
+		if to-from < minFrames {
 			continue
 		}
-		pr := analysis.Analyze(audio.Slice(from, to))
+		segBuf, err := read(from, to)
+		if err != nil {
+			return res, err
+		}
+		pr := analysis.Analyze(segBuf)
 		if pr.SpeechSeconds < 0.2 {
 			continue
 		}
@@ -97,5 +118,5 @@ func (p *Project) Mirror(audio dsp.Buffer) MirrorResult {
 			}
 		}
 	}
-	return res
+	return res, nil
 }

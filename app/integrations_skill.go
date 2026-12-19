@@ -58,11 +58,40 @@ func agentSkillsBaseIn(home, slug string) string {
 	return promptAgents[slug].Skills
 }
 
+// skillDirFromBase joins a resolved skills base (e.g. "~/.claude/skills")
+// with skillName.
+func skillDirFromBase(base string) string {
+	if base == "" {
+		return ""
+	}
+	return base + "/" + skillName
+}
+
 // skillDir is the user-level folder of an agent's skill, from the home
 // folder ("~/.claude/skills/audiosmith").
 func skillDir(slug string) string {
 	home, _ := skillHome()
-	return agentSkillsBaseIn(home, slug) + "/" + skillName
+	return skillDirFromBase(agentSkillsBaseIn(home, slug))
+}
+
+// cachedSkillDir returns the agent's skill folder without performing any
+// os.Stat disk I/O during UI builds: it prefers the directory resolved by
+// the background status probe and falls back to the static default.
+func (a *app) cachedSkillDir(slug string) string {
+	if d := a.agentStatusOf(slug).skillDir; d != "" {
+		return d
+	}
+	return skillDirFromBase(promptAgents[slug].Skills)
+}
+
+// cachedSkillTarget returns the absolute path of an agent's user-level skill
+// folder using cachedSkillDir (zero os.Stat during UI builds).
+func (a *app) cachedSkillTarget(slug string) (string, error) {
+	home, err := skillHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, strings.TrimPrefix(a.cachedSkillDir(slug), "~/")), nil
 }
 
 // Areas of the tools, in the skill's order.

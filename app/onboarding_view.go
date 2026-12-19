@@ -24,7 +24,7 @@ func (a *app) onboarding() {
 		_ = a.rev.Get()
 		a.maybeFirstSound()
 	})
-	openSig := bindPtr(a, &a.obOpen)
+	openSig := readPtr(a, &a.obOpen)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {

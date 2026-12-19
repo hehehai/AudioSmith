@@ -17,7 +17,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/jobs"
-	"github.com/hehehai/AudioSmith/internal/services"
 )
 
 // liveState is the live parts' state.
@@ -100,18 +99,14 @@ func (a *app) jobLive(j jobs.Job) bool {
 }
 
 // progressOnly says whether now differs from was by no more than how far
-// it went (see jobLive).
+// it went (see jobLive). Progress text (Message) is rendered inside live
+// regions, so high-frequency status lines stay live unless Stage or State
+// changes.
 func progressOnly(was, now jobs.Job) bool {
 	if was.State != jobs.StateRunning || now.State != jobs.StateRunning {
 		return reflect.DeepEqual(was, now)
 	}
 	if was.Progress.Stage != now.Progress.Stage {
-		return false
-	}
-	// Longform chapter jobs emit a new "chunk i/n" message for every chunk;
-	// nothing outside live regions displays it, so chunk progression stays
-	// live instead of rebuilding the whole window.
-	if !strings.HasPrefix(now.Owner, services.OwnerLongform) && was.Progress.Message != now.Progress.Message {
 		return false
 	}
 	was.Progress, now.Progress = jobs.Progress{}, jobs.Progress{}

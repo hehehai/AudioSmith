@@ -46,6 +46,7 @@ func (a *app) startTake(t core.Take) {
 				a.job = nil
 				if a.awaitTake == t.ID {
 					a.awaitTake = ""
+					a.releasePreview()
 				}
 				a.generateRefused(t, err)
 				return
@@ -185,5 +186,6 @@ func (a *app) jobUpdated(u jobs.Job) {
 func (a *app) dropAwait(j *job) {
 	if j.takeID != "" && a.awaitTake == j.takeID {
 		a.awaitTake = ""
+		a.releasePreview()
 	}
 }

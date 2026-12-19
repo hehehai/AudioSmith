@@ -185,6 +185,8 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 		return
 	}
 	var after func() // a change to the lines, made once they are built
+	spokenNum := storySpokenNumbers(lines)
+	castLabels, castIDs := storyCastOptions(p.doc.Cast)
 	indices := make([]int, len(lines))
 	for i := range indices {
 		indices[i] = i
@@ -199,7 +201,11 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 			return
 		}
 		l := &p.doc.Lines[i]
-		if f := a.storyLine(p, i, l, locked, heard); f != nil {
+		num := 0
+		if i < len(spokenNum) {
+			num = spokenNum[i]
+		}
+		if f := a.storyLine(p, i, l, num, castLabels, castIDs, locked, heard); f != nil {
 			after = f
 		}
 	}).Key("st-lines").Style(s.Grow(1), s.MinHeight(px(t, 160)), s.Gap(px(t, 2)))
@@ -208,10 +214,42 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 	}
 }
 
+// storySpokenNumbers precomputes each line's 1-based spoken number in O(N)
+// so storyLine never scans 0..i per row. Chapters carry 0.
+func storySpokenNumbers(lines []services.StoryLine) []int {
+	nums := make([]int, len(lines))
+	n := 0
+	for i := range lines {
+		if !lines[i].Chapter {
+			n++
+			nums[i] = n
+		}
+	}
+	return nums
+}
+
+// storyCastOptions precomputes the shared character selector labels and IDs
+// once per storyLines build instead of allocating per row.
+func storyCastOptions(cast []services.CastMember) (labels, ids []string) {
+	labels = make([]string, 0, len(cast)+1)
+	ids = make([]string, 0, len(cast)+1)
+	labels = append(labels, i18n.T("Narrator"))
+	ids = append(ids, "")
+	for _, m := range cast {
+		name := m.Name
+		if strings.TrimSpace(name) == "" {
+			name = i18n.T("Character")
+		}
+		labels = append(labels, name)
+		ids = append(ids, m.ID)
+	}
+	return labels, ids
+}
+
 // storyLine is one line's row; it returns a change to make after the
 // list. A flat row: number, character, what the line overrides, then
 // preview, options and ⋯ (moving and removing; icons when there is room).
-func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard bool) (after func()) {
+func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, num int, castLabels, castIDs []string, locked, heard bool) (after func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -253,8 +291,8 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 				uiTextInput(usePtr(a, &l.Text)).Placeholder(i18n.T("Chapter")).Key("title").Label(i18n.T("Chapter title")).
 					Style(s.FontSize(px(t, fsSection)), s.FontWeight(600), s.Grow(1), s.MinWidth(0)).Disabled(locked)
 			} else {
-				ui.Text(strconv.Itoa(a.lineNumber(p, i))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.Width(px(t, 20)), s.NoShrink(true))
-				a.characterSelect(p, l, locked)
+				ui.Text(strconv.Itoa(num)).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.Width(px(t, 20)), s.NoShrink(true))
+				a.characterSelect(l, castLabels, castIDs, locked)
 				ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.Grow(1), s.MinWidth(0), s.Overflow(s.ClipX)).Children(func() {
 					if l.Direction != "" || l.Emotion != "" {
 						directionChip(l, heard)
@@ -301,7 +339,7 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 		}
 		uiTextArea(usePtr(a, &l.Text)).Placeholder(i18n.T("Dialogue or narration… [pause 500ms] for a silent break")).
 			Lines(1, 10).Key("text").
-			Label(i18n.T("Line %d", a.lineNumber(p, i))).Style(s.MinHeight(0)).Disabled(locked)
+			Label(i18n.T("Line %d", num)).Style(s.MinHeight(0)).Disabled(locked)
 		if sel {
 			a.lineOptions(p, l, locked)
 		}
@@ -309,29 +347,10 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, locked, heard b
 	return after
 }
 
-// lineNumber is a line's number among the spoken lines (1-based).
-func (a *app) lineNumber(p *lfPage, i int) int {
-	n := 0
-	for j := 0; j <= i && j < len(p.doc.Lines); j++ {
-		if !p.doc.Lines[j].Chapter {
-			n++
-		}
-	}
-	return n
-}
-
-// characterSelect picks a line's character.
-func (a *app) characterSelect(p *lfPage, l *services.StoryLine, locked bool) {
+// characterSelect picks a line's character using precomputed cast options.
+func (a *app) characterSelect(l *services.StoryLine, labels, ids []string, locked bool) {
 	c := ui.Current()
 	t := curTheme(c)
-	labels, ids := []string{i18n.T("Narrator")}, []string{""}
-	for _, m := range p.doc.Cast {
-		name := m.Name
-		if strings.TrimSpace(name) == "" {
-			name = i18n.T("Character")
-		}
-		labels, ids = append(labels, name), append(ids, m.ID)
-	}
 	cur := labels[0]
 	if i := slices.Index(ids, l.Character); i >= 0 {
 		cur = labels[i]
@@ -415,19 +434,19 @@ func (a *app) storyCast(p *lfPage, locked bool) {
 	if len(p.doc.Cast) == 0 {
 		caption(i18n.T("No characters yet: Auto-cast finds them, or add one."))
 	}
+	castCounts := make(map[string]int, len(p.doc.Cast))
+	for i := range p.doc.Lines {
+		if id := p.doc.Lines[i].Character; id != "" {
+			castCounts[id]++
+		}
+	}
 	remove := ""
 	for i := range p.doc.Cast {
 		m := &p.doc.Cast[i]
 		fillCard().Style(s.Padding(px(t, sp2)), s.Gap(px(t, 6))).Children(func() {
 			ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
 				uiTextInput(usePtr(a, &m.Name)).Placeholder(i18n.T("Character name")).Key("name").Label(i18n.T("Character name")).Style(s.Grow(1), s.MinWidth(0)).Disabled(locked)
-				n := 0
-				for _, l := range p.doc.Lines {
-					if l.Character == m.ID {
-						n++
-					}
-				}
-				tagChip(i18n.N(n, "%d line", "%d lines", n))
+				tagChip(i18n.N(castCounts[m.ID], "%d line", "%d lines", castCounts[m.ID]))
 				iconButton(icons.Close, i18n.T("Remove character")).Tooltip(i18n.T("Remove character: its lines go to the narrator")).Disabled(locked).OnClick(func() {
 					defer a.bump()
 					remove = m.ID

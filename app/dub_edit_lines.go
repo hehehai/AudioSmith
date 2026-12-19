@@ -4,6 +4,8 @@ package main
 // timing, shorter rewrites, cleanup and the mirror of a line's source.
 
 import (
+	"github.com/hehehai/AudioSmith/internal/dsp"
+	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
@@ -201,11 +203,7 @@ func (a *app) dubMirror() {
 	}
 	q := p.Clone()
 	a.background(func() {
-		b, err := readWAVMono(path)
-		var res dub.MirrorResult
-		if err == nil {
-			res = q.Mirror(b)
-		}
+		res, err := dubMirrorWAV(q, path)
 		a.post(func() {
 			switch {
 			case err != nil:
@@ -228,5 +226,34 @@ func (a *app) dubMirror() {
 				a.toast(i18n.N(len(applied), "Gave %d line a direction", "Gave %d lines a direction", len(applied)))
 			}
 		})
+	})
+}
+
+// dubMirrorWAV analyzes each segment's time range from path via wav.Open and
+// ReadFrames instead of decoding the entire WAV into RAM.
+func dubMirrorWAV(q *dub.Project, path string) (dub.MirrorResult, error) {
+	f, err := wav.Open(path)
+	if err != nil {
+		return dub.MirrorResult{}, err
+	}
+	defer f.Close()
+	total := f.Frames()
+	if total < 0 {
+		f.Close()
+		b, err := readWAVMono(path)
+		if err != nil {
+			return dub.MirrorResult{}, err
+		}
+		return q.Mirror(b), nil
+	}
+	return q.MirrorReader(f.Format().Rate, total, func(from, to int64) (dsp.Buffer, error) {
+		b, err := f.ReadFrames(from, to)
+		if err != nil {
+			return dsp.Buffer{}, err
+		}
+		if b.Channels > 1 {
+			return dsp.Remix(b, 1), nil
+		}
+		return b, nil
 	})
 }

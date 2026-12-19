@@ -40,6 +40,19 @@ func (a *app) startRender() {
 	a.preview, a.previewID = nil, ""
 }
 
+// releasePreview closes and drops a.preview once it is no longer awaited
+// for incoming chunks and no longer actively streamed by a.pl.
+func (a *app) releasePreview() {
+	if a.preview == nil {
+		return
+	}
+	if a.previewID != "" && (a.previewID == a.awaitTake || a.pl.Streaming(a.previewID)) {
+		return
+	}
+	a.preview.Close()
+	a.preview, a.previewID = nil, ""
+}
+
 // followRenders subscribes (once, in openTakes) to the renders' progress
 // and streamed audio, for the take the Studio waits for.
 func (a *app) followRenders() {

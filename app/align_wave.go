@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/audio"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
 
@@ -27,10 +28,10 @@ func (a *app) alignPreviewPeaks() ([]float32, bool) {
 	}
 	if takeID != "" {
 		if tk := a.findTake(takeID); tk != nil && (a.alAudioPath == "" || a.alAudioPath == a.takeStore.AudioPath(*tk)) {
-			peaks, ready := a.peaks[tk.ID]
+			peaks, ready := a.getPeaks(tk.ID)
 			if !ready {
 				a.requestPeaks(tk)
-				peaks, ready = a.peaks[tk.ID]
+				peaks, ready = a.getPeaks(tk.ID)
 			}
 			return peaks, ready
 		}
@@ -285,4 +286,77 @@ func (a *app) alignWaveform(id string, dur float64) {
 			p.AnimationFrame()
 		}
 	})
+}
+
+// alignFollowBlockSize caps how many words share one block-level Memo in
+// alignFollowView (matching uint32 bitmask width), keeping 60 Hz scrub
+// fan-out bounded to at most 32 words on boundary crossings and 0 within a word.
+const alignFollowBlockSize = 32
+
+type alignBlockState struct {
+	phase  int8   // 0=all unread, 1=mixed/active, 2=all read
+	active int    // local active word index in [0, len(block)), or -1
+	read   uint32 // bit i set when pos >= block[i].End
+}
+
+func alignWordsBounds(words []core.Word) (minStart, maxEnd float64) {
+	if len(words) == 0 {
+		return 0, 0
+	}
+	minStart, maxEnd = words[0].Start, words[0].End
+	for _, w := range words[1:] {
+		if w.Start < minStart {
+			minStart = w.Start
+		}
+		if w.End > maxEnd {
+			maxEnd = w.End
+		}
+	}
+	return minStart, maxEnd
+}
+
+func evalAlignBlockState(block []core.Word, offset int, pos float64, segActive int, minStart, maxEnd float64) alignBlockState {
+	localActive := -1
+	if segActive >= offset && segActive < offset+len(block) {
+		localActive = segActive - offset
+	}
+	if pos < 0 {
+		return alignBlockState{phase: 0, active: -1}
+	}
+	if localActive < 0 && pos < minStart {
+		return alignBlockState{phase: 0, active: -1}
+	}
+	if localActive < 0 && pos >= maxEnd {
+		return alignBlockState{phase: 2, active: -1}
+	}
+	var mask uint32
+	for i, w := range block {
+		if pos >= w.End {
+			mask |= 1 << uint(i)
+		}
+	}
+	return alignBlockState{phase: 1, active: localActive, read: mask}
+}
+
+func (st alignBlockState) wordState(localIdx int) int {
+	if st.active == localIdx {
+		return 1
+	}
+	if st.phase == 2 || (st.read&(1<<uint(localIdx))) != 0 {
+		return 2
+	}
+	return 0
+}
+
+// activeSegmentIndex returns the index of the timeline segment containing pos, or -1.
+func activeSegmentIndex(segs []core.Segment, pos float64) int {
+	if pos < 0 {
+		return -1
+	}
+	for i, seg := range segs {
+		if pos >= seg.Start && pos < seg.End {
+			return i
+		}
+	}
+	return -1
 }

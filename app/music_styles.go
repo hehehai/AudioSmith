@@ -77,7 +77,7 @@ func (a *app) musicPromptHeading() {
 		truncText(i18n.T("Style and prompt")).Style(style.FontWeight(600), style.TextColor(tok(t).Text), style.Grow(1))
 		if edit := book.undo; edit != nil && edit.after == a.composition() {
 			// While typing only the input signals change; never undo over newer edits.
-			prompt, lyrics := bindPtr(a, &a.musicPrompt), bindPtr(a, &a.musicLyrics)
+			prompt, lyrics := readPtr(a, &a.musicPrompt), readPtr(a, &a.musicLyrics)
 			iconButton(icons.UndoLeft, i18n.T("Undo suggestion")).Key("music-undo").Disabled(func() bool {
 				return a.musicRunning || prompt.Get() != edit.after.Prompt || lyrics.Get() != edit.after.lyrics
 			}).OnClick(func() {

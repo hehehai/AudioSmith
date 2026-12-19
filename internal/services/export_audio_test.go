@@ -146,3 +146,86 @@ func TestAnalyzeAudio(t *testing.T) {
 		t.Errorf("%+v", info)
 	}
 }
+
+// TestExportAudioStreamedLoudnessParity checks that two-pass streaming
+// loudness normalization matches ProcessAudio across presets, limiter-heavy
+// peaks, trimming, resampling, silent audio, and cancellation.
+func TestExportAudioStreamedLoudnessParity(t *testing.T) {
+	// Build a dynamic signal (quiet body + loud transient spike) so podcast
+	// normalization engages the true-peak limiter and gain refinement loop.
+	const rate = 24000
+	b := dsp.New(rate, 1, 3*rate)
+	quietAmp := dsp.Amp(-28)
+	peakAmp := dsp.Amp(-3)
+	for i := int(0.3 * rate); i < int(2.7*rate); i++ {
+		amp := quietAmp
+		if i >= int(1.0*rate) && i < int(1.04*rate) {
+			amp = peakAmp
+		}
+		b.Samples[i] = float32(amp * math.Sin(2*math.Pi*330*float64(i)/rate))
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "dynamic.wav")
+	if err := wav.WriteFile(src, b, wav.Float32, wav.Options{}); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name string
+		opt  AudioExport
+	}{
+		{"podcast_trim_resample", AudioExport{Format: FormatWAV, Bits: 32, SampleRate: 48000, Channels: 2, Loudness: "podcast", Trim: true}},
+		{"speech_mono", AudioExport{Format: FormatWAV, Bits: 24, Loudness: "speech"}},
+		{"broadcast_stereo", AudioExport{Format: FormatWAV, Bits: 32, Channels: 2, Loudness: "broadcast"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := filepath.Join(dir, tc.name+".wav")
+			res, err := ExportAudio(ctx, src, dst, tc.opt, nil)
+			if err != nil {
+				t.Fatalf("ExportAudio: %v", err)
+			}
+			gotBuf, _ := readWAV(t, dst)
+			wantBuf, wantOff, wantLUFS := ProcessAudio(b, tc.opt)
+			gotSt := loudness.Measure(gotBuf)
+			wantSt := loudness.Measure(wantBuf)
+			if math.Abs(res.Seconds-wantBuf.Seconds()) > 0.01 {
+				t.Errorf("seconds = %.4f, want %.4f", res.Seconds, wantBuf.Seconds())
+			}
+			if math.Abs(res.Offset-wantOff) > 0.01 {
+				t.Errorf("offset = %.4f, want %.4f", res.Offset, wantOff)
+			}
+			if math.Abs(gotSt.Integrated-wantSt.Integrated) > 0.25 {
+				t.Errorf("integrated = %.2f LUFS, want %.2f LUFS", gotSt.Integrated, wantSt.Integrated)
+			}
+			if math.Abs(res.Loudness-wantLUFS) > 0.25 {
+				t.Errorf("reported loudness = %.2f, want %.2f", res.Loudness, wantLUFS)
+			}
+			target := ExportLoudness[tc.opt.Loudness]
+			if gotSt.TruePeak > target.TruePeak+0.15 {
+				t.Errorf("true peak = %.2f dBTP, exceeds ceiling %.2f", gotSt.TruePeak, target.TruePeak)
+			}
+		})
+	}
+
+	// Silent audio passes through without NaN or error and reports loudness.Floor.
+	silent := dsp.New(rate, 1, rate)
+	silentSrc := filepath.Join(dir, "silent.wav")
+	if err := wav.WriteFile(silentSrc, silent, wav.PCM16, wav.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ExportAudio(ctx, silentSrc, filepath.Join(dir, "silent_out.wav"), AudioExport{Format: FormatWAV, Bits: 16, Loudness: "podcast"}, nil)
+	if err != nil {
+		t.Fatalf("silent export: %v", err)
+	}
+	if res.Loudness > loudness.Floor || math.Abs(res.Seconds-1.0) > 0.01 {
+		t.Errorf("silent export: %+v", res)
+	}
+
+	// Cancelled context stops cleanly.
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := ExportAudio(cctx, src, filepath.Join(dir, "cancelled.wav"), AudioExport{Format: FormatWAV, Bits: 16, Loudness: "podcast", Trim: true}, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled export err = %v, want context.Canceled", err)
+	}
+}

@@ -473,50 +473,54 @@ func (a *app) alignFollowView(res *services.AlignOutput, posSig *ui.Signal[int])
 				break
 			}
 			words := g.words
+			visible := min(len(words), limit-shown)
+			segMin, segMax := alignWordsBounds(words)
 			curIdxMemo := ui.NewMemo(func() int {
-				return activeWordIndex(words, posMemo.Get())
+				p := posMemo.Get()
+				if p < 0 || p < segMin || p > segMax {
+					return -1
+				}
+				return activeWordIndex(words, p)
 			})
 			ui.Row().Key("af-seg-"+strconv.Itoa(gi)).Style(s.Wrap(true), s.GapX(0), s.GapY(px(t, 4))).Children(func() {
-				for wi, w := range words {
-					if shown >= limit {
-						break
-					}
-					shown++
-					gap := float32(0)
-					if wi+1 < len(words) && spaceBetween(w.Text, words[wi+1].Text) {
-						gap = px(t, 4)
-					}
-					pad := px(t, 2)
-					if text.IsUnspaced(firstRune(w.Text)) {
-						pad = px(t, 1)
-					}
-					wordIdx, start, end := wi, w.Start, w.End
-					stateMemo := ui.NewMemo(func() int {
-						if curIdxMemo.Get() == wordIdx {
-							return 1
-						}
-						if p := posMemo.Get(); p >= 0 && p >= end {
-							return 2
-						}
-						return 0
+				for bStart := 0; bStart < visible; bStart += alignFollowBlockSize {
+					bEnd := min(bStart+alignFollowBlockSize, visible)
+					block := words[bStart:bEnd]
+					bOffset := bStart
+					bMin, bMax := alignWordsBounds(block)
+					blockMemo := ui.NewMemo(func() alignBlockState {
+						return evalAlignBlockState(block, bOffset, posMemo.Get(), curIdxMemo.Get(), bMin, bMax)
 					})
-					ui.ButtonBase().Key("af-w-"+strconv.Itoa(gi)+"-"+strconv.Itoa(wi)).Label(w.Text).
-						Tooltip(formatAlignRange(w.Start, w.End)).
-						Style(s.Radius(px(t, 4)), s.Padding(px(t, 1), pad), s.Margin(0, gap, 0, 0),
-							s.Background(func() s.Color { return ifColor(stateMemo.Get() == 1, k.AccentSoft, s.Transparent) }),
-							s.Hover(s.Background(k.Hover))).
-						Children(func() {
-							ui.Text(w.Text).Style(s.TextColor(func() s.Color {
-								switch stateMemo.Get() {
-								case 1:
-									return k.AccentInk
-								case 2:
-									return k.Text3
-								default:
-									return k.Text
-								}
-							}), s.FontSize(px(t, 15)), s.FontWeight(400))
-						}).OnClick(func() { a.alignSeek(start); a.bumpAlignPos() })
+					for bi, w := range block {
+						wi := bStart + bi
+						shown++
+						gap := float32(0)
+						if wi+1 < len(words) && spaceBetween(w.Text, words[wi+1].Text) {
+							gap = px(t, 4)
+						}
+						pad := px(t, 2)
+						if text.IsUnspaced(firstRune(w.Text)) {
+							pad = px(t, 1)
+						}
+						localIdx, start := bi, w.Start
+						ui.ButtonBase().Key("af-w-"+strconv.Itoa(gi)+"-"+strconv.Itoa(wi)).Label(w.Text).
+							Tooltip(formatAlignRange(w.Start, w.End)).
+							Style(s.Radius(px(t, 4)), s.Padding(px(t, 1), pad), s.Margin(0, gap, 0, 0),
+								s.Background(func() s.Color { return ifColor(blockMemo.Get().wordState(localIdx) == 1, k.AccentSoft, s.Transparent) }),
+								s.Hover(s.Background(k.Hover))).
+							Children(func() {
+								ui.Text(w.Text).Style(s.TextColor(func() s.Color {
+									switch blockMemo.Get().wordState(localIdx) {
+									case 1:
+										return k.AccentInk
+									case 2:
+										return k.Text3
+									default:
+										return k.Text
+									}
+								}), s.FontSize(px(t, 15)), s.FontWeight(400))
+							}).OnClick(func() { a.alignSeek(start); a.bumpAlignPos() })
+					}
 				}
 			})
 		}
@@ -530,6 +534,9 @@ func (a *app) alignFollowView(res *services.AlignOutput, posSig *ui.Signal[int])
 		}
 	})
 }
+
+// alignTimelinePage bounds how many segments alignTimelineView mounts per page.
+var alignTimelinePage = alignWordPage
 
 // alignTimelineView renders segments with start–end timestamps; clicking
 // any row seeks and plays from that segment.
@@ -554,24 +561,37 @@ func (a *app) alignTimelineView(res *services.AlignOutput, posSig *ui.Signal[int
 		_ = posSig.Get()
 		return a.alignPosition()
 	})
+	limit := max(a.alWordLimit, alignTimelinePage)
+	visible := segs
+	if len(visible) > limit {
+		visible = visible[:limit]
+	}
+	activeSegMemo := ui.NewMemo(func() int {
+		return activeSegmentIndex(visible, posMemo.Get())
+	})
+	activeSel := ui.NewSelector(activeSegMemo)
 	ui.Column().Key("align-timeline-view").Style(s.Gap(px(t, 2))).Children(func() {
-		for i, seg := range segs {
-			start, end := seg.Start, seg.End
-			activeMemo := ui.NewMemo(func() bool {
-				p := posMemo.Get()
-				return p >= 0 && p >= start && p < end
-			})
+		for i, seg := range visible {
+			idx, start := i, seg.Start
 			row := ui.ButtonBase().Key("at-seg-"+strconv.Itoa(i)).
 				Label(formatAlignRange(seg.Start, seg.End)+" "+seg.Text).Tooltip(i18n.T("Play from here")).
 				Style(s.Padding(px(t, 6), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp3)), s.Align(s.Start),
-					s.Background(func() s.Color { return ifColor(activeMemo.Get(), k.AccentSoft, s.Transparent) }),
+					s.Background(func() s.Color { return ifColor(activeSel.Is(idx), k.AccentSoft, s.Transparent) }),
 					s.Hover(s.Background(k.Hover))).
 				OnClick(func() { a.alignSeek(start); a.bumpAlignPos() })
 			row.Children(func() {
 				ui.Text(formatAlignRange(seg.Start, seg.End)).Style(s.Font(monoFont), s.FontSize(px(t, fsMicro)),
-					s.TextColor(func() s.Color { return ifColor(activeMemo.Get(), k.AccentInk, k.Text3) }),
+					s.TextColor(func() s.Color { return ifColor(activeSel.Is(idx), k.AccentInk, k.Text3) }),
 					s.NoShrink(true), s.Width(px(t, 128)))
 				ui.Text(seg.Text).Style(s.FontSize(px(t, 14)), s.TextColor(k.Text), s.Grow(1), s.MinWidth(0))
+			})
+		}
+		if len(visible) < len(segs) {
+			ui.Row().Style(s.Justify(s.Center), s.Padding(px(t, sp2), 0, 0)).Children(func() {
+				ghostButton(i18n.T("Show more")).Key("align-timeline-more").OnClick(func() {
+					defer a.bump()
+					a.alWordLimit += alignTimelinePage
+				})
 			})
 		}
 	})
