@@ -504,7 +504,7 @@ func cloneOnlyModel(t *testing.T) catalog.Entry {
 	t.Helper()
 	e := catalog.Entry{ID: "clone-only-nano", Label: "CloneOnly Nano", Family: "moss_tts_nano", Repo: "test/CloneOnly-Nano-100M",
 		Tasks: []catalog.Task{catalog.TaskTTS}, About: "A test model that only clones voices.", NeedsReference: true,
-		Capabilities: []catalog.Capability{catalog.CapSampling, catalog.CapClone, catalog.CapSeed},
+		Capabilities: []catalog.Capability{catalog.CapSampling, catalog.CapClone, catalog.CapCloneAudioOnly, catalog.CapSeed},
 		Licence:      catalog.Licence{ID: "apache-2.0", Name: "Apache 2.0", Commercial: true, Verified: true}}
 	c := *catalog.Builtin()
 	c.Entries = append(slices.Clone(c.Entries), e)

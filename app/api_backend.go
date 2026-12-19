@@ -217,6 +217,13 @@ func apiRecipe(req api.SpeakRequest, fill func(*core.Take, *core.Voice, catalog.
 				t.VoicePrompt = path(v, v.Prompts[e.Repo])
 			}
 		}
+		if strings.TrimSpace(req.RefAudio) != "" {
+			t.RefAudio = req.RefAudio
+			t.RefText = req.RefText
+			t.VoicePrompt = ""
+		} else if strings.TrimSpace(t.RefText) == "" && strings.TrimSpace(req.RefText) != "" {
+			t.RefText = strings.TrimSpace(req.RefText)
+		}
 		if req.Seed != 0 {
 			t.Seed = req.Seed
 		}

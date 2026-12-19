@@ -186,4 +186,16 @@ final class MossTTSDTests: XCTestCase {
             XCTAssertEqual(a.sampleAudio(flat, seen: seen), b.sampleAudio(flat, seen: seen))
         }
     }
+
+    func testSingleTurnPromptRows() {
+        let encode: (String) -> [Int] = { $0.unicodeScalars.map { Int($0.value) } }
+        let ref = [[Int]](repeating: Array(0 ..< 16), count: 3)
+        let promptText = MossTTSDText.prompt(references: ["Hello there."], turns: [(speaker: 1, text: "How are you?")])
+        XCTAssertTrue(promptText.hasPrefix("[S1]"))
+        let rows = MossTTSDPrompt.rows(text: promptText, references: [ref], prompt: ref, encode: encode)
+        XCTAssertTrue(rows.allSatisfy { $0.count == 17 })
+        XCTAssertEqual(rows.filter { $0[0] == MossTTSDTokens.userSlot }.count, 3 + 15)
+        XCTAssertEqual(rows.filter { $0[0] == MossTTSDTokens.audioEnd }.count, 1)
+        XCTAssertEqual(rows.suffix(3).map { $0[0] }, Array(repeating: MossTTSDTokens.genSlot, count: 3))
+    }
 }

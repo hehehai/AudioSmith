@@ -52,12 +52,14 @@ type speechBody struct {
 	WordTimings   bool     `json:"word_timings"` // alias for align
 	Instruct      string   `json:"instruct"`     // = instructions
 	Description   string   `json:"description"`  // = instructions, for design models
+	RefAudio      string   `json:"ref_audio"`
 	ReferenceText string   `json:"ref_text"`
 }
 
 func (b speechBody) params() SpeechParams {
 	p := SpeechParams{Text: b.Input, Model: b.Model, Voice: string(b.Voice), Language: b.Language,
-		Instructions: firstNonEmpty(b.Instructions, b.Instruct, b.Description)}
+		Instructions: firstNonEmpty(b.Instructions, b.Instruct, b.Description),
+		RefAudio:     strings.TrimSpace(b.RefAudio), RefText: strings.TrimSpace(b.ReferenceText)}
 	if b.Speed != nil {
 		p.Speed = *b.Speed
 	}
@@ -168,6 +170,14 @@ func (s *Server) v1Speech(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := b.params()
+	if p.RefAudio != "" {
+		resolved, err := resolveRefAudio(r, p.RefAudio)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		p.RefAudio = resolved
+	}
 	p.Client = r.Header.Get(HeaderClient)
 	sp, err := s.StartSpeech(r.Context(), p)
 	if err != nil {

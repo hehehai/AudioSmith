@@ -134,6 +134,16 @@ func (s *Server) prepare(ctx context.Context, p SpeechParams) (SpeakRequest, []s
 		// A saved voice without a reference was refused above (VoiceFits).
 		return SpeakRequest{}, nil, "", nil, errNeedsReference(e.Label)
 	}
+	if e.Has(catalog.CapClone) && e.NeedsReference && !e.Has(catalog.CapCloneAudioOnly) {
+		refText := strings.TrimSpace(p.RefText)
+		if refText == "" && strings.TrimSpace(p.RefAudio) == "" {
+			refText = savedVoiceRefText(vc.Saved)
+		}
+		if refText == "" {
+			return SpeakRequest{}, nil, "", nil, errInvalid("ref_text",
+				"%s needs ref_text (the reference clip's transcript) alongside ref_audio, or a saved voice that has one.", e.Label)
+		}
+	}
 	req := SpeakRequest{Text: text, Model: e, Voice: vc.Saved, Speaker: vc.Speaker, Gender: vc.Gender,
 		Instructions: strings.TrimSpace(p.Instructions), Language: strings.TrimSpace(p.Language),
 		RefAudio: p.RefAudio, RefText: p.RefText,
@@ -147,6 +157,42 @@ func (s *Server) prepare(ctx context.Context, p SpeechParams) (SpeakRequest, []s
 		name = vc.Named
 	}
 	return req, ignoredParams(e, req), name, rep, nil
+}
+
+// resolveRefAudio validates a request's ref_audio path (local absolute file,
+// refused for LAN PIN-only clients just like audio_path in /v1/audio/align).
+func resolveRefAudio(r *http.Request, raw string) (string, error) {
+	p := strings.TrimSpace(raw)
+	if p == "" {
+		return "", nil
+	}
+	if r.Header.Get(HeaderVia) == ViaLAN {
+		return "", &Error{
+			Status:  http.StatusForbidden,
+			Code:    CodeUnauthorized,
+			Param:   "ref_audio",
+			Message: "ref_audio requires loopback or the API key: upload a saved voice with POST /api/voices over LAN.",
+		}
+	}
+	return InputFile("ref_audio", p)
+}
+
+// savedVoiceRefText returns the transcript of the clip fillVoice clones from v.
+func savedVoiceRefText(v *core.Voice) string {
+	if v == nil {
+		return ""
+	}
+	switch {
+	case v.Locked && v.Sample != "":
+		return strings.TrimSpace(v.SampleText)
+	case v.Kind == core.VoiceDesigned:
+		if v.RefAudio != "" {
+			return strings.TrimSpace(v.RefText)
+		}
+		return strings.TrimSpace(v.SampleText)
+	default:
+		return strings.TrimSpace(v.RefText)
+	}
 }
 
 // ignoredParams lists what model e will not honour of req.

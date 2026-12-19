@@ -69,13 +69,13 @@ func TestInstructions(t *testing.T) {
 		}
 	}
 
-	var nr string
+	want := map[string]bool{}
 	for _, e := range catalog.Builtin().Entries {
-		if e.NeedsReference {
-			nr = e.ID
+		if e.NeedsReference && (!e.Hidden || e.Has(catalog.CapDialogue)) {
+			want[e.ID] = true
 		}
 	}
-	if nr == "" {
+	if len(want) == 0 {
 		t.Skip("no model needs a reference")
 	}
 	res := call(t, cs, "list_models", map[string]any{"task": "tts"})
@@ -89,7 +89,12 @@ func TestInstructions(t *testing.T) {
 			marked[m["id"].(string)] = true
 		}
 	}
-	if !marked[nr] || len(marked) != 1 {
-		t.Errorf("needs_reference marks %v, want %s", marked, nr)
+	if len(marked) != len(want) {
+		t.Errorf("needs_reference marks %v, want %v", marked, want)
+	}
+	for id := range want {
+		if !marked[id] {
+			t.Errorf("needs_reference missing %s in %v", id, marked)
+		}
 	}
 }

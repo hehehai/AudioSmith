@@ -265,7 +265,8 @@ final class Server: @unchecked Sendable {
                 let p = try msg.decodeParams(SynthesizeParams.self)
                 guard let synth else { throw RPCError(Code.methodNotFound, "Unknown method \(method)") }
                 let offline = self.offline
-                startJob(id) { try await synth.synthesize(p, job: id, offline: offline) }
+                let aux = (try? msg.decodeParams(AuxParams.self))?.auxPaths
+                startJob(id) { try await synth.synthesize(p, job: id, offline: offline, auxPaths: aux) }
             case Method.ttsDialogue:
                 let p = try msg.decodeParams(DialogueParams.self)
                 guard let synth else { throw RPCError(Code.methodNotFound, "Unknown method \(method)") }

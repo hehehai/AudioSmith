@@ -22,6 +22,8 @@ type generateBody struct {
 	Voice        voiceRef `json:"voice"`
 	Instructions string   `json:"instructions"`
 	Language     string   `json:"language"`
+	RefAudio     string   `json:"ref_audio"`
+	RefText      string   `json:"ref_text"`
 	Speed        float64  `json:"speed"`
 	Seed         int64    `json:"seed"`
 	Duration     float64  `json:"duration"`
@@ -50,7 +52,13 @@ func (s *Server) generate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errInvalid("bits", "bits is 16, 24 or 32."))
 		return
 	}
+	refAudio, err := resolveRefAudio(r, b.RefAudio)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	p := SpeechParams{Text: b.Text, Model: b.Model, Voice: string(b.Voice), Instructions: b.Instructions, Language: b.Language,
+		RefAudio: refAudio, RefText: strings.TrimSpace(b.RefText),
 		Speed: b.Speed, Seed: b.Seed, Duration: b.Duration, Steps: b.Steps, Temperature: b.Temperature, TopP: b.TopP,
 		Guidance: b.Guidance, Exaggeration: b.Exaggeration, Normalize: b.Normalize == nil || *b.Normalize, Align: b.Align || b.WordTimings, Bits: b.Bits,
 		Client: r.Header.Get(HeaderClient), Background: b.Background}

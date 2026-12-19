@@ -264,9 +264,9 @@ func TestM1Entries(t *testing.T) {
 // TestNeedsReference: every speech model kept speaks without a
 // reference: its own voices (Kokoro, CustomVoice), a default voice
 // (Qwen3-TTS Base, Chatterbox Turbo's conds.safetensors), or a design
-// (OmniVoice, VoiceDesign), except VibeVoice 1.5B, which only clones
-// (thread #166; MOSS-TTS-Nano was another); the flag needs the clone
-// capability.
+// (OmniVoice, VoiceDesign), except the dialogue models (SoulX-Podcast,
+// MOSS-TTSD, VibeVoice 1.5B), which only clone; the flag needs the
+// clone capability.
 func TestNeedsReference(t *testing.T) {
 	var got []string
 	for _, e := range Builtin().Entries {
@@ -274,8 +274,9 @@ func TestNeedsReference(t *testing.T) {
 			got = append(got, e.ID)
 		}
 	}
-	if !slices.Equal(got, []string{"vibevoice-1.5b"}) {
-		t.Errorf("needsReference: %q", got)
+	want := []string{"soulx-podcast-1.7b-8bit", "moss-ttsd-v1.0-8bit", "vibevoice-1.5b"}
+	if !slices.Equal(got, want) {
+		t.Errorf("needsReference: got %q, want %q", got, want)
 	}
 	c := Catalog{Version: 1, Entries: []Entry{{ID: "x", Label: "X", Name: "Xx", Family: "x", Repo: "o/x", Tasks: []Task{TaskTTS},
 		NeedsReference: true, Licence: Licence{ID: "mit", Name: "MIT", Commercial: true}}}}
