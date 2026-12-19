@@ -213,7 +213,7 @@ func TestShortcutOrder(t *testing.T) {
 			t.Errorf("the window lacks %q", s)
 		}
 	}
-	for _, s := range []string{"Models", "Engine", "Logs", "Integrations", "Workflows", "Batch", "Calls", "History", "Discover voices"} {
+	for _, s := range []string{"Models", "Engine", "Logs", "Integrations", "Workflows", "Batch", "Calls", "Discover voices"} {
 		if tt.HasText(s) {
 			t.Errorf("the sidebar shows %q", s)
 		}

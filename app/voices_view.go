@@ -86,7 +86,7 @@ func (a *app) voicesPage() {
 	t := c.Theme()
 	pageHeaderBar(pageHead{
 		title:  i18n.T("My voices"),
-		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices")},
+		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices"), width: 156},
 		tools: func(hn bool) {
 			if !hn {
 				headerFit(segmentedStyle(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
@@ -212,7 +212,7 @@ func (a *app) voiceTableRow(v *core.Voice, narrow bool) {
 	voiceListRow(spec, func() {
 		voiceNameCell(v.ID, v.Name, voiceLine(v), a.portrait(v), playing, hover, func() { voiceMarks(v) })
 		// Badges: a click filters the table by the value (thread #129).
-		badgeCell("kind", 104, func() { a.mineKindBadge(v) })
+		badgeCell("kind", 112, func() { a.mineKindBadge(v) })
 		if !narrow {
 			badgeCell("lang", 112, func() { a.mineLangBadge(v) })
 			metaCell(icons.CalendarMinimalistic, i18n.T("Created"), i18n.Date(v.CreatedAt), voiceDateW)

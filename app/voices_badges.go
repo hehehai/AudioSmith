@@ -39,7 +39,7 @@ func mineKindOf(v *core.Voice) int {
 func (a *app) mineKindBadge(v *core.Voice) {
 	kind := mineKindOf(v)
 	if kind == kindAll {
-		metaCell(icons.Tag, i18n.T("Kind"), mineKind(v), 104)
+		metaCell(icons.Tag, i18n.T("Kind"), mineKind(v), 112)
 		return
 	}
 	on := a.voiceKind == kind

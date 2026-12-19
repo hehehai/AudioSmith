@@ -342,7 +342,7 @@ func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) 
 // curated voice's language, compact gender·age, and use (+1) badges fit
 // untruncated in all four UI locales (tested by TestI18nLayoutDiscoverBadges).
 const (
-	galleryLangColW   = 108
+	galleryLangColW   = 128
 	galleryGenderColW = 136
 	galleryUseColW    = 144
 )

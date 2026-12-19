@@ -175,7 +175,7 @@ func (a *app) projRow(it projItem, withType, narrow bool) {
 		listTitle(it.title, it.sub)
 		if !narrow {
 			if withType { // a badge: a click filters by the type (thread #129)
-				badgeCell("type", 132, func() {
+				badgeCell("type", 156, func() {
 					f := slices.Index(projFilters, it.kind)
 					on := f > 0 && s.filter == f
 					metaBadge(badgeSpec{key: "b-type", ic: icons.Tag, value: projKindLabel(it.kind), on: on, onClick: func() {

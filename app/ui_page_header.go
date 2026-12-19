@@ -29,6 +29,7 @@ type pageHead struct {
 type headSearch struct {
 	key, placeholder string
 	label            string
+	width            float32
 	value            *string
 	changed          func()
 	focus            *bool
@@ -254,8 +255,11 @@ func headerSearch(s *headSearch, narrow bool) {
 		return
 	}
 	w := px(t, 240)
+	if s.width > 0 {
+		w = px(t, s.width)
+	}
 	if narrow {
-		w = px(t, 170)
+		w = min(w, px(t, 170))
 	}
 	ui.Row().Key(s.key+"-wrap").Style(style.Width(w), style.Shrink(1), style.MinWidth(px(t, 120))).Children(func() {
 		in := keepTextInputCaret(headerNav.app, s.value, searchField(s.key, valSig, s.placeholder, 0))

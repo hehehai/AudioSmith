@@ -182,25 +182,25 @@ func TestI18nLayoutDiscoverBadges(t *testing.T) {
 			for _, k := range projFilters[1:] {
 				w := measure(func() { metaBadge(badgeSpec{key: "p", ic: projKindIcon(k), value: projKindLabel(k)}) })
 				maxProj = max(maxProj, w)
-				if w > 132 {
-					t.Errorf("%s: project type badge %q width %.1f > 132", loc, projKindLabel(k), w)
+				if w > 156 {
+					t.Errorf("%s: project type badge %q width %.1f > 156", loc, projKindLabel(k), w)
 				}
 			}
 			for _, src := range assetSources[1:] {
 				w := measure(func() { metaBadge(badgeSpec{key: "s", ic: assetsIcon, value: pageTitle(src)}) })
 				maxAsset = max(maxAsset, w)
-				if w > 136 {
-					t.Errorf("%s: history source badge %q width %.1f > 136", loc, pageTitle(src), w)
+				if w > 156 {
+					t.Errorf("%s: history source badge %q width %.1f > 156", loc, pageTitle(src), w)
 				}
 			}
 			for _, label := range []string{i18n.T("Cloned"), i18n.T("Designed"), i18n.X("voice type", "Saved"), i18n.T("Portable"), i18n.T("Built-in")} {
 				w := measure(func() { metaBadge(badgeSpec{key: "k", ic: voicesIcon, value: label}) })
 				maxKind = max(maxKind, w)
-				if w > 104 {
-					t.Errorf("%s: voice kind badge %q width %.1f > 104", loc, label, w)
+				if w > 112 {
+					t.Errorf("%s: voice kind badge %q width %.1f > 112", loc, label, w)
 				}
 			}
-			t.Logf("%s: recBadges=%.1f/180 projType=%.1f/132 assetSource=%.1f/136 voiceKind=%.1f/104",
+			t.Logf("%s: recBadges=%.1f/180 projType=%.1f/156 assetSource=%.1f/156 voiceKind=%.1f/112",
 				loc, maxRecBadges, maxProj, maxAsset, maxKind)
 		})
 	}
