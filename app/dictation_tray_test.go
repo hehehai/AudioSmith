@@ -248,3 +248,96 @@ func TestSettingsSearchMatchesDockAndTray(t *testing.T) {
 		}
 	}
 }
+
+func TestShouldHideOnClose(t *testing.T) {
+	useMemKeys(t)
+	a, _, _ := newTestApp(t)
+	clear(a.jobList)
+	a.actCards = nil
+	a.dictTray.quitting = false
+	a.prefs.General.CloseToTray = false
+	a.prefs.API.Enabled = false
+
+	// 1. CloseToTray=false, API off, no connected agent, no running tasks → quit on close.
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be false when CloseToTray=false, API disabled, and no active tasks")
+	}
+
+	// 2. CloseToTray=false, API enabled → keep running in background so MCP/API is not killed.
+	a.prefs.API.Enabled = true
+	if !a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be true when Local API is enabled")
+	}
+	a.prefs.API.Enabled = false
+
+	// 3. CloseToTray=false, API disabled, but a running job exists → keep running in background.
+	a.jobsChanged(jobs.Job{ID: "render-1", Spec: jobs.Spec{Kind: services.KindRender}, State: jobs.StateRunning})
+	if !a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be true while a background job is running")
+	}
+	a.jobsChanged(jobs.Job{ID: "render-1", Spec: jobs.Spec{Kind: services.KindRender}, State: jobs.StateSucceeded})
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should return to false after the job finishes")
+	}
+
+	// 4. Activity cards: live card keeps running, while engine-error or done cards alone do not.
+	a.actCards = []actCard{{key: "engine", danger: true}, {key: "speech", done: true}}
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should ignore engine-error and finished activity cards")
+	}
+	a.actCards = []actCard{{key: "speech", title: "Generating speech"}}
+	if !a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be true while an active activity card is present")
+	}
+	a.actCards = nil
+
+	// 5. Connected MCP client keeps running even if API.Enabled was toggled off in prefs.
+	q := make(chan func(), 64)
+	a.postQueue = func(fn func()) { q <- fn }
+	drain := func() {
+		for {
+			select {
+			case fn := <-q:
+				fn()
+			default:
+				return
+			}
+		}
+	}
+	a.startAPI(t.TempDir())
+	t.Cleanup(func() {
+		a.stopAPI()
+		drain()
+	})
+	ts := httptest.NewServer(a.apiSrv.Handler())
+	t.Cleanup(ts.Close)
+	c := sdk.NewClient(&sdk.Implementation{Name: "codex", Version: "1.0"}, nil)
+	cs, err := c.Connect(context.Background(), &sdk.StreamableClientTransport{Endpoint: ts.URL + "/mcp"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end) && !a.agentConnected(); time.Sleep(10 * time.Millisecond) {
+		drain()
+	}
+	drain()
+	if !a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should be true while an MCP agent is connected")
+	}
+	cs.Close()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end) && a.agentConnected(); time.Sleep(10 * time.Millisecond) {
+		drain()
+	}
+	drain()
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose should return to false after the MCP agent disconnects")
+	}
+
+	// 6. Explicit quit (⌘Q / tray Quit / AppleScript) always quits even with everything active.
+	a.prefs.General.CloseToTray = true
+	a.prefs.API.Enabled = true
+	a.jobsChanged(jobs.Job{ID: "render-2", Spec: jobs.Spec{Kind: services.KindRender}, State: jobs.StateRunning})
+	a.dictTray.quitting = true
+	if a.shouldHideOnClose() {
+		t.Fatal("shouldHideOnClose must be false when quitting=true")
+	}
+}

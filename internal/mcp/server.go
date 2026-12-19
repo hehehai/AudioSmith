@@ -113,6 +113,11 @@ const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX, 
 	"Errors: licence_required/model_not_downloaded -> Models (or download_model with OK); engine_unavailable/queue_timeout/busy -> retry; " +
 	"needs_reference -> cloned voice or another model; confirm_required -> ask user. Only 127.0.0.1; report output paths. Resources: voice://{id}, history://recent."
 
+// defaultSessionTimeout is how long an idle Streamable HTTP MCP session stays
+// valid before the SDK expires it. Long conversations or renders can pause for
+// hours between tool calls; defaultMaxSessions bounds total concurrent sessions.
+const defaultSessionTimeout = 24 * time.Hour
+
 // New makes the MCP server.
 func New(o Options) *Server {
 	s := &Server{o: o, clients: map[string]*Client{}, maxClients: maxClients, sessions: newSessions()}
@@ -122,7 +127,7 @@ func New(o Options) *Server {
 	s.addResources()
 	s.srv.AddReceivingMiddleware(logTools, annotateTools)
 	s.handler = s.sessions.wrap(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s.srv },
-		&sdk.StreamableHTTPOptions{SessionTimeout: 30 * time.Minute, MaxRequestBodyBytes: 64 << 20}))
+		&sdk.StreamableHTTPOptions{SessionTimeout: defaultSessionTimeout, MaxRequestBodyBytes: 64 << 20}))
 	return s
 }
 

@@ -64,7 +64,7 @@ func (a *app) windowPresenceSettings() {
 			a.updateSettings(func(s *settings.Settings) { s.General.HideDock = hide })
 		})
 	})
-	settingRow("close-tray", i18n.T("Keep running when the window closes"), i18n.T("Closing the window keeps AudioSmith running in the background, so dictation and local API keep working."), func() {
+	settingRow("close-tray", i18n.T("Keep running when the window closes"), i18n.T("Closing the window always hides AudioSmith to the background. It also stays running automatically while the local API is on or tasks are in progress."), func() {
 		ui.Switch(usePtr(a, &f.closeToTray), "").Key("close-tray-switch").Label(i18n.T("Keep running when the window closes")).OnChange(func() {
 			a.pullPtr(&f.closeToTray)
 			defer a.bump()

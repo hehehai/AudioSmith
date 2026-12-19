@@ -10,7 +10,7 @@ package mcp
 //     which ends when the client quits), or
 //   - it made a request in the last IdleAfter: HTTP clients may go
 //     without closing their session, and then it lasts until the SDK's
-//     30-minute timeout.
+//     24-hour SessionTimeout.
 
 import (
 	"net/http"

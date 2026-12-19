@@ -148,9 +148,15 @@ type listener struct {
 	done chan struct{}
 }
 
+// serverIdleTimeout bounds idle keep-alive TCP connections between HTTP
+// requests (it does not affect active requests such as GET /mcp SSE streams).
+// Keeping idle connections open for 10 minutes reduces reconnect churn for
+// direct HTTP MCP clients without risking descriptor exhaustion.
+const serverIdleTimeout = 10 * time.Minute
+
 func (s *Server) serve(ln net.Listener, h http.Handler) *listener {
 	l := &listener{ln: ln, port: ln.Addr().(*net.TCPAddr).Port, done: make(chan struct{}),
-		srv: &http.Server{Handler: h, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+		srv: &http.Server{Handler: h, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: serverIdleTimeout, MaxHeaderBytes: 64 << 10,
 			ErrorLog: log.New(logWriter(s.o.Logf), "api: ", 0)}}
 	go func() {
 		defer close(l.done)

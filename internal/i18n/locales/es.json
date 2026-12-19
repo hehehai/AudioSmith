@@ -871,7 +871,7 @@
   "Close": "Cerrar",
   "Close a dialog or popover": "Cerrar un cuadro de diálogo o panel emergente",
   "Close the window": "Cerrar la ventana",
-  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "Al cerrar la ventana, AudioSmith sigue ejecutándose en segundo plano para que el dictado y la API local sigan funcionando.",
+  "Closing the window always hides AudioSmith to the background. It also stays running automatically while the local API is on or tasks are in progress.": "Al cerrar la ventana, AudioSmith siempre se oculta en segundo plano. Aunque esté desactivado, sigue ejecutándose automáticamente si la API local está activa o hay tareas en curso.",
   "Cloud services or local servers.": "Servicios en la nube o servidores locales.",
   "Cloud: text is sent to this provider": "Nube: el texto se envía a este proveedor",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codex lee las skills desde %s (todos los proyectos) o desde %s de un repositorio.",

@@ -191,3 +191,45 @@ func TestServerActiveClients(t *testing.T) {
 		return len(m.ActiveClients()) == 0 && !m.AgentConnected()
 	})
 }
+
+func TestSessionTimeoutAndReserveCleanup(t *testing.T) {
+	if defaultSessionTimeout != 24*time.Hour {
+		t.Fatalf("defaultSessionTimeout = %v, want 24h", defaultSessionTimeout)
+	}
+	if defaultMaxSessions != 64 {
+		t.Fatalf("defaultMaxSessions = %d, want 64", defaultMaxSessions)
+	}
+
+	now := time.Unix(9000, 0)
+	tr := newSessions()
+	tr.now = func() time.Time { return now }
+	tr.after = func(time.Duration, func()) {}
+	tr.maxSessions = 2
+
+	// One open session + one stale unopened session fill the cap.
+	tr.opened("open-1", "codex")
+	tr.remember("stale-1", false, "probe")
+	if tr.reserveNew() {
+		t.Fatal("reserveNew succeeded while cap was full with fresh unopened session")
+	}
+
+	// After IdleAfter, reserveNew evicts the stale unopened session and admits a new one,
+	// while preserving the open session (which stays valid until SessionTimeout or DELETE).
+	now = now.Add(IdleAfter)
+	if !tr.reserveNew() {
+		t.Fatal("reserveNew failed to evict stale unopened session after IdleAfter")
+	}
+	tr.finishNew("open-2", false, "workbuddy")
+	tr.opened("open-2", "workbuddy")
+
+	// With two open sessions, cap is enforced even after long idle intervals.
+	now = now.Add(2 * time.Hour)
+	if tr.reserveNew() {
+		t.Fatal("reserveNew bypassed cap while two open sessions held slots")
+	}
+	tr.closed("open-1")
+	if !tr.reserveNew() {
+		t.Fatal("reserveNew failed after an open session closed")
+	}
+	tr.finishNew("", false, "")
+}

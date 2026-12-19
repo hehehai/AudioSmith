@@ -297,3 +297,21 @@ func TestWebSocketTTSNoReaderLeakAndShutdownAndIdle(t *testing.T) {
 		t.Fatal("expected /ws/tts connection to close on Server.Close")
 	}
 }
+
+func TestServerIdleTimeoutKeepAlive(t *testing.T) {
+	if serverIdleTimeout != 10*time.Minute {
+		t.Fatalf("serverIdleTimeout = %v, want 10m", serverIdleTimeout)
+	}
+	f := newFake(t)
+	s := New(Options{Backend: f, Sched: f.sched, Bus: f.bus, Version: "test"})
+	if err := s.Start(0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close(context.Background()) })
+	s.mu.Lock()
+	got := s.loop.srv.IdleTimeout
+	s.mu.Unlock()
+	if got != 10*time.Minute {
+		t.Fatalf("loopback http.Server IdleTimeout = %v, want 10m", got)
+	}
+}

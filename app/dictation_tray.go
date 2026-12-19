@@ -238,15 +238,44 @@ func (a *app) updateTrayMenu() {
 	}))
 }
 
+// hasActiveWork reports whether AudioSmith has background work in progress
+// that should not be interrupted by closing the main window. Main thread.
+func (a *app) hasActiveWork() bool {
+	if len(a.jobList) > 0 || a.llmCalls.Load() > 0 {
+		return true
+	}
+	if a.dict != nil && a.dict.phase.live() {
+		return true
+	}
+	if len(a.downloads()) > 0 {
+		return true
+	}
+	for _, c := range a.callFull {
+		if c != nil && c.Live() {
+			return true
+		}
+	}
+	for _, cd := range a.actCards {
+		if !cd.done && cd.key != "engine" {
+			return true
+		}
+	}
+	return false
+}
+
 // shouldHideOnClose reports whether closing the main window should hide it
-// instead of quitting AudioSmith.
+// instead of quitting AudioSmith. Explicit quits (⌘Q, tray menu, AppleScript)
+// set quitting=true and always quit cleanly.
 func (a *app) shouldHideOnClose() bool {
-	return a.prefs.General.CloseToTray && !a.dictTray.quitting
+	if a.dictTray.quitting {
+		return false
+	}
+	return a.prefs.General.CloseToTray || a.prefs.API.Enabled || a.agentConnected() || a.hasActiveWork()
 }
 
 // connectWindowClose keeps AudioSmith running in the background when its
-// window closes (the setting), and quits otherwise: the hidden pill window
-// must not keep the app alive.
+// window closes (CloseToTray, active Local API / MCP, or running tasks),
+// and quits otherwise: the hidden pill window must not keep the app alive.
 func (a *app) connectWindowClose() {
 	if a.win == nil {
 		return

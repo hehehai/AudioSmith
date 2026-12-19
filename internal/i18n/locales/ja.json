@@ -871,7 +871,7 @@
   "Close": "閉じる",
   "Close a dialog or popover": "ダイアログやポップオーバーを閉じる",
   "Close the window": "ウインドウを閉じる",
-  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "ウィンドウを閉じても AudioSmith がバックグラウンドで動作し続け、音声入力やローカル API を引き続き利用できます。",
+  "Closing the window always hides AudioSmith to the background. It also stays running automatically while the local API is on or tasks are in progress.": "ウィンドウを閉じても常にバックグラウンドで動作し続けます。オフでも、ローカル API が有効なときやタスク実行中は自動でバックグラウンドに留まります。",
   "Cloud services or local servers.": "クラウドサービスまたはローカルサーバ。",
   "Cloud: text is sent to this provider": "クラウド：テキストはこのプロバイダに送信されます",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codexは%s（すべてのプロジェクト）またはリポジトリの%sからスキルを読み込みます。",

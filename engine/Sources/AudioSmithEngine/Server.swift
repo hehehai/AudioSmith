@@ -1,4 +1,5 @@
 import AudioSmithProtocol
+import Darwin
 import Foundation
 @preconcurrency import MLX
 
@@ -198,8 +199,7 @@ final class Server: @unchecked Sendable {
             log("stdin failed: \(error)")
         }
         // The app closed our stdin: it quit or crashed. Don't outlive it.
-        cancelAll()
-        exit(0)
+        terminateProcess()
     }
 
     func handle(id: String, method: String, _ msg: Incoming) {
@@ -234,9 +234,8 @@ final class Server: @unchecked Sendable {
                 MLX.Memory.clearCache()
                 out.result(id, Empty())
             case Method.shutdown:
-                cancelAll()
                 out.result(id, Empty())
-                exit(0)
+                terminateProcess()
             case Method.jobCancel:
                 let p = try msg.decodeParams(CancelParams.self)
                 out.result(id, CancelResult(cancelled: cancel(p.job)))
@@ -491,6 +490,16 @@ final class Server: @unchecked Sendable {
         cancelled.formUnion(jobs.keys)
         lock.unlock()
         tasks.forEach { $0.cancel() }
+    }
+
+    /// Cancels running work, flushes stdio, and terminates via POSIX `_exit(0)`
+    /// so C++ static/atexit destructors (MLX's global Metal Device/CommandEncoder)
+    /// never race with background Swift concurrency inference threads.
+    private func terminateProcess() -> Never {
+        cancelAll()
+        fflush(stdout)
+        fflush(stderr)
+        Darwin._exit(0)
     }
 }
 

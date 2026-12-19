@@ -871,7 +871,7 @@
   "Close": "关闭",
   "Close a dialog or popover": "关闭对话框或弹出面板",
   "Close the window": "关闭窗口",
-  "Closing the window keeps AudioSmith running in the background, so dictation and local API keep working.": "关闭窗口后 AudioSmith 将继续在后台运行，听写和本地 API 仍可正常工作。",
+  "Closing the window always hides AudioSmith to the background. It also stays running automatically while the local API is on or tasks are in progress.": "关闭窗口时始终在后台保持运行。即使关闭此项，启用本地 API 或有任务运行时也会自动在后台保活。",
   "Cloud services or local servers.": "云端服务或本地服务器。",
   "Cloud: text is sent to this provider": "云端：文字会发送给该服务商",
   "Codex reads skills from %s (all projects) or a repository's %s.": "Codex 从 %s（所有项目）或仓库的 %s 读取技能。",
