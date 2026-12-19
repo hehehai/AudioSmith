@@ -26,7 +26,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
-var promptSlugs = []string{"claude-code", "codex", "cursor", "mcp"}
+var promptSlugs = []string{"claude-code", "codex", "cursor", "workbuddy", "dsh", "qwen", "gemini-cli", "mcp"}
 
 func skillTestEnv(e integEnv) promptEnv {
 	return promptEnv{integEnv: e, Voices: []string{"Narrator", "Ann"}, Bindings: map[string]string{"claude-code": "Narrator"}, Dir: "/Users/me/AudioSmith/mcp"}

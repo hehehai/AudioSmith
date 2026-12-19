@@ -63,11 +63,23 @@ var integrations = []integration{
 	{Slug: "claude-code", Name: "Claude Code", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://docs.anthropic.com/en/docs/claude-code/mcp", Blocks: claudeCodeBlocks},
 	{Slug: "cursor", Name: "Cursor", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://docs.cursor.com/context/model-context-protocol", Blocks: cursorBlocks},
 	{Slug: "codex", Name: "Codex CLI", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://github.com/openai/codex", Blocks: codexBlocks},
+	{Slug: "workbuddy", Name: "WorkBuddy", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://www.codebuddy.cn/work/", Blocks: workbuddyBlocks},
+	{Slug: "dsh", Name: "DSH", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://github.com/deepseek-ai/dsh", Blocks: dshBlocks},
+	{Slug: "qwen", Name: "QwenWork", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://www.qianwen.com", Blocks: qwenBlocks},
+	{Slug: "gemini-cli", Name: "Gemini CLI", Kind: "Agents", Caps: []string{"MCP server"}, URL: "https://github.com/google-gemini/gemini-cli", Blocks: geminiCLIBlocks},
 	{Slug: "mcp", Name: "Model Context Protocol", Kind: "MCP", Caps: []string{"MCP server"}, URL: "https://modelcontextprotocol.io", Blocks: mcpBlocks},
 	{Slug: "openai-sdk", Name: "OpenAI SDK", Kind: "Developer tools", Caps: []string{"Speech API", "Transcription API"}, URL: "https://platform.openai.com/docs/api-reference/audio", Blocks: openAISDKBlocks},
 	{Slug: "openai-agents", Name: "OpenAI Agents SDK", Kind: "Agents", Caps: []string{"Speech API", "Transcription API"}, URL: "https://openai.github.io/openai-agents-python/voice/quickstart/", Blocks: agentsBlocks},
 	{Slug: "n8n", Name: "n8n", Kind: "Automation", Caps: []string{"Speech API", "Workflow template"}, URL: "https://n8n.io", Blocks: n8nBlocks},
 	{Slug: "twilio", Name: "Twilio", Kind: "Automation", Caps: []string{"Phone calls"}, URL: "https://www.twilio.com/docs/voice/media-streams", Blocks: twilioBlocks}, // M6b: calls_pages.go, its page twilio_view.go (thread #23)
+}
+
+// integTitle is a card's display name in the current locale.
+func integTitle(in integration) string {
+	if in.Slug == "qwen" && strings.HasPrefix(i18n.Locale(), "zh") {
+		return "千问 (QwenWork)"
+	}
+	return in.Name
 }
 
 // integrationBySlug finds a card.
@@ -200,6 +212,73 @@ func codexBlocks(e integEnv) []integBlock {
 	return []integBlock{
 		{Title: i18n.T("Client configuration"), Hint: i18n.T("Merge this into ~/.codex/config.toml."), Lang: "toml", Code: b.String(), File: "config.toml"},
 		{Title: i18n.T("Through the stdio shim"), Hint: i18n.T("For Codex versions without HTTP servers: AudioSmith relays to the running app."), Lang: "toml", Code: stdio},
+	}
+}
+
+func stdioJSON(e integEnv, client string, extra ...kv) string {
+	srv := obj{
+		{"command", e.Exe},
+		{"args", []string{"--mcp-stdio", "--client", client}},
+	}
+	if e.auth() {
+		srv = append(srv, kv{"env", obj{{integKeyEnv, e.keyRef("${" + integKeyEnv + "}")}}})
+	}
+	srv = append(srv, extra...)
+	return jsonText(obj{{"mcpServers", obj{{"audiosmith", srv}}}})
+}
+
+func workbuddyBlocks(e integEnv) []integBlock {
+	conf := obj{{"mcpServers", obj{{"audiosmith", obj{
+		{"type", "streamable-http"},
+		{"url", e.mcpURL()},
+		{"headers", e.headersObj("workbuddy", "${"+integKeyEnv+"}")},
+		{"timeout", 600000},
+	}}}}}
+	return []integBlock{
+		{Title: i18n.T("Client configuration"), Hint: i18n.T("Merge this into ~/.workbuddy-ai/mcp.json, then restart WorkBuddy and click Trust in Connectors."), Lang: "json", Code: jsonText(conf), File: "mcp.json"},
+		{Title: i18n.T("Through the stdio shim"), Hint: i18n.T("If HTTP servers are unavailable, AudioSmith relays stdio to the running app."), Lang: "json", Code: stdioJSON(e, "workbuddy")},
+	}
+}
+
+func dshBlocks(e integEnv) []integBlock {
+	var y strings.Builder
+	fmt.Fprintf(&y, "plugins:\n  \"@deepseek-ai/dsh-mcp-client\":\n    servers:\n      - serverName: audiosmith\n        transport: stdio\n        command: %q\n        args: [\"--mcp-stdio\"]\n        env:\n          AUDIOSMITH_CLIENT: \"dsh\"\n", e.Exe)
+	if e.auth() {
+		fmt.Fprintf(&y, "          %s: %q\n", integKeyEnv, e.keyRef("${"+integKeyEnv+"}"))
+	}
+	httpConf := obj{
+		{"serverName", "audiosmith"},
+		{"transport", "streamable-http"},
+		{"url", e.mcpURL()},
+		{"headers", e.headersObj("dsh", "${"+integKeyEnv+"}")},
+	}
+	return []integBlock{
+		{Title: i18n.T("Client configuration"), Hint: i18n.T("Merge this into ~/.dsh/profiles/desktop/cordis.patch.yml."), Lang: "yaml", Code: y.String(), File: "cordis.patch.yml"},
+		{Title: i18n.T("Streamable HTTP"), Hint: i18n.T("Generic Streamable HTTP configuration when connecting over HTTP."), Lang: "json", Code: jsonText(httpConf)},
+	}
+}
+
+func qwenBlocks(e integEnv) []integBlock {
+	conf := obj{{"mcpServers", obj{{"audiosmith", obj{
+		{"type", "streamable-http"},
+		{"url", e.mcpURL()},
+		{"headers", e.headersObj("qwenwork", "${"+integKeyEnv+"}")},
+		{"enabled", true},
+	}}}}}
+	return []integBlock{
+		{Title: i18n.T("Client configuration"), Hint: i18n.T("Merge this into ~/.qwenworkcn/mcp.json."), Lang: "json", Code: jsonText(conf), File: "mcp.json"},
+		{Title: i18n.T("Through the stdio shim"), Hint: i18n.T("If HTTP servers are unavailable, AudioSmith relays stdio to the running app."), Lang: "json", Code: stdioJSON(e, "qwenwork", kv{"enabled", true})},
+	}
+}
+
+func geminiCLIBlocks(e integEnv) []integBlock {
+	conf := obj{{"mcpServers", obj{{"audiosmith", obj{
+		{"httpUrl", e.mcpURL()},
+		{"headers", e.headersObj("gemini-cli", "${"+integKeyEnv+"}")},
+	}}}}}
+	return []integBlock{
+		{Title: i18n.T("Client configuration"), Hint: i18n.T("Merge this into ~/.gemini/settings.json."), Lang: "json", Code: jsonText(conf), File: "settings.json"},
+		{Title: i18n.T("Through the stdio shim"), Hint: i18n.T("If HTTP servers are unavailable, AudioSmith relays stdio to the running app."), Lang: "json", Code: stdioJSON(e, "gemini-cli")},
 	}
 }
 
@@ -403,6 +482,14 @@ func integAbout(slug string) string {
 		return i18n.T("Give Cursor's agent AudioSmith's speech tools.")
 	case "codex":
 		return i18n.T("Add AudioSmith to Codex's MCP servers.")
+	case "workbuddy":
+		return i18n.T("Connect WorkBuddy to AudioSmith over MCP: speech, voices, dubbing, transcripts.")
+	case "dsh":
+		return i18n.T("Add AudioSmith to DSH (DeepSeek Harness) through its MCP plugin.")
+	case "qwen":
+		return i18n.T("Connect QwenWork to AudioSmith through MCP: speech, voices, dubbing, transcripts.")
+	case "gemini-cli":
+		return i18n.T("Add AudioSmith to Gemini CLI's MCP servers.")
 	case "mcp":
 		return i18n.T("Any MCP client: Streamable HTTP, or the stdio shim.")
 	case "openai-sdk":

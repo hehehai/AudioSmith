@@ -14,6 +14,8 @@ package mcp
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,10 +31,19 @@ const HeaderTransport = "X-AudioSmith-Transport"
 const IdleAfter = 60 * time.Second
 
 type session struct {
-	open     bool
-	stdio    bool
-	inflight int
-	last     time.Time
+	open         bool
+	stdio        bool
+	inflight     int
+	last         time.Time
+	headerClient string // X-AudioSmith-Client (preferred)
+	infoClient   string // MCP initialize clientInfo.name (fallback)
+}
+
+func (s *session) clientName() string {
+	if c := strings.TrimSpace(s.headerClient); c != "" {
+		return c
+	}
+	return strings.TrimSpace(s.infoClient)
 }
 
 // sessions tracks the MCP sessions by id. Goroutine-safe.
@@ -42,8 +53,19 @@ type sessions struct {
 	after     func(time.Duration, func()) // time.AfterFunc
 	m         map[string]*session
 	connected bool
+	active    []string
 	onChange  func(bool)
+	onClients func()
 	timer     bool // a recheck is scheduled
+}
+
+func firstClient(xs []string) string {
+	for _, x := range xs {
+		if s := strings.TrimSpace(x); s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 func newSessions() *sessions {
@@ -54,8 +76,29 @@ func newSessions() *sessions {
 	}
 }
 
-// opened marks a session open (the SDK's InitializedHandler).
-func (t *sessions) opened(id string) {
+// remember records transport/client metadata for an SDK-issued session id
+// from its initialize HTTP response before notifications/initialized arrives.
+func (t *sessions) remember(id string, stdio bool, client string) {
+	if id == "" {
+		return
+	}
+	t.mu.Lock()
+	s := t.m[id]
+	if s == nil {
+		s = &session{}
+		t.m[id] = s
+	}
+	s.last = t.now()
+	s.stdio = s.stdio || stdio
+	if cl := strings.TrimSpace(client); cl != "" {
+		s.headerClient = cl
+	}
+	t.changedLocked()
+}
+
+// opened marks a session open (the SDK's InitializedHandler). Optional client
+// arguments are [headerClient, infoClient] (or a single client name).
+func (t *sessions) opened(id string, client ...string) {
 	if id == "" {
 		return
 	}
@@ -66,6 +109,21 @@ func (t *sessions) opened(id string) {
 		t.m[id] = s
 	}
 	s.open, s.last = true, t.now()
+	switch len(client) {
+	case 1:
+		if cl := strings.TrimSpace(client[0]); cl != "" {
+			s.headerClient = cl
+		}
+	default:
+		if len(client) >= 2 {
+			if cl := strings.TrimSpace(client[0]); cl != "" {
+				s.headerClient = cl
+			}
+			if info := strings.TrimSpace(client[1]); info != "" {
+				s.infoClient = info
+			}
+		}
+	}
 	t.changedLocked()
 }
 
@@ -81,7 +139,7 @@ func (t *sessions) closed(id string) {
 // Mcp-Session-Id, which the SDK answers with 404) leave nothing behind
 // (code review 11-02, N6). begin reports whether it counted the request;
 // end only ends counted ones.
-func (t *sessions) begin(id string, stdio bool) bool {
+func (t *sessions) begin(id string, stdio bool, client ...string) bool {
 	t.mu.Lock()
 	s := t.m[id]
 	if s == nil {
@@ -91,6 +149,9 @@ func (t *sessions) begin(id string, stdio bool) bool {
 	s.inflight++
 	s.last = t.now()
 	s.stdio = s.stdio || stdio
+	if cl := firstClient(client); cl != "" {
+		s.headerClient = cl
+	}
 	t.changedLocked()
 	return true
 }
@@ -110,11 +171,14 @@ func (t *sessions) end(id string) {
 // seen marks a request that was not counted (its session opened during
 // it: the initialized notification) as the session's latest, with its
 // transport.
-func (t *sessions) seen(id string, stdio bool) {
+func (t *sessions) seen(id string, stdio bool, client ...string) {
 	t.mu.Lock()
 	if s := t.m[id]; s != nil {
 		s.last = t.now()
 		s.stdio = s.stdio || stdio
+		if cl := firstClient(client); cl != "" {
+			s.headerClient = cl
+		}
 		if !s.stdio {
 			t.scheduleLocked(IdleAfter + time.Second)
 		}
@@ -154,6 +218,37 @@ func (t *sessions) live(s *session, now time.Time) bool {
 	return s.open && (s.stdio || s.inflight > 0 || now.Sub(s.last) < IdleAfter)
 }
 
+func (t *sessions) activeClientsLocked(now time.Time) []string {
+	seen := map[string]string{}
+	for _, s := range t.m {
+		if !t.live(s, now) {
+			continue
+		}
+		cl := s.clientName()
+		if cl == "" {
+			continue
+		}
+		key := strings.ToLower(cl)
+		if prev, dup := seen[key]; !dup || cl < prev {
+			seen[key] = cl
+		}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(seen))
+	for _, cl := range seen {
+		out = append(out, cl)
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		if c := strings.Compare(strings.ToLower(a), strings.ToLower(b)); c != 0 {
+			return c
+		}
+		return strings.Compare(a, b)
+	})
+	return out
+}
+
 // changedLocked works out whether a client is connected, drops sessions
 // that never opened, unlocks, and tells onChange of a change.
 func (t *sessions) changedLocked() {
@@ -165,12 +260,19 @@ func (t *sessions) changedLocked() {
 		}
 		c = c || t.live(s, now)
 	}
+	active := t.activeClientsLocked(now)
 	changed := c != t.connected
+	clientsChanged := changed || !slices.Equal(active, t.active)
 	t.connected = c
+	t.active = active
 	fn := t.onChange
+	clFn := t.onClients
 	t.mu.Unlock()
 	if changed && fn != nil {
 		fn(c)
+	}
+	if clientsChanged && clFn != nil {
+		clFn()
 	}
 }
 
@@ -187,20 +289,31 @@ func (t *sessions) Connected() bool {
 	return false
 }
 
+// ActiveClients returns the deduplicated names of currently live MCP clients.
+func (t *sessions) ActiveClients() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.activeClientsLocked(t.now())
+}
+
 // wrap tracks the requests of h by their session.
 func (t *sessions) wrap(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := r.Header.Get("Mcp-Session-Id")
-		if id == "" {
-			h.ServeHTTP(w, r) // initialize: the session opens with initialized
-			return
-		}
 		// Only a client on this Mac can be the stdio shim: a LAN client
 		// claiming it would keep the menu bar's dot lit.
 		stdio := r.Header.Get(HeaderTransport) == "stdio" && r.Header.Get(api.HeaderVia) == api.ViaLoopback
-		if !t.begin(id, stdio) {
+		client := strings.TrimSpace(r.Header.Get(api.HeaderClient))
+		id := r.Header.Get("Mcp-Session-Id")
+		if id == "" {
+			h.ServeHTTP(w, r) // initialize: the session opens with initialized
+			if sid := w.Header().Get("Mcp-Session-Id"); sid != "" {
+				t.remember(sid, stdio, client)
+			}
+			return
+		}
+		if !t.begin(id, stdio, client) {
 			h.ServeHTTP(w, r)
-			t.seen(id, stdio)
+			t.seen(id, stdio, client)
 			return
 		}
 		defer t.end(id)
@@ -211,10 +324,22 @@ func (t *sessions) wrap(h http.Handler) http.Handler {
 // AgentConnected reports whether an MCP client is connected now.
 func (s *Server) AgentConnected() bool { return s.sessions.Connected() }
 
+// ActiveClients returns the deduplicated names of MCP clients that currently
+// have a live session.
+func (s *Server) ActiveClients() []string { return s.sessions.ActiveClients() }
+
 // OnAgentConnected calls fn (on any goroutine) when the answer of
 // AgentConnected changes. Set it once, before clients come.
 func (s *Server) OnAgentConnected(fn func(connected bool)) {
 	s.sessions.mu.Lock()
 	s.sessions.onChange = fn
+	s.sessions.mu.Unlock()
+}
+
+// OnClientsChanged calls fn (on any goroutine) when the set of live MCP
+// sessions or their client names changes. Set it once, before clients come.
+func (s *Server) OnClientsChanged(fn func()) {
+	s.sessions.mu.Lock()
+	s.sessions.onClients = fn
 	s.sessions.mu.Unlock()
 }

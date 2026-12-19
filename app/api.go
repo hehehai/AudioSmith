@@ -62,6 +62,14 @@ type apiState struct {
 	integManual  bool   // thread #33: an agent page's Manual setup is open
 	skillAsk     bool   // thread #34: the Install skill dialog is open
 	skillAskSlug string // agent slug for the persistent skill-dialog
+
+	integStatus      map[string]agentConnStatus // cached per-agent live/config status (main thread)
+	integStatusAt    time.Time                  // last completed disk scan
+	integStatusBusy  bool                       // background scan in flight
+	integStatusAgain bool                       // rescan requested while busy
+	integStatusDirty bool                       // rescan needed when Developers is visible
+	integStatusGen   uint64                     // monotonic scan generation
+	integNavPath     string                     // last /developers path that triggered a refresh
 }
 
 // apiForm is what the settings page's controls bind to.
@@ -96,7 +104,8 @@ func (a *app) startAPI(dataDir string) {
 		ShareChanged: func() { a.post(a.refreshShare) },     // the PIN's lock (code review 11-03 M1)
 	})
 	m := mcpsrv.New(mcpsrv.Options{API: srv, Backend: b, Version: a.version})
-	m.OnAgentConnected(func(bool) { a.post(a.updateTray) }) // the menu bar icon's violet dot
+	m.OnAgentConnected(func(bool) { a.post(a.updateTray) })     // the menu bar icon's violet dot
+	m.OnClientsChanged(func() { a.post(a.onMCPStatusChanged) }) // Developers agent status
 	srv.MountMCP(m.Handler())
 	a.apiSrv, a.apiMCP, a.apiBackend = srv, m, b
 	a.syncAPIForm()

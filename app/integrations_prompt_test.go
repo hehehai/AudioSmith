@@ -55,6 +55,10 @@ func TestAgentPrompts(t *testing.T) {
 		"claude-code": {"X-AudioSmith-Client: claude-code", "claude mcp add --transport http --scope user audiosmith http://127.0.0.1:4000/mcp", "claude mcp list", "claude mcp get audiosmith", "`~/.claude/skills/audiosmith/`", "`.claude/skills/audiosmith/`", `D="$HOME/.claude/skills/audiosmith"`},
 		"codex":       {`"X-AudioSmith-Client" = "codex-cli"`, "~/.codex/config.toml", "[mcp_servers.audiosmith]", `url = "http://127.0.0.1:4000/mcp"`, "tool_timeout_sec = 600", `"--mcp-stdio", "--client", "codex-cli"`, "codex mcp list", "`~/.agents/skills/audiosmith/`", `D="$HOME/.agents/skills/audiosmith"`},
 		"cursor":      {`"X-AudioSmith-Client": "cursor"`, "~/.cursor/mcp.json", ".cursor/mcp.json", `"url": "http://127.0.0.1:4000/mcp"`, "`~/.cursor/skills/audiosmith/`", `D="$HOME/.cursor/skills/audiosmith"`},
+		"workbuddy":   {`"X-AudioSmith-Client": "workbuddy"`, "~/.workbuddy-ai/mcp.json", `"type": "streamable-http"`, `"url": "http://127.0.0.1:4000/mcp"`, `"timeout": 600000`, "`~/.workbuddy-ai/skills/audiosmith/`", `D="$HOME/.workbuddy-ai/skills/audiosmith"`},
+		"dsh":         {"X-AudioSmith-Client: dsh", "~/.dsh/profiles/desktop/cordis.patch.yml", "@deepseek-ai/dsh-mcp-client", "serverName: audiosmith", "transport: stdio", `args: ["--mcp-stdio"]`, "`~/.dsh/skills/audiosmith/`", `D="$HOME/.dsh/skills/audiosmith"`},
+		"qwen":        {`"X-AudioSmith-Client": "qwenwork"`, "~/.qwenworkcn/mcp.json", `"type": "streamable-http"`, `"url": "http://127.0.0.1:4000/mcp"`, `"enabled": true`, "`~/.qwenworkcn/skills/audiosmith/`", `D="$HOME/.qwenworkcn/skills/audiosmith"`},
+		"gemini-cli":  {`"X-AudioSmith-Client": "gemini-cli"`, "~/.gemini/settings.json", `"httpUrl": "http://127.0.0.1:4000/mcp"`, "`~/.gemini/skills/audiosmith/`", `D="$HOME/.gemini/skills/audiosmith"`},
 		"mcp":         {`"X-AudioSmith-Client": "<your-name>"`, `"type": "http"`, testExe, `"--mcp-stdio"`, "`~/.agents/skills`", `D="$HOME/.agents/skills/audiosmith"`},
 	}
 	for _, lang := range []string{"en", "zh-Hans", "ja", "es"} {

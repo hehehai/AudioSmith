@@ -228,12 +228,19 @@ func (a *app) navigate(path string) {
 	a.settingsOpen = false
 	if path == a.router.Path() {
 		a.router.move = 0
+		if path == "/developers" || strings.HasPrefix(path, "/developers/") {
+			a.refreshIntegStatus(false)
+		}
 		a.bump()
 		return
 	}
 	a.leavePage()
 	a.router.stage(path, false)
 	a.syncNav(ui.Untrack(a.router.Path))
+	if path == "/developers" || strings.HasPrefix(path, "/developers/") {
+		a.integNavPath = path
+		a.refreshIntegStatus(true)
+	}
 	a.bump()
 }
 

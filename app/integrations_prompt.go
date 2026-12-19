@@ -33,6 +33,10 @@ var promptAgents = map[string]promptAgent{
 	"claude-code": {Name: "Claude Code", Client: "claude-code", Skills: "~/.claude/skills"},
 	"codex":       {Name: "Codex", Client: "codex-cli", Skills: "~/.agents/skills"},
 	"cursor":      {Name: "Cursor", Client: "cursor", Skills: "~/.cursor/skills"},
+	"workbuddy":   {Name: "WorkBuddy", Client: "workbuddy", Skills: "~/.workbuddy-ai/skills"},
+	"dsh":         {Name: "DSH", Client: "dsh", Skills: "~/.dsh/skills"},
+	"qwen":        {Name: "QwenWork", Client: "qwenwork", Skills: "~/.qwenworkcn/skills"},
+	"gemini-cli":  {Name: "Gemini CLI", Client: "gemini-cli", Skills: "~/.gemini/skills"},
 	"mcp":         {Name: "MCP", Skills: "~/.agents/skills"}, // the Agent Skills standard's shared folder
 }
 
@@ -228,6 +232,14 @@ func agentPrompt(slug string, p promptEnv) string {
 		promptCodex(&b, p)
 	case "cursor":
 		promptCursor(&b, p)
+	case "workbuddy":
+		promptWorkBuddy(&b, p)
+	case "dsh":
+		promptDSH(&b, p)
+	case "qwen":
+		promptQwen(&b, p)
+	case "gemini-cli":
+		promptGeminiCLI(&b, p)
 	default:
 		promptAnyMCP(&b, p)
 	}
@@ -302,6 +314,70 @@ func promptCursor(b *strings.Builder, p promptEnv) {
 		w("   " + i18n.T("Put the key from the Keychain in place of %s.", keyPlaceholder))
 	}
 	w("   " + i18n.T("Cursor loads the file by itself; if AudioSmith's tools do not show up, ask me to turn on audiosmith in Cursor's MCP settings or to restart Cursor."))
+}
+
+// promptWorkBuddy is step 2 for WorkBuddy: ~/.workbuddy-ai/mcp.json.
+func promptWorkBuddy(b *strings.Builder, p promptEnv) {
+	w := func(s string) { b.WriteString(s + "\n") }
+	w("   " + i18n.T("Edit ~/.workbuddy-ai/mcp.json (or ~/.workbuddy/.mcp.json if that is your WorkBuddy folder; create it if missing). Set mcpServers.audiosmith to this entry and keep the other servers; if the file is not valid JSON, stop and tell me:"))
+	h := obj{{api.HeaderClient, "workbuddy"}}
+	if p.auth() {
+		h = append(h, kv{"Authorization", p.authValue()})
+	}
+	w("```json\n" + jsonText(obj{{"mcpServers", obj{{"audiosmith", obj{{"type", "streamable-http"}, {"url", p.mcpURL()}, {"headers", h}, {"timeout", 600000}}}}}}) + "\n```")
+	if p.keyMode() == keyKeychain {
+		w("   " + i18n.T("Put the key from the Keychain in place of %s.", keyPlaceholder))
+	}
+	w("   " + i18n.T("After saving, ask me to restart WorkBuddy and click Trust in Connectors. If HTTP is unavailable, use AudioSmith's stdio relay instead (`--mcp-stdio --client workbuddy`)."))
+}
+
+// promptDSH is step 2 for DSH (DeepSeek Harness): ~/.dsh/profiles/desktop/cordis.patch.yml.
+func promptDSH(b *strings.Builder, p promptEnv) {
+	w := func(s string) { b.WriteString(s + "\n") }
+	w("   " + i18n.T("Edit ~/.dsh/profiles/desktop/cordis.patch.yml (create it if missing) and merge this audiosmith entry under plugins.\"@deepseek-ai/dsh-mcp-client\".servers, keeping other servers:"))
+	var y strings.Builder
+	fmt.Fprintf(&y, "plugins:\n  \"@deepseek-ai/dsh-mcp-client\":\n    servers:\n      - serverName: audiosmith\n        transport: stdio\n        command: %q\n        args: [\"--mcp-stdio\"]\n        env:\n          AUDIOSMITH_CLIENT: \"dsh\"\n", p.Exe)
+	switch p.keyMode() {
+	case keyKeychain:
+		fmt.Fprintf(&y, "          %s: %q\n", integKeyEnv, keyPlaceholder)
+	case keyIncluded:
+		fmt.Fprintf(&y, "          %s: %q\n", integKeyEnv, p.Key)
+	}
+	w("```yaml\n" + y.String() + "```")
+	if p.keyMode() == keyKeychain {
+		w("   " + i18n.T("Put the key from the Keychain in place of %s.", keyPlaceholder))
+	}
+	w("   " + i18n.T("If your DSH setup connects over Streamable HTTP instead, point serverName audiosmith at %s with header %s.", p.mcpURL(), api.HeaderClient+": dsh"))
+}
+
+// promptQwen is step 2 for QwenWork: ~/.qwenworkcn/mcp.json.
+func promptQwen(b *strings.Builder, p promptEnv) {
+	w := func(s string) { b.WriteString(s + "\n") }
+	w("   " + i18n.T("Edit ~/.qwenworkcn/mcp.json (create it if missing). Set mcpServers.audiosmith to this entry and keep the other servers; if the file is not valid JSON, stop and tell me:"))
+	h := obj{{api.HeaderClient, "qwenwork"}}
+	if p.auth() {
+		h = append(h, kv{"Authorization", p.authValue()})
+	}
+	w("```json\n" + jsonText(obj{{"mcpServers", obj{{"audiosmith", obj{{"type", "streamable-http"}, {"url", p.mcpURL()}, {"headers", h}, {"enabled", true}}}}}}) + "\n```")
+	if p.keyMode() == keyKeychain {
+		w("   " + i18n.T("Put the key from the Keychain in place of %s.", keyPlaceholder))
+	}
+	w("   " + i18n.T("If HTTP is unavailable, use AudioSmith's stdio relay (`--mcp-stdio --client qwenwork`) with `enabled: true`, and restart QwenWork if the tools do not appear."))
+}
+
+// promptGeminiCLI is step 2 for Gemini CLI: ~/.gemini/settings.json.
+func promptGeminiCLI(b *strings.Builder, p promptEnv) {
+	w := func(s string) { b.WriteString(s + "\n") }
+	w("   " + i18n.T("Edit ~/.gemini/settings.json (create it if missing). Set mcpServers.audiosmith to this entry and keep all other settings; if the file is not valid JSON, stop and tell me:"))
+	h := obj{{api.HeaderClient, "gemini-cli"}}
+	if p.auth() {
+		h = append(h, kv{"Authorization", p.authValue()})
+	}
+	w("```json\n" + jsonText(obj{{"mcpServers", obj{{"audiosmith", obj{{"httpUrl", p.mcpURL()}, {"headers", h}}}}}}) + "\n```")
+	if p.keyMode() == keyKeychain {
+		w("   " + i18n.T("Put the key from the Keychain in place of %s.", keyPlaceholder))
+	}
+	w("   " + i18n.T("If your Gemini CLI version needs stdio, use AudioSmith's stdio relay (`--mcp-stdio --client gemini-cli`)."))
 }
 
 // promptAnyMCP is step 2 for any MCP client.

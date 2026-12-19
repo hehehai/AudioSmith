@@ -43,9 +43,27 @@ const skillName = "audiosmith"
 // (GET /api/agent-skill?agent=<slug>&file=SKILL.md|reference/tools.md).
 const skillPath = "/api/agent-skill"
 
+// agentSkillsBaseIn resolves an agent's user-level skills folder under home
+// (returning the "~/-prefixed" display path). For WorkBuddy it prefers
+// ~/.workbuddy-ai/skills and falls back to ~/.workbuddy/skills when only
+// ~/.workbuddy exists.
+func agentSkillsBaseIn(home, slug string) string {
+	if slug == "workbuddy" && home != "" {
+		if _, err := os.Stat(filepath.Join(home, ".workbuddy-ai")); err != nil {
+			if _, err2 := os.Stat(filepath.Join(home, ".workbuddy")); err2 == nil {
+				return "~/.workbuddy/skills"
+			}
+		}
+	}
+	return promptAgents[slug].Skills
+}
+
 // skillDir is the user-level folder of an agent's skill, from the home
 // folder ("~/.claude/skills/audiosmith").
-func skillDir(slug string) string { return promptAgents[slug].Skills + "/" + skillName }
+func skillDir(slug string) string {
+	home, _ := skillHome()
+	return agentSkillsBaseIn(home, slug) + "/" + skillName
+}
 
 // Areas of the tools, in the skill's order.
 const (

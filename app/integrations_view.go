@@ -51,6 +51,9 @@ func (a *app) integrationDetail(slug string) {
 			ui.Link(in.URL, in.URL).Key("integ-site").Style(style.FontSize(px(t, fsCaption)))
 		})
 		a.apiStatusLine()
+		if isMCPAgent(in.Slug) {
+			a.agentStatusPill(in.Slug)
+		}
 		if a.apiHasKey && a.apiSrv != nil && a.apiSrv.Key() != "" {
 			settingRow("integ-key", i18n.T("Put my API key in the setups"), i18n.T("Off: setups read it from the AUDIOSMITH_API_KEY environment variable when a key is required. Anyone who sees a setup with the key can use AudioSmith."), func() {
 				ui.Switch(usePtr(a, &a.apiForm.keyIncl), "").Key("integ-key-switch").Label(i18n.T("Put my API key in the setups"))
@@ -189,6 +192,95 @@ func (a *app) saveBlock(blk integBlock) {
 	})
 }
 
+// agentStatusTag renders the compact status indicator shown on the right of
+// an MCP agent row in integrationList.
+func (a *app) agentStatusTag(slug string) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	st := a.agentStatusOf(slug)
+	row := ui.Row().Key("status-"+slug).Style(style.Gap(px(t, 6)), style.Align(style.Center), style.NoShrink(true))
+	switch {
+	case st.connected:
+		label := i18n.T("Connected")
+		if slug == "mcp" && st.connCount > 1 {
+			label = i18n.T("Connected · %d", st.connCount)
+		}
+		row.Children(func() {
+			statusDot(style.Palette.Success)
+			ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Success), style.FontWeight(500), style.SingleLine(true))
+		})
+	case !st.lastSeen.IsZero():
+		row.Tooltip(i18n.T("Last request: %s", a.ago(st.lastSeen)))
+		row.Children(func() {
+			statusDot(style.Palette.Success.Alpha(0.65))
+			ui.Text(i18n.T("Configured")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true))
+		})
+	case st.configured:
+		row.Children(func() {
+			statusDot(style.Palette.Success.Alpha(0.6))
+			ui.Text(i18n.T("Configured")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true))
+		})
+	case st.skillInstalled:
+		row.Children(func() {
+			ui.Text(i18n.T("Skill only")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2), style.SingleLine(true))
+		})
+	default:
+		row.Children(func() {
+			ui.Text(i18n.T("Not configured")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true))
+		})
+	}
+}
+
+// agentStatusPill renders the connection and configuration status capsule on
+// an MCP agent's detail page, with last request time and a Refresh button.
+func (a *app) agentStatusPill(slug string) {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	st := a.agentStatusOf(slug)
+	var dot style.Color
+	var label string
+	labelColor := k.Text
+	switch {
+	case st.connected:
+		dot = style.Palette.Success
+		labelColor = style.Palette.Success
+		label = i18n.T("Connected")
+		if slug == "mcp" && st.connCount > 1 {
+			label = i18n.T("Connected · %d", st.connCount)
+		}
+	case st.configured || !st.lastSeen.IsZero():
+		dot = style.Palette.Success.Alpha(0.6)
+		label = i18n.T("Configured, waiting for connection")
+	case st.skillInstalled:
+		dot = k.Text3
+		labelColor = k.Text2
+		label = i18n.T("Skill installed, MCP not configured")
+	default:
+		dot = k.Text3
+		labelColor = k.Text2
+		label = i18n.T("Not configured")
+	}
+	ui.Row().Key("agent-status-pill").Style(
+		style.Gap(px(t, sp2)),
+		style.Align(style.Center),
+		style.Padding(px(t, 6), px(t, 6), px(t, 6), px(t, sp3)),
+		style.Radius(px(t, radiusControl)),
+		style.Background(k.Subtle),
+	).Children(func() {
+		statusDot(dot)
+		truncText(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(labelColor), style.FontWeight(500), style.Grow(1))
+		if !st.lastSeen.IsZero() {
+			truncText(i18n.T("Last request: %s", a.ago(st.lastSeen))).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.NoShrink(true))
+		}
+		iconButton(icons.Refresh, i18n.T("Refresh")).Key("agent-status-refresh").OnClick(func() {
+			defer a.bump()
+			a.refreshIntegStatus(true)
+		})
+	})
+}
+
 // integrationList lists the apps and agents; a click opens the setup of
 // one at base/{slug} (Settings → Integrations, or Developers).
 func (a *app) integrationList(base string) {
@@ -197,20 +289,24 @@ func (a *app) integrationList(base string) {
 	k := tok(t)
 	settingGroup(i18n.T("Apps and agents"), func() {
 		for _, in := range integrations {
+			title := integTitle(in)
 			caps := make([]string, len(in.Caps))
 			for i, cp := range in.Caps {
 				caps[i] = integCaption(cp)
 			}
 			settingBlock("integ-"+in.Slug, func() {
-				b := ui.ButtonBase().Key("open").Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, 2), 0), style.Radius(px(t, radiusControl))).Label(in.Name).Tooltip(strings.Join(caps, " · "))
+				b := ui.ButtonBase().Key("open").Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, 2), 0), style.Radius(px(t, radiusControl))).Label(title).Tooltip(strings.Join(caps, " · "))
 				b.Children(func() {
 					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
 						ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-							ui.Text(in.Name).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+							ui.Text(title).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 							tagChip(integCaption(in.Kind))
 						})
 						caption(integAbout(in.Slug)).Style(style.MaxLines(2), style.Ellipsis("…"))
 					})
+					if isMCPAgent(in.Slug) {
+						a.agentStatusTag(in.Slug)
+					}
 					ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text3), style.NoShrink(true))
 				})
 				slug := in.Slug

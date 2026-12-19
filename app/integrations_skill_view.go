@@ -21,6 +21,14 @@ func skillWhere(slug string) string {
 		return i18n.T("Codex reads skills from %s (all projects) or a repository's %s.", "~/.agents/skills", ".agents/skills")
 	case "cursor":
 		return i18n.T("Cursor reads skills from %s (all projects) or a project's %s; it also reads %s and %s.", "~/.cursor/skills", ".cursor/skills", "~/.claude/skills", "~/.agents/skills")
+	case "workbuddy":
+		return i18n.T("WorkBuddy reads skills from %s (or %s when ~/.workbuddy is used).", "~/.workbuddy-ai/skills", "~/.workbuddy/skills")
+	case "dsh":
+		return i18n.T("DSH (DeepSeek Harness) reads skills from %s.", "~/.dsh/skills")
+	case "qwen":
+		return i18n.T("QwenWork reads skills from %s.", "~/.qwenworkcn/skills")
+	case "gemini-cli":
+		return i18n.T("Gemini CLI reads skills from %s (all projects) or a project's %s.", "~/.gemini/skills", ".gemini/skills")
 	}
 	return i18n.T("Agents that read Agent Skills want a folder named %s with this SKILL.md in their skills folder, often %s. For other agents, paste the text after its frontmatter into their instructions.", skillName, "~/.agents/skills")
 }
@@ -133,6 +141,7 @@ func (a *app) skillAskDialog() {
 				return
 			}
 			a.toast(i18n.T("Skill installed: start a new chat in %s", ag.Name))
+			a.refreshIntegStatus(true)
 			a.bump()
 		})
 	})

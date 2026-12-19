@@ -93,6 +93,9 @@ func (a *app) watchMainRefresh(c *ui.Context) {
 		}
 		a.flushMainRefresh()
 		a.flushToasts()
+		if a.integStatusDirty && a.onDevelopersPage() {
+			a.refreshIntegStatus(false)
+		}
 	})
 }
 

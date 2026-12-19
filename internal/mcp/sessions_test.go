@@ -2,9 +2,12 @@ package mcp
 
 import (
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hehehai/AudioSmith/internal/api"
 )
 
 // A session connects while open and a request is in flight or recent;
@@ -110,4 +113,81 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 		}
 	}
 	t.Fatalf("not %s within 5 s", what)
+}
+
+func TestSessionsActiveClients(t *testing.T) {
+	now := time.Unix(2000, 0)
+	tr := newSessions()
+	tr.now = func() time.Time { return now }
+	tr.after = func(time.Duration, func()) {}
+	var clientEvents int
+	tr.onClients = func() { clientEvents++ }
+
+	// HTTP session active, deduplicated case-insensitively across two sessions.
+	tr.opened("h1", "workbuddy")
+	tr.opened("h2", "WorkBuddy")
+	tr.opened("s1", "dsh")
+	tr.begin("s1", true, "dsh")
+	tr.end("s1")
+	got := tr.ActiveClients()
+	if len(got) != 2 || got[0] != "dsh" || !slices.Contains([]string{"workbuddy", "WorkBuddy"}, got[1]) {
+		t.Fatalf("ActiveClients = %v, want [dsh, workbuddy]", got)
+	}
+
+	// HTTP session expires after IdleAfter; stdio session stays active.
+	now = now.Add(IdleAfter + time.Second)
+	tr.recheck()
+	if got := tr.ActiveClients(); !slices.Equal(got, []string{"dsh"}) {
+		t.Fatalf("after HTTP idle: ActiveClients = %v, want [dsh]", got)
+	}
+
+	// New HTTP activity with header overrides clientInfo fallback on active session.
+	tr.opened("h3", "", "generic-client")
+	if got := tr.ActiveClients(); !slices.Equal(got, []string{"dsh", "generic-client"}) {
+		t.Fatalf("with info fallback: ActiveClients = %v", got)
+	}
+	tr.begin("h3", false, "gemini-cli")
+	if got := tr.ActiveClients(); !slices.Equal(got, []string{"dsh", "gemini-cli"}) {
+		t.Fatalf("with header override: ActiveClients = %v, want [dsh, gemini-cli]", got)
+	}
+	tr.end("h3")
+
+	// Closing sessions removes them immediately.
+	tr.closed("s1")
+	if got := tr.ActiveClients(); !slices.Equal(got, []string{"gemini-cli"}) {
+		t.Fatalf("after closing stdio: ActiveClients = %v, want [gemini-cli]", got)
+	}
+	tr.closed("h3")
+	if got := tr.ActiveClients(); len(got) != 0 {
+		t.Fatalf("after closing all: ActiveClients = %v, want empty", got)
+	}
+	if clientEvents < 4 {
+		t.Errorf("onClients fired %d times, expected >= 4", clientEvents)
+	}
+}
+
+func TestServerActiveClients(t *testing.T) {
+	m, _, ts := serve(t, newFake(t))
+	if got := m.ActiveClients(); len(got) != 0 {
+		t.Fatalf("initial ActiveClients = %v", got)
+	}
+	c1 := connect(t, ts.URL, "wb-sdk", http.Header{
+		api.HeaderClient: {"workbuddy"},
+		HeaderTransport:  {"stdio"},
+	})
+	waitFor(t, "workbuddy active", func() bool {
+		return slices.Equal(m.ActiveClients(), []string{"workbuddy"})
+	})
+	c2 := connect(t, ts.URL, "gemini-cli", nil)
+	waitFor(t, "both active", func() bool {
+		return slices.Equal(m.ActiveClients(), []string{"gemini-cli", "workbuddy"})
+	})
+	c1.Close()
+	waitFor(t, "only gemini-cli active", func() bool {
+		return slices.Equal(m.ActiveClients(), []string{"gemini-cli"})
+	})
+	c2.Close()
+	waitFor(t, "none active", func() bool {
+		return len(m.ActiveClients()) == 0 && !m.AgentConnected()
+	})
 }

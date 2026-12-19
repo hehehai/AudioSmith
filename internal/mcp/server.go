@@ -131,7 +131,14 @@ func (s *Server) sessionInitialized(_ context.Context, req *sdk.InitializedReque
 		return
 	}
 	id := ss.ID()
-	s.sessions.opened(id)
+	headerClient, infoClient := "", ""
+	if req.Extra != nil {
+		headerClient = strings.TrimSpace(req.Extra.Header.Get(api.HeaderClient))
+	}
+	if p := ss.InitializeParams(); p != nil && p.ClientInfo != nil {
+		infoClient = strings.TrimSpace(p.ClientInfo.Name)
+	}
+	s.sessions.opened(id, headerClient, infoClient)
 	go func() {
 		ss.Wait()
 		s.sessions.closed(id)

@@ -302,7 +302,7 @@ func (a *app) apiBindingList(labels, ids []string) {
 			seen = append(seen, cl.ID)
 		}
 	}
-	for _, s := range []string{"claude-code", "cursor", "codex-cli"} {
+	for _, s := range []string{"claude-code", "cursor", "codex-cli", "workbuddy", "dsh", "qwenwork", "gemini-cli"} {
 		if _, bound := cfg.Binding(s); !bound && !slices.Contains(seen, s) {
 			seen = append(seen, s)
 		}

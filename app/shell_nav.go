@@ -13,6 +13,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -365,6 +366,14 @@ func (a *app) syncNav(path string) {
 		a.moreExpanded, a.moreAutoFor = true, a.nav
 	case !isMorePage(a.nav):
 		a.moreAutoFor = ""
+	}
+	if path == "/developers" || strings.HasPrefix(path, "/developers/") {
+		if a.integNavPath != path {
+			a.integNavPath = path
+			a.refreshIntegStatus(false)
+		}
+	} else {
+		a.integNavPath = ""
 	}
 }
 

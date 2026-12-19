@@ -38,7 +38,7 @@ func (a *app) developersPage(slug string) {
 	if slug != "" {
 		title := slug
 		if in, ok := integrationBySlug(slug); ok {
-			title = in.Name
+			title = integTitle(in)
 		}
 		pageHeaderBar(pageHead{
 			title:  title,
