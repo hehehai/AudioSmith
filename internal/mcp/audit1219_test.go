@@ -70,7 +70,7 @@ func TestMCPSessionCapAndUnopenedEviction(t *testing.T) {
 	waitFor(t, "slot freed", func() bool {
 		m.sessions.mu.Lock()
 		defer m.sessions.mu.Unlock()
-		return len(m.sessions.m) < 2
+		return len(m.sessions.m)+m.sessions.pending < 2
 	})
 	c3 := connect(t, ts.URL, "agent-3", nil)
 	defer c3.Close()
