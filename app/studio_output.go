@@ -262,6 +262,24 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 					narrow := a.studioNarrow()
 					labelOrIcon(icons.Tuning2, i18n.T("Enhance sound"), narrow).Key("music-enhance").Tooltip(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(t) })
 				})
+				if t.HasWords() || (t.Music != nil && !t.Music.Instrumental && strings.TrimSpace(t.Music.Lyrics) != "") {
+					tk := t
+					if tk.HasWords() {
+						b := iconButton(icons.ClockCircle, i18n.T("Time preview")).Key("take-align-preview").
+							Tooltip(i18n.T("Preview word-level highlights and export timestamps"))
+						b.Style(style.Background(k.AccentSoft), style.TextColor(k.AccentInk))
+						b.OnClick(func() {
+							defer a.bump()
+							a.openAlignForTake(tk)
+						})
+					} else {
+						iconButton(icons.ClockCircle, i18n.T("Align timestamps")).Key("take-align-open").
+							Tooltip(i18n.T("Open in Time alignment with this take's audio and text")).OnClick(func() {
+							defer a.bump()
+							a.openAlignForTake(tk)
+						})
+					}
+				}
 			} else {
 				tk := t
 				if tk.HasWords() {

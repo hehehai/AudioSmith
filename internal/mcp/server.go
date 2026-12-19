@@ -92,7 +92,7 @@ const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing
 	"- generate_speech: text to a WAV; voice = a saved voice (list_voices), a built-in speaker (list_models) or empty; " +
 	"output \"file\" (+ filename) writes to the agents' folder, \"inline\" returns base64; instructions = delivery; align: true / subtitle_format for word timestamps.\n" +
 	"- Music: list_music_models, list_music_styles, assist_music_writing (mode: write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
-	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model; honour any credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
+	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model, align, subtitle_format; honour any credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
 	"- Japanese character voices (model voicevox, while the user's VOICEVOX or AivisSpeech runs): the result's credit " +
 	"(\"VOICEVOX:<character>\") must be named wherever the audio is published; tell the user.\n" +
 	"- transcribe: path (absolute), timestamps: true for segments, speakers: true for who says what; export_transcript. Alignment: align_audio (file or take_id), get_take_timestamps.\n" +
@@ -100,8 +100,8 @@ const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing
 	"(name, path; consent: true only after the user confirms the speaker agreed), search_voices, preview_voice, use_gallery_voice, " +
 	"update_voice, duplicate_voice, export_voice, import_voice, convert_voice.\n" +
 	"- Stories/books: write_story, create_story (text), create_audiobook (path), get_longform, update_longform (voice, cast, format, " +
-	"scene, directions, direct), render_longform, export_longform.\n" +
-	"- Dubbing: create_dub (path or url, target_languages), get_dub, edit_dub, run_dub, export_dub, batch_dub, list_batch.\n" +
+	"scene, directions, direct), render_longform (align), export_longform (audio/srt/vtt/ass/lrc/json).\n" +
+	"- Dubbing: create_dub (path or url, target_languages), get_dub, edit_dub, run_dub (align), export_dub (word_timestamps, lrc/json), batch_dub, list_batch.\n" +
 	"- isolate_voice then get_isolation (stems vocals, background, clean).\n" +
 	"- Library: list_projects, list_assets, list_takes, export_audio (format, loudness, also_save), list_samples, open_sample, " +
 	"list_workflows, run_workflow.\n" +

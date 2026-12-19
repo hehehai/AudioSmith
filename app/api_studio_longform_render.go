@@ -104,6 +104,9 @@ func (b *apiBackend) RenderLongform(ctx context.Context, req api.LongformRender)
 	if spec.Title == "" {
 		spec.Title = p.Title
 	}
+	if req.Align != nil {
+		spec.Production.AlignWords = *req.Align
+	}
 	r, err := b.lib.svc.Longform.Start(ctx, spec)
 	if err != nil {
 		if errors.Is(err, core.ErrBusy) {
@@ -291,6 +294,23 @@ func (b *apiBackend) ExportLongform(ctx context.Context, req api.LongformExport)
 		if err := writeRenderFile(ctx, lib, rec, "cues", out.Cues, dst, "txt", 0); err != nil {
 			return api.ExportJSON{}, err
 		}
+		res.Files = []string{dst}
+	case services.AlignFormatSRT, services.AlignFormatVTT, services.AlignFormatASS, services.AlignFormatLRC, services.AlignFormatJSON:
+		if !services.RenderHasWords(body) {
+			return api.ExportJSON{}, apiErr(http.StatusConflict, api.CodeNotAligned, "format",
+				"This render has no word-level timestamps yet: render again with align: true.")
+		}
+		al := services.RenderAlignment(rec, body)
+		data, err := services.ExportAlignment(al, format, rec.Title)
+		if err != nil {
+			return api.ExportJSON{}, err
+		}
+		ext := services.AlignExportExt(format)
+		dst := file(ext)
+		if err := os.WriteFile(dst, data, 0o644); err != nil {
+			return api.ExportJSON{}, err
+		}
+		_, _ = lib.RecordExport(ctx, core.Export{Kind: "timestamps", SourceID: rec.ID, ProjectID: rec.ProjectID, Title: rec.Title, Path: dst, Format: ext})
 		res.Files = []string{dst}
 	case "stems":
 		if len(out.Stems) == 0 {

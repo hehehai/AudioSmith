@@ -105,11 +105,13 @@ func (a *app) alignerEntry() catalog.Entry {
 	return entryFor(services.DefaultAlignerRepo)
 }
 
-// alignTakes lists non-music takes, newest first.
+// alignTakes lists speech takes and vocal/aligned music takes, newest first.
 func (a *app) alignTakes() []*core.Take {
 	var out []*core.Take
 	for i := range a.takes {
-		if t := &a.takes[i]; t.Origin != core.TakeMusic && t.Music == nil {
+		t := &a.takes[i]
+		isMusic := t.Origin == core.TakeMusic || t.Music != nil
+		if !isMusic || t.HasWords() || (t.Music != nil && !t.Music.Instrumental && strings.TrimSpace(t.Music.Lyrics) != "") || t.ID == a.alTakeID {
 			out = append(out, t)
 		}
 	}
@@ -138,6 +140,9 @@ func (a *app) selectAlignTake(t *core.Take) {
 	}
 	a.alTakeID, a.alAudioPath = t.ID, a.takeStore.AudioPath(*t)
 	a.alText, a.alLang = t.Text, alignLangFromTake(t)
+	if t.Music != nil && strings.TrimSpace(t.Music.Lyrics) != "" {
+		a.alText = services.StripMusicLyricsTags(t.Music.Lyrics)
+	}
 	a.alTitle = strings.TrimSuffix(exportName(t), ".wav")
 	if t.HasWords() {
 		out := services.TakeAlignment(*t, 0, 0)

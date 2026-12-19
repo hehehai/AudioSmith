@@ -289,6 +289,9 @@ func (b *apiBackend) updateLongformSettings(d *services.LongformDoc, req api.Lon
 	if req.Stems != nil {
 		d.Stems = *req.Stems
 	}
+	if req.AlignWords != nil {
+		d.Production.AlignWords = *req.AlignWords
+	}
 	if req.Format != "" {
 		if req.Format == services.FormatM4B && !b.CanEncode() {
 			return apiErr(http.StatusBadRequest, api.CodeUnsupportedFormat, "format", "M4B needs the engine's encoder, which is not available: use wav.")

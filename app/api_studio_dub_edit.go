@@ -98,6 +98,9 @@ func (b *apiBackend) EditDub(ctx context.Context, req api.DubEdit) (api.DubJSON,
 			}
 			p.Names[label] = strings.TrimSpace(name)
 		}
+		if req.AlignWords != nil {
+			p.Settings.AlignWords = *req.AlignWords
+		}
 		return applyDubDialogue(&p.Settings, req.Dialogue, req.DialogueModel)
 	})
 	if err != nil {
@@ -119,7 +122,7 @@ func (b *apiBackend) ExportDub(ctx context.Context, req api.DubExport) (api.JobJ
 	if l == "" && len(p.Targets) > 0 {
 		l = p.Targets[0]
 	}
-	er := services.ExportRequest{Dub: p.ID, Format: req.Format, Lang: l, Default: req.Default, Dual: req.Dual, Subtitles: req.Subtitles, Bits: req.Bits}
+	er := services.ExportRequest{Dub: p.ID, Format: req.Format, Lang: l, Default: req.Default, Dual: req.Dual, Subtitles: req.Subtitles, WordTimestamps: req.WordTimestamps && !req.Dual, Bits: req.Bits}
 	if er.Bits == 0 {
 		er.Bits = 24
 	}
@@ -127,6 +130,11 @@ func (b *apiBackend) ExportDub(ctx context.Context, req api.DubExport) (api.JobJ
 	case dub.ExportSRT, dub.ExportVTT, dub.ExportASS, dub.ExportBurn:
 		if len(p.Segments) == 0 {
 			return api.JobJSON{}, errNotReady("There is no transcript yet: run_dub through transcript first.")
+		}
+	case dub.ExportLRC, dub.ExportJSON:
+		if !services.DubTrackHasWords(p, l) {
+			return api.JobJSON{}, apiErr(http.StatusConflict, api.CodeNotAligned, "format",
+				"This track has no word-level timestamps yet: run_dub with align: true first.")
 		}
 	case dub.ExportMP4:
 		er.Tracks = req.Tracks

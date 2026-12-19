@@ -191,6 +191,9 @@ type Production struct {
 	Dialogue      bool   `json:"dialogue,omitempty"`
 	DialogueModel string `json:"dialogueModel,omitempty"`
 	DialogueTags  bool   `json:"dialogueTags,omitempty"`
+	// AlignWords runs forced alignment on each rendered chapter to persist
+	// word-level timestamps on the render (off by default).
+	AlignWords bool `json:"alignWords,omitempty"`
 }
 
 // DefaultProduction are the production settings of a new project.

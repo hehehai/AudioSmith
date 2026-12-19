@@ -29,17 +29,18 @@ import (
 
 // dubExportState is the export panel's choices and the export running.
 type dubExportState struct {
-	format string
-	lang   string
-	tracks map[string]bool // MP4: languages (dub.OrigTrack = the original)
-	def    string          // MP4: the default track
-	dual   bool
-	subs   bool // MP4: soft subtitle tracks
-	bits   int  // WAV: 0 = 16, 1 = 24, 2 = 32 float
-	job    string
-	output string
-	last   string // the last file written
-	err    string
+	format    string
+	lang      string
+	tracks    map[string]bool // MP4: languages (dub.OrigTrack = the original)
+	def       string          // MP4: the default track
+	dual      bool
+	subs      bool // MP4: soft subtitle tracks
+	wordLevel bool // SRT/VTT/ASS: use aligned word-level timestamps when present
+	bits      int  // WAV: 0 = 16, 1 = 24, 2 = 32 float
+	job       string
+	output    string
+	last      string // the last file written
+	err       string
 }
 
 // dubExportDir is where exports go in tests (no save dialog).
@@ -74,6 +75,10 @@ func dubExportFormatName(f string) string {
 		return i18n.T("WebVTT subtitles")
 	case dub.ExportASS:
 		return i18n.T("Karaoke subtitles (ASS, word highlight)")
+	case dub.ExportLRC:
+		return i18n.T("Synchronised lyrics (LRC)")
+	case dub.ExportJSON:
+		return i18n.T("Word timestamps (JSON)")
 	case dub.ExportStems:
 		return i18n.T("Stems (ZIP: dubbed speech, background, original voices)")
 	case dub.ExportSegments:
@@ -128,14 +133,18 @@ func (a *app) dubExportPanel() {
 	dubPanelTitle(i18n.T("Export"))
 	a.dubExportFormatField(ex)
 	subtitle := ex.format == dub.ExportSRT || ex.format == dub.ExportVTT || ex.format == dub.ExportASS
+	timing := ex.format == dub.ExportLRC || ex.format == dub.ExportJSON
 	if ex.format == dub.ExportMP4 {
 		dubExportTracks(p, ex)
 	} else {
-		dubExportLang(p, ex, subtitle)
+		dubExportLang(p, ex, subtitle || timing)
 	}
 	t := curTheme(c)
 	if ex.format == dub.ExportSRT || ex.format == dub.ExportVTT {
 		ui.Checkbox(usePtr(a, &ex.dual), i18n.T("Dual subtitles (translated + original)")).Key("dx-dual")
+	}
+	if subtitle && !ex.dual && services.DubTrackHasWords(p, ex.lang) {
+		ui.Checkbox(usePtr(a, &ex.wordLevel), i18n.T("Use word-level timestamps")).Key("dx-word-level")
 	}
 	if ex.format == dub.ExportWAV {
 		a.dubAdvanced(dubStepExport, false, func() {
@@ -317,6 +326,11 @@ func (a *app) dubExportReady() string {
 			return i18n.T("There is no transcript yet.")
 		}
 		return ""
+	case dub.ExportLRC, dub.ExportJSON:
+		if !services.DubTrackHasWords(p, ex.lang) {
+			return i18n.T("No word-level timestamps yet: enable Word-level timestamps in Generate and generate again.")
+		}
+		return ""
 	case dub.ExportMP4:
 		for l, on := range ex.tracks {
 			if on && l != dub.OrigTrack && p.Track(l).File == "" {
@@ -347,7 +361,7 @@ func (a *app) dubExportReady() string {
 func (a *app) dubDoExport() {
 	p, ex := a.dub, &a.dubExport
 	ex.err = ""
-	req := services.ExportRequest{Dub: p.ID, Format: ex.format, Lang: ex.lang, Dual: ex.dual, Subtitles: ex.subs, Default: ex.def}
+	req := services.ExportRequest{Dub: p.ID, Format: ex.format, Lang: ex.lang, Dual: ex.dual, Subtitles: ex.subs, WordTimestamps: ex.wordLevel && !ex.dual, Default: ex.def}
 	req.Bits = []int{16, 24, 32}[min(max(ex.bits, 0), 2)]
 	if ex.format == dub.ExportMP4 {
 		for _, l := range append([]string{dub.OrigTrack}, p.Targets...) {

@@ -85,11 +85,13 @@ const (
 	DubWarnNoReference   = "dub.no_reference"  // a speaker with too little speech: the default voice
 	DubWarnVoice         = "dub.voice"         // a cast voice could not be resolved: the default voice
 	DubWarnNoBackground  = "dub.no_background" // keep background, but nothing to keep it from
+	DubWarnAlignSkipped  = "dub.align_skipped" // forced alignment skipped or failed on dubbed speech track
 	DubCodeNoSource      = "dub.no_source"
 	DubCodeNoSpeech      = "dub.no_speech"     // transcription found no speech
 	DubCodeNoTranslator  = "dub.no_translator" // no translation engine is set up
 	DubCodeNoLines       = "dub.no_lines"      // nothing to say in the language
 	DubCodeNotMixed      = "dub.not_mixed"     // export of a track not made yet
+	DubCodeNotAligned    = "dub.not_aligned"   // word-level timestamps requested for unaligned track
 	DubCodeNeedsEngine   = "dub.needs_engine"  // the export needs an engine method it lacks (data: method)
 	DubCodeNeedsFFmpeg   = "dub.needs_ffmpeg"  // MP3 and burnt-in subtitles
 	DubCodeFailed        = "dub.failed"

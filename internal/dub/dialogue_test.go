@@ -97,12 +97,12 @@ func TestDialogueStretches(t *testing.T) {
 	if got := stretchIDs(o.DialogueStretches("zh-Hans", soulx)); len(got) != 1 || !slices.Equal(got[0], []string{"s1", "s2", "s3", "s4"}) {
 		t.Errorf("order: %v", got)
 	}
-	// The limits: 16 lines at most.
-	l := conversation(20)
-	if got := l.DialogueStretches("zh-Hans", soulx); len(got) != 2 || len(got[0].IDs) != 16 || got[1].N != 2 {
+	// The limits: 64 lines at most (SoulX long-context limit).
+	l := conversation(70)
+	if got := l.DialogueStretches("zh-Hans", soulx); len(got) != 2 || len(got[0].IDs) != 64 || got[1].N != 2 {
 		t.Errorf("limits: %v", stretchIDs(got))
 	}
-	if st, ok := StretchOf(l.DialogueStretches("zh-Hans", soulx), "s18"); !ok || st.N != 2 || st.Index("s18") != 1 {
+	if st, ok := StretchOf(l.DialogueStretches("zh-Hans", soulx), "s66"); !ok || st.N != 2 || st.Index("s66") != 1 {
 		t.Errorf("StretchOf: %+v %v", st, ok)
 	}
 }

@@ -66,33 +66,39 @@ type RenderBody struct {
 	Dir      string          `json:"dir"` // the render's files
 	Chapters []RenderChapter `json:"chapters"`
 	// The assembly: its job, whether it runs and how far.
-	AssembleJob string          `json:"assembleJob,omitempty"`
-	Assembling  bool            `json:"assembling,omitempty"`
-	Assembled   float64         `json:"assembled,omitempty"`
-	Output      *AssembleResult `json:"output,omitempty"`
-	Error       *jobs.Error     `json:"error,omitempty"`
-	Stopping    bool            `json:"stopping,omitempty"`
-	Runs        int             `json:"runs"` // 1 + how often it was resumed
-	Started     time.Time       `json:"started"`
-	Finished    time.Time       `json:"finished,omitzero"`
+	AssembleJob string            `json:"assembleJob,omitempty"`
+	Assembling  bool              `json:"assembling,omitempty"`
+	Assembled   float64           `json:"assembled,omitempty"`
+	Output      *AssembleResult   `json:"output,omitempty"`
+	Aligner     string            `json:"aligner,omitempty"`
+	Words       []core.Word       `json:"words,omitempty"`
+	Warnings    []core.TakeNotice `json:"warnings,omitempty"`
+	Error       *jobs.Error       `json:"error,omitempty"`
+	Stopping    bool              `json:"stopping,omitempty"`
+	Runs        int               `json:"runs"` // 1 + how often it was resumed
+	Started     time.Time         `json:"started"`
+	Finished    time.Time         `json:"finished,omitzero"`
 }
 
 // RenderChapter is a chapter of a render.
 type RenderChapter struct {
-	Title        string      `json:"title,omitempty"`
-	Chars        int         `json:"chars"` // runes to say, for the ETA
-	Lines        int         `json:"lines"`
-	Job          string      `json:"job,omitempty"`
-	State        string      `json:"state"`
-	Fraction     float64     `json:"fraction,omitempty"`
-	Error        *jobs.Error `json:"error,omitempty"`
-	File         string      `json:"file,omitempty"`
-	AudioSeconds float64     `json:"audioSeconds,omitempty"`
-	Seconds      float64     `json:"seconds,omitempty"` // wall time
-	Chunks       int         `json:"chunks,omitempty"`
-	Cached       int         `json:"cached,omitempty"` // chunks from the cache
-	Started      time.Time   `json:"started,omitzero"`
-	Finished     time.Time   `json:"finished,omitzero"`
+	Title        string            `json:"title,omitempty"`
+	Chars        int               `json:"chars"` // runes to say, for the ETA
+	Lines        int               `json:"lines"`
+	Job          string            `json:"job,omitempty"`
+	State        string            `json:"state"`
+	Fraction     float64           `json:"fraction,omitempty"`
+	Error        *jobs.Error       `json:"error,omitempty"`
+	File         string            `json:"file,omitempty"`
+	AudioSeconds float64           `json:"audioSeconds,omitempty"`
+	Seconds      float64           `json:"seconds,omitempty"` // wall time
+	Chunks       int               `json:"chunks,omitempty"`
+	Cached       int               `json:"cached,omitempty"` // chunks from the cache
+	Aligner      string            `json:"aligner,omitempty"`
+	Words        []core.Word       `json:"words,omitempty"`
+	Warnings     []core.TakeNotice `json:"warnings,omitempty"`
+	Started      time.Time         `json:"started,omitzero"`
+	Finished     time.Time         `json:"finished,omitzero"`
 }
 
 // RenderSummary is how a render was made, for the library's details.

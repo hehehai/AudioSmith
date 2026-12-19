@@ -50,21 +50,22 @@ func musicDefaultStepsFor(modelID string) int {
 
 // musicState holds the /music page's view state and ACE-Music connector probe state.
 type musicState struct {
-	musicStyles    musicStyleBook
-	musicWriter    musicWriter
-	flashAvailable bool   // runtime is part of the app bundle, not a downloaded asset
-	musicModel     string // catalogue ID
-	musicMode      int    // 0 Vocal song, 1 Instrumental
-	musicPrompt    string
-	musicLyrics    string
-	musicDuration  float64
-	musicLang      string
-	musicBPM       string
-	musicKey       string
-	musicTimeSig   string
-	musicSteps     int
-	musicSeed      string
-	musicNormalize bool
+	musicStyles     musicStyleBook
+	musicWriter     musicWriter
+	flashAvailable  bool   // runtime is part of the app bundle, not a downloaded asset
+	musicModel      string // catalogue ID
+	musicMode       int    // 0 Vocal song, 1 Instrumental
+	musicPrompt     string
+	musicLyrics     string
+	musicDuration   float64
+	musicLang       string
+	musicBPM        string
+	musicKey        string
+	musicTimeSig    string
+	musicSteps      int
+	musicSeed       string
+	musicNormalize  bool
+	musicAlignWords bool
 
 	musicPanelTab  int // 0 Settings, 1 History
 	musicPanelOpen bool
@@ -376,6 +377,8 @@ func musicStageLabel(stage string) string {
 		return i18n.T("Decoding 48 kHz stereo…")
 	case "finalizing":
 		return i18n.T("Finalising track…")
+	case "aligning":
+		return i18n.T("Aligning lyrics…")
 	default:
 		return i18n.T("Generating music…")
 	}
@@ -508,6 +511,7 @@ func (a *app) generateMusic() {
 		TimeSignature: a.musicTimeSig,
 		Steps:         a.musicSteps,
 		Normalize:     a.musicNormalize,
+		AlignWords:    a.musicAlignWords && a.musicMode != musicModeInstrumental,
 	}
 	if req.Instrumental {
 		req.Lyrics = ""

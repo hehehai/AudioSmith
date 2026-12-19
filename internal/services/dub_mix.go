@@ -112,11 +112,39 @@ func (s *Dubs) mix(ctx context.Context, sc *stageCtx) error {
 	}
 	// The invisible watermark goes on the final, fitted tracks (thread #14).
 	s.watermarkTracks(ctx, sc, sc.path(name), sc.path(speech))
+	var alignedWords []dub.Word
+	var lineWords map[string][]dub.Word
+	var aligner, alignWarn string
+	if p.Settings.AlignWords {
+		alignedWords, lineWords, aligner, alignWarn, err = s.alignDubTrack(ctx, sc, l, sc.path(speech))
+		if err != nil {
+			return err
+		}
+	}
 	return sc.save(ctx, func(q *dub.Project) {
 		t := q.Track(l)
 		t.Lang, t.File, t.Speech, t.Background = l, name, speech, kind
 		t.Seconds = round3(float64(frames) / float64(m.SampleRate()))
 		t.Mixed = s.cfg.Now()
+		if p.Settings.AlignWords {
+			t.Words = alignedWords
+			t.Aligner = aligner
+			t.AlignWarning = alignWarn
+			for id, r := range t.Lines {
+				r.Words = lineWords[id]
+				t.Lines[id] = r
+			}
+		} else {
+			t.Words = nil
+			t.Aligner = ""
+			t.AlignWarning = ""
+			for id, r := range t.Lines {
+				if len(r.Words) > 0 {
+					r.Words = nil
+					t.Lines[id] = r
+				}
+			}
+		}
 		q.PutTrack(t)
 	})
 }

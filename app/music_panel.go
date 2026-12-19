@@ -421,6 +421,9 @@ func (a *app) musicAdvancedSection() {
 	if !a.musicNormalize {
 		changes = append(changes, i18n.T("Loudness normalise"))
 	}
+	if a.musicMode != musicModeInstrumental && a.musicAlignWords {
+		changes = append(changes, i18n.T("Word-level timestamps"))
+	}
 	reset := func() {
 		a.musicBPM = ""
 		a.musicKey = ""
@@ -428,6 +431,7 @@ func (a *app) musicAdvancedSection() {
 		a.musicSteps = 0
 		a.musicSeed = ""
 		a.musicNormalize = true
+		a.musicAlignWords = false
 	}
 	a.advancedSection("music", changes, a.musicRunning, reset, func() {
 		if entry.Has(catalog.CapMusicMeta) {
@@ -482,6 +486,9 @@ func (a *app) musicAdvancedSection() {
 		formRow("music-norm-row", i18n.T("Loudness normalise"), i18n.T("Normalise stereo output to −16 LUFS."), func() {
 			ui.Switch(usePtr(a, &a.musicNormalize), "").Key("music-norm").Label(i18n.T("Loudness normalise")).Disabled(a.musicRunning).OnChange(a.bump)
 		})
+		if a.musicMode != musicModeInstrumental {
+			a.alignWordsRow("music", &a.musicAlignWords, a.musicRunning, a.bump)
+		}
 	})
 }
 
@@ -537,6 +544,13 @@ func (a *app) musicHistoryRow(tk *core.Take) {
 		state: rowState{playing: playing, selected: a.musicLastID == tk.ID},
 		menu: func(m *ui.Menu) {
 			m.Item(i18n.T("Enhance sound")).OnClick(func() { a.openMusicPolish(tk) })
+			if tk.HasWords() || (tk.Music != nil && !tk.Music.Instrumental && strings.TrimSpace(tk.Music.Lyrics) != "") {
+				lbl := i18n.T("Align timestamps")
+				if tk.HasWords() {
+					lbl = i18n.T("Time preview")
+				}
+				m.Item(lbl).OnClick(func() { defer a.bump(); a.openAlignForTake(tk) })
+			}
 			m.Item(i18n.T("Export")).OnClick(func() {
 				defer a.bump()
 				a.openExport(tk)

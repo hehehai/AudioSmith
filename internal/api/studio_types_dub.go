@@ -21,6 +21,7 @@ type DubCreate struct {
 	Through        string   `json:"through,omitempty" jsonschema:"How far to run now: transcript, translation, dub (default: the whole dub) or none."`
 	Dialogue       string   `json:"dialogue,omitempty" jsonschema:"auto (new dubs' default): the conversations of a Chinese or English track are recorded by the multi-speaker dialogue model (two speakers or more, each line hearing the one before it; slower), the rest line by line; off: every line line by line."`
 	DialogueModel  string   `json:"dialogue_model,omitempty" jsonschema:"The dialogue model: soulx (SoulX-Podcast, the default and for now the only one for dubs: a 2.4 GB download, 16 GB of memory, up to four voices a conversation)."`
+	Align          *bool    `json:"align,omitempty" jsonschema:"Run forced alignment on dubbed speech tracks for word-level timestamps (default false)."`
 }
 
 // DubQuery reads a dub.
@@ -38,6 +39,7 @@ type DubRun struct {
 	Retranslate  bool     `json:"retranslate,omitempty" jsonschema:"Translate every line again (edited lines too)."`
 	Retranscribe bool     `json:"retranscribe,omitempty" jsonschema:"Transcribe the source again (drops the lines and their edits)."`
 	Segments     []string `json:"segments,omitempty" jsonschema:"Only re-render these line ids; empty: the lines that changed."`
+	Align        *bool    `json:"align,omitempty" jsonschema:"Run forced alignment on dubbed speech tracks for word-level timestamps (overrides the project setting when set)."`
 }
 
 // DubSegmentEdit changes one line of a dub.
@@ -59,6 +61,7 @@ type DubEdit struct {
 	Names         map[string]string `json:"names,omitempty" jsonschema:"Speaker label → display name."`
 	Dialogue      string            `json:"dialogue,omitempty" jsonschema:"auto (new dubs' default): the conversations of a Chinese or English track are recorded by the multi-speaker dialogue model (two speakers or more, each line hearing the one before it; slower), the rest line by line; off: every line line by line."`
 	DialogueModel string            `json:"dialogue_model,omitempty" jsonschema:"The dialogue model: soulx (SoulX-Podcast, the default and for now the only one for dubs: a 2.4 GB download, 16 GB of memory, up to four voices a conversation)."`
+	AlignWords    *bool             `json:"align_words,omitempty" jsonschema:"Run forced alignment on dubbed speech tracks when mixing (default false)."`
 }
 
 // DubSegmentJSON is a line of a dub.
@@ -104,10 +107,14 @@ type DubStageJSON struct {
 
 // DubTrackJSON is a dubbed track.
 type DubTrackJSON struct {
-	File    string  `json:"file,omitempty"`
-	Speech  string  `json:"speech,omitempty"`
-	Seconds float64 `json:"seconds,omitempty"`
-	Flagged int     `json:"flagged,omitempty"` // lines a verify flagged
+	File         string  `json:"file,omitempty"`
+	Speech       string  `json:"speech,omitempty"`
+	Seconds      float64 `json:"seconds,omitempty"`
+	Flagged      int     `json:"flagged,omitempty"` // lines a verify flagged
+	Aligned      bool    `json:"aligned,omitempty"`
+	WordCount    int     `json:"word_count,omitempty"`
+	Aligner      string  `json:"aligner,omitempty"`
+	AlignWarning string  `json:"align_warning,omitempty"`
 }
 
 // DubSpeakerJSON is a speaker and their voice.
@@ -129,6 +136,7 @@ type DubJSON struct {
 	Phase      string                  `json:"phase"`
 	Model      string                  `json:"model,omitempty"`
 	Translator string                  `json:"translator,omitempty"`
+	AlignWords bool                    `json:"align_words,omitempty"`
 	Batch      bool                    `json:"batch,omitempty"`
 	Running    bool                    `json:"running"`
 	JobID      string                  `json:"job_id"` // "dub:<dub_id>"
@@ -152,17 +160,18 @@ type DubJSON struct {
 
 // DubExport saves a dub.
 type DubExport struct {
-	ID        string   `json:"dub_id" jsonschema:"The dub."`
-	Format    string   `json:"format" jsonschema:"mp4 (the video with dubbed audio tracks), wav, m4a or mp3 (a dubbed track; mp3 needs ffmpeg), srt, vtt or ass (subtitles), stems or segments (ZIP), burn (MP4 with burnt-in subtitles; needs ffmpeg)."`
-	Language  string   `json:"language,omitempty" jsonschema:"The language of a track or subtitles (orig: the source's); empty: the main target."`
-	Tracks    []string `json:"tracks,omitempty" jsonschema:"mp4: the audio tracks, languages and orig; empty: the main target and orig."`
-	Default   string   `json:"default_track,omitempty" jsonschema:"mp4: the track players pick; empty: the first."`
-	Subtitles bool     `json:"subtitles,omitempty" jsonschema:"mp4: add soft subtitle tracks."`
-	Dual      bool     `json:"dual,omitempty" jsonschema:"Subtitles with the translation and the original."`
-	Bits      int      `json:"bits,omitempty" jsonschema:"wav: 16, 24 (default) or 32."`
-	Dir       string   `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
-	Filename  string   `json:"filename,omitempty" jsonschema:"The file's name (no folders); empty: from the title and language."`
-	Output    string   `json:"-"`
+	ID             string   `json:"dub_id" jsonschema:"The dub."`
+	Format         string   `json:"format" jsonschema:"mp4 (the video with dubbed audio tracks), wav, m4a or mp3 (a dubbed track; mp3 needs ffmpeg), srt, vtt or ass (subtitles), lrc or json (word-level timestamps when aligned), stems or segments (ZIP), burn (MP4 with burnt-in subtitles; needs ffmpeg)."`
+	Language       string   `json:"language,omitempty" jsonschema:"The language of a track or subtitles (orig: the source's); empty: the main target."`
+	Tracks         []string `json:"tracks,omitempty" jsonschema:"mp4: the audio tracks, languages and orig; empty: the main target and orig."`
+	Default        string   `json:"default_track,omitempty" jsonschema:"mp4: the track players pick; empty: the first."`
+	Subtitles      bool     `json:"subtitles,omitempty" jsonschema:"mp4: add soft subtitle tracks."`
+	Dual           bool     `json:"dual,omitempty" jsonschema:"Subtitles with the translation and the original."`
+	WordTimestamps bool     `json:"word_timestamps,omitempty" jsonschema:"For srt, vtt and ass: use forced-aligned word-level timestamps when available (default false keeps segment timing)."`
+	Bits           int      `json:"bits,omitempty" jsonschema:"wav: 16, 24 (default) or 32."`
+	Dir            string   `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
+	Filename       string   `json:"filename,omitempty" jsonschema:"The file's name (no folders); empty: from the title and language."`
+	Output         string   `json:"-"`
 }
 
 // BatchRequest dubs files with the batch queue.

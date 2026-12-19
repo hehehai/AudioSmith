@@ -50,6 +50,7 @@ func (a *app) dubChanges(step int) []string {
 		add(s.Guidance != 0 && caps.Guidance, i18n.T("Guidance"))
 		add(s.Speed != 0 && caps.Speed, i18n.T("Speed"))
 		add(s.Instruct != "" && caps.Instruct, i18n.T("Voice style"))
+		add(s.AlignWords, i18n.T("Word-level timestamps"))
 	case dubStepExport:
 		add(a.dubExport.bits != 1, i18n.T("Bit depth"))
 	}
@@ -72,7 +73,7 @@ func (a *app) dubRestoreStep(step int) {
 	case dubStepCast:
 		a.dubSettings(func(s *dub.Settings) { s.VoiceMatch = def.VoiceMatch })
 	case dubStepGenerate:
-		a.dubSettings(func(s *dub.Settings) { s.Steps, s.Guidance, s.Speed, s.Instruct = 0, 0, 0, "" })
+		a.dubSettings(func(s *dub.Settings) { s.Steps, s.Guidance, s.Speed, s.Instruct, s.AlignWords = 0, 0, 0, "", false })
 	case dubStepExport:
 		a.dubExport.bits = 1
 	}

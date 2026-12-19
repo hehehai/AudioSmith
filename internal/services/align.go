@@ -245,7 +245,11 @@ func (s *Align) prepareRequest(ctx context.Context, req AlignRequest) (AlignRequ
 			req.Audio = s.takes.AudioPath(t)
 		}
 		if strings.TrimSpace(req.Text) == "" {
-			req.Text = t.Text
+			if t.Music != nil && strings.TrimSpace(t.Music.Lyrics) != "" {
+				req.Text = StripMusicLyricsTags(t.Music.Lyrics)
+			} else {
+				req.Text = t.Text
+			}
 		}
 		if strings.TrimSpace(req.Language) == "" {
 			req.Language = t.Language

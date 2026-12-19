@@ -169,8 +169,10 @@ func New(cfg Config) *Services {
 		}
 	}
 	s.Library = newLibrary(cfg, projects)
-	s.Music = newMusic(cfg)
 	s.Align = newAlign(cfg, s.takes)
+	s.Music = newMusic(cfg)
+	s.Music.align = s.Align
+	s.Music.takeSvc = s.takes
 	return s
 }
 

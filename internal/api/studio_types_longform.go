@@ -144,45 +144,52 @@ type BookJSON struct {
 
 // RenderJSON is a render of a project.
 type RenderJSON struct {
-	ID      string             `json:"render_id"`
-	JobID   string             `json:"job_id"` // "longform:<render_id>"
-	State   string             `json:"state"`  // running, done, failed, stopped
-	Partial bool               `json:"partial,omitempty"`
-	Seconds float64            `json:"seconds,omitempty"`
-	Book    string             `json:"book,omitempty"` // the book as WAV
-	M4B     string             `json:"m4b,omitempty"`
-	Cues    string             `json:"cues,omitempty"`
-	Error   string             `json:"error,omitempty"`
-	Encode  string             `json:"encode_error,omitempty"`
-	Chapter []RenderChapterOut `json:"chapters,omitempty"`
-	Stems   map[string]string  `json:"stems,omitempty"` // character ("" = narrator) → WAV
-	Created time.Time          `json:"created_at"`
+	ID           string             `json:"render_id"`
+	JobID        string             `json:"job_id"` // "longform:<render_id>"
+	State        string             `json:"state"`  // running, done, failed, stopped
+	Partial      bool               `json:"partial,omitempty"`
+	Seconds      float64            `json:"seconds,omitempty"`
+	Book         string             `json:"book,omitempty"` // the book as WAV
+	M4B          string             `json:"m4b,omitempty"`
+	Cues         string             `json:"cues,omitempty"`
+	Aligned      bool               `json:"aligned,omitempty"`
+	WordCount    int                `json:"word_count,omitempty"`
+	Aligner      string             `json:"aligner,omitempty"`
+	AlignWarning string             `json:"align_warning,omitempty"`
+	Error        string             `json:"error,omitempty"`
+	Encode       string             `json:"encode_error,omitempty"`
+	Chapter      []RenderChapterOut `json:"chapters,omitempty"`
+	Stems        map[string]string  `json:"stems,omitempty"` // character ("" = narrator) → WAV
+	Created      time.Time          `json:"created_at"`
 }
 
 // RenderChapterOut is a chapter of a render.
 type RenderChapterOut struct {
-	Title   string  `json:"title,omitempty"`
-	State   string  `json:"state"`
-	File    string  `json:"file,omitempty"`
-	Seconds float64 `json:"seconds,omitempty"`
-	Error   string  `json:"error,omitempty"`
+	Title     string  `json:"title,omitempty"`
+	State     string  `json:"state"`
+	File      string  `json:"file,omitempty"`
+	Seconds   float64 `json:"seconds,omitempty"`
+	Aligned   bool    `json:"aligned,omitempty"`
+	WordCount int     `json:"word_count,omitempty"`
+	Error     string  `json:"error,omitempty"`
 }
 
 // LongformJSON is a Stories or Audiobook project.
 type LongformJSON struct {
-	ID        string          `json:"project_id"`
-	Kind      string          `json:"kind"` // story, audiobook
-	Title     string          `json:"title"`
-	Model     string          `json:"model"` // catalogue id
-	Voice     string          `json:"voice,omitempty"`
-	VoiceName string          `json:"voice_name,omitempty"`
-	Language  string          `json:"language,omitempty"`
-	Format    string          `json:"format"`
-	Stems     bool            `json:"stems,omitempty"`
-	Speed     float64         `json:"speed,omitempty"`
-	Chapters  []ChapterJSON   `json:"chapters"`
-	Cast      []CastJSON      `json:"cast,omitempty"`
-	Lines     []StoryLineJSON `json:"lines,omitempty"`
+	ID         string          `json:"project_id"`
+	Kind       string          `json:"kind"` // story, audiobook
+	Title      string          `json:"title"`
+	Model      string          `json:"model"` // catalogue id
+	Voice      string          `json:"voice,omitempty"`
+	VoiceName  string          `json:"voice_name,omitempty"`
+	Language   string          `json:"language,omitempty"`
+	Format     string          `json:"format"`
+	Stems      bool            `json:"stems,omitempty"`
+	AlignWords bool            `json:"align_words,omitempty"`
+	Speed      float64         `json:"speed,omitempty"`
+	Chapters   []ChapterJSON   `json:"chapters"`
+	Cast       []CastJSON      `json:"cast,omitempty"`
+	Lines      []StoryLineJSON `json:"lines,omitempty"`
 	// Stories: the scene, the pacing (dialogue, reading, relaxed or
 	// fixed) and what the model does with scene, personas and directions
 	// (continuity: instruct, intensity or lines).
@@ -209,24 +216,25 @@ type LongformJSON struct {
 
 // LongformUpdate changes a project; empty fields stay as they are.
 type LongformUpdate struct {
-	ID       string            `json:"project_id" jsonschema:"The project (create_audiobook, create_story or list_projects)."`
-	Title    string            `json:"title,omitempty" jsonschema:"A new title."`
-	Model    string            `json:"model,omitempty" jsonschema:"Another speech model (voices that do not fit it are reported as problems)."`
-	Voice    string            `json:"voice,omitempty" jsonschema:"The narrator (default voice): a saved voice's name or id, or a built-in speaker."`
-	Cast     map[string]string `json:"cast,omitempty" jsonschema:"Character name → voice; the voice default gives the character the narrator's voice."`
-	Lines    map[string]string `json:"line_voices,omitempty" jsonschema:"Stories: line id → voice for that line only (default: back to its character's)."`
-	Language string            `json:"language,omitempty" jsonschema:"BCP-47 code; auto: automatic."`
-	Speed    float64           `json:"speed,omitempty" jsonschema:"Speaking rate 0.5–2."`
-	Format   string            `json:"format,omitempty" jsonschema:"wav or m4b (M4B needs the engine's encoder)."`
-	Loudness string            `json:"loudness,omitempty" jsonschema:"The book's loudness target: acx (Audible, −19 LUFS), podcast (−16 LUFS) or off."`
-	Author   string            `json:"author,omitempty" jsonschema:"Book details for the M4B's tags."`
-	Narrator string            `json:"narrator,omitempty" jsonschema:"The narrator's name, for the M4B's tags."`
-	Year     string            `json:"year,omitempty" jsonschema:"The book's year, for its tags."`
-	Genre    string            `json:"genre,omitempty" jsonschema:"The book's genre, for its tags."`
-	About    string            `json:"description,omitempty" jsonschema:"The book's description, for its tags."`
-	Cover    string            `json:"cover,omitempty" jsonschema:"Absolute path of a PNG or JPEG cover (≤ 8 MB)."`
-	Stems    *bool             `json:"stems,omitempty" jsonschema:"true: renders also write one WAV per character (stems)."`
-	Script   *string           `json:"script,omitempty" jsonschema:"Audiobooks: the whole manuscript, replacing it: '# Title' lines start chapters, [voice:NAME] switches voice, and [dialogue] … [/dialogue] (or [对话] … [/对话]) marks a dialogue block of 'Name: line' lines that the dialogue model speaks together (lines without a name are narration; a line in parentheses is a stage direction, not read)."`
+	ID         string            `json:"project_id" jsonschema:"The project (create_audiobook, create_story or list_projects)."`
+	Title      string            `json:"title,omitempty" jsonschema:"A new title."`
+	Model      string            `json:"model,omitempty" jsonschema:"Another speech model (voices that do not fit it are reported as problems)."`
+	Voice      string            `json:"voice,omitempty" jsonschema:"The narrator (default voice): a saved voice's name or id, or a built-in speaker."`
+	Cast       map[string]string `json:"cast,omitempty" jsonschema:"Character name → voice; the voice default gives the character the narrator's voice."`
+	Lines      map[string]string `json:"line_voices,omitempty" jsonschema:"Stories: line id → voice for that line only (default: back to its character's)."`
+	Language   string            `json:"language,omitempty" jsonschema:"BCP-47 code; auto: automatic."`
+	Speed      float64           `json:"speed,omitempty" jsonschema:"Speaking rate 0.5–2."`
+	Format     string            `json:"format,omitempty" jsonschema:"wav or m4b (M4B needs the engine's encoder)."`
+	Loudness   string            `json:"loudness,omitempty" jsonschema:"The book's loudness target: acx (Audible, −19 LUFS), podcast (−16 LUFS) or off."`
+	Author     string            `json:"author,omitempty" jsonschema:"Book details for the M4B's tags."`
+	Narrator   string            `json:"narrator,omitempty" jsonschema:"The narrator's name, for the M4B's tags."`
+	Year       string            `json:"year,omitempty" jsonschema:"The book's year, for its tags."`
+	Genre      string            `json:"genre,omitempty" jsonschema:"The book's genre, for its tags."`
+	About      string            `json:"description,omitempty" jsonschema:"The book's description, for its tags."`
+	Cover      string            `json:"cover,omitempty" jsonschema:"Absolute path of a PNG or JPEG cover (≤ 8 MB)."`
+	Stems      *bool             `json:"stems,omitempty" jsonschema:"true: renders also write one WAV per character (stems)."`
+	AlignWords *bool             `json:"align_words,omitempty" jsonschema:"true: run forced alignment after rendering chapters to persist word-level timestamps (default false)."`
+	Script     *string           `json:"script,omitempty" jsonschema:"Audiobooks: the whole manuscript, replacing it: '# Title' lines start chapters, [voice:NAME] switches voice, and [dialogue] … [/dialogue] (or [对话] … [/对话]) marks a dialogue block of 'Name: line' lines that the dialogue model speaks together (lines without a name are narration; a line in parentheses is a stage direction, not read)."`
 	// Stories' performance.
 	Scene         *string           `json:"scene,omitempty" jsonschema:"Stories: where and when, who the characters are to each other, the mood (\"\" clears). Models that take instructions hear it with every line; never spoken."`
 	Personas      map[string]string `json:"personas,omitempty" jsonschema:"Stories: character name → persona, its performance baseline (\"seven, lively, coaxing\"; \"\" clears)."`
@@ -247,6 +255,7 @@ type LongformRender struct {
 	Chapters []int  `json:"chapters,omitempty" jsonschema:"Chapter numbers (1-based) to render; empty: the whole book or story."`
 	// DialogueBlock previews one dialogue block of an audiobook.
 	DialogueBlock *DialogueBlockRef `json:"dialogue_block,omitempty" jsonschema:"Audiobooks: preview one dialogue block only (get_longform's dialogue_blocks: chapter and index), without the book or its loudness target."`
+	Align         *bool             `json:"align,omitempty" jsonschema:"Run forced alignment on rendered chapters to attach word-level timestamps (default false; overrides the project setting for this render when set)."`
 }
 
 // DialogueBlockRef names a dialogue block: its chapter (1-based) and its
@@ -260,7 +269,7 @@ type DialogueBlockRef struct {
 type LongformExport struct {
 	ID       string `json:"project_id" jsonschema:"The project; its last render is exported."`
 	Render   string `json:"render_id,omitempty" jsonschema:"Or a render of it (render_longform's job, without longform:)."`
-	Format   string `json:"format,omitempty" jsonschema:"m4b (rendered with format m4b), wav (default), mp3 or opus (need ffmpeg), chapters (one WAV per chapter), cues (chapter times, .txt) or stems (one WAV per character)."`
+	Format   string `json:"format,omitempty" jsonschema:"m4b (rendered with format m4b), wav (default), mp3 or opus (need ffmpeg), chapters (one WAV per chapter), cues (chapter times, .txt), stems (one WAV per character), or word-level timestamps srt, vtt, ass, lrc, json (requires a render made with align: true)."`
 	Bits     int    `json:"bits,omitempty" jsonschema:"WAV bit depth: 16, 24 or 32 (float); 0: as rendered (32-bit float)."`
 	Dir      string `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
 	Filename string `json:"filename,omitempty" jsonschema:"The file's name (no folders; for chapters and stems, the name of a folder made inside directory); empty: from the title."`

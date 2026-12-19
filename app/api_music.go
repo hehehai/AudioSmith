@@ -104,6 +104,7 @@ func (b *apiBackend) GenerateMusic(ctx context.Context, req api.MusicRequest) (a
 		Guidance:      req.Guidance,
 		ScoreABC:      req.ScoreABC,
 		Normalize:     req.Normalize,
+		AlignWords:    req.Align,
 		Client:        req.Client,
 	})
 	if err != nil {
@@ -129,7 +130,48 @@ func (b *apiBackend) GenerateMusic(ctx context.Context, req api.MusicRequest) (a
 		res.Key = take.Music.Key
 		res.ScoreABC = take.Music.ScoreABC
 	}
+	if take.HasWords() {
+		res.Aligned = true
+		res.WordCount = len(take.Render.Words)
+		if req.Align {
+			res.Words = take.Render.Words
+		}
+		if req.SubtitleFormat != "" {
+			al := services.TakeAlignment(take, 0, 0)
+			if data, err := services.ExportAlignment(al, req.SubtitleFormat, exportTitle(take.Text)); err == nil {
+				res.Subtitle = string(data)
+			}
+		}
+	} else if req.Align {
+		res.AlignWarning = takeAlignWarning(take)
+		if res.AlignWarning == "" {
+			if req.Instrumental || services.StripMusicLyricsTags(req.Lyrics) == "" {
+				res.AlignWarning = "forced alignment skipped: no vocal lyrics"
+			} else {
+				res.AlignWarning = "forced alignment did not produce word timestamps"
+			}
+		}
+	}
 	return res, nil
+}
+
+func takeAlignWarning(t core.Take) string {
+	if t.Render == nil {
+		return ""
+	}
+	for _, n := range t.Render.Warnings {
+		if n.Code != services.NoticeAlignSkipped {
+			continue
+		}
+		if reason := strings.TrimSpace(n.Params["reason"]); reason != "" {
+			if code := strings.TrimSpace(n.Params["code"]); code != "" {
+				return code + ": " + reason
+			}
+			return reason
+		}
+		return "forced alignment was skipped"
+	}
+	return ""
 }
 
 func (b *apiBackend) MusicModels(ctx context.Context) ([]api.MusicModelJSON, error) {

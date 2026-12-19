@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/hehehai/AudioSmith/internal/core"
 )
 
 // Music is an optional Backend extension for music generation (M1-A, thread #190).
@@ -97,37 +99,45 @@ type MusicWritingResult struct {
 
 // MusicRequest is the body of POST /v1/audio/music (and MCP generate_music).
 type MusicRequest struct {
-	Prompt        string  `json:"prompt"`
-	Lyrics        string  `json:"lyrics,omitempty"`
-	Instrumental  bool    `json:"instrumental,omitempty"`
-	Duration      float64 `json:"duration,omitempty"`
-	Language      string  `json:"language,omitempty"`
-	Model         string  `json:"model,omitempty"`
-	BPM           int     `json:"bpm,omitempty"`
-	Key           string  `json:"key,omitempty"`
-	TimeSignature string  `json:"time_signature,omitempty"`
-	Seed          *int64  `json:"seed,omitempty"`
-	Steps         int     `json:"steps,omitempty"`
-	Guidance      float64 `json:"guidance,omitempty"`
-	ScoreABC      string  `json:"score_abc,omitempty"`
-	Normalize     bool    `json:"normalize,omitempty"`
-	Client        string  `json:"-"`
+	Prompt         string  `json:"prompt"`
+	Lyrics         string  `json:"lyrics,omitempty"`
+	Instrumental   bool    `json:"instrumental,omitempty"`
+	Duration       float64 `json:"duration,omitempty"`
+	Language       string  `json:"language,omitempty"`
+	Model          string  `json:"model,omitempty"`
+	BPM            int     `json:"bpm,omitempty"`
+	Key            string  `json:"key,omitempty"`
+	TimeSignature  string  `json:"time_signature,omitempty"`
+	Seed           *int64  `json:"seed,omitempty"`
+	Steps          int     `json:"steps,omitempty"`
+	Guidance       float64 `json:"guidance,omitempty"`
+	ScoreABC       string  `json:"score_abc,omitempty"`
+	Normalize      bool    `json:"normalize,omitempty"`
+	Align          bool    `json:"align,omitempty"`
+	SubtitleFormat string  `json:"subtitle_format,omitempty"`
+	Client         string  `json:"-"`
 }
 
 // MusicResult is the JSON answer of POST /v1/audio/music.
 type MusicResult struct {
-	TakeID     string  `json:"take_id"`
-	Model      string  `json:"model"`
-	File       string  `json:"file"`
-	AudioURL   string  `json:"audio_url"`
-	Duration   float64 `json:"duration"`
-	GenSeconds float64 `json:"generation_seconds"`
-	SampleRate int     `json:"sample_rate"`
-	Seed       int64   `json:"seed,omitempty"`
-	BPM        int     `json:"bpm,omitempty"`
-	Key        string  `json:"key,omitempty"`
-	ScoreABC   string  `json:"score_abc,omitempty"`
-	Credit     string  `json:"credit,omitempty"`
+	TakeID       string      `json:"take_id"`
+	Model        string      `json:"model"`
+	File         string      `json:"file,omitempty"`
+	AudioURL     string      `json:"audio_url"`
+	Duration     float64     `json:"duration"`
+	GenSeconds   float64     `json:"generation_seconds"`
+	SampleRate   int         `json:"sample_rate"`
+	Seed         int64       `json:"seed,omitempty"`
+	BPM          int         `json:"bpm,omitempty"`
+	Key          string      `json:"key,omitempty"`
+	ScoreABC     string      `json:"score_abc,omitempty"`
+	Credit       string      `json:"credit,omitempty"`
+	Aligned      bool        `json:"aligned,omitempty"`
+	WordCount    int         `json:"word_count,omitempty"`
+	Words        []core.Word `json:"words,omitempty"`
+	Subtitle     string      `json:"subtitle,omitempty"`
+	SubtitleFile string      `json:"subtitle_file,omitempty"`
+	AlignWarning string      `json:"align_warning,omitempty"`
 }
 
 // MusicModelJSON is one entry of GET /v1/music/models.
@@ -232,6 +242,14 @@ func (s *Server) GenerateMusic(ctx context.Context, req MusicRequest) (MusicResu
 	if strings.TrimSpace(req.Prompt) == "" {
 		return MusicResult{}, errInvalid("prompt", "prompt is required")
 	}
+	if subFmt := strings.TrimSpace(req.SubtitleFormat); subFmt != "" {
+		norm, err := AlignFormat("subtitle_format", subFmt)
+		if err != nil {
+			return MusicResult{}, err
+		}
+		req.SubtitleFormat = norm
+		req.Align = true
+	}
 	return m.GenerateMusic(ctx, req)
 }
 
@@ -256,6 +274,10 @@ func (s *Server) v1Music(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, err)
 		return
+	}
+	if r.Header.Get(HeaderVia) == ViaLAN {
+		res.File = ""
+		res.SubtitleFile = ""
 	}
 	writeJSON(w, http.StatusOK, res)
 }

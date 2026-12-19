@@ -184,7 +184,13 @@ func (a *app) loadReadAlong(p *lfPage, r *lfRender) {
 				title = i18n.T("Chapter %d", i+1)
 			}
 			ch := estimateChapter(title, res)
-			if data, err := os.ReadFile(alignedPath(c.File)); err == nil {
+			if len(res.Words) > 0 {
+				pw := make([]proto.Word, len(res.Words))
+				for wi, w := range res.Words {
+					pw[wi] = proto.Word{Text: w.Text, Start: w.Start, End: w.End}
+				}
+				applyAlignment(&ch, pw)
+			} else if data, err := os.ReadFile(alignedPath(c.File)); err == nil {
 				var ar proto.AlignResult
 				if json.Unmarshal(data, &ar) == nil {
 					applyAlignment(&ch, ar.Words)

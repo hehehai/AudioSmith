@@ -39,8 +39,8 @@ var exportKinds = map[string]exportKind{
 	core.TakeConvert: {id: "convert", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"script", "subtitles", "vtt", "ass", "lrc", "json"}},
 	// A voice's preview or sample: a short clip, plain audio.
 	core.TakeVoice: {id: "voice", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 16}},
-	// A generated music track (M1-A): 24-bit WAV by default.
-	core.TakeMusic: {id: "music", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true},
+	// A generated music track (M1-A): 24-bit WAV by default, with synced lyric/timestamp extras when aligned.
+	core.TakeMusic: {id: "music", defaults: settings.AudioExport{Format: services.FormatWAV, Bits: 24}, tags: true, extras: []string{"lrc", "subtitles", "vtt", "ass", "json"}},
 }
 
 // exportKindOf is a take's kind (takes from before origins were kept are

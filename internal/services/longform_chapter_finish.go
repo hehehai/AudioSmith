@@ -40,8 +40,6 @@ func (cx *chapterRun) finish(started time.Time) (json.RawMessage, error) {
 	res.SampleRate, res.Channels, res.Frames = out.rate, out.channels, out.frames
 	res.AudioSeconds = out.seconds()
 	res.Report = rep
-	res.Warnings = cx.warnings
-	res.Seconds = time.Since(started).Seconds()
 	for i := range res.Lines {
 		if res.Lines[i].Start < 0 {
 			res.Lines[i].Start = 0
@@ -52,6 +50,18 @@ func (cx *chapterRun) finish(started time.Time) (json.RawMessage, error) {
 			}
 		}
 	}
+	if p.Production.AlignWords {
+		words, aligner, notice, aerr := r.alignChapter(ctx, cx.job, p, res, st.report)
+		if aerr != nil {
+			return nil, aerr
+		}
+		res.Words, res.Aligner = words, aligner
+		if notice != nil {
+			cx.warnings = append(cx.warnings, *notice)
+		}
+	}
+	res.Warnings = cx.warnings
+	res.Seconds = time.Since(started).Seconds()
 	data, err := json.Marshal(res)
 	if err != nil {
 		return nil, err

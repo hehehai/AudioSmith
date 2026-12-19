@@ -211,7 +211,7 @@ func TakeAlignment(t core.Take, offset, maxSeconds float64) AlignOutput {
 		if len(out.Segments) > 0 {
 			out.Text = core.Transcript{Segments: out.Segments}.Text()
 		} else {
-			out.Text = cleanAlignText(t.Text)
+			out.Text = takeAlignFallbackText(t)
 		}
 		out.Language = resolveAlignLanguage(t.Language, out.Text)
 		return out
@@ -256,9 +256,18 @@ func TakeAlignment(t core.Take, offset, maxSeconds float64) AlignOutput {
 		return out
 	}
 
-	out.Text = cleanAlignText(t.Text)
+	out.Text = takeAlignFallbackText(t)
 	out.Language = resolveAlignLanguage(t.Language, out.Text)
 	return out
+}
+
+func takeAlignFallbackText(t core.Take) string {
+	if t.Music != nil && strings.TrimSpace(t.Music.Lyrics) != "" {
+		if stripped := StripMusicLyricsTags(t.Music.Lyrics); stripped != "" {
+			return stripped
+		}
+	}
+	return cleanAlignText(t.Text)
 }
 
 // segmentsFromWords groups timed words into natural segments on sentence

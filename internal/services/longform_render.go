@@ -114,6 +114,8 @@ type ChapterResult struct {
 	Levelled int               `json:"levelled,omitempty"`
 	Report   LoudnessReport    `json:"report"`
 	Warnings []core.TakeNotice `json:"warnings,omitempty"`
+	Aligner  string            `json:"aligner,omitempty"`
+	Words    []core.Word       `json:"words,omitempty"`
 	Lines    []LinePlace       `json:"lines"`
 }
 
