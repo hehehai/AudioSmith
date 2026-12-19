@@ -156,7 +156,8 @@ func TestAgentSkill(t *testing.T) {
 					"open -a AudioSmith", "consent: true", "timestamps: true", `output: "file"`, "voice://{id}", "history://recent", "127.0.0.1",
 					"licence_required", "needs_reference", "/v1/audio/speech", "response_format=srt", "confirm: true", "wait_seconds: 30",
 					"confirm_required", "busy", "job_id", "longform:…", "dub:…", "workflow:…", "reference/tools.md", `format: "m4b"`,
-					`target_languages: ["en"]`, `loudness: "podcast"`, "/api/jobs/{id}?wait=30"} {
+					`target_languages: ["en"]`, `loudness: "podcast"`, "/api/jobs/{id}?wait=30",
+					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "generate_music", "polish_music", "align_audio", "align: true", "md-plain"} {
 					if lang == "zh-Hans" && w == "port 4000" {
 						w = "端口 4000"
 					}
@@ -168,6 +169,16 @@ func TestAgentSkill(t *testing.T) {
 					}
 					if !strings.Contains(body, w) {
 						t.Errorf("%s %s %s: no %q in\n%s", lang, slug, mode, w, s)
+					}
+				}
+				for _, stale := range []string{"about 35", "约 35", "約 35", "unos 35", "does not take it"} {
+					if strings.Contains(all, stale) {
+						t.Errorf("%s %s: stale wording %q still present", lang, slug, stale)
+					}
+				}
+				for _, rw := range []string{"irodori-tts-v4.1-small-pdd-4step-8bit", "qwen3-asr-1.7b-4bit", "parakeet-tdt-0.6b-v3", "dialogue_tags", "dialogue_note", "md-plain"} {
+					if !strings.Contains(ref, rw) {
+						t.Errorf("%s %s: reference/tools.md lacks %q", lang, slug, rw)
 					}
 				}
 				if !strings.Contains(ref, "replaced_by") {
@@ -226,6 +237,9 @@ func TestAgentSkill(t *testing.T) {
 					if !strings.Contains(body, "### "+groupTitle(g.id)+"\n") {
 						t.Errorf("%s: no section %s", lang, g.id)
 					}
+				}
+				if slug == "claude-code" && mode == "none" {
+					t.Logf("%s SKILL.md = %d bytes (%.2f KB), reference/tools.md = %d bytes", lang, len(s), float64(len(s))/1024, len(ref))
 				}
 				if n := len(s); n > 25<<10 {
 					t.Errorf("%s %s: SKILL.md is %d bytes: keep it under 25 KB (details go to %s)", lang, slug, n, skillRefPath)

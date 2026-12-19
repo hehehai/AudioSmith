@@ -134,9 +134,9 @@ var skillAreas = map[string]string{
 func areaTitle(area string) string {
 	switch area {
 	case areaSpeech:
-		return i18n.T("Speech and voices")
+		return i18n.T("Speech, music and voices")
 	case areaText:
-		return i18n.T("Transcription")
+		return i18n.T("Transcription and alignment")
 	case areaLongform:
 		return i18n.T("Stories and audiobooks")
 	case areaDub:
@@ -186,25 +186,25 @@ func skillModules() map[string]skillModule {
 	l := []skillModule{
 		m("/home", i18n.T("the start page: what the user types, drops or links there opens in the right tool; the latest work; sample projects to try."),
 			i18n.T("The routing only in the app: agents call the tools directly."), "list_samples", "open_sample"),
-		m("/voices", i18n.T("two tabs: Discover, about 35 curated voices ready to speak, to search and filter; Mine, the saved voices (designed, cloned and gallery voices)."),
+		m("/voices", i18n.T("two tabs: Discover, 93 curated voices across Chinese, English, Japanese, Spanish, French, Korean, German and more, ready to speak, to search and filter; Mine, the saved voices (designed, cloned and gallery voices)."),
 			i18n.T("Locking a voice's sample and its portrait only in the app."), "search_voices", "preview_voice", "use_gallery_voice", "list_voices",
 			"update_voice", "duplicate_voice", "export_voice", "import_voice", "delete_item"),
 		m("/projects", i18n.T("everything made: stories, audiobooks, dubs, workflows, voices, transcripts, takes, exports."), "",
 			"list_projects", "delete_item"),
-		m("/assets", i18n.T("every file made or taken in: takes, story and audiobook renders, exports, dubs, isolated stems, imported recordings."), "",
+		m("/assets", i18n.T("every file made or taken in: takes, music, story and audiobook renders, exports, dubs, isolated stems, imported recordings (the list_assets tool and /assets route keep their names for compatibility)."), "",
 			"list_assets", "list_takes", "export_audio", "delete_item"),
 		m("/studio", i18n.T("text to speech with any model and voice: script markup (pauses, tones), takes, preview."), "",
 			"generate_speech", "export_audio"),
 		m("/voices/new", i18n.T("a new voice: Quick clone, from a recording of someone (with their consent), or Design, from a description (gender, age, accent, style)."),
 			i18n.T("Recording from the microphone only in the app."), "check_reference", "clone_voice", "describe_voice", "design_voice_candidates", "design_voice"),
-		m("/stories", i18n.T("stories and dialogues with several voices: lines, characters (the cast), chapters, one render."), "",
+		m("/stories", i18n.T("stories, podcasts and dialogues with several voices: lines, characters (the cast), chapters, SoulX-Podcast whole dialogue, one render."), "",
 			"write_story", "create_story", "get_longform", "update_longform", "render_longform", "export_longform"),
 		m("/audiobook", i18n.T("a whole book narrated chapter by chapter, with a narrator and character voices, as WAV or M4B with chapters and cover."), "",
 			"create_audiobook", "get_longform", "update_longform", "render_longform", "export_longform"),
 		m("/dub", i18n.T("dubs a video or audio into other languages in the speakers' own voices, with subtitles."),
 			i18n.T("Timeline edits (timing, splitting lines) only in the app."),
 			"create_dub", "get_dub", "edit_dub", "run_dub", "export_dub"),
-		m("/transcripts", i18n.T("transcripts of recordings and videos, with times and speakers."),
+		m("/transcripts", i18n.T("transcripts of recordings and videos, with times, speakers and multi-format export (txt, md, md-plain, srt, vtt, ass, json)."),
 			i18n.T("Editing a transcript and its clean-up only in the app."), "transcribe", "export_transcript"),
 		m("/align", i18n.T("aligns audio with a known transcript to get word-level timestamps, read-along highlights and subtitles."),
 			"", "align_audio", "get_take_timestamps", "export_audio"),
@@ -243,7 +243,7 @@ func skillModules() map[string]skillModule {
 // skillDescription is the frontmatter's description: what the skill is
 // for and when to use it, trigger words first (agents shorten long lists).
 func skillDescription() string {
-	return i18n.T("Text to speech, audiobooks, multi-voice stories, video dubbing, voices, transcription and voice isolation on this Mac with AudioSmith (local and private; MCP server audiosmith). Use it when the user wants speech or TTS (read text aloud, narration, a voice-over, a WAV), to turn a book or EPUB into an audiobook (M4B), a story with several voices, to dub a video or a video link into another language with subtitles, to find, design, clone or share a voice, to transcribe audio or video into text or subtitles (SRT, VTT), to separate vocals from music, to export audio for a podcast, or to run AudioSmith's workflows.")
+	return i18n.T("Text to speech, music generation and polishing, audiobooks, multi-voice stories and podcasts, video dubbing, voices, transcription, forced alignment and voice isolation on this Mac with AudioSmith (local and private; MCP server audiosmith). Use it when the user wants speech or TTS (read text aloud, narration, voice-over, WAV), local songs or instrumentals, an audiobook (M4B), a multi-voice story or podcast, video dubbing with subtitles, to find, design, clone or share a voice, to transcribe audio/video into text, Markdown or subtitles (SRT, VTT, ASS), to align audio for word-level timestamps, to separate vocals from music, to export podcast audio, or to run AudioSmith's workflows.")
 }
 
 // yamlString is s as a YAML double-quoted scalar (a JSON string is one).

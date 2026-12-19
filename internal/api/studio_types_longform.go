@@ -9,7 +9,7 @@ import "time"
 
 // StoryLineIn is a line of a story given as data.
 type StoryLineIn struct {
-	Text       string  `json:"text" jsonschema:"What is said (script markup works: [pause 500ms], tone tags); for a chapter line, its title."`
+	Text       string  `json:"text" jsonschema:"What is said (script markup works: [pause 500ms], tone tags; SoulX-Podcast keeps [laughter], [sigh], [breath], [cough] and native <|laughter|>, <|sigh|>, <|breathing|>, <|coughing|>, <|chuckling|>, <|throat_clearing|>); for a chapter line, its title."`
 	Speaker    string  `json:"speaker,omitempty" jsonschema:"The character who says it (a name; the cast gives it a voice); empty: the narrator."`
 	Voice      string  `json:"voice,omitempty" jsonschema:"A voice for this line only (a saved voice's name or id, or a built-in speaker)."`
 	Speed      float64 `json:"speed,omitempty" jsonschema:"0.5–2; 0: the story's."`
@@ -49,7 +49,7 @@ type AudiobookCreate struct {
 type StoryCreate struct {
 	Title    string            `json:"title,omitempty" jsonschema:"The story's title; empty: the file's."`
 	Path     string            `json:"path,omitempty" jsonschema:"Absolute path of a file to import: TXT, Markdown, EPUB, DOCX, SRT or VTT."`
-	Text     string            `json:"text,omitempty" jsonschema:"Or the script itself, one line per line: lines like 'Name: what they say' go to that character, lines without a name to the narrator; '# Title' lines start chapters."`
+	Text     string            `json:"text,omitempty" jsonschema:"Or the script itself, one line per line: 'Name: what they say' goes to that character, untagged lines to the narrator, '# Title' starts chapters. For SoulX-Podcast: keep turns short and conversational, skip narration for pure podcasts, sprinkle [laughter]/[sigh]/[breath]/[cough] (or <|laughter|> etc.) sparingly; up to 64 turns / 3200 CJK chars stay in one continuous segment."`
 	Lines    []StoryLineIn     `json:"lines,omitempty" jsonschema:"Or the lines as data, in order."`
 	Split    string            `json:"split,omitempty" jsonschema:"How text becomes lines: speakers (default: as Auto-cast does), paragraphs, sentences or chapters."`
 	Model    string            `json:"model,omitempty" jsonschema:"A speech model id (list_models); empty: AudioSmith's default."`
@@ -200,6 +200,7 @@ type LongformJSON struct {
 	// a scene at a time (whole dialogue).
 	Dialogue      bool   `json:"dialogue,omitempty"`
 	DialogueModel string `json:"dialogue_model,omitempty"`
+	DialogueTags  bool   `json:"dialogue_tags,omitempty"`
 	// Audiobooks: the manuscript (when it is at most 100 KB; longer ones
 	// are left out) and its dialogue blocks.
 	Script         string              `json:"script,omitempty"`
@@ -245,7 +246,8 @@ type LongformUpdate struct {
 	Merge         *bool             `json:"merge_turns,omitempty" jsonschema:"Stories, with a pacing: say consecutive lines of one character in one go (default true)."`
 	Level         *bool             `json:"even_out_voices,omitempty" jsonschema:"Stories, with a pacing: bring each character's lines toward one loudness (default true)."`
 	Dialogue      *bool             `json:"dialogue,omitempty" jsonschema:"Stories: true speaks the characters' lines with the dialogue model (dialogue_model; Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the story's model. Audiobooks: true speaks the [dialogue] blocks with it (on by default once the manuscript has blocks); false reads their lines one by one in their voices."`
-	DialogueModel string            `json:"dialogue_model,omitempty" jsonschema:"Stories and audiobooks: the dialogue model: soulx (SoulX-Podcast, the default: a 2.4 GB download, 16 GB of memory, up to four voices), moss (MOSS-TTSD: an 11 GB download, 24 GB of memory, up to five voices, a scene as one recording) or vibevoice (VibeVoice 1.5B: a 5.4 GB download, 16 GB of memory, up to four voices, a scene as one recording)."`
+	DialogueModel string            `json:"dialogue_model,omitempty" jsonschema:"Stories and audiobooks: the dialogue model: soulx (SoulX-Podcast, default: 2.4 GB, 16 GB RAM, up to 4 voices, long context up to 64 turns / 3200 CJK chars per segment, passes through [laughter]/[sigh]/[breath]/[cough] and <|laughter|>/<|sigh|>/<|breathing|>/<|coughing|>/<|chuckling|>/<|throat_clearing|>), moss (MOSS-TTSD: 11 GB, 24 GB RAM, up to 5 voices, one recording) or vibevoice (VibeVoice 1.5B: 5.4 GB, 16 GB RAM, up to 4 voices, one recording)."`
+	DialogueTags  *bool             `json:"dialogue_tags,omitempty" jsonschema:"Stories (SoulX-Podcast): true auto-adds natural laughter or sighs on lines with strong happy/sad emotions; inline [laughter], [sigh], [breath], [cough] and native <|...|> tags are always kept."`
 	Direct        string            `json:"direct,omitempty" jsonschema:"Stories: run the AI director (the writing-help language model reads the story and plans its emotions: a baseline per character, an emotion, intensity and turn per line) after the other changes: fill (only what is empty) or all (replace what you did not set). Takes up to a minute or two."`
 }
 

@@ -61,7 +61,7 @@ func kitSkillTools() []skillTool {
 			arg(i18n.T("true also makes the Stories project of the draft, cast with voices; a speech model for it (empty: the default)."), "create", "model"),
 		}, After: i18n.T("Returns script ([voice:Name] lines, narration untagged), title and, with create, the project (render it with render_longform). Takes up to a minute; llm_unavailable if no language model is set up: then write the script yourself and use create_story.")},
 		// Library.
-		{Name: "list_assets", Lead: i18n.T("Assets: every file AudioSmith made or took in, newest first: speech takes, story and audiobook renders, exports, dubs, isolated stems, imported recordings, each with its path and the tool that opens its source."), Args: []skillArg{
+		{Name: "list_assets", Lead: i18n.T("History page (all files): takes, music, renders, exports, dubs, stems and imports with paths and source tools."), Args: []skillArg{
 			arg(i18n.T("speech, story, audiobook, dub, stems or import; empty: all."), "kind"),
 			arg(i18n.T("Words in the title, the text or the path."), "search"),
 			arg(i18n.T("Paging: at most limit (50 by default, up to 500) after offset."), "limit", "offset"),

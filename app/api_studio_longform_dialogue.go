@@ -21,7 +21,7 @@ import (
 // maxScriptJSON is the longest manuscript get_longform returns.
 const maxScriptJSON = 100_000
 
-// setDialogue applies an update's dialogue and dialogue_model.
+// setDialogue applies an update's dialogue, dialogue_model and dialogue_tags.
 func setDialogue(d *services.LongformDoc, req api.LongformUpdate) error {
 	if req.DialogueModel != "" {
 		e, ok := dialogueByName(req.DialogueModel)
@@ -42,6 +42,9 @@ func setDialogue(d *services.LongformDoc, req api.LongformUpdate) error {
 			}
 			d.Production.DialogueModel = e.Repo
 		}
+	}
+	if req.DialogueTags != nil {
+		d.Production.DialogueTags = *req.DialogueTags
 	}
 	return nil
 }

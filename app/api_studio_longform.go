@@ -284,6 +284,7 @@ func (b *apiBackend) longformJSON(ctx context.Context, p core.Project, d service
 		out.DialogueBlocks = b.dialogueBlocksJSON(&d, blocks)
 	}
 	out.Dialogue = d.Production.Dialogue
+	out.DialogueTags = d.Production.DialogueTags
 	if d.Production.Dialogue {
 		if e, _, why := dialogueChoice(readSysInfo().MemoryGB(), &d); why == "" {
 			out.DialogueModel = dialogueModelName(e)

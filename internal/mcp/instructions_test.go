@@ -53,6 +53,7 @@ func TestInstructions(t *testing.T) {
 		{"get_job", "wait_seconds"}, {"delete_item", "confirm"}, {"create_audiobook", "path"}, {"create_story", "text"},
 		{"create_dub", "path"}, {"create_dub", "target_languages"}, {"update_longform", "voice"}, {"update_longform", "cast"},
 		{"update_longform", "format"}, {"update_longform", "scene"}, {"update_longform", "directions"}, {"update_longform", "direct"},
+		{"update_longform", "dialogue"}, {"update_longform", "dialogue_tags"}, {"update_longform", "align_words"},
 		{"export_audio", "format"}, {"export_audio", "loudness"}, {"export_audio", "also_save"},
 	} {
 		if !props[ta[0]][ta[1]] {
@@ -63,9 +64,14 @@ func TestInstructions(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"127.0.0.1", "licence_required", "model_not_downloaded", "needs_reference", "voice://{id}", "history://recent", "consent: true", "timestamps: true",
-		"job_id", "confirm: true", "confirm_required", "busy"} {
+		"job_id", "confirm: true", "confirm_required", "busy", "SoulX-Podcast", "93 curated"} {
 		if !strings.Contains(Instructions, s) {
 			t.Errorf("the instructions lack %q", s)
+		}
+	}
+	for _, stale := range []string{"about 35", "does not take it"} {
+		if strings.Contains(Instructions, stale) {
+			t.Errorf("the instructions still contain stale wording %q", stale)
 		}
 	}
 

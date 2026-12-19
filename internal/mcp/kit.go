@@ -284,8 +284,8 @@ func (s *Server) addKitTools() {
 		"Voice isolator: separate the voices of an audio or video file from its music and effects, and denoise them. Returns isolation_id and job_id at once; get_job follows it, get_isolation gives the stems (vocals, background, clean)."), s.isolateVoice)
 	sdk.AddTool(s.srv, add("get_isolation", "Read isolations",
 		"The Voice isolator's isolations: without isolation_id all of them; with it one, its state and its stems' WAV paths; with stem, that stem's audio too."), s.getIsolation)
-	sdk.AddTool(s.srv, add("list_assets", "List assets",
-		"Assets: every file AudioSmith made or took in, newest first (speech takes, story and audiobook renders, exports, dubs, isolated stems, imported recordings), with its path and the tool that opens its source."), s.listAssets)
+	sdk.AddTool(s.srv, add("list_assets", "List history files",
+		"History page (legacy route /assets): every file AudioSmith made or took in, newest first (speech takes, music, story and audiobook renders, exports, dubs, isolated stems, imported recordings), with its path and the tool that opens its source."), s.listAssets)
 	sdk.AddTool(s.srv, add("list_samples", "List sample projects",
 		"The sample projects of Home (a story for two voices, an audiobook chapter, a narration, a dubbed clip, a meeting transcript) and whether this build has them."), s.listSamples)
 	sdk.AddTool(s.srv, add("open_sample", "Open a sample project",

@@ -444,7 +444,7 @@ func (s *Server) Delete(ctx context.Context, kind, id string, confirm bool) erro
 // TranscriptExport writes a transcript as a file.
 type TranscriptExport struct {
 	ID       string `json:"transcript_id" jsonschema:"The transcript's id (transcribe returns it; GET /api/transcripts lists them)."`
-	Format   string `json:"format,omitempty" jsonschema:"txt (default), srt, vtt or json."`
+	Format   string `json:"format,omitempty" jsonschema:"txt (default), md, md-plain, srt, vtt, ass or json."`
 	Dir      string `json:"directory,omitempty" jsonschema:"Absolute folder to write to; empty: AudioSmith's agents' folder."`
 	Filename string `json:"filename,omitempty" jsonschema:"The file's name (no folders); empty: from the transcript's title."`
 }

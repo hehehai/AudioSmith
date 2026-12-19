@@ -32,7 +32,7 @@ func skillTools() []skillTool {
 		{Name: "generate_speech", Lead: i18n.T("text to speech, as a WAV (only to hear a voice, preview_voice is instant)."), Args: []skillArg{
 			must(i18n.T("What to say. Long text is fine (up to 100,000 characters): AudioSmith splits it into sentences and joins the take; for a whole book, one call per chapter or section keeps each call short. %s inserts a pause.", "`[pause 500ms]`"), "text"),
 			arg(i18n.T("A saved voice's name or id (list_voices), a built-in speaker of the model (list_models → voices) or an OpenAI name (alloy, nova…). Empty: your own voice, else the model's default."), "voice"),
-			arg(i18n.T("A model id from list_models. Empty: AudioSmith's default, or a model that can speak the voice. Models marked needs_reference speak cloned voices only. A removed model's id is answered by its replacement (replaced_by in the result)."), "model"),
+			arg(i18n.T("A model id from list_models. Empty: AudioSmith's default, or a model that can speak the voice. For Japanese, %s is fast (4-step double-distilled) and %s is natural. Models marked needs_reference speak cloned voices only (dialogue models SoulX-Podcast and MOSS-TTSD also work single-turn with a saved cloned voice that has ref_text; VibeVoice with any saved cloned voice). A removed model's id is answered by its replacement (replaced_by in the result).", skillModel("irodori-tts-v4.1-small-pdd-4step-8bit"), skillModel("irodori-tts-v4.1-small-mf-8bit")), "model"),
 			arg(i18n.T("BCP-47 code (en, zh, ja…). Empty: the voice's or the model's."), "language"),
 			arg(i18n.T("How to say it, on models that take it (\"calm and slow, with a smile\"); on a voice-design model without a voice, the voice to design."), "instructions"),
 			arg(i18n.T("Speaking rate, 0.5–2 (1 = normal)."), "speed"),
@@ -89,8 +89,8 @@ func skillTools() []skillTool {
 			arg(i18n.T("Or the audio itself as base64, with its file name for the format."), "audio_base64", "filename"),
 			arg(i18n.T("BCP-47 code; empty: detected."), "language"),
 			arg(i18n.T("Names and terms to expect, for their spelling."), "prompt"),
-			arg(i18n.T("A speech-to-text model (list_models with task stt); empty: AudioSmith's default for the language: %s (Chinese, English and 28 more), else %s. A removed model's id is answered by its replacement (replaced_by in the result).",
-				skillModel(catalog.DefaultSTT), skillModel(catalog.FallbackSTT)), "model"),
+			arg(i18n.T("A speech-to-text model (list_models with task stt); empty: AudioSmith's default for the language: %s (Chinese, English and 28 more), else %s. Optional higher-accuracy models: %s, %s and %s. A removed model's id is answered by its replacement (replaced_by in the result).",
+				skillModel(catalog.DefaultSTT), skillModel(catalog.FallbackSTT), skillModel("qwen3-asr-1.7b-4bit"), skillModel("whisper-large-v3-4bit"), skillModel("parakeet-tdt-0.6b-v3")), "model"),
 			arg(i18n.T("true returns segments with start and end in seconds (and words): use them for subtitles."), "timestamps"),
 			arg(i18n.T("true tells who says what with %s (slower; download it first): each segment gets a speaker (S1, S2…, and speaker_name when the user named them) and text reads as one paragraph per turn (%s). For meetings, interviews, dialogue.",
 				skillModel(catalog.DefaultSpeakers), "`S1: …`"), "speakers"),
@@ -117,7 +117,7 @@ func skillTools() []skillTool {
 		{Name: "list_voices", Lead: i18n.T("the saved voices (id, name, kind, language, style), your_voice and the OpenAI names."), Args: []skillArg{
 			arg(i18n.T("Filter by name, style, description or tags."), "search"),
 		}},
-		{Name: "list_models", Lead: i18n.T("the models: id, display_name and ui_name (the friendly name the user sees in AudioSmith: say it to the user, pass the id), description, tags, task, capabilities, built-in voices, downloaded, size_gb (the download), licence, licence_to_accept, needs_reference."), Args: []skillArg{
+		{Name: "list_models", Lead: i18n.T("speech and STT models (id, ui_name, capabilities, voices, downloaded, size_gb, licence, needs_reference, dialogue_note)."), Args: []skillArg{
 			arg(i18n.T("tts or stt; empty: both."), "task"),
 		}},
 		{Name: "list_languages", Lead: i18n.T("the languages a model speaks."), Args: []skillArg{
@@ -126,7 +126,7 @@ func skillTools() []skillTool {
 		}},
 		{Name: "check_health", Lead: i18n.T("whether AudioSmith's engine is ready, starting or unavailable. No arguments.")},
 		// Thread #35: the app's modules.
-		{Name: "search_voices", Lead: i18n.T("search Discover voices: about 35 curated voices, ready to speak, with the page's filters."), Args: []skillArg{
+		{Name: "search_voices", Lead: i18n.T("search Discover voices (93 curated multilingual voices) with filters."), Args: []skillArg{
 			arg(i18n.T("Words that must all occur in a voice's name, description, persona or tags (English or Chinese)."), "query"),
 			arg(i18n.T("The page's filters; the answer's facets list each filter's values with how many voices they give. Use cases (category): narration, conversational, characters, announcing."), "category", "gender", "age", "language"),
 			arg(i18n.T("One voice by its id (the other filters are ignored); ids of the earlier, larger gallery still resolve."), "id"),
@@ -137,7 +137,7 @@ func skillTools() []skillTool {
 		}, After: i18n.T("Returns the saved voice, the model it was designed for, the models that can speak it, and whether that model is downloaded. Then use its name as voice anywhere.")},
 		{Name: "export_transcript", Lead: i18n.T("save a transcript as a file."), Args: []skillArg{
 			must(i18n.T("The transcript's id (transcribe returns it)."), "transcript_id"),
-			arg(i18n.T("txt (default), srt, vtt or json."), "format"),
+			arg(i18n.T("txt (default), md (Markdown with times & speakers), md-plain (plain Markdown), srt, vtt, ass or json."), "format"),
 			arg(i18n.T("An absolute folder to write to (made if missing); empty: the agents' folder. The file's name, without folders; empty: from the transcript's title."), "directory", "filename"),
 		}, After: i18n.T("Returns files: the path written.")},
 		{Name: "create_audiobook", Lead: i18n.T("an Audiobook project from a book or a manuscript."), Args: []skillArg{
@@ -150,14 +150,14 @@ func skillTools() []skillTool {
 			arg(i18n.T("wav (default), or m4b to make an M4B audiobook with chapters and cover as well."), "format"),
 		}, After: i18n.T("Returns the project: project_id, chapters, cast, problems (blocking ones stop a render) and the estimated length. It is saved in Projects and opens on the Audiobook page.")},
 		{Name: "create_story", Lead: i18n.T("a Stories project (several voices) from a script, a file or lines."), Args: []skillArg{
-			arg(i18n.T("The script, one line per line: lines like %s go to that character, as Auto-cast does, lines without a name to the narrator; %s lines start chapters.", "`Alice: Good morning.`", "`# Title`"), "text"),
+			arg(i18n.T("The script, one line per line: lines like %s go to that character, as Auto-cast does, lines without a name to the narrator; %s lines start chapters. For SoulX-Podcast podcasts: keep turns short and conversational, omit narration for pure podcasts, sprinkle [laughter]/[sigh]/[breath]/[cough] (or native %s etc.) sparingly; up to 64 turns / 3,200 CJK chars stay in one continuous segment.", "`Alice: Good morning.`", "`# Title`", "`<|laughter|>`"), "text"),
 			arg(i18n.T("Or a file to import (TXT, Markdown, EPUB, DOCX, SRT, VTT)."), "path"),
 			arg(i18n.T("Or the lines as data: objects with text, speaker, voice, speed, pause_after_ms, chapter."), "lines"),
 			arg(i18n.T("How text becomes lines: speakers (default), paragraphs, sentences or chapters."), "split"),
 			arg(i18n.T("Character name → voice; characters left out get voices in turn, the ones nobody plays first."), "cast"),
 			arg(i18n.T("The narrator (lines without a character), the model, the title, the language and the format, as for create_audiobook."), "voice", "model", "title", "language", "format"),
 		}, After: i18n.T("Returns the project with its lines (ids), cast and problems.")},
-		{Name: "get_longform", Lead: i18n.T("a story or audiobook project: chapters, cast and voices, problems, the last render and its files; an audiobook's script (up to 100 KB) and its dialogue_blocks (chapter, index, speakers, lines, uncast, mode dialogue or per_line and why)."), Args: []skillArg{
+		{Name: "get_longform", Lead: i18n.T("read a story or audiobook: chapters, cast, dialogue settings, problems, script/dialogue_blocks and last render."), Args: []skillArg{
 			must(i18n.T("The project (create_audiobook, create_story, or list_projects with category story or audiobook)."), "project_id"),
 		}},
 		{Name: "update_longform", Lead: i18n.T("set a story's or audiobook's voices and settings; what you leave out stays."), Args: []skillArg{
@@ -174,7 +174,8 @@ func skillTools() []skillTool {
 			arg(i18n.T("Stories' performance, never spoken: the scene (where, who, the mood), character → persona (%s), line id → emotion (%s: steady, happy, hurt…), line id → its intensity 0–3 and line id → a direction in your own words (%s). Models that take instructions (%s and %s) hear a short instruction made from them; get_longform's continuity says what the model does with them.", "`seven, lively, coaxing`", "`pleading`", "`softly`", skillModel(idCustomVoice), skillModel(idVoiceDesign)), "scene", "personas", "emotions", "intensities", "directions"),
 			arg(i18n.T("Stories: the gaps between lines: dialogue (tight turns, the default of new stories), reading, relaxed or fixed (one gap); merge_turns says a character's consecutive lines in one go, even_out_voices levels each character (both default true)."), "pacing", "merge_turns", "even_out_voices"),
 			arg(i18n.T("Audiobooks: the whole manuscript, replacing it. A dialogue block is a scene the dialogue model speaks together, each line hearing the ones before it: %s on its own line, then one %s line per turn (%s is narration, a line without a name too; a whole line in parentheses is a stage direction, not read; %s adds a pause), then %s. %s also works. The block's names are the book's cast; nobody cast gets a voice of their own when it renders.", "`[dialogue]`", "`Name: line`", "`Narrator: …`", "`[pause 1s]`", "`[/dialogue]`", "`[对话]` … `[/对话]`"), "script"),
-			arg(i18n.T("True speaks the characters' lines (a story's, or an audiobook's dialogue blocks: on by default once it has some) with a dialogue model (Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the project's model, and a block is read line by line without it. dialogue_model picks it: soulx (%s, the default; 16 GB of memory), moss (%s; 24 GB, up to five voices, a scene as one recording) or vibevoice (%s; 16 GB, up to four voices, a scene as one recording).", skillModel("soulx-podcast-1.7b-8bit"), skillModel("moss-ttsd-v1.0-8bit"), skillModel("vibevoice-1.5b")), "dialogue", "dialogue_model"),
+			arg(i18n.T("True speaks the characters' lines (a story's, or an audiobook's dialogue blocks: on by default once it has some) with a dialogue model (Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the project's model, and a block is read line by line without it. dialogue_model picks it: soulx (%s, the default; 16 GB of memory, up to 64 turns / 3,200 CJK chars per continuous segment, keeps [laughter], [sigh], [breath], [cough] and native %s, %s, %s, %s, %s, %s), moss (%s; 24 GB, up to five voices, a scene as one recording) or vibevoice (%s; 16 GB, up to four voices, a scene as one recording).", skillModel("soulx-podcast-1.7b-8bit"), "`<|laughter|>`", "`<|sigh|>`", "`<|breathing|>`", "`<|coughing|>`", "`<|chuckling|>`", "`<|throat_clearing|>`", skillModel("moss-ttsd-v1.0-8bit"), skillModel("vibevoice-1.5b")), "dialogue", "dialogue_model"),
+			arg(i18n.T("Stories (SoulX-Podcast): true auto-adds natural laughter or sighs on lines with strong happy/sad emotions; inline [laughter], [sigh], [breath], [cough] and native <|...|> tags are always kept."), "dialogue_tags"),
 			arg(i18n.T("Stories: %s or %s runs the AI director: the writing-help language model reads the story and plans its emotions, a baseline per character and an emotion, intensity and turn per line, mostly steady (only what is empty, or replacing all but what you set). Takes up to a minute or two; %s if no language model is set up.", "`fill`", "`all`", "`llm_unavailable`"), "direct"),
 			arg(i18n.T("true enables automatic word-level alignment when rendering chapters (default false)."), "align_words"),
 		}},

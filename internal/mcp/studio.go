@@ -505,25 +505,25 @@ func (s *Server) addStudioTools() {
 	sdk.AddTool(s.srv, add("create_audiobook", "Create an audiobook",
 		"Import a book (EPUB, TXT, Markdown, DOCX) or a manuscript into an Audiobook project with chapters, a narrator and a cast. Render it with render_longform."), s.createAudiobook)
 	sdk.AddTool(s.srv, add("create_story", "Create a story",
-		"Make a Stories project (several voices) from a script ('Name: line'), a file, or lines. Render it with render_longform."), s.createStory)
+		"Make a Stories project (several voices) from a script ('Name: line'), a file, or lines. With SoulX-Podcast (dialogue: true), up to 64 turns / 3200 CJK chars stay in one continuous segment and [laughter]/[sigh]/[breath]/[cough] (and <|...|> tags) pass through. Render with render_longform."), s.createStory)
 	sdk.AddTool(s.srv, add("get_longform", "Read a story or audiobook",
-		"A story or audiobook project: chapters, cast and voices, problems that stop a render, and the last render's files."), s.getLongform)
+		"A story or audiobook project: chapters, cast and voices, dialogue settings, problems that stop a render, and the last render's files."), s.getLongform)
 	sdk.AddTool(s.srv, add("update_longform", "Change a story or audiobook",
-		"Set a story's or audiobook's narrator, cast voices, model, language, format (wav or m4b), loudness and book details; a story's scene, personas, line directions and pacing, or let the AI director write them (direct)."), s.updateLongform)
+		"Set a story's or audiobook's narrator, cast voices, model, language, format (wav or m4b), loudness, alignment (align_words), dialogue (dialogue, dialogue_model, dialogue_tags), book details, or a story's scene, personas, line directions, pacing and AI director (direct)."), s.updateLongform)
 	sdk.AddTool(s.srv, add("render_longform", "Render a story or audiobook",
 		"Render a story or audiobook (or some chapters) in the background; returns a job_id for get_job."), s.renderLongform)
 	sdk.AddTool(s.srv, add("export_longform", "Export a story or audiobook",
-		"Save a finished render: M4B with chapters, WAV, MP3 or Opus, one WAV per chapter, chapter times or stems."), s.exportLongform)
+		"Save a finished render: M4B with chapters, WAV, MP3 or Opus, per-chapter WAVs, chapter cues, stems, or word-level timestamps (srt, vtt, ass, lrc, json)."), s.exportLongform)
 	sdk.AddTool(s.srv, add("create_dub", "Create a dub",
 		"Dub a video or audio file into other languages (transcribe, translate, speak in each speaker's voice, mix). Returns the dub and its job_id."), s.createDub)
 	sdk.AddTool(s.srv, add("get_dub", "Read a dub", "A dub: its stages, speakers, tracks, and its lines with their translations."), s.getDub)
 	sdk.AddTool(s.srv, add("run_dub", "Run a dub", "Run a dub's pipeline again (after edits only the changed lines are made again); returns a job_id."), s.runDub)
 	sdk.AddTool(s.srv, add("edit_dub", "Edit a dub", "Change a dub's source or translated lines, a line's speaker or voice, and the speakers' voices and names."), s.editDub)
-	sdk.AddTool(s.srv, add("export_dub", "Export a dub", "Save a dub as MP4, a dubbed track (WAV, M4A, MP3), subtitles (SRT, VTT, ASS) or ZIPs; returns a job_id."), s.exportDub)
+	sdk.AddTool(s.srv, add("export_dub", "Export a dub", "Save a dub as MP4, a dubbed track (WAV, M4A, MP3), subtitles (SRT, VTT, ASS), aligned timestamps (LRC, JSON) or ZIPs; returns a job_id."), s.exportDub)
 	sdk.AddTool(s.srv, add("batch_dub", "Batch dub", "Dub several files (or a folder) with the Batch queue, one dub per file at background priority; returns their job_ids."), s.batchDub)
 	sdk.AddTool(s.srv, add("list_batch", "List the batch queue", "The Batch queue's dubs, its settings and its watch folder (read only)."), s.listBatch)
 	sdk.AddTool(s.srv, add("search_voices", "Discover voices",
-		"Search Discover voices (about 35 curated voices, ready to speak) with the page's filters: use case (category), gender, age, language."), s.searchVoices)
+		"Search Discover voices (93 curated voices across Chinese, English, Japanese, Spanish, French, Korean, German and more, ready to speak) with the page's filters: use case (category), gender, age, language."), s.searchVoices)
 	sdk.AddTool(s.srv, add("use_gallery_voice", "Use a gallery voice",
 		"Save a voice from Discover voices to My voices (as its Use voice does) and say which models speak it."), s.useGalleryVoice)
 	sdk.AddTool(s.srv, add("export_audio", "Export a take",

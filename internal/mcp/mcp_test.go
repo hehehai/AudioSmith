@@ -398,8 +398,8 @@ func TestTools(t *testing.T) {
 		t.Fatalf("voices: %s", textOf(res))
 	}
 	res = call(t, cs, "list_models", map[string]any{"task": "tts"})
-	if !strings.Contains(textOf(res), `"size_gb"`) || !strings.Contains(textOf(res), `"soulx-podcast-1.7b-8bit"`) || !strings.Contains(textOf(res), `"dialogue_only"`) {
-		t.Fatalf("models without sizes: %.400s", textOf(res))
+	if txt := textOf(res); !strings.Contains(txt, `"size_gb"`) || !strings.Contains(txt, `"soulx-podcast-1.7b-8bit"`) || !strings.Contains(txt, `"dialogue_note"`) || strings.Contains(txt, "does not take it") {
+		t.Fatalf("models dialogue description mismatch: %.600s", txt)
 	}
 	res = call(t, cs, "list_models", map[string]any{"task": "stt"})
 	if strings.Contains(textOf(res), "kokoro") || !strings.Contains(textOf(res), "whisper") || !strings.Contains(textOf(res), "qwen3-asr-1.7b-4bit") || !strings.Contains(textOf(res), "parakeet-tdt-0.6b-v3") {
@@ -596,5 +596,60 @@ func TestStdioShimReconnects(t *testing.T) {
 	a.MountMCP(New(Options{API: a, Backend: f}).Handler()) // "restart": sessions are gone
 	if res := call(t, cs, "check_health", nil); res.IsError || !strings.Contains(textOf(res), "ok") {
 		t.Fatalf("after restart: %s", textOf(res))
+	}
+}
+
+// TestDialogueModelSingleTurnAndListModels verifies that list_models's
+// dialogue_note matches generate_speech's real behaviour for SoulX-Podcast,
+// MOSS-TTSD (requires saved cloned voice with ref_text) and VibeVoice
+// (works with any saved cloned voice).
+func TestDialogueModelSingleTurnAndListModels(t *testing.T) {
+	f := newFake(t)
+	f.voices = []core.Voice{
+		{ID: "v-with-text", Name: "CloneWithText", Kind: core.VoiceCloned, RefAudio: "ref.wav", RefText: "Hello reference."},
+		{ID: "v-no-text", Name: "CloneNoText", Kind: core.VoiceCloned, RefAudio: "ref.wav"},
+	}
+	_, _, ts := serve(t, f)
+	cs := connect(t, ts.URL, "claude-code", nil)
+
+	res := call(t, cs, "list_models", map[string]any{"task": "tts"})
+	var out struct {
+		Models []map[string]any `json:"models"`
+	}
+	if err := json.Unmarshal([]byte(textOf(res)), &out); err != nil {
+		t.Fatal(err)
+	}
+	notes := map[string]string{}
+	for _, m := range out.Models {
+		if n, ok := m["dialogue_note"].(string); ok {
+			notes[m["id"].(string)] = n
+		}
+		if _, hasOld := m["dialogue_only"]; hasOld {
+			t.Errorf("stale dialogue_only field on %v", m["id"])
+		}
+	}
+	for _, id := range []string{"soulx-podcast-1.7b-8bit", "moss-ttsd-v1.0-8bit"} {
+		note := notes[id]
+		if !strings.Contains(note, "generate_speech") || !strings.Contains(note, "ref_text") || strings.Contains(note, "does not take") {
+			t.Errorf("%s dialogue_note = %q", id, note)
+		}
+		// Single-turn succeeds with a saved cloned voice that has ref_text.
+		okRes := call(t, cs, "generate_speech", map[string]any{"text": "Hello", "model": id, "voice": "CloneWithText", "output": "file"})
+		if okRes.IsError {
+			t.Errorf("%s with CloneWithText failed: %s", id, textOf(okRes))
+		}
+		// Missing ref_text fails cleanly with ref_text hint.
+		badRes := call(t, cs, "generate_speech", map[string]any{"text": "Hello", "model": id, "voice": "CloneNoText", "output": "file"})
+		if !badRes.IsError || !strings.Contains(textOf(badRes), "ref_text") {
+			t.Errorf("%s with CloneNoText: isError=%v body=%s", id, badRes.IsError, textOf(badRes))
+		}
+	}
+	vvNote := notes["vibevoice-1.5b"]
+	if !strings.Contains(vvNote, "generate_speech") || strings.Contains(vvNote, "ref_text") || strings.Contains(vvNote, "does not take") {
+		t.Errorf("vibevoice-1.5b dialogue_note = %q", vvNote)
+	}
+	vvRes := call(t, cs, "generate_speech", map[string]any{"text": "Hello", "model": "vibevoice-1.5b", "voice": "CloneNoText", "output": "file"})
+	if vvRes.IsError {
+		t.Errorf("vibevoice-1.5b with CloneNoText failed: %s", textOf(vvRes))
 	}
 }

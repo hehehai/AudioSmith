@@ -435,7 +435,11 @@ func (s *Server) listModels(ctx context.Context, req *sdk.CallToolRequest, in li
 			item["licence_to_accept"] = true
 		}
 		if dialogue {
-			item["dialogue_only"] = "a dialogue model: create_story and create_dub use it for [dialogue] blocks and conversations; generate_speech does not take it"
+			if e.Has(catalog.CapCloneAudioOnly) {
+				item["dialogue_note"] = "dialogue model for create_story and audiobook [dialogue] blocks; also works single-turn in generate_speech with a saved cloned voice"
+			} else {
+				item["dialogue_note"] = "dialogue model for create_story, audiobook [dialogue] blocks and create_dub; also works single-turn in generate_speech with a saved cloned voice that has a reference transcript (ref_text)"
+			}
 		}
 		if e.NeedsReference { // speaks cloned voices only
 			item["needs_reference"] = true

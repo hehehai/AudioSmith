@@ -87,32 +87,30 @@ type Client struct {
 // the Integrations page makes (integrations_skill.go), so that an agent
 // without the skill knows the basics; TestInstructions keeps the tools
 // and arguments they name real.
-const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing leaves the Mac): text to speech, voices, " +
-	"transcription, audiobooks, stories, dubbing, voice isolation, exports, workflows.\n" +
-	"- generate_speech: text to a WAV; voice = a saved voice (list_voices), a built-in speaker (list_models) or empty; " +
-	"output \"file\" (+ filename) writes to the agents' folder, \"inline\" returns base64; instructions = delivery; align: true / subtitle_format for word timestamps.\n" +
-	"- Music: list_music_models, list_music_styles, assist_music_writing (mode: write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
-	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model, align, subtitle_format; honour any credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
-	"- Japanese character voices (model voicevox, while the user's VOICEVOX or AivisSpeech runs): the result's credit " +
-	"(\"VOICEVOX:<character>\") must be named wherever the audio is published; tell the user.\n" +
-	"- transcribe: path (absolute), timestamps: true for segments, speakers: true for who says what; export_transcript. Alignment: align_audio (file or take_id), get_take_timestamps.\n" +
-	"- Voices: design_voice_candidates then design_voice (description), describe_voice, check_reference then clone_voice " +
-	"(name, path; consent: true only after the user confirms the speaker agreed), search_voices, preview_voice, use_gallery_voice, " +
+const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX; nothing leaves the Mac): TTS, music, voices, " +
+	"transcription, alignment, audiobooks, stories/podcasts, dubbing, voice isolation, exports, workflows.\n" +
+	"- generate_speech: text to WAV; voice = saved voice (list_voices), built-in speaker (list_models) or empty; " +
+	"output \"file\" (+ filename) saves to the agents' folder, \"inline\" returns base64; instructions = delivery; " +
+	"align: true / subtitle_format for word timestamps. Dialogue models also work single-turn with a saved cloned voice (ref_text for SoulX/MOSS).\n" +
+	"- Music: list_music_models, list_music_styles, assist_music_writing (write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
+	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model, align, subtitle_format; honour credit), polish_music (take_id or sandbox path, preset, normalize).\n" +
+	"- Japanese character voices (voicevox, while VOICEVOX/AivisSpeech runs): name the result's credit (\"VOICEVOX:<character>\") when published.\n" +
+	"- transcribe: path (absolute), timestamps: true, speakers: true; export_transcript (txt/md/md-plain/srt/vtt/ass/json). " +
+	"Alignment: align_audio (file or take_id), get_take_timestamps.\n" +
+	"- Voices: design_voice_candidates, design_voice (description), describe_voice, check_reference, clone_voice " +
+	"(name, path; consent: true after speaker agrees), search_voices (93 curated), preview_voice, use_gallery_voice, " +
 	"update_voice, duplicate_voice, export_voice, import_voice, convert_voice.\n" +
-	"- Stories/books: write_story, create_story (text), create_audiobook (path), get_longform, update_longform (voice, cast, format, " +
-	"scene, directions, direct), render_longform (align), export_longform (audio/srt/vtt/ass/lrc/json).\n" +
+	"- Stories/books: write_story, create_story (text), create_audiobook (path), get_longform, update_longform " +
+	"(voice, cast, format, scene, directions, direct, dialogue, dialogue_tags, align_words; SoulX-Podcast keeps <=64 turns/3200 CJK chars continuous & [laughter]/[sigh]/[breath]/[cough]), " +
+	"render_longform (align), export_longform (audio/srt/vtt/ass/lrc/json).\n" +
 	"- Dubbing: create_dub (path or url, target_languages), get_dub, edit_dub, run_dub (align), export_dub (word_timestamps, lrc/json), batch_dub, list_batch.\n" +
-	"- isolate_voice then get_isolation (stems vocals, background, clean).\n" +
-	"- Library: list_projects, list_assets, list_takes, export_audio (format, loudness, also_save), list_samples, open_sample, " +
-	"list_workflows, run_workflow.\n" +
+	"- isolate_voice, get_isolation (vocals, background, clean).\n" +
+	"- Library/History: list_projects, list_assets (History files), list_takes, export_audio (format, loudness, also_save), list_samples, open_sample, list_workflows, run_workflow.\n" +
 	"- Tools: probe_media, detect_watermark, direct_performance, check_line_fit, get_settings, list_models, list_languages, check_health.\n" +
-	"- Long work returns job_id: get_job with wait_seconds (≤ 60) until done, then report its files; cancel_job stops it.\n" +
-	"- Use these tools, not AudioSmith's window (no computer-use clicks in its UI).\n" +
-	"- delete_item and download_model need confirm: true, only after you asked and the user said yes (\"delete X\" is not yet a yes: say what goes or the size, wait).\n" +
-	"Error codes: licence_required or model_not_downloaded → the user fixes it in AudioSmith → Models (or download_model " +
-	"with their OK); engine_unavailable, queue_timeout, busy → wait, retry; needs_reference → a cloned voice or another model; " +
-	"confirm_required → ask the user. Never change settings or accept licences. Use only 127.0.0.1; report the paths of files you make. " +
-	"Resources: voice://{id}, history://recent."
+	"- Long work returns job_id: get_job (wait_seconds <= 60) until done; cancel_job stops it. Use tools, never click the UI.\n" +
+	"- delete_item and download_model need confirm: true only after the user explicitly says yes.\n" +
+	"Errors: licence_required/model_not_downloaded -> Models (or download_model with OK); engine_unavailable/queue_timeout/busy -> retry; " +
+	"needs_reference -> cloned voice or another model; confirm_required -> ask user. Only 127.0.0.1; report output paths. Resources: voice://{id}, history://recent."
 
 // New makes the MCP server.
 func New(o Options) *Server {

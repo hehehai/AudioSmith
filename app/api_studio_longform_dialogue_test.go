@@ -87,3 +87,60 @@ func TestStudioAudiobookDialogue(t *testing.T) {
 	e.fails(t, "update_longform", map[string]any{"project_id": s.ID, "script": "x"}, api.CodeInvalid)
 	e.fails(t, "render_longform", map[string]any{"project_id": s.ID, "dialogue_block": map[string]int{"chapter": 1, "index": 1}}, api.CodeInvalid)
 }
+
+// TestStudioLongformDialogueTags verifies reading and writing dialogue_tags
+// through both MCP (update_longform / get_longform) and REST
+// (PATCH/GET /api/longform/{id}).
+func TestStudioLongformDialogueTags(t *testing.T) {
+	stubMachine(t, 16, true)
+	e := newStudioEnv(t)
+	var p api.LongformJSON
+	e.must(t, "create_story", map[string]any{
+		"text": "小晴：[laughter] 今天聊点轻松的。\n老周：行啊，[sigh] 刚好喘口气。",
+		"cast": map[string]string{"小晴": "af_heart", "老周": "am_adam"},
+	}, &p)
+	if p.DialogueTags {
+		t.Fatalf("new story should start with dialogue_tags=false, got %+v", p)
+	}
+	id := p.ID
+	p = api.LongformJSON{}
+	e.must(t, "update_longform", map[string]any{
+		"project_id":     id,
+		"dialogue":       true,
+		"dialogue_model": "soulx",
+		"dialogue_tags":  true,
+		"pacing":         "dialogue",
+		"loudness":       "podcast",
+	}, &p)
+	if !p.Dialogue || p.DialogueModel != "soulx" || !p.DialogueTags || p.Pacing != "dialogue" || p.Book.Loudness != "podcast" {
+		t.Fatalf("update_longform dialogue_tags=true: %+v", p)
+	}
+	p = api.LongformJSON{}
+	e.must(t, "get_longform", map[string]any{"project_id": id}, &p)
+	if !p.DialogueTags {
+		t.Fatalf("get_longform did not persist dialogue_tags=true: %+v", p)
+	}
+	// REST PATCH turns dialogue_tags off and GET reflects it.
+	status, body := e.rest(t, "PATCH", "/api/longform/"+id, map[string]any{"dialogue_tags": false})
+	if status != 200 {
+		t.Fatalf("PATCH /api/longform/%s: status=%d body=%s", id, status, body)
+	}
+	p = api.LongformJSON{}
+	if err := json.Unmarshal(body, &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.DialogueTags {
+		t.Fatalf("PATCH dialogue_tags=false: %+v", p)
+	}
+	status, body = e.rest(t, "GET", "/api/longform/"+id, nil)
+	if status != 200 {
+		t.Fatalf("GET /api/longform/%s: status=%d body=%s", id, status, body)
+	}
+	p = api.LongformJSON{}
+	if err := json.Unmarshal(body, &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.DialogueTags || !p.Dialogue || p.DialogueModel != "soulx" {
+		t.Fatalf("GET after PATCH: %+v", p)
+	}
+}

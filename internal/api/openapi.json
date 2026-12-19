@@ -3237,7 +3237,7 @@
         ],
         "summary": "Export a transcript",
         "operationId": "exportTranscript",
-        "description": "TXT, SRT, VTT or JSON, to the agents' folder or an absolute directory.",
+        "description": "TXT, Markdown (md, md-plain), SRT, VTT, ASS or JSON, to the agents' folder or an absolute directory.",
         "parameters": [
           {
             "name": "id",
@@ -3634,9 +3634,9 @@
         "tags": [
           "Assets"
         ],
-        "summary": "List assets",
+        "summary": "List history files (assets)",
         "operationId": "listAssets",
-        "description": "Every output and imported file, newest first: speech takes, story and audiobook renders, exports, dubs, isolated stems, imported recordings.",
+        "description": "History page (route /api/assets kept for compatibility): every output and imported file, newest first — speech takes, music, story and audiobook renders, exports, dubs, isolated stems, imported recordings.",
         "parameters": [
           {
             "name": "kind",
@@ -4936,6 +4936,14 @@
           "word_timings": {
             "type": "boolean",
             "description": "Alias for align."
+          },
+          "ref_audio": {
+            "type": "string",
+            "description": "AudioSmith (loopback or API key): absolute path of a reference audio clip for one-off voice cloning (e.g. with SoulX-Podcast or MOSS-TTSD)."
+          },
+          "ref_text": {
+            "type": "string",
+            "description": "AudioSmith: transcript of ref_audio (required alongside ref_audio for models that need reference text, such as SoulX-Podcast and MOSS-TTSD)."
           }
         },
         "required": [
@@ -5503,6 +5511,14 @@
           "word_timings": {
             "type": "boolean",
             "description": "Alias for align."
+          },
+          "ref_audio": {
+            "type": "string",
+            "description": "Absolute path of a reference audio clip for one-off voice cloning (loopback or API key)."
+          },
+          "ref_text": {
+            "type": "string",
+            "description": "Transcript of ref_audio (required alongside ref_audio for models such as SoulX-Podcast and MOSS-TTSD)."
           }
         },
         "required": [
@@ -6530,7 +6546,11 @@
           },
           "dialogue_model": {
             "type": "string",
-            "description": "soulx or moss, when dialogue is on and the model can run on this Mac."
+            "description": "soulx, moss or vibevoice, when dialogue is on and the model can run on this Mac."
+          },
+          "dialogue_tags": {
+            "type": "boolean",
+            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter/sighs from strong line emotions; inline [laughter], [sigh], [breath], [cough] and native <|...|> tags are always kept."
           },
           "script": {
             "type": "string",
@@ -7637,7 +7657,11 @@
           },
           "dialogue_model": {
             "type": "string",
-            "description": "soulx (default) or moss."
+            "description": "soulx (SoulX-Podcast, default: up to 64 turns / 3200 CJK chars per segment, keeps [laughter]/[sigh]/[breath]/[cough] & <|...|> tags), moss or vibevoice."
+          },
+          "dialogue_tags": {
+            "type": "boolean",
+            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter or sighs on lines with strong happy/sad emotions; inline [laughter], [sigh], [breath], [cough] and <|...|> tags are always kept."
           },
           "align_words": {
             "type": "boolean",
@@ -8017,7 +8041,7 @@
         "properties": {
           "format": {
             "type": "string",
-            "description": "txt (default), srt, vtt or json."
+            "description": "txt (default), md, md-plain, srt, vtt, ass or json."
           },
           "directory": {
             "type": "string",
