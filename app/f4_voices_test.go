@@ -38,7 +38,7 @@ func TestDiscoverFilters(t *testing.T) {
 	}
 	// A use chip.
 	ads := gallery.Default().Search(gallery.Query{Category: "announcing"}).Total
-	if err := tt.Click("Ads & announcing " + itoa(ads)); err != nil {
+	if err := tt.Click("Announcing " + itoa(ads)); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Frame()
@@ -75,7 +75,7 @@ func TestDiscoverFilters(t *testing.T) {
 		t.Errorf("table: %q", tt.Texts())
 	}
 	// The chip again: off.
-	tt.Click("Ads & announcing " + itoa(g.page.Total))
+	tt.Click("Announcing " + itoa(g.page.Total))
 	tt.Frame()
 	if g.tab != 0 {
 		t.Errorf("chip off: %d", g.tab)

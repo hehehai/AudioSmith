@@ -72,6 +72,16 @@ func fold(s string) string {
 	return strings.Map(unicode.ToLower, norm.NFKC.String(s))
 }
 
+// categoryKeywords keeps broader use-case search terms (audiobook,
+// podcast, kids, ads, news and their localised equivalents) indexed
+// after the category chips were shortened for compact UI labels.
+var categoryKeywords = map[string]string{
+	"narration":      "audiobook audiobooks 有声书 ナレーション オーディオブック audiolibros",
+	"conversational": "podcast podcasts 播客 ポッドキャスト conversación pódcast",
+	"characters":     "kids 童声 キャラクター 子ども infantil",
+	"announcing":     "ads news 广告 広告 アナウンス locución",
+}
+
 func haystack(a Archetype) string {
 	var b strings.Builder
 	add := func(s string) { b.WriteString(fold(s)); b.WriteByte('\n') }
@@ -95,6 +105,9 @@ func haystack(a Archetype) string {
 			add(categories[i].Name.Zh)
 			add(categories[i].Name.Ja)
 			add(categories[i].Name.Es)
+			if kw := categoryKeywords[u]; kw != "" {
+				add(kw)
+			}
 		}
 	}
 	for _, c := range []vd.Category{vd.Gender, vd.Age} {

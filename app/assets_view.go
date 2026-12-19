@@ -208,11 +208,11 @@ func (a *app) assetRow(as asset, narrow bool) {
 			}
 			listTitleMarks(as.title, as.sub, false, nil)
 			if !narrow {
-				badgeCell("source", 120, func() { // a badge: a click filters by the source (thread #129)
+				badgeCell("source", 136, func() { // a badge: a click filters by the source (thread #129)
 					src := slices.Index(assetSources, as.tool)
 					on := src > 0 && h.source == src
 					if src <= 0 {
-						metaCell(assetIcon(as.kind), i18n.T("Source"), pageTitle(as.tool), 120)
+						metaCell(assetIcon(as.kind), i18n.T("Source"), pageTitle(as.tool), 136)
 					} else {
 						metaBadge(badgeSpec{key: "b-source", ic: assetIcon(as.kind), value: pageTitle(as.tool), on: on, onClick: func() {
 							h.source = ifInt(on, 0, src)

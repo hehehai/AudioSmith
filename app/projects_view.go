@@ -175,7 +175,7 @@ func (a *app) projRow(it projItem, withType, narrow bool) {
 		listTitle(it.title, it.sub)
 		if !narrow {
 			if withType { // a badge: a click filters by the type (thread #129)
-				badgeCell("type", 88, func() {
+				badgeCell("type", 132, func() {
 					f := slices.Index(projFilters, it.kind)
 					on := f > 0 && s.filter == f
 					metaBadge(badgeSpec{key: "b-type", ic: icons.Tag, value: projKindLabel(it.kind), on: on, onClick: func() {
@@ -187,7 +187,7 @@ func (a *app) projRow(it projItem, withType, narrow bool) {
 				})
 			}
 			a.agoCell(i18n.T("Updated"), it.updated, 112)
-			metaCell(icons.ClockCircle, i18n.T("Length"), it.length, 104)
+			metaCell(icons.ClockCircle, i18n.T("Length"), it.length, 92)
 		}
 		// Live (live.go): a running job's bar follows its progress.
 		a.liveRegion(func() {

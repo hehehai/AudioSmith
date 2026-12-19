@@ -30,10 +30,10 @@ type Category struct {
 // The four use cases (thread #91 §6.3: the nine categories were too many
 // for about 35 voices).
 var categories = []Category{
-	{"narration", tx("Narration & audiobooks", "旁白 / 有声书"), tx("Stories, novels, documentaries and long reads.", "故事、小说、纪录片和长文朗读。")},
-	{"conversational", tx("Conversation & podcasts", "对话 / 播客"), tx("Hosts, chats, dialogue and everyday talk.", "主持、闲聊、对话和日常说话。")},
-	{"characters", tx("Characters & kids", "角色 / 童声"), tx("Characters, children, elders and villains.", "角色、孩子、老人和反派。")},
-	{"announcing", tx("Ads & announcing", "广告 / 播报"), tx("News, ads, trailers, guides and explainers.", "新闻、广告、预告片、导览和讲解。")},
+	{"narration", tx("Narration", "旁白"), tx("Stories, novels, documentaries and long reads.", "故事、小说、纪录片和长文朗读。")},
+	{"conversational", tx("Conversation", "对话"), tx("Hosts, chats, dialogue and everyday talk.", "主持、闲聊、对话和日常说话。")},
+	{"characters", tx("Characters", "角色"), tx("Characters, children, elders and villains.", "角色、孩子、老人和反派。")},
+	{"announcing", tx("Announcing", "播报"), tx("News, ads, trailers, guides and explainers.", "新闻、广告、预告片、导览和讲解。")},
 }
 
 // categoryAliases map the earlier gallery's categories to the use cases,

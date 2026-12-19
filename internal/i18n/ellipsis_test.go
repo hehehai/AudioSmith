@@ -22,7 +22,7 @@ var ellipsisAllowed = map[string]bool{
 	"The reference of “%s” doesn't say its text: making it again…": true,
 	"Press keys…": true, // the shortcut recorder, waiting for keys
 	// Placeholders: hints inside empty fields.
-	"Search: narrator, 东北, grandma…":                                  true,
+	"Search: narrator, warm, British…":                                true,
 	"Search pages, actions, voices, projects…":                        true,
 	"Tone, audience, how freely to adapt…":                            true,
 	"Type or paste the text to speak…":                                true,

@@ -6,9 +6,9 @@ package gallery
 
 var categoryEs = map[string][2]string{
 	"narration":      {"Narración", "Historias, audiolibros, documentales y lectura larga."},
-	"conversational": {"Conversación", "Pódcast, charlas, diálogos y habla cotidiana."},
+	"conversational": {"Charla", "Pódcast, charlas, diálogos y habla cotidiana."},
 	"characters":     {"Personajes", "Personajes, infantil, personas mayores y villanos."},
-	"announcing":     {"Locución", "Anuncios, noticias, tráilers, guías y explicaciones."},
+	"announcing":     {"Anuncios", "Anuncios, noticias, tráilers, guías y explicaciones."},
 }
 
 var languageEs = map[string]string{

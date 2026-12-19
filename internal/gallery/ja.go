@@ -8,10 +8,10 @@ package gallery
 // data/curated.json.
 
 var categoryJa = map[string][2]string{
-	"narration":      {"ナレーション・オーディオブック", "物語、小説、ドキュメンタリー、長文の朗読。"},
-	"conversational": {"会話・ポッドキャスト", "司会、雑談、対話、日常の話し言葉。"},
-	"characters":     {"キャラクター・子ども", "キャラクター、子ども、お年寄り、悪役。"},
-	"announcing":     {"広告・アナウンス", "ニュース、広告、予告編、ガイド、解説。"},
+	"narration":      {"朗読", "物語、小説、ドキュメンタリー、長文の朗読。"},
+	"conversational": {"会話", "司会、雑談、対話、日常の話し言葉。"},
+	"characters":     {"キャラ", "キャラクター、子ども、お年寄り、悪役。"},
+	"announcing":     {"告知", "ニュース、広告、予告編、ガイド、解説。"},
 }
 
 var languageJa = map[string]string{

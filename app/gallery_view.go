@@ -112,7 +112,7 @@ func (a *app) galleryPage() {
 	pageHeaderBar(pageHead{
 		title: i18n.T("Discover voices"),
 		// The count sits at the right of the filters' row (user, 10-31).
-		search: &headSearch{key: "gallery-search", value: &g.text, placeholder: i18n.T("Search: narrator, 东北, grandma…"),
+		search: &headSearch{key: "gallery-search", value: &g.text, placeholder: i18n.T("Search: narrator, warm, British…"),
 			label:   i18n.T("Search Discover voices"),
 			changed: func() { g.limit = galleryPageSize }},
 		tools: func(bool) {
@@ -175,7 +175,7 @@ func (a *app) galleryFilters(page gallery.Page) {
 			a.facetMenu(f, page.Facets[f])
 		}
 		ui.Box().Style(s.Width(1), s.Height(px(t, 18)), s.Background(k.Line), s.Margin(0, px(t, sp1)), s.NoShrink(true))
-		chip(i18n.T("All uses"), "", g.tab == 0).OnClick(func() {
+		chip(i18n.X("voice use", "All"), "", g.tab == 0).OnClick(func() {
 			defer a.bump()
 			g.tab, g.limit = 0, galleryPageSize
 		})
@@ -338,6 +338,15 @@ func (a *app) recCardBody(arch gallery.Archetype, p voicePreview, playing bool) 
 	})
 }
 
+// Discover table badge column widths (DIPs at 100 %): sized so every
+// curated voice's language, compact gender·age, and use (+1) badges fit
+// untruncated in all four UI locales (tested by TestI18nLayoutDiscoverBadges).
+const (
+	galleryLangColW   = 108
+	galleryGenderColW = 136
+	galleryUseColW    = 144
+)
+
 // galleryTable is 「全部」: the voices as a table.
 func (a *app) galleryTable(items []gallery.Archetype, narrow bool) {
 	c := ui.Current()
@@ -363,10 +372,10 @@ func (a *app) galleryTable(items []gallery.Archetype, narrow bool) {
 					}
 				})
 				// Badges: a click filters the table by the value (thread #129).
-				badgeCell("lang", 104, func() { a.archLangBadge(arch, false) })
+				badgeCell("lang", galleryLangColW, func() { a.archLangBadge(arch, false) })
 				if !narrow {
-					badgeCell("gender", 136, func() { a.archGenderBadge(arch) })
-					badgeCell("use", 148, func() { a.archUseBadge(arch, false, true) })
+					badgeCell("gender", galleryGenderColW, func() { a.archGenderBadge(arch) })
+					badgeCell("use", galleryUseColW, func() { a.archUseBadge(arch, false, true) })
 				}
 			}, func() {
 				previewToggleIf("play", playing, p.ok()).OnClick(func() {
@@ -452,13 +461,33 @@ func archLanguage(arch gallery.Archetype) string {
 	return dubLangName(arch.Languages[0])
 }
 
-// archGenderAge is a Discover voice's gender and age.
+// compactGenderLabels and compactAgeLabels give concise badge text for
+// Discover table rows so gender·age pills fit without truncation at
+// 1100px in all four UI locales, while Voice Design keeps full labels.
+var compactGenderLabels = map[string]vd.Text{
+	"male":   {En: "Male", Zh: "男", Ja: "男", Es: "Hombre"},
+	"female": {En: "Female", Zh: "女", Ja: "女", Es: "Mujer"},
+}
+
+var compactAgeLabels = map[string]vd.Text{
+	"child":       {En: "Child", Zh: "儿童", Ja: "子ども", Es: "Infantil"},
+	"teen":        {En: "Teen", Zh: "少年", Ja: "10代", Es: "Juvenil"},
+	"young_adult": {En: "Young", Zh: "青年", Ja: "若い", Es: "Joven"},
+	"middle_aged": {En: "Adult", Zh: "中年", Ja: "中年", Es: "Adulto"},
+	"elderly":     {En: "Senior", Zh: "老年", Ja: "年配", Es: "Mayor"},
+}
+
+// archGenderAge is a Discover voice's compact gender and age badge label.
 func archGenderAge(arch gallery.Archetype, loc string) string {
 	var out []string
-	if op, ok := vd.Lookup(vd.Gender, arch.Gender); ok {
+	if t, ok := compactGenderLabels[arch.Gender]; ok {
+		out = append(out, t.In(loc))
+	} else if op, ok := vd.Lookup(vd.Gender, arch.Gender); ok {
 		out = append(out, op.Label.In(loc))
 	}
-	if op, ok := vd.Lookup(vd.Age, arch.Age); ok {
+	if t, ok := compactAgeLabels[arch.Age]; ok {
+		out = append(out, t.In(loc))
+	} else if op, ok := vd.Lookup(vd.Age, arch.Age); ok {
 		out = append(out, op.Label.In(loc))
 	}
 	return strings.Join(out, " · ")
