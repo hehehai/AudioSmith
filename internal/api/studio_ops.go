@@ -5,6 +5,8 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -354,6 +356,32 @@ func (s *Server) ExportTake(ctx context.Context, req TakeExport) (ExportJSON, er
 		return ExportJSON{}, errInvalid("channels", "channels is 1 or 2.")
 	case req.Bitrate < 0 || req.Bitrate > 512:
 		return ExportJSON{}, errInvalid("bitrate_kbps", "bitrate_kbps is 0–512.")
+	}
+	_, standaloneAlign := IsAlignExportFormat(req.Format)
+	needTiming := standaloneAlign
+	needTimingFmt := strings.ToLower(strings.TrimSpace(req.Format))
+	if !needTiming {
+		for _, f := range req.AlsoSave {
+			if f != "txt" {
+				needTiming = true
+				needTimingFmt = f
+				break
+			}
+		}
+	}
+	if needTiming {
+		t, err := s.b.Take(ctx, req.ID)
+		if err != nil {
+			return ExportJSON{}, err
+		}
+		hasTiming := t.HasWords() || (t.Render != nil && len(t.Render.Chunks) > 0)
+		if !hasTiming {
+			return ExportJSON{}, &Error{
+				Status:  http.StatusConflict,
+				Code:    CodeNotAligned,
+				Message: fmt.Sprintf("Take %s has no timestamps yet for %s: call POST /v1/takes/%s/align or align_audio first.", t.ID, needTimingFmt, t.ID),
+			}
+		}
 	}
 	if req.Dir, err = s.OutputFolder(req.Dir); err != nil {
 		return ExportJSON{}, err

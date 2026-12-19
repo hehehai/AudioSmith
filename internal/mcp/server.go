@@ -56,14 +56,18 @@ type Options struct {
 	Version string
 }
 
+// maxClients bounds the number of distinct agents retained in Server.clients.
+const maxClients = 128
+
 // Server is the MCP server.
 type Server struct {
 	o       Options
 	srv     *sdk.Server
 	handler http.Handler
 
-	mu      sync.Mutex
-	clients map[string]*Client
+	mu         sync.Mutex
+	clients    map[string]*Client
+	maxClients int
 
 	sessions *sessions // connected agents (sessions.go)
 }
@@ -112,7 +116,7 @@ const Instructions = "AudioSmith is a local speech app on this Mac (MLX; nothing
 
 // New makes the MCP server.
 func New(o Options) *Server {
-	s := &Server{o: o, clients: map[string]*Client{}, sessions: newSessions()}
+	s := &Server{o: o, clients: map[string]*Client{}, maxClients: maxClients, sessions: newSessions()}
 	s.srv = sdk.NewServer(&sdk.Implementation{Name: "audiosmith", Title: "AudioSmith", Version: o.Version},
 		&sdk.ServerOptions{Instructions: Instructions, InitializedHandler: s.sessionInitialized})
 	s.addTools()
@@ -173,25 +177,43 @@ func (s *Server) caller(req *sdk.CallToolRequest) caller {
 		h = req.Extra.Header
 	}
 	c.via = h.Get(api.HeaderVia)
-	c.id = strings.TrimSpace(h.Get(api.HeaderClient))
+	c.id = trimClientID(h.Get(api.HeaderClient))
 	name := ""
 	if req.Session != nil {
 		if p := req.Session.InitializeParams(); p != nil && p.ClientInfo != nil {
-			name = strings.TrimSpace(p.ClientInfo.Name)
+			name = trimClientID(p.ClientInfo.Name)
 			if p.ClientInfo.Version != "" {
-				name += " " + p.ClientInfo.Version
+				name = trimClientID(name + " " + strings.TrimSpace(p.ClientInfo.Version))
 			}
 			if c.id == "" {
-				c.id = strings.TrimSpace(p.ClientInfo.Name)
+				c.id = trimClientID(p.ClientInfo.Name)
 			}
 		}
 	}
 	if c.id != "" {
 		s.mu.Lock()
-		cl := s.clients[strings.ToLower(c.id)]
+		key := strings.ToLower(c.id)
+		cl := s.clients[key]
 		if cl == nil {
+			limit := s.maxClients
+			if limit <= 0 {
+				limit = maxClients
+			}
+			for len(s.clients) >= limit {
+				var oldKey string
+				var oldAt time.Time
+				for k, v := range s.clients {
+					if oldKey == "" || v.LastSeen.Before(oldAt) {
+						oldKey, oldAt = k, v.LastSeen
+					}
+				}
+				if oldKey == "" {
+					break
+				}
+				delete(s.clients, oldKey)
+			}
 			cl = &Client{ID: c.id}
-			s.clients[strings.ToLower(c.id)] = cl
+			s.clients[key] = cl
 		}
 		cl.Name, cl.LastSeen = name, time.Now()
 		cl.Calls++
@@ -286,9 +308,9 @@ func (s *Server) inputFile(c caller, path, b64, name string) (string, func(), er
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return "", nil, err
 		}
-		ext := strings.ToLower(filepath.Ext(name))
-		if ext == "" || len(ext) > 6 {
-			ext = ".wav"
+		ext := ".wav"
+		if strings.TrimSpace(name) != "" {
+			ext = api.SafeUploadExt(name)
 		}
 		f, err := os.CreateTemp(dir, "input-*"+ext)
 		if err != nil {
@@ -405,6 +427,10 @@ func firstNonEmpty(xs ...string) string {
 // readOnlyTool reports whether a tool only reads: its calls are not
 // logged.
 func readOnlyTool(name string) bool {
+	// get_take_timestamps accepts save: true to write files on disk.
+	if name == "get_take_timestamps" {
+		return false
+	}
 	for _, p := range []string{"list_", "get_", "check_", "search_", "describe_"} {
 		if strings.HasPrefix(name, p) {
 			return true

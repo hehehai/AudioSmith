@@ -136,22 +136,42 @@ func writeAtomic(path string, data []byte) error {
 // it is never half there; one that exists (made by another tool) gets the
 // links it lacks.
 func linkSnapshot(repoDir, commit string, files []remoteFile) error {
+	if !isValidHash(commit) {
+		return fmt.Errorf("hub: invalid snapshot commit %q", commit)
+	}
 	snaps := filepath.Join(repoDir, "snapshots")
+	blobsDir := filepath.Join(repoDir, "blobs")
 	final := filepath.Join(snaps, commit)
+	if !withinDir(snaps, final) {
+		return fmt.Errorf("hub: snapshot path escapes snapshots directory: %q", commit)
+	}
 	_, err := os.Stat(final)
 	exists := err == nil
 	dir := final
 	if !exists {
 		dir = final + ".incomplete"
+		if !withinDir(snaps, dir) {
+			return fmt.Errorf("hub: staging path escapes snapshots directory: %q", commit)
+		}
 		os.RemoveAll(dir)
 	}
 	for _, f := range files {
+		if !safeRel(f.Path) || !isValidHash(f.blob) {
+			return fmt.Errorf("hub: unsafe snapshot file entry %q (blob %q)", f.Path, f.blob)
+		}
 		link := filepath.Join(dir, filepath.FromSlash(f.Path))
+		if !withinDir(dir, link) {
+			return fmt.Errorf("hub: snapshot link escapes snapshot directory: %q", f.Path)
+		}
 		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 			return err
 		}
 		depth := strings.Count(f.Path, "/") + 2 // up from the file's directory to repoDir
 		target := strings.Repeat("../", depth) + "blobs/" + f.blob
+		resolvedTarget := filepath.Clean(filepath.Join(filepath.Dir(link), filepath.FromSlash(target)))
+		if !withinDir(blobsDir, resolvedTarget) {
+			return fmt.Errorf("hub: symlink target escapes blobs directory: %q", target)
+		}
 		if cur, err := os.Readlink(link); err == nil && cur == target {
 			continue
 		}

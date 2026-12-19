@@ -50,6 +50,7 @@ type studioParts struct {
 // useStudio gives the API the app's dub and workflow services (newAPIBackend).
 func (b *apiBackend) useStudio(dubs *services.Dubs, wf *services.Workflows) {
 	b.dubs, b.wf = dubs, wf
+	b.jobMu.Lock()
 	b.onEnd = map[string]func(jobs.Job){}
 	b.unsub = core.On(b.lib.bus, func(u jobs.Updated) {
 		if u.Chunk != nil || !(u.Job.State.Terminal() || u.Job.State == jobs.StateInterrupted) {
@@ -63,6 +64,22 @@ func (b *apiBackend) useStudio(dubs *services.Dubs, wf *services.Workflows) {
 			go fn(u.Job)
 		}
 	})
+	b.jobMu.Unlock()
+}
+
+// Close detaches the backend's event-bus subscription and clears pending job hooks.
+func (b *apiBackend) Close() {
+	if b == nil {
+		return
+	}
+	b.jobMu.Lock()
+	unsub := b.unsub
+	b.unsub = nil
+	clear(b.onEnd)
+	b.jobMu.Unlock()
+	if unsub != nil {
+		unsub()
+	}
 }
 
 // whenDone runs fn once job id ends (a dub export's record).

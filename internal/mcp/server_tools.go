@@ -77,6 +77,12 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	if mode != "inline" && mode != "file" && mode != "both" {
 		return nil, nil, errors.New("invalid_request: output is inline, file or both")
 	}
+	if !c.trusted() {
+		if strings.TrimSpace(in.Filename) != "" || mode == "file" {
+			return nil, nil, errors.New(api.CodeUnauthorized + ": writing files to the Mac's MCP folder requires loopback or the API key; use output \"inline\" over LAN")
+		}
+		mode = "inline"
+	}
 	subFmt := strings.ToLower(strings.TrimSpace(in.SubtitleFormat))
 	if subFmt != "" {
 		var err error
@@ -115,18 +121,26 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	}
 	var extra []sdk.Content
 	if mode == "inline" || mode == "both" {
-		data, err := os.ReadFile(res.Output)
+		fi, err := os.Stat(res.Output)
 		if err != nil {
 			return nil, nil, err
 		}
-		if len(data) > maxInline {
-			out.Note = "The take is too long to send inline: it was written to a file."
-			mode = "file"
+		if fi.Size() > maxInline {
+			if c.trusted() {
+				out.Note = "The take is too long to send inline: it was written to a file."
+				mode = "file"
+			} else {
+				out.Note = "The take is too long to send inline: download it from audio_url."
+			}
 		} else {
+			data, err := os.ReadFile(res.Output)
+			if err != nil {
+				return nil, nil, err
+			}
 			extra = append(extra, &sdk.AudioContent{Data: data, MIMEType: "audio/wav"})
 		}
 	}
-	if mode == "file" || mode == "both" {
+	if c.trusted() && (mode == "file" || mode == "both") {
 		path, err := s.writeFile(res.Output, in.Filename, res.Take.ID)
 		if err != nil {
 			return nil, nil, err

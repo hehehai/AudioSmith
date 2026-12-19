@@ -15,7 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -161,9 +161,34 @@ func revisionOf(e catalog.Entry) string {
 	return e.Revision
 }
 
-var commitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
+// isHexHash reports whether s is a pure hexadecimal string with length in [minLen, maxLen].
+// It strictly forbids path separators, "..", whitespace, control characters, or empty strings.
+func isHexHash(s string, minLen, maxLen int) bool {
+	if len(s) < minLen || len(s) > maxLen {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
 
-func isCommit(rev string) bool { return commitRE.MatchString(rev) }
+// isValidHash reports whether s is a valid 40-to-64-char hex commit SHA, Git blob OID, or SHA-256 digest.
+func isValidHash(s string) bool { return isHexHash(s, 40, 64) }
+
+func isCommit(rev string) bool { return isValidHash(rev) }
+
+// withinDir reports whether target resolves strictly inside base (not equal to base and not escaping it).
+func withinDir(base, target string) bool {
+	rel, err := filepath.Rel(filepath.Clean(base), filepath.Clean(target))
+	if err != nil || rel == "" || rel == "." || rel == ".." || filepath.IsAbs(rel) {
+		return false
+	}
+	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
 
 func (c *Client) official(ep string) bool { return ep == c.opts.Official }
 
@@ -204,8 +229,8 @@ func (c *Client) fetchInfo(ctx context.Context, ep, repo, rev, token string) (*r
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&info); err != nil {
 		return nil, fmt.Errorf("%s: %s: %w", repo, ep, err)
 	}
-	if info.SHA == "" {
-		return nil, fmt.Errorf("%s: %s sent no commit", repo, ep)
+	if !isValidHash(info.SHA) {
+		return nil, fmt.Errorf("%s: %s sent invalid commit %q", repo, ep, info.SHA)
 	}
 	return &info, nil
 }

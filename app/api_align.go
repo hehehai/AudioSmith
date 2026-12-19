@@ -64,6 +64,29 @@ func (b *apiBackend) exportTakeAlignment(ctx context.Context, t core.Take, req a
 	}, nil
 }
 
+// checkTakeCompanions validates before any audio export that explicit also_save
+// timing formats are backed by stored timestamps on take t.
+func checkTakeCompanions(t core.Take, req api.TakeExport) error {
+	if len(req.AlsoSave) == 0 {
+		return nil
+	}
+	hasChunks := t.Render != nil && len(t.Render.Chunks) > 0
+	if t.HasWords() || hasChunks {
+		return nil
+	}
+	for _, f := range req.AlsoSave {
+		if f == "txt" {
+			continue
+		}
+		return &api.Error{
+			Status:  http.StatusConflict,
+			Code:    api.CodeNotAligned,
+			Message: fmt.Sprintf("Take %s has no timestamps yet for %s: call POST /v1/takes/%s/align or align_audio first.", t.ID, f, t.ID),
+		}
+	}
+	return nil
+}
+
 // writeTakeCompanions writes the requested companion files beside dst
 // (from req.AlsoSave plus legacy req.Script and req.Subtitles), calibrating
 // timestamps to the exported audio's trimmed offset and duration.

@@ -117,7 +117,13 @@ func (r *fetchRun) fetchFiles(ctx context.Context, files []remoteFile) error {
 	var tasks []task
 	var states []*fileState
 	for _, f := range files {
+		if !isValidHash(f.blob) {
+			return fmt.Errorf("%s: invalid blob id %q", p.repo, f.blob)
+		}
 		final := filepath.Join(r.blobs, f.blob)
+		if !withinDir(r.blobs, final) {
+			return fmt.Errorf("%s: blob path escapes blobs directory: %q", p.repo, f.blob)
+		}
 		fs := &fileState{remoteFile: f, path: final + ".incomplete", lock: r.locks[f.blob]}
 		n := c.chunks(f.Size)
 		have, parts := partialDone(final, f.Size, n)
@@ -210,6 +216,9 @@ func (r *fetchRun) fetchFiles(ctx context.Context, files []remoteFile) error {
 // branch; refs/main for a pinned commit unless main names another
 // snapshot that is there.
 func writeRef(repoDir string, p *plan) error {
+	if !isValidHash(p.commit) {
+		return fmt.Errorf("hub: invalid commit %q", p.commit)
+	}
 	ref := p.rev
 	if isCommit(ref) {
 		// A pinned commit is found by its path; tools that resolve the
@@ -218,7 +227,7 @@ func writeRef(repoDir string, p *plan) error {
 		// Point it here unless it names another snapshot that is there.
 		ref = "main"
 		if old, err := os.ReadFile(filepath.Join(repoDir, "refs", "main")); err == nil {
-			if commit := strings.TrimSpace(string(old)); commit != p.commit && isDir(filepath.Join(repoDir, "snapshots", commit)) {
+			if commit := strings.TrimSpace(string(old)); commit != p.commit && isValidHash(commit) && isDir(filepath.Join(repoDir, "snapshots", commit)) {
 				ref = ""
 			}
 		}
@@ -226,7 +235,12 @@ func writeRef(repoDir string, p *plan) error {
 	if ref == "" {
 		return nil
 	}
-	return writeAtomic(filepath.Join(repoDir, "refs", filepath.FromSlash(ref)), []byte(p.commit))
+	refsDir := filepath.Join(repoDir, "refs")
+	refPath := filepath.Join(refsDir, filepath.FromSlash(ref))
+	if !withinDir(refsDir, refPath) {
+		return fmt.Errorf("hub: invalid ref %q", ref)
+	}
+	return writeAtomic(refPath, []byte(p.commit))
 }
 
 // throttle calls fn at most once every d, and always when final.

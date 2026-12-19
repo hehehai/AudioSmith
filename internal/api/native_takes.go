@@ -224,12 +224,12 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createTranscript(w http.ResponseWriter, r *http.Request) {
-	path, name, err := s.formFile(r, "file")
+	path, name, cleanup, err := s.formFile(w, r, "file")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	defer os.Remove(path)
+	defer cleanup()
 	words := r.FormValue("words") != "false" // word timings unless asked not to
 	tr, err := s.Transcribe(r.Context(), TranscribeParams{File: path, Title: firstNonEmpty(r.FormValue("title"), name), Model: r.FormValue("model"),
 		Language: r.FormValue("language"), Prompt: r.FormValue("prompt"), Words: words, Speakers: formBool(r, "speakers")})

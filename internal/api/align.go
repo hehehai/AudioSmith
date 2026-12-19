@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -317,12 +316,12 @@ type takeAlignBody struct {
 func (s *Server) v1Align(w http.ResponseWriter, r *http.Request) {
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.HasPrefix(ct, "multipart/") {
-		path, name, err := s.formFile(r, "file")
+		path, name, cleanup, err := s.formFile(w, r, "file")
 		if err != nil {
 			writeError(w, err)
 			return
 		}
-		defer os.Remove(path)
+		defer cleanup()
 		format, err := AlignFormat("response_format", r.FormValue("response_format"))
 		if err != nil {
 			writeError(w, err)
@@ -358,6 +357,14 @@ func (s *Server) v1Align(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var resolved string
+	if takeID != "" && r.Header.Get(HeaderVia) == ViaLAN {
+		writeError(w, &Error{
+			Status:  http.StatusForbidden,
+			Code:    CodeUnauthorized,
+			Message: "take_id requires loopback or the API key: upload the file with multipart/form-data over LAN.",
+		})
+		return
+	}
 	if audioPath != "" {
 		// Reading arbitrary local paths is not allowed for LAN PIN-only clients.
 		if r.Header.Get(HeaderVia) == ViaLAN {

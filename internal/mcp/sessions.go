@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hehehai/AudioSmith/internal/api"
 )
@@ -29,6 +30,37 @@ const HeaderTransport = "X-AudioSmith-Transport"
 // IdleAfter is how long an HTTP session counts as connected after its
 // last request.
 const IdleAfter = 60 * time.Second
+
+// defaultMaxSessions caps concurrent MCP sessions (open + initializing) to
+// prevent unbounded session/goroutine floods on POST /mcp.
+const defaultMaxSessions = 64
+
+// maxClientIDLen bounds X-AudioSmith-Client and recorded client identifiers.
+const maxClientIDLen = 64
+
+// trimClientID trims whitespace and truncates s to at most maxClientIDLen bytes
+// on a valid UTF-8 rune boundary.
+func trimClientID(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= maxClientIDLen {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if i > maxClientIDLen {
+			break
+		}
+		n = i
+	}
+	if n == 0 && len(s) > 0 {
+		_, sz := utf8.DecodeRuneInString(s)
+		if sz <= maxClientIDLen {
+			return s[:sz]
+		}
+		return ""
+	}
+	return s[:n]
+}
 
 type session struct {
 	open         bool
@@ -48,20 +80,22 @@ func (s *session) clientName() string {
 
 // sessions tracks the MCP sessions by id. Goroutine-safe.
 type sessions struct {
-	mu        sync.Mutex
-	now       func() time.Time
-	after     func(time.Duration, func()) // time.AfterFunc
-	m         map[string]*session
-	connected bool
-	active    []string
-	onChange  func(bool)
-	onClients func()
-	timer     bool // a recheck is scheduled
+	mu          sync.Mutex
+	now         func() time.Time
+	after       func(time.Duration, func()) // time.AfterFunc
+	m           map[string]*session
+	maxSessions int
+	pending     int // in-flight initialize requests without Mcp-Session-Id
+	connected   bool
+	active      []string
+	onChange    func(bool)
+	onClients   func()
+	timer       bool // a recheck is scheduled
 }
 
 func firstClient(xs []string) string {
 	for _, x := range xs {
-		if s := strings.TrimSpace(x); s != "" {
+		if s := trimClientID(x); s != "" {
 			return s
 		}
 	}
@@ -70,9 +104,10 @@ func firstClient(xs []string) string {
 
 func newSessions() *sessions {
 	return &sessions{
-		now:   time.Now,
-		after: func(d time.Duration, f func()) { time.AfterFunc(d, f) },
-		m:     map[string]*session{},
+		now:         time.Now,
+		after:       func(d time.Duration, f func()) { time.AfterFunc(d, f) },
+		m:           map[string]*session{},
+		maxSessions: defaultMaxSessions,
 	}
 }
 
@@ -83,6 +118,11 @@ func (t *sessions) remember(id string, stdio bool, client string) {
 		return
 	}
 	t.mu.Lock()
+	t.rememberLocked(id, stdio, client)
+	t.changedLocked()
+}
+
+func (t *sessions) rememberLocked(id string, stdio bool, client string) {
 	s := t.m[id]
 	if s == nil {
 		s = &session{}
@@ -90,8 +130,38 @@ func (t *sessions) remember(id string, stdio bool, client string) {
 	}
 	s.last = t.now()
 	s.stdio = s.stdio || stdio
-	if cl := strings.TrimSpace(client); cl != "" {
+	if cl := trimClientID(client); cl != "" {
 		s.headerClient = cl
+	}
+	// Schedule cleanup so sessions that never complete notifications/initialized
+	// are evicted after IdleAfter even if no other request arrives.
+	if !s.open {
+		t.scheduleLocked(IdleAfter + time.Second)
+	}
+}
+
+// reserveNew admits a new session initialization if under maxSessions.
+func (t *sessions) reserveNew() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := t.now()
+	for id, s := range t.m {
+		if !s.open && s.inflight == 0 && now.Sub(s.last) >= IdleAfter {
+			delete(t.m, id)
+		}
+	}
+	if t.maxSessions > 0 && len(t.m)+t.pending >= t.maxSessions {
+		return false
+	}
+	t.pending++
+	return true
+}
+
+func (t *sessions) finishNew(id string, stdio bool, client string) {
+	t.mu.Lock()
+	t.pending = max(0, t.pending-1)
+	if id != "" {
+		t.rememberLocked(id, stdio, client)
 	}
 	t.changedLocked()
 }
@@ -111,15 +181,15 @@ func (t *sessions) opened(id string, client ...string) {
 	s.open, s.last = true, t.now()
 	switch len(client) {
 	case 1:
-		if cl := strings.TrimSpace(client[0]); cl != "" {
+		if cl := trimClientID(client[0]); cl != "" {
 			s.headerClient = cl
 		}
 	default:
 		if len(client) >= 2 {
-			if cl := strings.TrimSpace(client[0]); cl != "" {
+			if cl := trimClientID(client[0]); cl != "" {
 				s.headerClient = cl
 			}
-			if info := strings.TrimSpace(client[1]); info != "" {
+			if info := trimClientID(client[1]); info != "" {
 				s.infoClient = info
 			}
 		}
@@ -202,7 +272,7 @@ func (t *sessions) recheck() {
 	t.timer = false
 	now, next := t.now(), time.Duration(-1)
 	for _, s := range t.m {
-		if s.open && !s.stdio && s.inflight == 0 {
+		if (!s.open && s.inflight == 0) || (s.open && !s.stdio && s.inflight == 0) {
 			if left := IdleAfter - now.Sub(s.last); left > 0 && (next < 0 || left < next) {
 				next = left
 			}
@@ -302,13 +372,20 @@ func (t *sessions) wrap(h http.Handler) http.Handler {
 		// Only a client on this Mac can be the stdio shim: a LAN client
 		// claiming it would keep the menu bar's dot lit.
 		stdio := r.Header.Get(HeaderTransport) == "stdio" && r.Header.Get(api.HeaderVia) == api.ViaLoopback
-		client := strings.TrimSpace(r.Header.Get(api.HeaderClient))
+		client := trimClientID(r.Header.Get(api.HeaderClient))
 		id := r.Header.Get("Mcp-Session-Id")
 		if id == "" {
-			h.ServeHTTP(w, r) // initialize: the session opens with initialized
-			if sid := w.Header().Get("Mcp-Session-Id"); sid != "" {
-				t.remember(sid, stdio, client)
+			if !t.reserveNew() {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Retry-After", "5")
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = w.Write([]byte(`{"error":{"code":"too_many_sessions","message":"Too many concurrent MCP sessions."}}`))
+				return
 			}
+			var sid string
+			defer func() { t.finishNew(sid, stdio, client) }()
+			h.ServeHTTP(w, r) // initialize: the session opens with initialized
+			sid = w.Header().Get("Mcp-Session-Id")
 			return
 		}
 		if !t.begin(id, stdio, client) {

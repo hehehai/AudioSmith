@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +13,98 @@ import (
 	"strings"
 	"sync"
 )
+
+// localProtocolWhitelist restricts ffmpeg/ffprobe inputs to local files and pipes,
+// blocking SSRF and external-reference protocols (http, https, concat, subfile, etc.).
+const localProtocolWhitelist = "file,pipe"
+
+// ErrUnsafeInput is returned when a media path names a playlist, external-reference
+// demuxer, or non-local protocol.
+var ErrUnsafeInput = errors.New("ffmpeg: unsafe media input")
+
+var unsafeMediaExts = map[string]bool{
+	".m3u8": true, ".m3u": true, ".pls": true, ".mpd": true,
+	".concat": true, ".ffconcat": true, ".asx": true, ".xspf": true,
+	".sdp": true, ".ram": true, ".strm": true,
+}
+
+var unsafeProtocolPrefixes = []string{
+	"concat:", "subfile:", "subfile,", "crypto:", "data:", "cache:", "tee:", "pipe:", "fd:", "file:", "async:",
+}
+
+var unsafeProbeFormats = map[string]bool{
+	"hls": true, "applehttp": true, "concat": true, "dash": true,
+	"sdp": true, "rtp": true, "rtsp": true, "subfile": true,
+}
+
+// CheckMediaInput rejects playlist/external-reference file extensions, URL/protocol
+// prefixes, and playlist magic headers (even when disguised with a media extension).
+func CheckMediaInput(path string) error {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return fmt.Errorf("%w: empty input path", ErrUnsafeInput)
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.Contains(lower, "://") {
+		return fmt.Errorf("%w: protocol URLs are not allowed", ErrUnsafeInput)
+	}
+	for _, pfx := range unsafeProtocolPrefixes {
+		if strings.HasPrefix(lower, pfx) {
+			return fmt.Errorf("%w: protocol %q is not allowed", ErrUnsafeInput, strings.TrimRight(pfx, ":,"))
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(trimmed))
+	if unsafeMediaExts[ext] {
+		return fmt.Errorf("%w: playlist or external-reference format %q is not allowed", ErrUnsafeInput, ext)
+	}
+	if f, err := os.Open(trimmed); err == nil {
+		var buf [128]byte
+		n, _ := f.Read(buf[:])
+		f.Close()
+		head := bytes.TrimPrefix(buf[:n], []byte{0xEF, 0xBB, 0xBF})
+		headStr := strings.ToLower(strings.TrimSpace(string(head)))
+		for _, magic := range []string{"#extm3u", "#ext-x-", "ffconcat version", "[playlist]"} {
+			if strings.HasPrefix(headStr, magic) {
+				return fmt.Errorf("%w: playlist content is not allowed", ErrUnsafeInput)
+			}
+		}
+	}
+	return nil
+}
+
+func isUnsafeProbeFormat(format string) bool {
+	for _, part := range strings.Split(strings.ToLower(format), ",") {
+		if unsafeProbeFormats[strings.TrimSpace(part)] {
+			return true
+		}
+	}
+	return false
+}
+
+// withProtocolWhitelist ensures every "-i" input option is preceded by
+// "-protocol_whitelist file,pipe".
+func withProtocolWhitelist(args []string) []string {
+	out := make([]string, 0, len(args)+4)
+	hasWhitelistForNext := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "-protocol_whitelist" {
+			hasWhitelistForNext = true
+			out = append(out, a)
+			continue
+		}
+		if a == "-i" {
+			if !hasWhitelistForNext {
+				out = append(out, "-protocol_whitelist", localProtocolWhitelist)
+			}
+			hasWhitelistForNext = false
+			out = append(out, a)
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
 
 // run runs ffmpeg with args (inputs, filters, codecs: not the output),
 // writing out through a temporary file beside it that is renamed when
@@ -32,7 +126,7 @@ func (t *Tool) runIn(ctx context.Context, dir string, args []string, out string,
 	if err != nil {
 		return err
 	}
-	full := append([]string{"-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-nostats", "-progress", "pipe:1"}, args...)
+	full := append([]string{"-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-nostats", "-progress", "pipe:1"}, withProtocolWhitelist(args)...)
 	full = append(full, tmp)
 	cmd := command(ctx, t.FFmpeg, full...)
 	cmd.Dir = dir
