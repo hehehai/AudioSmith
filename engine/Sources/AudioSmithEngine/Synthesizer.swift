@@ -66,7 +66,7 @@ final class Synthesizer: @unchecked Sendable {
     // MARK: Jobs
 
     func load(_ p: LoadParams, job: String, offline: Bool, auxPaths: [String: String]? = nil) async throws -> LoadResult {
-        if p.task == "dialogue" || (try dialogueTTSKind(p.model, path: p.path, offline: offline)) != nil {
+        if try p.task == "dialogue" || dialogueTTSKind(p.model, path: p.path, offline: offline) != nil {
             return try await loadDialogue(p, job: job, offline: offline, auxPaths: auxPaths)
         }
         let started = Date()
