@@ -62,11 +62,16 @@ func TestTransitionsTabsAndSegmented(t *testing.T) {
 			}
 
 			// Studio Settings <-> History segmented tabs + animatedTabContent.
+			// Click inside the top segmented bar of the Studio panel so we
+			// don't collide with the sidebar's "History" (/assets) or "Settings".
 			a.navigate("/studio")
 			frames(tt)
-			if err := tt.Click(i18n.T("History")); err != nil {
-				t.Fatalf("click Studio History: %v", err)
+			panel, ok := tt.Find(i18n.T("Text to speech panel"))
+			if !ok {
+				t.Fatal("cannot find Studio panel")
 			}
+			tabY := panel.Y + 30
+			tt.ClickAt(ui.Point{X: panel.X + 115, Y: tabY})
 			settleMotion(tt)
 			if a.ttsUI.tab != studioTabHistory {
 				t.Fatalf("studio tab = %d, want %d", a.ttsUI.tab, studioTabHistory)
@@ -74,13 +79,7 @@ func TestTransitionsTabsAndSegmented(t *testing.T) {
 			// Same-tab bump must not panic or change tab.
 			a.bump()
 			settleMotion(tt)
-			// Click the "Settings" segment directly to the left of "History"
-			// (avoiding the sidebar's "Settings" nav item).
-			histRect, ok := tt.Find(i18n.T("History"))
-			if !ok {
-				t.Fatal("cannot find Studio History segment")
-			}
-			tt.ClickAt(ui.Point{X: histRect.X - 20, Y: histRect.Y + histRect.H/2})
+			tt.ClickAt(ui.Point{X: panel.X + 45, Y: tabY})
 			settleMotion(tt)
 			if a.ttsUI.tab != studioTabSettings {
 				t.Fatalf("studio tab = %d, want %d", a.ttsUI.tab, studioTabSettings)

@@ -5,6 +5,7 @@ package main
 
 import (
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -126,9 +127,25 @@ func (a *app) transcriptDetail() {
 	if a.trWarn != "" {
 		notice("tr-warn", noticeWarn, a.trWarn, "", nil, nil)
 	}
-	a.transcriptPlayer(tr)
+	id := trPlayID(tr.ID)
+	posSig := ui.NewSignal(0)
+	seekSig := ui.NewSignal(max(a.trPosition(), 0))
+	bumpPos := func() {
+		posSig.Set(posSig.Peek() + 1)
+		seekSig.Set(max(a.trPosition(), 0))
+	}
+	ui.Effect(func() {
+		_ = posSig.Get()
+		if !a.pl.Playing(id) {
+			return
+		}
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(150*time.Millisecond, bumpPos))
+		}
+	})
+	a.transcriptPlayer(tr, posSig, seekSig, bumpPos)
 	a.transcriptCleanup(tr)
-	a.transcriptSegments(tr)
+	a.transcriptSegments(tr, posSig, bumpPos)
 }
 
 func exportLabel(f string) string {
@@ -152,23 +169,24 @@ func exportLabel(f string) string {
 }
 
 // transcriptPlayer plays the audio kept with the transcript.
-func (a *app) transcriptPlayer(tr *core.Transcript) {
+func (a *app) transcriptPlayer(tr *core.Transcript, posSig *ui.Signal[int], seekSig *ui.Signal[float64], bumpPos func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	if tr.Audio == "" || tr.Duration <= 0 {
 		return
 	}
 	id := trPlayID(tr.ID)
-	pos := max(a.trPosition(), 0)
 	card().Style(s.Direction(s.Horizontal), s.Gap(px(t, sp3)), s.Align(s.Center), s.Padding(px(t, sp2), px(t, sp3))).Children(func() {
-		playButton(a.pl.Playing(id), false, 36).OnClick(func() {
-			defer a.bump()
+		playButtonReactive(func() bool {
+			_ = posSig.Get()
+			return a.pl.Playing(id)
+		}, false, 36).Key("tr-play").OnClick(func() {
 			a.toggleTranscriptPlayback()
+			bumpPos()
 		})
-		seek := pos
-		seekSig := localPtr(&seek)
 		ui.Slider(seekSig, 0, tr.Duration).Key("tr-seek").Style(s.Grow(1), s.MinWidth(0)).Label(i18n.T("Position")).OnChange(func() {
 			a.playTranscriptAt(seekSig.Peek())
+			bumpPos()
 		})
 		ui.Text(func() string { return clock(seekSig.Get()) + " / " + clock(tr.Duration) }).Style(s.FontSize(px(t, fsMicro)), s.Font(monoFont), s.TextColor(tok(t).Text2), s.SingleLine(true), s.NoShrink(true))
 	})

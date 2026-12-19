@@ -215,13 +215,17 @@ func (a *app) readAlongView(p *lfPage, r *lfRender) {
 	ra.chapter = min(max(ra.chapter, 0), len(ra.chapters)-1)
 	ch := &ra.chapters[ra.chapter]
 	id := raPlayerID(r.rec.ID, ra.chapter)
-	pos := -1.0
-	if a.pl.Current() == id {
-		pos = float64(a.pl.Progress(id)) * ch.Seconds
-		if a.pl.Playing(id) {
-			a.refreshAfter(200 * time.Millisecond) // the word playing
+	posSig := ui.NewSignal(0)
+	bumpPos := func() { posSig.Set(posSig.Peek() + 1) }
+	ui.Effect(func() {
+		_ = posSig.Get()
+		if !a.pl.Playing(id) {
+			return
 		}
-	}
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(200*time.Millisecond, bumpPos))
+		}
+	})
 	k := tok(t)
 	ui.Box().Style(style.Height(1), style.Background(k.Line))
 	ui.Row().Key("ra-head").Style(style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
@@ -236,11 +240,15 @@ func (a *app) readAlongView(p *lfPage, r *lfRender) {
 			defer a.bump()
 			ra.chapter++
 		})
-		playToggle(a.pl.Playing(id), i18n.T("Play chapter"), i18n.T("Pause")).OnClick(func() {
-			defer a.bump()
+		playToggleReactive(func() bool {
+			_ = posSig.Get()
+			return a.pl.Playing(id)
+		}, i18n.T("Play chapter"), i18n.T("Pause")).Key("ra-play").OnClick(func() {
 			if err := a.pl.Toggle(id, ch.File); err != nil {
 				a.toastWarn(i18n.T("Can't play: %v", err))
+				return
 			}
+			bumpPos()
 		})
 	})
 	ui.Row().Key("ra-timing").Style(style.Gap(px(t, 6)), style.Align(style.Center)).Children(func() {
@@ -268,64 +276,84 @@ func (a *app) readAlongView(p *lfPage, r *lfRender) {
 		if ch.Seconds > 0 {
 			a.pl.Seek(id, float32(min(max(sec/ch.Seconds, 0), 1)))
 		}
+		bumpPos()
 	}
-	// The paragraph being read, one before and two after it.
-	cur := 0
-	if pos >= 0 {
-		cur = sort.Search(len(ch.Paras), func(i int) bool { return ch.Paras[i].Start > pos }) - 1
-		cur = max(cur, 0)
-	}
-	from, to := max(cur-1, 0), min(cur+3, len(ch.Paras))
-	ui.Column().Key("ra-text").Style(style.Gap(px(t, 8))).Children(func() {
-		for pi := from; pi < to; pi++ {
-			para := ch.Paras[pi]
-			if pi != cur {
-				var b strings.Builder
-				for i, w := range para.Words {
-					if i > 0 && spaceBetween(para.Words[i-1].Text, w.Text) {
-						b.WriteByte(' ')
-					}
-					b.WriteString(w.Text)
-				}
-				start := para.Start
-				ui.ButtonBase().Key("ra-p-" + strconv.Itoa(pi)).Label(i18n.T("Play from here")).Children(func() {
-					ui.Text(b.String()).Style(style.TextColor(k.Text2), style.FontSize(px(t, 14)), style.MaxLines(3), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
-				}).OnClick(func() {
-					defer a.bump()
-					seek(start)
-				})
-				continue
-			}
-			// Spaced words keep a space's gap after them; unspaced ones
-			// (Han, kana…) sit side by side, as the text has them.
-			ui.Row().Key("ra-cur-"+strconv.Itoa(pi)).Style(style.Wrap(true), style.GapX(0), style.GapY(px(t, 4))).Children(func() {
-				for wi, w := range para.Words {
-					gap := float32(0)
-					if wi+1 < len(para.Words) && spaceBetween(w.Text, para.Words[wi+1].Text) {
-						gap = px(t, 4)
-					}
-					pad := px(t, 1)
-					if text.IsUnspaced(firstRune(w.Text)) {
-						pad = 0
-					}
-					color := style.Palette.Text
-					bg := style.Transparent
-					switch {
-					case pos >= w.Start && pos < w.End:
-						bg, color = style.Palette.Selection, k.Text
-					case pos >= w.End:
-						color = k.Text2
-					}
-					start := w.Start
-					ui.ButtonBase().Key("w"+strconv.Itoa(wi)).Label(w.Text).Style(style.Radius(3), style.Padding(0, pad), style.Margin(0, gap, 0, 0), style.Background(bg)).Children(func() {
-						ui.Text(w.Text).Style(style.TextColor(color), style.FontSize(px(t, 15)))
-					}).OnClick(func() {
-						defer a.bump()
-						seek(start)
-					})
-				}
-			})
+	posMemo := ui.NewMemo(func() float64 {
+		_ = posSig.Get()
+		if a.pl.Current() != id {
+			return -1
 		}
+		return float64(a.pl.Progress(id)) * ch.Seconds
+	})
+	curParaMemo := ui.NewMemo(func() int {
+		pos := posMemo.Get()
+		if pos < 0 {
+			return 0
+		}
+		cur := sort.Search(len(ch.Paras), func(i int) bool { return ch.Paras[i].Start > pos }) - 1
+		return max(cur, 0)
+	})
+	// The paragraph being read, one before and two after it.
+	ui.DynamicOn(curParaMemo.Get, func(cur int) {
+		from, to := max(cur-1, 0), min(cur+3, len(ch.Paras))
+		ui.Column().Key("ra-text").Style(style.Gap(px(t, 8))).Children(func() {
+			for pi := from; pi < to; pi++ {
+				para := ch.Paras[pi]
+				if pi != cur {
+					var b strings.Builder
+					for i, w := range para.Words {
+						if i > 0 && spaceBetween(para.Words[i-1].Text, w.Text) {
+							b.WriteByte(' ')
+						}
+						b.WriteString(w.Text)
+					}
+					start := para.Start
+					ui.ButtonBase().Key("ra-p-" + strconv.Itoa(pi)).Label(i18n.T("Play from here")).Children(func() {
+						ui.Text(b.String()).Style(style.TextColor(k.Text2), style.FontSize(px(t, 14)), style.MaxLines(3), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
+					}).OnClick(func() { seek(start) })
+					continue
+				}
+				// Spaced words keep a space's gap after them; unspaced ones
+				// (Han, kana…) sit side by side, as the text has them.
+				ui.Row().Key("ra-cur-"+strconv.Itoa(pi)).Style(style.Wrap(true), style.GapX(0), style.GapY(px(t, 4))).Children(func() {
+					for wi, w := range para.Words {
+						gap := float32(0)
+						if wi+1 < len(para.Words) && spaceBetween(w.Text, para.Words[wi+1].Text) {
+							gap = px(t, 4)
+						}
+						pad := px(t, 1)
+						if text.IsUnspaced(firstRune(w.Text)) {
+							pad = 0
+						}
+						start, end := w.Start, w.End
+						stateMemo := ui.NewMemo(func() int {
+							pos := posMemo.Get()
+							switch {
+							case pos >= start && pos < end:
+								return 1
+							case pos >= end:
+								return 2
+							default:
+								return 0
+							}
+						})
+						ui.ButtonBase().Key("w"+strconv.Itoa(wi)).Label(w.Text).Style(style.Radius(3), style.Padding(0, pad), style.Margin(0, gap, 0, 0),
+							style.Background(func() style.Color { return ifColor(stateMemo.Get() == 1, style.Palette.Selection, style.Transparent) })).Children(func() {
+							ui.Text(w.Text).Style(style.TextColor(func() style.Color {
+								switch stateMemo.Get() {
+								case 1:
+									return k.Text
+								case 2:
+									return k.Text2
+								default:
+									return style.Palette.Text
+								}
+							}), style.FontSize(px(t, 15)), style.FontWeight(400))
+						}).OnClick(func() { seek(start) })
+					}
+				})
+			}
+		})
 	})
 }
 

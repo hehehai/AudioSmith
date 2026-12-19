@@ -35,13 +35,32 @@ func (a *app) lfOutputs(p *lfPage) {
 	}
 	out := r.body.Output
 	id := "book:" + r.rec.ID
+	posSig := ui.NewSignal(0)
+	progSig := ui.NewSignal(float64(a.pl.Progress(id)))
+	bumpPos := func() {
+		posSig.Set(posSig.Peek() + 1)
+		progSig.Set(float64(a.pl.Progress(id)))
+	}
+	ui.Effect(func() {
+		_ = posSig.Get()
+		if !a.pl.Playing(id) {
+			return
+		}
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(200*time.Millisecond, bumpPos))
+		}
+	})
 	card().Style(style.Padding(px(t, sp3), px(t, sp4))).Children(func() {
 		ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center)).Children(func() {
-			playButton(a.pl.Playing(id), false, 36).OnClick(func() {
-				defer a.bump()
+			playButtonReactive(func() bool {
+				_ = posSig.Get()
+				return a.pl.Playing(id)
+			}, false, 36).Key("lf-out-play").OnClick(func() {
 				if err := a.pl.Toggle(id, out.Book); err != nil {
 					a.toastWarn(i18n.T("Can't play: %v", err))
+					return
 				}
+				bumpPos()
 			})
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2))).Children(func() {
 				title := i18n.T("Story ready")
@@ -103,16 +122,14 @@ func (a *app) lfOutputs(p *lfPage) {
 				})
 			})
 		})
-		if a.pl.Current() == id {
-			if a.pl.Playing(id) {
-				a.refreshAfter(200 * time.Millisecond) // the slider follows
-			}
-			prog := float64(a.pl.Progress(id))
-			progSig := localPtr(&prog)
+		ui.Show(func() bool {
+			_ = posSig.Get()
+			return a.pl.Current() == id
+		}, func() {
 			ui.Slider(progSig, 0, 1).Key("out-seek").Label(i18n.T("Position")).OnChange(func() {
 				a.pl.Seek(id, float32(progSig.Peek()))
 			})
-		}
+		})
 		if out.EncodeError != "" {
 			ui.Row().Style(style.Gap(px(t, 6))).Children(func() {
 				iconMark(icons.DangerTriangle, style.Palette.Warning, "")

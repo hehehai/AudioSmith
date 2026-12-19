@@ -98,12 +98,20 @@ type tlBlock struct {
 }
 
 type tlModel struct {
-	Duration float64
-	Blocks   []tlBlock
-	Peaks    *dub.Peaks
-	Onsets   []float64
-	Playhead float64
-	Playing  bool
+	Duration     float64
+	Blocks       []tlBlock
+	Peaks        *dub.Peaks
+	Onsets       []float64
+	Playhead     float64
+	Playing      bool
+	LivePlayhead func() (float64, bool)
+}
+
+func (m tlModel) withLive() tlModel {
+	if m.LivePlayhead != nil {
+		m.Playhead, m.Playing = m.LivePlayhead()
+	}
+	return m
 }
 
 type tlEvents struct {
@@ -264,20 +272,24 @@ func timelineLane(key string, s *timelineState, m tlModel, ev tlEvents) {
 		style.BorderColor(k.Line),
 		style.Cursor(func() style.CursorShape {
 			_ = sig.Get()
-			return s.cursor(m)
+			return s.cursor(m.withLive())
 		}),
 	).Focusable().Ref(&s.focus).Label(i18n.T("Timeline"))
-	lane.Draw(func(p *ui.Painter, r ui.Rect) { timelinePaint(p, r, k, s, m) })
+	lane.Draw(func(p *ui.Painter, r ui.Rect) {
+		cur := m.withLive()
+		s.follow(cur, c.Now())
+		timelinePaint(p, r, k, s, cur)
+	})
 	ui.Effect(func() {
 		_ = sig.Get()
 		lane.Repaint()
 	})
 	lane.OnPointer(func(e ui.PointerEvent) {
-		if timelinePointer(s, m, ev, e, c.Now()) {
+		if timelinePointer(s, m.withLive(), ev, e, c.Now()) {
 			s.touch()
 		}
 	}).OnPointerMove(func(x, y float32) {
-		if timelineHoverMove(s, m, x, y) {
+		if timelineHoverMove(s, m.withLive(), x, y) {
 			s.touch()
 		}
 	}).OnHover(func(in bool) {
@@ -296,7 +308,7 @@ func timelineLane(key string, s *timelineState, m tlModel, ev tlEvents) {
 		s.panned = c.Now()
 		s.touch()
 	}).OnKey(func(e ui.KeyEvent) bool {
-		if timelineKey(s, m, ev, e) || (ev.Key != nil && ev.Key(e)) {
+		if timelineKey(s, m.withLive(), ev, e) || (ev.Key != nil && ev.Key(e)) {
 			s.touch()
 			return true
 		}
@@ -333,7 +345,7 @@ func timelineZoomTools(s *timelineState, m tlModel, fit bool) {
 		_ = sig.Get()
 		return s.zoom <= 1
 	}).OnClick(func() {
-		s.zoomKey(0.5, m)
+		s.zoomKey(0.5, m.withLive())
 	})
 	level := ui.Box().Key("zoom-level").Style(style.NoShrink(true), style.Padding(0, px(t, 2))).Label(i18n.T("Zoom")).
 		Tooltip(func() string {
@@ -355,7 +367,7 @@ func timelineZoomTools(s *timelineState, m tlModel, fit bool) {
 		_ = sig.Get()
 		return s.zoom >= s.maxZoom(d)
 	}).OnClick(func() {
-		s.zoomKey(2, m)
+		s.zoomKey(2, m.withLive())
 	})
 	if fit {
 		iconButton(icons.FullScreenSquare, i18n.T("Fit all")).Key("zoom-fit").Disabled(func() bool {
@@ -408,7 +420,7 @@ func timelineOverview(key string, s *timelineState, m tlModel) {
 		style.BorderColor(k.Line),
 		style.Cursor(style.CursorGrab),
 	).Focusable().Label(i18n.T("Scroll the timeline"))
-	strip.Draw(func(p *ui.Painter, r ui.Rect) { overviewPaint(p, r, k, s, m) })
+	strip.Draw(func(p *ui.Painter, r ui.Rect) { overviewPaint(p, r, k, s, m.withLive()) })
 	ui.Effect(func() {
 		_ = sig.Get()
 		strip.Repaint()

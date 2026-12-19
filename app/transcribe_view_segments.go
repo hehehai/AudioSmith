@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -19,11 +18,15 @@ import (
 // transcriptSegments lists the sentences: time (click to play from
 // there), speaker, text (click to edit), and the timed words of the
 // sentence playing (click one to play from it).
-func (a *app) transcriptSegments(tr *core.Transcript) {
+func (a *app) transcriptSegments(tr *core.Transcript, posSig *ui.Signal[int], bumpPos func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
 	pos := a.trPosition()
+	posMemo := ui.NewMemo(func() float64 {
+		_ = posSig.Get()
+		return a.trPosition()
+	})
 	labels := transcriptSpeakers(*tr)
 	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Margin(px(t, sp2), 0, 0, 0)).Children(func() {
 		sectionHeading(i18n.N(len(tr.Segments), "%d segment", "%d segments", len(tr.Segments))).Style(style.Grow(1))
@@ -46,6 +49,19 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 			shown = (i/trPage + 1) * trPage
 		}
 	}
+	ui.Watch(posSig.Get, func(_, _ int) {
+		p := a.trPosition()
+		if p < 0 {
+			return
+		}
+		for i, seg := range tr.Segments {
+			if p >= seg.Start && p < seg.End && i >= shown {
+				a.trShown = (i/trPage + 1) * trPage
+				a.bump()
+				return
+			}
+		}
+	})
 	ui.Column().Style(style.Gap(px(t, 2))).Children(func() {
 		for i, s := range tr.Segments {
 			if i >= shown {
@@ -56,17 +72,24 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 				})
 				break
 			}
-			playing := pos >= 0 && pos >= s.Start && pos < s.End
-			row := ui.Row().Key(fmt.Sprintf("tr-seg-%d", i)).Style(style.Gap(px(t, sp2)), style.Align(style.Start), style.Padding(px(t, 4), px(t, 4)), style.Radius(px(t, radiusControl)))
-			if playing {
-				row.Style(style.Background(k.AccentSoft))
-			}
+			segStart, segEnd := s.Start, s.End
+			activeMemo := ui.NewMemo(func() bool {
+				p := posMemo.Get()
+				return p >= 0 && p >= segStart && p < segEnd
+			})
+			row := ui.Row().Key(fmt.Sprintf("tr-seg-%d", i)).Style(
+				style.Gap(px(t, sp2)),
+				style.Align(style.Start),
+				style.Padding(px(t, 4), px(t, 4)),
+				style.Radius(px(t, radiusControl)),
+				style.Background(func() style.Color { return ifColor(activeMemo.Get(), k.AccentSoft, style.Transparent) }),
+			)
 			row.Children(func() {
 				tb := ui.ButtonBase().Key("time").Style(style.Padding(px(t, 3), px(t, 6)), style.Radius(px(t, radiusTag)), style.NoShrink(true)).Label(clock(s.Start)).Tooltip(i18n.T("Play from here"))
 				tb.Style(style.Hover(style.Background(k.Hover)))
 				tb.OnClick(func() {
-					defer a.bump()
-					a.playTranscriptAt(s.Start)
+					a.playTranscriptAt(segStart)
+					bumpPos()
 				})
 				tb.Children(func() {
 					ui.Text(clock(s.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk))
@@ -103,10 +126,13 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 						})
 						return
 					}
-					txt := ui.ButtonBase().Key("text").Label(s.Text).Tooltip(i18n.T("Click to edit")).Style(style.Padding(px(t, 2), px(t, 4)), style.Radius(px(t, radiusTag)), style.Gap(px(t, sp2)), style.Cursor(style.CursorText))
-					if !playing {
-						txt.Style(style.Hover(style.Background(k.Hover)))
-					}
+					txt := ui.ButtonBase().Key("text").Label(s.Text).Tooltip(i18n.T("Click to edit")).Style(
+						style.Padding(px(t, 2), px(t, 4)),
+						style.Radius(px(t, radiusTag)),
+						style.Gap(px(t, sp2)),
+						style.Cursor(style.CursorText),
+						style.Hover(style.Background(k.Hover)),
+					)
 					txt.OnClick(func() {
 						defer a.bump()
 						a.editSegment(i)
@@ -117,30 +143,35 @@ func (a *app) transcriptSegments(tr *core.Transcript) {
 							tagChip(i18n.T("edited"))
 						}
 					})
-					if playing && len(s.Words) > 0 && !s.Edited {
-						ui.Row().Key("words").Style(style.Gap(px(t, 4)), style.Wrap(true)).Children(func() {
-							for wi, w := range s.Words {
-								b := ui.ButtonBase().Key(wi).Style(style.Padding(px(t, 1), px(t, 4)), style.Radius(px(t, radiusTag))).Label(w.Text)
-								if pos >= w.Start && pos < w.End {
-									b.Style(style.Background(style.Palette.Selection))
-								} else {
-									b.Style(style.Hover(style.Background(k.Hover)))
+					if len(s.Words) > 0 && !s.Edited {
+						words := s.Words
+						ui.Show(activeMemo, func() {
+							ui.Row().Key("words").Style(style.Gap(px(t, 4)), style.Wrap(true)).Children(func() {
+								for wi, w := range words {
+									wStart, wEnd := w.Start, w.End
+									wActive := ui.NewMemo(func() bool {
+										p := posMemo.Get()
+										return p >= wStart && p < wEnd
+									})
+									b := ui.ButtonBase().Key(wi).Style(
+										style.Padding(px(t, 1), px(t, 4)),
+										style.Radius(px(t, radiusTag)),
+										style.Background(func() style.Color { return ifColor(wActive.Get(), style.Palette.Selection, style.Transparent) }),
+										style.Hover(style.Background(k.Hover)),
+									).Label(w.Text)
+									b.OnClick(func() {
+										a.playTranscriptAt(wStart)
+										bumpPos()
+									})
+									b.Children(func() { ui.Text(w.Text).Style(style.FontSize(px(t, fsCaption))) })
 								}
-								b.OnClick(func() {
-									defer a.bump()
-									a.playTranscriptAt(w.Start)
-								})
-								b.Children(func() { ui.Text(w.Text).Style(style.FontSize(px(t, fsCaption))) })
-							}
+							})
 						})
 					}
 				})
 			})
 		}
 	})
-	if a.pl.Playing(trPlayID(tr.ID)) {
-		a.refreshAfter(150 * time.Millisecond)
-	}
 }
 
 // transcriptSpeakers are a transcript's speaker labels in order of

@@ -24,6 +24,7 @@ import (
 
 	"github.com/egoist/mygo"
 	myaudio "github.com/egoist/mygo/audio"
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
@@ -46,6 +47,19 @@ type dubPlayerState struct {
 	pos     float64 // seconds, while nothing is loaded
 	length  float64
 	loading bool
+	posRev  *ui.Signal[int]
+}
+
+func (a *app) dubPosSig() *ui.Signal[int] {
+	if a.dubPlayer.posRev == nil {
+		a.dubPlayer.posRev = ui.NewSignal(0)
+	}
+	return a.dubPlayer.posRev
+}
+
+func (a *app) bumpDubPos() {
+	sig := a.dubPosSig()
+	sig.Set(sig.Peek() + 1)
 }
 
 // dubWAVDecoder plays a WAV file from any frame (the original's audio).
@@ -140,6 +154,8 @@ func (a *app) dubOpenTrack(track string, play bool) {
 				a.postFromAudio(func() {
 					if a.dubPlayer.p == p && !p.Playing() {
 						a.dubVideoSync(true)
+						a.bumpDubPos()
+						a.dubTL.touch()
 					}
 				})
 			})
@@ -173,6 +189,8 @@ func (a *app) dubTogglePlay() {
 		pl.p.Play()
 	}
 	a.dubVideoSync(true)
+	a.bumpDubPos()
+	a.dubTL.touch()
 }
 
 // dubSwitchTrack switches A/B, keeping the playhead and the play state.
@@ -199,6 +217,8 @@ func (a *app) dubSeek(sec float64) {
 		pl.pos = sec
 	}
 	a.dubVideoSync(true)
+	a.bumpDubPos()
+	a.dubTL.touch()
 }
 
 // dubPlayRange plays the original from a line's start (double-click on

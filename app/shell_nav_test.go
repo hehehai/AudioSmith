@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -108,5 +109,62 @@ func TestSidebarRail(t *testing.T) {
 	tt.Frame()
 	if w := a.settings.Get().Appearance.SidebarWidth; w != 260 {
 		t.Errorf("width %v", w)
+	}
+}
+
+// TestSidebarFooterCompactIcons verifies that Settings, Developers and the
+// tasks bell sit on one compact icon-only footer row (Developers to the right
+// of Settings) and clicking them opens Settings and navigates to /developers.
+func TestSidebarFooterCompactIcons(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	tt.Frame()
+
+	setRect, ok := tt.Find("Settings")
+	if !ok {
+		t.Fatalf("Settings icon button not found: %q", tt.Texts())
+	}
+	devRect, ok := tt.Find("Developers")
+	if !ok {
+		t.Fatalf("Developers icon button not found: %q", tt.Texts())
+	}
+	bellRect, ok := tt.Find("Tasks and notifications")
+	if !ok {
+		t.Fatalf("Tasks bell not found: %q", tt.Texts())
+	}
+
+	midY := func(r float32, h float32) float64 { return float64(r + h/2) }
+	if math.Abs(midY(setRect.Y, setRect.H)-midY(devRect.Y, devRect.H)) > 1 {
+		t.Errorf("Settings (y=%.1f h=%.1f) and Developers (y=%.1f h=%.1f) are not on one row", setRect.Y, setRect.H, devRect.Y, devRect.H)
+	}
+	if math.Abs(midY(setRect.Y, setRect.H)-midY(bellRect.Y, bellRect.H)) > 1 {
+		t.Errorf("Settings (y=%.1f h=%.1f) and Tasks bell (y=%.1f h=%.1f) are not on one row", setRect.Y, setRect.H, bellRect.Y, bellRect.H)
+	}
+	if devRect.X <= setRect.X {
+		t.Errorf("Developers (x=%.1f) should be to the right of Settings (x=%.1f)", devRect.X, setRect.X)
+	}
+	if bellRect.X <= devRect.X {
+		t.Errorf("Tasks bell (x=%.1f) should be to the right of Developers (x=%.1f)", bellRect.X, devRect.X)
+	}
+	if setRect.W > 44 || devRect.W > 44 {
+		t.Errorf("footer buttons should be compact icon-only buttons, got Settings w=%.1f Developers w=%.1f", setRect.W, devRect.W)
+	}
+
+	if err := tt.Click("Settings"); err != nil {
+		t.Fatalf("click Settings: %v", err)
+	}
+	tt.Frame()
+	if !a.settingsOpen {
+		t.Fatal("clicking Settings icon button did not open Settings")
+	}
+	a.settingsOpen = false
+	a.bump()
+	tt.Frame()
+
+	if err := tt.Click("Developers"); err != nil {
+		t.Fatalf("click Developers: %v", err)
+	}
+	tt.Frame()
+	if a.router.Path() != "/developers" {
+		t.Fatalf("clicking Developers icon button navigated to %q, want /developers", a.router.Path())
 	}
 }

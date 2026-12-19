@@ -446,19 +446,23 @@ func (a *app) sidebar() {
 		ui.Column().Style(style.Padding(0, px(t, 10))).Children(func() {
 			a.updateEntry()
 		})
-		ui.Sidebar(navSig, func() {
-			for _, p := range footPages {
-				item(p, "")
-			}
-			ui.Row().Key("nav-foot-settings").Style(style.Gap(px(t, 4)), style.Align(style.Center)).Children(func() {
-				s := item(navPage{"/settings", "Settings", icons.Settings}, "")
-				s.Tooltip(tip(i18n.T("Settings"), "⌘,")).Style(style.Grow(1), style.MinWidth(0))
-				a.tasksBell(false)
+		ui.Row().Key("nav-foot").Style(style.Gap(px(t, 4)), style.Align(style.Center), style.Padding(0, px(t, 10))).Role(ui.RoleGroup).Label(i18n.T("Developers and Settings")).Children(func() {
+			a.railButton("foot/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"), a.settingsOpen, "", func() {
+				a.openPage("/settings")
 			})
-		}).Key("nav-foot").
-			Style(style.Background(style.Transparent), style.Padding(0, px(t, 10))).Label(i18n.T("Developers and Settings")).OnChange(func() {
-			a.nav = navSig.Peek()
-			a.navClicked()
+			for _, p := range footPages {
+				path := p.path
+				title := pageTitle(path)
+				tTip := title
+				if keys := pageKeys(path); keys != "" {
+					tTip = tip(title, keys)
+				}
+				a.railButton("foot"+path, p.icon, title, tTip, !a.settingsOpen && a.nav == path, a.navBadge(path), func() {
+					a.openPage(path)
+				})
+			}
+			ui.Spacer()
+			a.tasksBell(false)
 		})
 	})
 }
@@ -568,5 +572,5 @@ func navItem(id string, icon *ui.SVG, label string, chosen bool) ui.Element {
 		return it.IconColor(k.Text).Style(style.Background(k.Pressed), style.FontWeight(600), style.TextColor(k.Text),
 			style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)))
 	}
-	return it.IconColor(k.Text2).Style(style.Hover(style.Background(k.G[2])), style.Pressed(style.Background(k.G[3])))
+	return it.IconColor(k.Text2).Style(style.Background(style.Transparent), style.Hover(style.Background(k.G[2])), style.Pressed(style.Background(k.G[3])))
 }

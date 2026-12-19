@@ -44,10 +44,20 @@ func (a *app) dubPage() {
 	c := ui.Current()
 	t := c.Theme()
 	a.dubShortcuts()
-	if a.dubPlaying() {
-		a.refreshAfter(100 * time.Millisecond) // the playhead moves
+	posSig := a.dubPosSig()
+	ui.Effect(func() {
+		_ = posSig.Get()
+		if !a.dubPlaying() {
+			return
+		}
 		a.dubVideoSync(false)
-	}
+		if !a.pauseTimer(c, refreshAll) {
+			ui.OnCleanup(c.After(100*time.Millisecond, func() {
+				a.bumpDubPos()
+				a.dubTL.touch()
+			}))
+		}
+	})
 	width := px(t, inspectorWidth+20)
 	inline, shown := a.dubSide.layout(a, width, px(t, 480))
 	w := a.pageWidth()

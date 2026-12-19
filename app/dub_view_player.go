@@ -34,7 +34,14 @@ func (a *app) dubPlayerBar(tl *tlModel) {
 // dubTLModel is what the open project's timeline shows.
 func (a *app) dubTLModel() tlModel {
 	p := a.dub
-	m := tlModel{Duration: p.Source.Duration, Peaks: a.dubPeaks, Onsets: p.Media.Onsets, Playhead: a.dubPosition(), Playing: a.dubPlaying()}
+	m := tlModel{
+		Duration:     p.Source.Duration,
+		Peaks:        a.dubPeaks,
+		Onsets:       p.Media.Onsets,
+		Playhead:     a.dubPosition(),
+		Playing:      a.dubPlaying(),
+		LivePlayhead: func() (float64, bool) { return a.dubPosition(), a.dubPlaying() },
+	}
 	over := map[string]bool{}
 	for _, id := range p.Overlaps() {
 		over[id] = true

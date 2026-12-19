@@ -7,7 +7,6 @@ package main
 import (
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -334,10 +333,7 @@ func (a *app) isoStemRow(x services.Isolation, s isoStem) {
 	k := tok(t)
 	pid := "iso:" + x.ID + ":" + s.key
 	card().Style(style.Direction(style.Horizontal), style.Gap(px(t, sp3)), style.Align(style.Center), style.Padding(px(t, sp2), px(t, sp3))).Children(func() {
-		if a.pl.Playing(pid) {
-			a.refreshAfter(200 * time.Millisecond)
-		}
-		playButton(a.pl.Playing(pid), false, 36).Label(i18n.T("Play %s", s.name)).OnClick(func() {
+		playButton(a.pl.Playing(pid), false, 36).Key("iso-play-" + s.key).Label(i18n.T("Play %s", s.name)).OnClick(func() {
 			defer a.bump()
 			if err := a.pl.Toggle(pid, a.isoSvc.Path(x.ID, s.file)); err != nil {
 				a.toastWarn(i18n.T("Can't play: %v", err))

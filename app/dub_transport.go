@@ -55,10 +55,13 @@ func (a *app) dubPlayControls(tl *tlModel) {
 	if tl == nil && !a.dubNarrow {
 		level = tpFull
 	}
+	posSig := a.dubPosSig()
 	ui.Row().Key("dub-player").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-		playButton(a.dubPlaying(), false, 32).Label(i18n.T("Play or pause")).Tooltip(i18n.T("Play or pause (Space)")).
+		playButtonReactive(func() bool {
+			_ = posSig.Get()
+			return a.dubPlaying()
+		}, false, 32).Key("dub-play").Label(i18n.T("Play or pause")).Tooltip(i18n.T("Play or pause (Space)")).
 			Disabled(pl.loading || p.Media.Audio == "").OnClick(func() {
-			defer a.bump()
 			a.dubTogglePlay()
 		})
 		tracks := []string{dubOrig}
@@ -88,12 +91,19 @@ func (a *app) dubPlayControls(tl *tlModel) {
 				})
 			}
 		}
-		clock := tlClock(a.dubPosition()) + " / " + tlClock(p.Source.Duration)
-		shown := clock
-		if level != tpFull {
-			shown = tlClock(a.dubPosition())
+		dur := p.Source.Duration
+		fullClock := func() string {
+			_ = posSig.Get()
+			return tlClock(a.dubPosition()) + " / " + tlClock(dur)
 		}
-		ui.Text(shown).Key("dub-clock").Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.NoShrink(true)).Tooltip(clock)
+		shownClock := fullClock
+		if level != tpFull {
+			shownClock = func() string {
+				_ = posSig.Get()
+				return tlClock(a.dubPosition())
+			}
+		}
+		ui.Text(shownClock).Key("dub-clock").Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.NoShrink(true)).Tooltip(fullClock)
 		ui.Spacer()
 		if tl == nil {
 			return

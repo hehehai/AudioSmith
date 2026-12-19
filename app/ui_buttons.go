@@ -331,6 +331,45 @@ func playButton(playing, stop bool, size float32) ui.Element {
 	return b
 }
 
+// playButtonReactive is a persistent round ink play/pause button whose icon,
+// label and tooltip follow playing() reactively without unmounting the button
+// across playback timer ticks.
+func playButtonReactive(playing func() bool, stop bool, size float32) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	memo := ui.NewMemo(playing)
+	label := func() string {
+		if memo.Get() {
+			if stop {
+				return i18n.T("Stop")
+			}
+			return i18n.T("Pause")
+		}
+		return i18n.T("Play")
+	}
+	b := ui.ButtonBase().Style(
+		s.Width(px(t, size)),
+		s.Height(px(t, size)),
+		s.Radius(px(t, size/2)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Background(k.Ink),
+		s.Hover(s.Background(k.InkHover)),
+		s.Pressed(s.Background(k.InkPressed)),
+	).Label(label).Tooltip(label)
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if memo.Get() {
+				return icons.Pause.Bold
+			}
+			return icons.Play.Bold
+		}).Style(s.Width(px(t, size*0.44)), s.Height(px(t, size*0.44)), s.TextColor(k.OnInk))
+	})
+	return b
+}
+
 // playToggle is a small play / pause icon button: playTip while
 // stopped, pauseTip while playing (the label follows).
 func playToggle(playing bool, playTip, pauseTip string) ui.Element {
@@ -338,6 +377,42 @@ func playToggle(playing bool, playTip, pauseTip string) ui.Element {
 		return iconButton(icons.Pause, pauseTip)
 	}
 	return iconButton(icons.Play, playTip)
+}
+
+// playToggleReactive is a persistent small play/pause icon button whose icon,
+// label and tooltip follow playing() reactively without unmounting across ticks.
+func playToggleReactive(playing func() bool, playTip, pauseTip string) ui.Element {
+	c := ui.Current()
+	t := curTheme(c)
+	k := tok(t)
+	memo := ui.NewMemo(playing)
+	tip := func() string {
+		if memo.Get() {
+			return pauseTip
+		}
+		return playTip
+	}
+	b := ghostBase().Style(
+		s.Radius(px(t, radiusTag)),
+		s.Width(iconSide(t)),
+		s.Height(iconSide(t)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.TextColor(k.Text2),
+		s.Hover(s.TextColor(k.Text)),
+	).Label(tip).Tooltip(tip)
+	if inHeader && headerProbe != nil {
+		headerProbe(b)
+	}
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if memo.Get() {
+				return icons.Pause.Linear
+			}
+			return icons.Play.Linear
+		}).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
+	})
+	return b
 }
 
 // headerSelect is a filter menu in a page header (Type, Source, Status):
@@ -372,6 +447,14 @@ func headerSelect(label string, on bool) ui.Element {
 
 // ifStr is a when ok, else b.
 func ifStr(ok bool, a, b string) string {
+	if ok {
+		return a
+	}
+	return b
+}
+
+// ifColor is a when ok, else b.
+func ifColor(ok bool, a, b s.Color) s.Color {
 	if ok {
 		return a
 	}
