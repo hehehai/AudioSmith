@@ -97,12 +97,14 @@ func TestDialogueStretches(t *testing.T) {
 	if got := stretchIDs(o.DialogueStretches("zh-Hans", soulx)); len(got) != 1 || !slices.Equal(got[0], []string{"s1", "s2", "s3", "s4"}) {
 		t.Errorf("order: %v", got)
 	}
-	// The limits: 16 lines at most.
-	l := conversation(20)
-	if got := l.DialogueStretches("zh-Hans", soulx); len(got) != 2 || len(got[0].IDs) != 16 || got[1].N != 2 {
+	// The limits: split when turn count exceeds the model's limit.
+	maxT := dialogue.LimitsFor("soulx_podcast").Turns
+	l := conversation(maxT + 4)
+	if got := l.DialogueStretches("zh-Hans", soulx); len(got) != 2 || len(got[0].IDs) != maxT || got[1].N != 2 {
 		t.Errorf("limits: %v", stretchIDs(got))
 	}
-	if st, ok := StretchOf(l.DialogueStretches("zh-Hans", soulx), "s18"); !ok || st.N != 2 || st.Index("s18") != 1 {
+	second := fmt.Sprintf("s%d", maxT+2)
+	if st, ok := StretchOf(l.DialogueStretches("zh-Hans", soulx), second); !ok || st.N != 2 || st.Index(second) != 1 {
 		t.Errorf("StretchOf: %+v %v", st, ok)
 	}
 }
