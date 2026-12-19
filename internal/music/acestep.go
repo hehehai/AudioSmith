@@ -507,23 +507,34 @@ func runCommand(ctx context.Context, bin string, args []string, dir string, onLi
 		return err
 	}
 
+	const maxLineBytes = 256 * 1024
 	var tail []string
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		sc := bufio.NewScanner(pr)
-		sc.Buffer(make([]byte, 0, 16*1024), 256*1024)
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if line == "" {
-				continue
+		defer func() { _, _ = io.Copy(io.Discard, pr) }()
+		br := bufio.NewReaderSize(pr, 16*1024)
+		var buf []byte
+		for {
+			chunk, isPrefix, err := br.ReadLine()
+			if len(chunk) > 0 && len(buf) < maxLineBytes {
+				take := min(len(chunk), maxLineBytes-len(buf))
+				buf = append(buf, chunk[:take]...)
 			}
-			tail = append(tail, line)
-			if len(tail) > 12 {
-				tail = tail[1:]
+			if !isPrefix && (len(buf) > 0 || err == nil) {
+				if line := strings.TrimSpace(string(buf)); line != "" {
+					tail = append(tail, line)
+					if len(tail) > 12 {
+						tail = tail[1:]
+					}
+					if onLine != nil {
+						onLine(line)
+					}
+				}
+				buf = buf[:0]
 			}
-			if onLine != nil {
-				onLine(line)
+			if err != nil {
+				return
 			}
 		}
 	}()

@@ -301,6 +301,12 @@ func ffDecode(ctx context.Context, tool *ffmpeg.Tool, id string, p proto.DecodeP
 }
 
 func ffThumbnail(ctx context.Context, tool *ffmpeg.Tool, p proto.ThumbnailParams) (proto.ThumbnailResult, error) {
+	if err := ffmpeg.CheckMediaInput(p.Input); err != nil {
+		return proto.ThumbnailResult{}, err
+	}
+	if _, err := tool.Probe(ctx, p.Input); err != nil && !errors.Is(err, ffmpeg.ErrNoProbe) {
+		return proto.ThumbnailResult{}, err
+	}
 	frames, err := tool.Thumbnails(ctx, p.Input, p.Times, p.Outputs, p.Width)
 	if err != nil {
 		return proto.ThumbnailResult{}, err
@@ -313,8 +319,14 @@ func ffThumbnail(ctx context.Context, tool *ffmpeg.Tool, p proto.ThumbnailParams
 }
 
 func ffTranscode(ctx context.Context, tool *ffmpeg.Tool, id string, p proto.TranscodeParams, notify func(proto.Message)) (proto.TranscodeResult, error) {
-	src, _ := tool.Probe(ctx, p.Input)
-	err := tool.Transcode(ctx, ffmpeg.TranscodeOptions{Input: p.Input, Output: p.Output.Path, MaxHeight: p.MaxHeight, NoAudio: p.NoAudio,
+	if err := ffmpeg.CheckMediaInput(p.Input); err != nil {
+		return proto.TranscodeResult{}, err
+	}
+	src, err := tool.Probe(ctx, p.Input)
+	if err != nil && !errors.Is(err, ffmpeg.ErrNoProbe) {
+		return proto.TranscodeResult{}, err
+	}
+	err = tool.Transcode(ctx, ffmpeg.TranscodeOptions{Input: p.Input, Output: p.Output.Path, MaxHeight: p.MaxHeight, NoAudio: p.NoAudio,
 		Duration: src.Duration}, reporter(id, "transcoding", notify))
 	if err != nil {
 		return proto.TranscodeResult{}, err

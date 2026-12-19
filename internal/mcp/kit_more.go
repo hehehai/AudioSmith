@@ -302,14 +302,16 @@ func (s *Server) getSettings(ctx context.Context, req *sdk.CallToolRequest, _ st
 	}
 	targets := api.DubTargets(st)
 	out := map[string]any{
-		"speech_model":  or(st.Studio.Model, tts),
-		"transcribe":    map[string]any{"accurate_model": or(st.Transcribe.AccurateModel, accurate), "fast_model": or(st.Transcribe.FastModel, fast), "language": orAuto(st.Transcribe.Language)},
-		"dubbing":       map[string]any{"targets": targets, "model": dubModel, "link_import": st.Dubbing.URLImport && st.Dubbing.YtDlp != ""},
-		"output":        st.API.Output(),
-		"output_means":  "how tools hand back audio by default: inline (in the reply), file (a WAV in agents_folder) or both; a call's output argument overrides it",
-		"agents_folder": s.sandbox(),
-		"watermark":     !st.Privacy.NoWatermark,
-		"note":          "Read only: the user changes settings in AudioSmith → Settings. The pronunciation dictionary (Settings → Pronunciation) applies to every take by itself.",
+		"speech_model": or(st.Studio.Model, tts),
+		"transcribe":   map[string]any{"accurate_model": or(st.Transcribe.AccurateModel, accurate), "fast_model": or(st.Transcribe.FastModel, fast), "language": orAuto(st.Transcribe.Language)},
+		"dubbing":      map[string]any{"targets": targets, "model": dubModel, "link_import": st.Dubbing.URLImport && st.Dubbing.YtDlp != ""},
+		"output":       st.API.Output(),
+		"output_means": "how tools hand back audio by default: inline (in the reply), file (a WAV in agents_folder) or both; a call's output argument overrides it",
+		"watermark":    !st.Privacy.NoWatermark,
+		"note":         "Read only: the user changes settings in AudioSmith → Settings. The pronunciation dictionary (Settings → Pronunciation) applies to every take by itself.",
+	}
+	if c.trusted() {
+		out["agents_folder"] = s.sandbox()
 	}
 	if b, ok := st.API.Binding(c.id); ok && b.Voice != "" {
 		out["your_voice"] = b.Voice

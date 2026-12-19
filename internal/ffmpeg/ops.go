@@ -46,7 +46,7 @@ func (t *Tool) Probe(ctx context.Context, path string) (Probe, error) {
 	if err := CheckMediaInput(path); err != nil {
 		return Probe{}, err
 	}
-	out, err := output(ctx, t.FFprobe, "-v", "error", "-protocol_whitelist", localProtocolWhitelist, "-print_format", "json", "-show_format", "-show_streams", path)
+	out, err := output(ctx, t.FFprobe, "-v", "error", "-protocol_whitelist", localProtocolWhitelist, "-print_format", "json", "-show_format", "-show_streams", "-i", path)
 	if err != nil {
 		return Probe{}, err
 	}
@@ -191,6 +191,14 @@ type EncodeOptions struct {
 
 // EncodeAudio writes o.Input in o.Format.
 func (t *Tool) EncodeAudio(ctx context.Context, o EncodeOptions, progress func(float64)) error {
+	if err := CheckMediaInput(o.Input); err != nil {
+		return err
+	}
+	if o.Cover != "" {
+		if err := CheckMediaInput(o.Cover); err != nil {
+			return err
+		}
+	}
 	codec, copts := t.audioCodec(o.Format, o.Bitrate)
 	if codec == "" {
 		return &NoEncoderError{Format: o.Format}
@@ -279,6 +287,9 @@ type TranscodeOptions struct {
 
 // Transcode writes a preview MP4 the web view plays.
 func (t *Tool) Transcode(ctx context.Context, o TranscodeOptions, progress func(float64)) error {
+	if err := CheckMediaInput(o.Input); err != nil {
+		return err
+	}
 	h := o.MaxHeight
 	if h <= 0 {
 		h = 720
@@ -308,6 +319,9 @@ type Frame struct {
 // Thumbnails writes one image per time into outputs (JPEG or PNG by
 // extension), width wide (0 = the video's).
 func (t *Tool) Thumbnails(ctx context.Context, input string, times []float64, outputs []string, width int) ([]Frame, error) {
+	if err := CheckMediaInput(input); err != nil {
+		return nil, err
+	}
 	if len(times) != len(outputs) {
 		return nil, fmt.Errorf("ffmpeg: %d times for %d outputs", len(times), len(outputs))
 	}
@@ -370,6 +384,19 @@ type MuxOptions struct {
 
 // Mux writes o.Output.
 func (t *Tool) Mux(ctx context.Context, o MuxOptions, progress func(float64)) error {
+	if err := CheckMediaInput(o.Video); err != nil {
+		return err
+	}
+	for _, a := range o.Audio {
+		if err := CheckMediaInput(a.Path); err != nil {
+			return err
+		}
+	}
+	for _, s := range o.Subtitles {
+		if err := CheckMediaInput(s.Path); err != nil {
+			return err
+		}
+	}
 	args := []string{"-i", o.Video}
 	for _, a := range o.Audio {
 		args = append(args, "-i", a.Path)
@@ -454,6 +481,14 @@ type BurnOptions struct {
 // Burn writes o.Output: the video re-encoded with its subtitles drawn in,
 // and the chosen audio in AAC.
 func (t *Tool) Burn(ctx context.Context, o BurnOptions, progress func(float64)) error {
+	if err := CheckMediaInput(o.Video); err != nil {
+		return err
+	}
+	if o.Audio != "" {
+		if err := CheckMediaInput(o.Audio); err != nil {
+			return err
+		}
+	}
 	args := []string{"-i", o.Video}
 	audio := "0:a:0?"
 	next := 1

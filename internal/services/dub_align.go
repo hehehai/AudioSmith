@@ -84,13 +84,27 @@ func (s *Dubs) alignDubTrack(ctx context.Context, sc *stageCtx, langCode, speech
 		Aligner:  aligner,
 		Chunks:   chunks,
 	}
-	out, err := alignCore(ctx, engineCaller{s.cfg.Engine, s.cfg.ModelPath}, sc.job, tmpDir, req, func(pr jobs.Progress) {
+	report := func(pr jobs.Progress) {
 		frac := 0.9
 		if pr.Fraction >= 0 {
 			frac = 0.9 + 0.1*min(max(pr.Fraction, 0), 1)
 		}
 		sc.progress("aligning", frac, "")
-	}, s.cfg.Logf)
+	}
+	var (
+		out AlignOutput
+		err error
+	)
+	if sc.job.Spec.Lane == jobs.LaneGPU {
+		// Already serialized on LaneGPU by dub_run.go: never nest a LaneGPU wait.
+		out, err = alignCore(ctx, engineCaller{s.cfg.Engine, s.cfg.ModelPath}, sc.job, tmpDir, req, report, s.cfg.Logf)
+	} else if s.cfg.Align != nil {
+		// StageMix was planned on LaneCPU before AlignWords was enabled: route
+		// alignment through LaneGPU without colliding with the single-concurrency GPU worker.
+		out, err = s.cfg.Align.SubmitAndWait(ctx, req, report)
+	} else {
+		err = core.ErrUnsupported
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, nil, "", "", ctx.Err()

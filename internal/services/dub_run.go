@@ -173,6 +173,9 @@ func (s *Dubs) plan(p *dub.Project, req RunRequest) []jobs.Node {
 		if st == dub.StageTranslate && s.cfg.TranslateLane != nil {
 			lane = s.cfg.TranslateLane()
 		}
+		if st == dub.StageMix && p.Settings.AlignWords {
+			lane = jobs.LaneGPU
+		}
 		nodes = append(nodes, jobs.Node{Key: key, Spec: jobs.Spec{
 			Kind: stageKinds[st], Lane: lane, Priority: prio, Params: params, Title: stageTitle(st, p.Title, lang),
 			Owner: DubOwner + p.ID, After: after, MaxAttempts: 2, Idempotent: true,

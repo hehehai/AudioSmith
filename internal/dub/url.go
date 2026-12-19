@@ -339,12 +339,28 @@ func (y YtDlp) Download(ctx context.Context, u, dir string, o DownloadOptions, p
 	return video, captions, nil
 }
 
+// maxYtDlpStdout bounds stdout retained in memory from yt-dlp (far larger than
+// any single video's --dump-single-json metadata).
+var maxYtDlpStdout = 32 << 20
+
 func (y YtDlp) base() []string {
-	args := []string{"--ignore-config", "--no-warnings", "--no-color"}
-	if y.Proxy != "" {
-		args = append(args, "--proxy", y.Proxy)
+	return []string{"--ignore-config", "--no-warnings", "--no-color"}
+}
+
+func envWithProxy(base []string, proxy string) []string {
+	out := make([]string, 0, len(base)+6)
+	for _, kv := range base {
+		k, _, _ := strings.Cut(kv, "=")
+		switch strings.ToUpper(k) {
+		case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY":
+			continue
+		}
+		out = append(out, kv)
 	}
-	return args
+	return append(out,
+		"HTTP_PROXY="+proxy, "HTTPS_PROXY="+proxy, "ALL_PROXY="+proxy,
+		"http_proxy="+proxy, "https_proxy="+proxy, "all_proxy="+proxy,
+	)
 }
 
 // errorLine is the start of yt-dlp's error lines: "ERROR: [youtube]
@@ -357,18 +373,34 @@ var errorLine = regexp.MustCompile(`^ERROR:\s*(?:\[[^\]]*\]\s*(?:[^\s:]+:\s+)?)?
 // process outside its group still holds the pipes.
 func (y YtDlp) run(ctx context.Context, args []string, line func(string)) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, y.Path, args...)
+	if y.Proxy != "" {
+		// Pass proxy via environment rather than --proxy argv so embedded
+		// proxy credentials never appear in process listings (ps aux).
+		cmd.Env = envWithProxy(os.Environ(), y.Proxy)
+	}
 	ownGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	var (
-		mu     sync.Mutex
-		out    strings.Builder
-		stderr strings.Builder
+		mu              sync.Mutex
+		out             strings.Builder
+		stderr          strings.Builder
+		stdoutTruncated bool
 	)
 	emit := func(l string, stdout bool) {
 		mu.Lock()
 		defer mu.Unlock()
 		if stdout {
-			out.WriteString(l + "\n")
+			if out.Len() < maxYtDlpStdout {
+				rem := maxYtDlpStdout - out.Len()
+				if len(l)+1 <= rem {
+					out.WriteString(l + "\n")
+				} else {
+					out.WriteString(l[:rem])
+					stdoutTruncated = true
+				}
+			} else {
+				stdoutTruncated = true
+			}
 		} else if stderr.Len() < 64<<10 {
 			stderr.WriteString(l[:min(len(l), 64<<10-stderr.Len())] + "\n")
 		}
@@ -409,11 +441,14 @@ func (y YtDlp) run(ctx context.Context, args []string, line func(string)) ([]byt
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	if stdoutTruncated {
+		return nil, &URLError{Code: CodeYtDlp, Detail: "yt-dlp output exceeded size limit"}
+	}
 	return []byte(out.String()), nil
 }
 
 // lineWriter hands what is written to it to emit line by line (without
-// the line ends; a carriage return ends a line too). Lines over 64 MB
+// the line ends; a carriage return ends a line too). Lines over maxYtDlpStdout
 // (Info's JSON is one line, a few MB at most) are cut.
 type lineWriter struct {
 	emit func(string)
@@ -429,7 +464,7 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 			w.buf = w.buf[:0]
 			continue
 		}
-		if len(w.buf) < 64<<20 {
+		if len(w.buf) < maxYtDlpStdout {
 			w.buf = append(w.buf, b)
 		}
 	}

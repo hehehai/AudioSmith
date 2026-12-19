@@ -234,11 +234,17 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 		}
 	}
 
+	slotHeld := false
 	select {
 	case <-ctx.Done():
 		return core.Take{}, ctx.Err()
 	case s.genSlot <- struct{}{}:
-		defer func() { <-s.genSlot }()
+		slotHeld = true
+		defer func() {
+			if slotHeld {
+				<-s.genSlot
+			}
+		}()
 	}
 	if err := ctx.Err(); err != nil {
 		return core.Take{}, err
@@ -361,6 +367,12 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 	}
 	if s.bus != nil {
 		s.bus.Publish(core.TakeCreated{Take: take})
+	}
+	// Release the music generation slot before waiting on LaneGPU alignment so
+	// another music generation is not blocked behind GPU alignment queue time.
+	if slotHeld {
+		<-s.genSlot
+		slotHeld = false
 	}
 	if req.AlignWords && !req.Instrumental {
 		aligned, aerr := s.alignMusicTake(ctx, take, outPath, req.Lyrics, req.Language, onProgress)

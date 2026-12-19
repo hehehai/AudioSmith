@@ -35,6 +35,18 @@ const IdleAfter = 60 * time.Second
 // prevent unbounded session/goroutine floods on POST /mcp.
 const defaultMaxSessions = 64
 
+// defaultMaxLANSessions caps concurrent MCP sessions opened by LAN PIN
+// clients (api.ViaLAN) so LAN clients cannot exhaust local loopback slots.
+const defaultMaxLANSessions = 16
+
+// defaultOpenIdleEvict and defaultLANIdleEvict are the minimum idle times
+// before an open non-stdio session with zero in-flight requests may be
+// LRU-evicted when the session cap is reached (preventing 24h cap lockout).
+const (
+	defaultOpenIdleEvict = 4 * time.Hour
+	defaultLANIdleEvict  = 10 * time.Minute
+)
+
 // maxClientIDLen bounds X-AudioSmith-Client and recorded client identifiers.
 const maxClientIDLen = 64
 
@@ -65,10 +77,13 @@ func trimClientID(s string) string {
 type session struct {
 	open         bool
 	stdio        bool
+	lan          bool
 	inflight     int
+	activeCalls  int // in-flight non-GET requests (active JSON-RPC calls)
 	last         time.Time
 	headerClient string // X-AudioSmith-Client (preferred)
 	infoClient   string // MCP initialize clientInfo.name (fallback)
+	closeFn      func() error
 }
 
 func (s *session) clientName() string {
@@ -80,17 +95,21 @@ func (s *session) clientName() string {
 
 // sessions tracks the MCP sessions by id. Goroutine-safe.
 type sessions struct {
-	mu          sync.Mutex
-	now         func() time.Time
-	after       func(time.Duration, func()) // time.AfterFunc
-	m           map[string]*session
-	maxSessions int
-	pending     int // in-flight initialize requests without Mcp-Session-Id
-	connected   bool
-	active      []string
-	onChange    func(bool)
-	onClients   func()
-	timer       bool // a recheck is scheduled
+	mu            sync.Mutex
+	now           func() time.Time
+	after         func(time.Duration, func()) // time.AfterFunc
+	m             map[string]*session
+	maxSessions   int
+	maxLAN        int
+	openIdleEvict time.Duration
+	lanIdleEvict  time.Duration
+	pending       int // in-flight initialize requests without Mcp-Session-Id
+	pendingLAN    int // in-flight LAN PIN initialize requests
+	connected     bool
+	active        []string
+	onChange      func(bool)
+	onClients     func()
+	timer         bool // a recheck is scheduled
 }
 
 func firstClient(xs []string) string {
@@ -104,10 +123,13 @@ func firstClient(xs []string) string {
 
 func newSessions() *sessions {
 	return &sessions{
-		now:         time.Now,
-		after:       func(d time.Duration, f func()) { time.AfterFunc(d, f) },
-		m:           map[string]*session{},
-		maxSessions: defaultMaxSessions,
+		now:           time.Now,
+		after:         func(d time.Duration, f func()) { time.AfterFunc(d, f) },
+		m:             map[string]*session{},
+		maxSessions:   defaultMaxSessions,
+		maxLAN:        defaultMaxLANSessions,
+		openIdleEvict: defaultOpenIdleEvict,
+		lanIdleEvict:  defaultLANIdleEvict,
 	}
 }
 
@@ -118,11 +140,11 @@ func (t *sessions) remember(id string, stdio bool, client string) {
 		return
 	}
 	t.mu.Lock()
-	t.rememberLocked(id, stdio, client)
+	t.rememberLocked(id, stdio, false, client)
 	t.changedLocked()
 }
 
-func (t *sessions) rememberLocked(id string, stdio bool, client string) {
+func (t *sessions) rememberLocked(id string, stdio, lan bool, client string) {
 	s := t.m[id]
 	if s == nil {
 		s = &session{}
@@ -130,6 +152,7 @@ func (t *sessions) rememberLocked(id string, stdio bool, client string) {
 	}
 	s.last = t.now()
 	s.stdio = s.stdio || stdio
+	s.lan = s.lan || lan
 	if cl := trimClientID(client); cl != "" {
 		s.headerClient = cl
 	}
@@ -140,35 +163,121 @@ func (t *sessions) rememberLocked(id string, stdio bool, client string) {
 	}
 }
 
-// reserveNew admits a new session initialization if under maxSessions.
-func (t *sessions) reserveNew() bool {
+func (t *sessions) lanCountLocked() int {
+	n := t.pendingLAN
+	for _, s := range t.m {
+		if s.lan {
+			n++
+		}
+	}
+	return n
+}
+
+// evictIdleLocked removes the least-recently-used idle open non-stdio session
+// that has exceeded its idle eviction threshold. When lanOnly is true, only
+// LAN PIN sessions are considered.
+func (t *sessions) evictIdleLocked(now time.Time, lanOnly bool) (func() error, bool) {
+	var bestID string
+	var best *session
+	for id, s := range t.m {
+		if !s.open || s.stdio || s.activeCalls > 0 {
+			continue
+		}
+		if lanOnly && !s.lan {
+			continue
+		}
+		thresh := t.openIdleEvict
+		if s.lan {
+			thresh = t.lanIdleEvict
+		}
+		if thresh <= 0 || now.Sub(s.last) < thresh {
+			continue
+		}
+		if best == nil || s.last.Before(best.last) {
+			bestID, best = id, s
+		}
+	}
+	if best == nil {
+		return nil, false
+	}
+	delete(t.m, bestID)
+	return best.closeFn, true
+}
+
+// reserveNew admits a new trusted/local session initialization if under maxSessions.
+func (t *sessions) reserveNew() bool { return t.reserveNewFor(false) }
+
+// reserveNewFor admits a new session initialization, isolating LAN PIN
+// sessions to their own sub-cap and LRU-evicting long-idle open non-stdio
+// sessions when full so the 24h SDK timeout cannot deadlock new connections.
+func (t *sessions) reserveNewFor(lan bool) bool {
+	var toClose []func() error
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	now := t.now()
 	for id, s := range t.m {
 		if !s.open && s.inflight == 0 && now.Sub(s.last) >= IdleAfter {
 			delete(t.m, id)
 		}
 	}
-	if t.maxSessions > 0 && len(t.m)+t.pending >= t.maxSessions {
-		return false
+	evict := func(lanOnly bool) bool {
+		fn, ok := t.evictIdleLocked(now, lanOnly)
+		if !ok {
+			return false
+		}
+		if fn != nil {
+			toClose = append(toClose, fn)
+		}
+		return true
 	}
-	t.pending++
-	return true
+	admitted := true
+	if lan {
+		for t.maxLAN > 0 && t.lanCountLocked() >= t.maxLAN && admitted {
+			admitted = evict(true)
+		}
+		for admitted && t.maxSessions > 0 && len(t.m)+t.pending >= t.maxSessions {
+			// LAN PIN clients may only evict idle LAN PIN sessions, never local ones.
+			admitted = evict(true)
+		}
+		if admitted {
+			t.pending++
+			t.pendingLAN++
+		}
+	} else {
+		for admitted && t.maxSessions > 0 && len(t.m)+t.pending >= t.maxSessions {
+			admitted = evict(true) || evict(false)
+		}
+		if admitted {
+			t.pending++
+		}
+	}
+	t.mu.Unlock()
+	for _, fn := range toClose {
+		_ = fn()
+	}
+	return admitted
 }
 
 func (t *sessions) finishNew(id string, stdio bool, client string) {
+	t.finishNewFor(id, stdio, false, client)
+}
+
+func (t *sessions) finishNewFor(id string, stdio, lan bool, client string) {
 	t.mu.Lock()
 	t.pending = max(0, t.pending-1)
+	if lan {
+		t.pendingLAN = max(0, t.pendingLAN-1)
+	}
 	if id != "" {
-		t.rememberLocked(id, stdio, client)
+		t.rememberLocked(id, stdio, lan, client)
 	}
 	t.changedLocked()
 }
 
 // opened marks a session open (the SDK's InitializedHandler). Optional client
 // arguments are [headerClient, infoClient] (or a single client name).
-func (t *sessions) opened(id string, client ...string) {
+func (t *sessions) opened(id string, client ...string) { t.openedWith(id, false, nil, client...) }
+
+func (t *sessions) openedWith(id string, lan bool, closeFn func() error, client ...string) {
 	if id == "" {
 		return
 	}
@@ -178,20 +287,18 @@ func (t *sessions) opened(id string, client ...string) {
 		s = &session{}
 		t.m[id] = s
 	}
-	s.open, s.last = true, t.now()
-	switch len(client) {
-	case 1:
+	s.open, s.last, s.lan = true, t.now(), s.lan || lan
+	if closeFn != nil {
+		s.closeFn = closeFn
+	}
+	if len(client) >= 1 {
 		if cl := trimClientID(client[0]); cl != "" {
 			s.headerClient = cl
 		}
-	default:
-		if len(client) >= 2 {
-			if cl := trimClientID(client[0]); cl != "" {
-				s.headerClient = cl
-			}
-			if info := trimClientID(client[1]); info != "" {
-				s.infoClient = info
-			}
+	}
+	if len(client) >= 2 {
+		if info := trimClientID(client[1]); info != "" {
+			s.infoClient = info
 		}
 	}
 	t.changedLocked()
@@ -210,6 +317,10 @@ func (t *sessions) closed(id string) {
 // (code review 11-02, N6). begin reports whether it counted the request;
 // end only ends counted ones.
 func (t *sessions) begin(id string, stdio bool, client ...string) bool {
+	return t.beginReq(id, stdio, true, client...)
+}
+
+func (t *sessions) beginReq(id string, stdio, isCall bool, client ...string) bool {
 	t.mu.Lock()
 	s := t.m[id]
 	if s == nil {
@@ -217,7 +328,10 @@ func (t *sessions) begin(id string, stdio bool, client ...string) bool {
 		return false
 	}
 	s.inflight++
-	s.last = t.now()
+	if isCall {
+		s.activeCalls++
+		s.last = t.now()
+	}
 	s.stdio = s.stdio || stdio
 	if cl := firstClient(client); cl != "" {
 		s.headerClient = cl
@@ -226,11 +340,16 @@ func (t *sessions) begin(id string, stdio bool, client ...string) bool {
 	return true
 }
 
-func (t *sessions) end(id string) {
+func (t *sessions) end(id string) { t.endReq(id, true) }
+
+func (t *sessions) endReq(id string, isCall bool) {
 	t.mu.Lock()
 	if s := t.m[id]; s != nil {
 		s.inflight = max(0, s.inflight-1)
-		s.last = t.now()
+		if isCall {
+			s.activeCalls = max(0, s.activeCalls-1)
+			s.last = t.now()
+		}
 		if s.inflight == 0 && !s.stdio {
 			t.scheduleLocked(IdleAfter + time.Second)
 		}
@@ -409,11 +528,13 @@ func (t *sessions) wrap(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Only a client on this Mac can be the stdio shim: a LAN client
 		// claiming it would keep the menu bar's dot lit.
-		stdio := r.Header.Get(HeaderTransport) == "stdio" && r.Header.Get(api.HeaderVia) == api.ViaLoopback
+		via := r.Header.Get(api.HeaderVia)
+		stdio := r.Header.Get(HeaderTransport) == "stdio" && via == api.ViaLoopback
+		lan := via == api.ViaLAN
 		client := trimClientID(r.Header.Get(api.HeaderClient))
 		id := r.Header.Get("Mcp-Session-Id")
 		if id == "" {
-			if !t.reserveNew() {
+			if !t.reserveNewFor(lan) {
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Retry-After", "5")
 				w.WriteHeader(http.StatusTooManyRequests)
@@ -423,19 +544,20 @@ func (t *sessions) wrap(h http.Handler) http.Handler {
 			sw := &sessionInitWriter{
 				ResponseWriter: w,
 				finish: func(sid string) {
-					t.finishNew(sid, stdio, client)
+					t.finishNewFor(sid, stdio, lan, client)
 				},
 			}
 			defer sw.commit()
 			h.ServeHTTP(sw, r) // initialize: the session opens with initialized
 			return
 		}
-		if !t.begin(id, stdio, client) {
+		isCall := r.Method != http.MethodGet
+		if !t.beginReq(id, stdio, isCall, client) {
 			h.ServeHTTP(w, r)
 			t.seen(id, stdio, client)
 			return
 		}
-		defer t.end(id)
+		defer t.endReq(id, isCall)
 		h.ServeHTTP(w, r)
 	})
 }

@@ -121,6 +121,9 @@ func TestTrayDotAgent(t *testing.T) {
 func TestSettingsDockAndTrayToggles(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	tt.Resize(1100, 1200)
+	// Disable Local API so hiding both icons does not already trigger the
+	// background keep-alive note before CloseToTray is toggled on.
+	a.updateSettings(func(s *settings.Settings) { s.API.Enabled = false })
 
 	var dockCalls, trayCalls []bool
 	a.dictTray.setDock = func(show bool) { dockCalls = append(dockCalls, show) }

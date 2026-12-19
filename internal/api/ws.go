@@ -253,14 +253,25 @@ type wsRequest struct {
 
 // wsTTS is GET /ws/tts.
 func (s *Server) wsTTS(w http.ResponseWriter, r *http.Request) {
+	lan := r.Header.Get(HeaderVia) == ViaLAN
+	ctx, cancel := context.WithCancel(r.Context())
+	unreg, ok := s.reserveWS(lan, cancel)
+	if !ok {
+		cancel()
+		w.Header().Set("Retry-After", "5")
+		writeError(w, &Error{Status: http.StatusTooManyRequests, Code: "too_many_connections",
+			Message: "Too many concurrent WebSocket TTS connections."})
+		return
+	}
+	defer func() {
+		cancel()
+		unreg()
+	}()
 	c, err := wsUpgrade(w, r)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	ctx, cancel := context.WithCancel(r.Context())
-	unreg := s.trackWS(cancel)
-	defer unreg()
 
 	stopWatch := context.AfterFunc(ctx, func() {
 		_ = c.conn.Close()

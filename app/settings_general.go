@@ -72,7 +72,7 @@ func (a *app) windowPresenceSettings() {
 			a.updateSettings(func(s *settings.Settings) { s.General.CloseToTray = on })
 		})
 	})
-	if a.prefs.General.HideMenuBar && a.prefs.General.HideDock && a.prefs.General.CloseToTray {
+	if a.prefs.General.HideMenuBar && a.prefs.General.HideDock && a.shouldHideOnClose() {
 		settingNote("icons-hidden-note", i18n.T("Both icons are hidden. After closing the window, open AudioSmith again from Finder or Spotlight to bring it back."))
 	}
 }

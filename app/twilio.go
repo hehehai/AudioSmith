@@ -311,8 +311,11 @@ func (a *app) checkTunnel() {
 		nonce := gw.ExpectPing()
 		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, pub+telephony.PathPing+nonce, nil)
-		resp, err := client.Do(req)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, pub+telephony.PathPing+nonce, nil)
+		var resp *http.Response
+		if err == nil {
+			resp, err = client.Do(req)
+		}
 		status := 0
 		if err == nil {
 			status = resp.StatusCode

@@ -39,8 +39,11 @@ func (s *Calls) startLive(c *Call) *liveCall {
 	return lc
 }
 
-// changed marks a live call for saving (s.mu held or not).
-func (lc *liveCall) changed() {
+// changedLocked marks a live call for saving (s.mu must be held).
+func (lc *liveCall) changedLocked() {
+	if lc.closed {
+		return
+	}
 	select {
 	case lc.dirty <- struct{}{}:
 	default:
@@ -56,7 +59,7 @@ func (s *Calls) update(id string, fn func(c *Call)) (*Call, bool) {
 		return nil, false
 	}
 	fn(lc.call)
-	lc.changed()
+	lc.changedLocked()
 	snap := lc.call.clone()
 	s.mu.Unlock()
 	s.publish(snap)
@@ -130,31 +133,40 @@ func (s *Calls) Place(ctx context.Context, req CallRequest) (Call, error) {
 	}
 	lc := s.startLive(c)
 	lc.recipe = func(text string) (core.Take, error) { return s.cfg.Recipe(v, text) }
+	initSnap := c.clone()
 	s.mu.Unlock()
-	if err := s.save(ctx, c); err != nil {
-		s.dropLive(c.ID)
+	if err := s.save(ctx, initSnap); err != nil {
+		s.dropLive(initSnap.ID)
 		return Call{}, err
 	}
-	s.publish(c.clone())
+	s.publish(initSnap.clone())
 	s.preload(o.STTModel, recipe.Model)
-	q := "?call=" + c.ID
+	q := "?call=" + initSnap.ID
 	info, err := client.Call(ctx, telephony.CallRequest{To: to, From: o.Number, URL: telephony.VoiceURL(o.PublicURL) + q,
 		StatusURL: telephony.StatusURL(o.PublicURL) + q, TimeLimit: time.Duration(minutes)*time.Minute + time.Minute})
 	if err != nil {
-		snap, _ := s.update(c.ID, func(c *Call) {
+		snap, _ := s.update(initSnap.ID, func(c *Call) {
 			c.Phase, c.Error, c.Outcome, c.Ended = CallFailed, err.Error(), telephony.OutcomeFailed, s.cfg.Now()
 			s.event(c, CallEventError, err.Error())
 		})
-		s.dropLive(c.ID)
+		s.dropLive(initSnap.ID)
 		if snap != nil {
 			return *snap, err
 		}
-		return Call{}, err
+		return *initSnap, err
 	}
-	snap, _ := s.update(c.ID, func(c *Call) {
+	snap, _ := s.update(initSnap.ID, func(c *Call) {
 		c.SID, c.Status = info.SID, info.Status
 	})
-	return *snap, nil
+	if snap != nil {
+		return *snap, nil
+	}
+	if saved, gerr := s.Get(ctx, initSnap.ID); gerr == nil {
+		return saved, nil
+	}
+	out := *initSnap
+	out.SID, out.Status = info.SID, info.Status
+	return out, nil
 }
 
 // dropLive stops a call's writer (after a last save) and forgets it.
@@ -162,14 +174,26 @@ func (s *Calls) dropLive(id string) {
 	s.mu.Lock()
 	lc := s.live[id]
 	delete(s.live, id)
+	var timer *time.Timer
+	closeDirty := false
+	if lc != nil {
+		timer = lc.timer
+		lc.timer = nil
+		if !lc.closed {
+			lc.closed = true
+			closeDirty = true
+		}
+	}
 	s.mu.Unlock()
 	if lc == nil {
 		return
 	}
-	if lc.timer != nil {
-		lc.timer.Stop()
+	if timer != nil {
+		timer.Stop()
 	}
-	close(lc.dirty)
+	if closeDirty {
+		close(lc.dirty)
+	}
 	<-lc.done
 	s.mu.Lock()
 	snap := lc.call.clone()
@@ -209,11 +233,15 @@ func (s *Calls) Hangup(ctx context.Context, id string) error {
 func (s *Calls) Takeover(id string, on bool) error {
 	s.mu.Lock()
 	lc := s.live[id]
+	var agent *telephony.Agent
+	if lc != nil {
+		agent = lc.agent
+	}
 	s.mu.Unlock()
-	if lc == nil || lc.agent == nil {
+	if agent == nil {
 		return fmt.Errorf("call %s is not connected: %w", id, core.ErrNotFound)
 	}
-	lc.agent.Takeover(on)
+	agent.Takeover(on)
 	return nil
 }
 
@@ -225,11 +253,15 @@ func (s *Calls) Say(id, text string) error {
 	}
 	s.mu.Lock()
 	lc := s.live[id]
+	var agent *telephony.Agent
+	if lc != nil {
+		agent = lc.agent
+	}
 	s.mu.Unlock()
-	if lc == nil || lc.agent == nil {
+	if agent == nil {
 		return fmt.Errorf("call %s is not connected: %w", id, core.ErrNotFound)
 	}
-	lc.agent.Say(text)
+	agent.Say(text)
 	return nil
 }
 
@@ -324,18 +356,26 @@ func (s *Calls) run(ctx context.Context, callID string, stream telephony.Stream)
 	}
 	a.Events = func(ev telephony.AgentEvent) { s.agentEvent(callID, ev) }
 	lc.agent = a
+	sid := c.SID
+	var timer *time.Timer
 	if lc.timer != nil {
-		lc.timer.Stop()
+		timer = lc.timer
+		lc.timer = nil
 	}
 	s.mu.Unlock()
-	s.update(callID, func(c *Call) {
+	if timer != nil {
+		timer.Stop()
+	}
+	if up, _ := s.update(callID, func(c *Call) {
 		c.Phase, c.State = CallLive, telephony.StateListening
 		if c.Answered.IsZero() {
 			c.Answered = s.cfg.Now()
 		}
 		s.event(c, CallEventStream, "")
-	})
-	s.logEvent(c.SID, "stream")
+	}); up != nil && up.SID != "" {
+		sid = up.SID
+	}
+	s.logEvent(sid, "stream")
 
 	res := a.Run(ctx)
 

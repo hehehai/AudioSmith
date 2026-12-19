@@ -50,6 +50,7 @@ const DefaultAlignerRepo = "mlx-community/Qwen3-ForcedAligner-0.6B-4bit"
 // AlignConfig wires the forced-alignment service.
 type AlignConfig struct {
 	Scheduler jobs.Scheduler // nil: Submit fails with core.ErrUnsupported
+	Bus       *core.Bus      // optional: wakes SubmitAndWait on jobs.Updated
 	Engine    func(method string) jobs.Executor
 	ModelPath func(ctx context.Context, repo string) (string, error)
 	Licences  core.LicenceService
@@ -89,6 +90,7 @@ type AlignOutput struct {
 // Goroutine-safe.
 type Align struct {
 	sched     jobs.Scheduler
+	bus       *core.Bus
 	engine    func(string) jobs.Executor
 	modelPath func(context.Context, string) (string, error)
 	licences  core.LicenceService
@@ -115,7 +117,7 @@ func NewAlign(cfg AlignConfig) *Align {
 		cfg.Aligner = DefaultAlignerRepo
 	}
 	s := &Align{
-		sched: cfg.Scheduler, engine: cfg.Engine, modelPath: cfg.ModelPath,
+		sched: cfg.Scheduler, bus: cfg.Bus, engine: cfg.Engine, modelPath: cfg.ModelPath,
 		licences: cfg.Licences, aligner: cfg.Aligner, takes: cfg.Takes,
 		cacheDir: cfg.CacheDir, now: cfg.Now, logf: cfg.Logf,
 	}
@@ -128,6 +130,7 @@ func NewAlign(cfg AlignConfig) *Align {
 func newAlign(cfg Config, takes *Takes) *Align {
 	return NewAlign(AlignConfig{
 		Scheduler: cfg.Scheduler,
+		Bus:       cfg.Bus,
 		Engine:    cfg.Engine,
 		ModelPath: cfg.ModelPath,
 		Licences:  cfg.Licences,
@@ -217,15 +220,18 @@ func (s *Align) Submit(ctx context.Context, req AlignRequest) (AlignRequest, str
 
 // Run executes forced alignment directly in-process (without the job
 // queue) and optionally persists the result when TakeID and SaveToTake
-// are set.
+// are set. Callers outside LaneGPU should prefer Submit / SubmitAndWait.
 func (s *Align) Run(ctx context.Context, req AlignRequest, report func(jobs.Progress)) (AlignOutput, error) {
 	req, err := s.prepareRequest(ctx, req)
 	if err != nil {
 		return AlignOutput{}, err
 	}
+	if err := s.Ready(ctx, req.Aligner); err != nil {
+		return AlignOutput{}, fmt.Errorf("aligner: %w", err)
+	}
 	if s.licences != nil {
 		if err := s.licences.Check(ctx, req.Aligner); err != nil {
-			return AlignOutput{}, err
+			return AlignOutput{}, fmt.Errorf("aligner: %w", err)
 		}
 	}
 	if req.ID == "" {
@@ -233,6 +239,70 @@ func (s *Align) Run(ctx context.Context, req AlignRequest, report func(jobs.Prog
 	}
 	job := jobs.Job{ID: req.ID, Spec: jobs.Spec{Kind: KindAlign, Lane: jobs.LaneGPU, Owner: AlignOwner + req.ID}}
 	return s.run(ctx, job, req, report)
+}
+
+// SubmitAndWait queues a KindAlign job on LaneGPU when a scheduler is
+// configured and waits until it finishes (cancelling it if ctx ends).
+// Must NOT be called from inside an already-running LaneGPU job.
+// When no scheduler is wired (lightweight tests), it falls back to Run.
+func (s *Align) SubmitAndWait(ctx context.Context, req AlignRequest, report func(jobs.Progress)) (AlignOutput, error) {
+	if s.sched == nil {
+		return s.Run(ctx, req, report)
+	}
+	_, jobID, err := s.Submit(ctx, req)
+	if err != nil {
+		return AlignOutput{}, err
+	}
+	var wake chan struct{}
+	if s.bus != nil {
+		wake = make(chan struct{}, 1)
+		unsub := core.On(s.bus, func(u jobs.Updated) {
+			if u.Job.ID == jobID {
+				select {
+				case wake <- struct{}{}:
+				default:
+				}
+			}
+		})
+		defer unsub()
+	}
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		j, err := s.sched.Get(ctx, jobID)
+		if err != nil || ctx.Err() != nil {
+			_ = s.sched.Cancel(context.Background(), jobID)
+			if ctx.Err() != nil {
+				return AlignOutput{}, ctx.Err()
+			}
+			return AlignOutput{}, err
+		}
+		if report != nil && j.State == jobs.StateRunning {
+			report(j.Progress)
+		}
+		switch j.State {
+		case jobs.StateSucceeded:
+			var out AlignOutput
+			if err := json.Unmarshal(j.Result, &out); err != nil {
+				return AlignOutput{}, err
+			}
+			return out, nil
+		case jobs.StateCancelled:
+			return AlignOutput{}, context.Canceled
+		case jobs.StateFailed, jobs.StateInterrupted:
+			if j.Err != nil {
+				return AlignOutput{}, j.Err
+			}
+			return AlignOutput{}, core.ErrUnsupported
+		}
+		select {
+		case <-ctx.Done():
+			_ = s.sched.Cancel(context.Background(), jobID)
+			return AlignOutput{}, ctx.Err()
+		case <-wake:
+		case <-tick.C:
+		}
+	}
 }
 
 func (s *Align) prepareRequest(ctx context.Context, req AlignRequest) (AlignRequest, error) {
@@ -306,6 +376,28 @@ func (s *Takes) SaveAlignment(ctx context.Context, id, aligner string, words []c
 		} else {
 			r.Words = nil
 		}
+		t.Render = &r
+		err = s.store.Put(ctx, t)
+	}
+	s.rmw.Unlock()
+	if err != nil {
+		return t, err
+	}
+	s.bus.Publish(core.TakeUpdated{Take: t})
+	return t, nil
+}
+
+// AppendWarning appends notice to take id under the read-modify-write lock,
+// preserving concurrent edits such as starring, and publishes TakeUpdated.
+func (s *Takes) AppendWarning(ctx context.Context, id string, notice core.TakeNotice) (core.Take, error) {
+	s.rmw.Lock()
+	t, err := s.store.Get(ctx, id)
+	if err == nil {
+		r := core.TakeRender{}
+		if t.Render != nil {
+			r = *t.Render
+		}
+		r.Warnings = append(append([]core.TakeNotice(nil), r.Warnings...), notice)
 		t.Render = &r
 		err = s.store.Put(ctx, t)
 	}

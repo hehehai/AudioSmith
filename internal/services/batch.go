@@ -79,9 +79,13 @@ func (WatchChanged) Topic() string { return "dub.watch" }
 type batch struct {
 	mu    sync.Mutex
 	watch WatchState
+	gen   uint64        // bumped on watch state changes to prevent ScanWatch TOCTOU
 	stop  chan struct{} // closes the scan loop
 	every time.Duration
 }
+
+// listWatchDir lists media files in a watched folder (tests may swap it).
+var listWatchDir = dub.List
 
 // BatchSettings reads the batch queue's settings.
 func (s *Dubs) BatchSettings(ctx context.Context) BatchSettings {
@@ -198,11 +202,12 @@ func (s *Dubs) Watch() WatchState {
 // StartWatch watches dir: files there now are ignored, new ones join the
 // queue with the batch settings of the moment.
 func (s *Dubs) StartWatch(ctx context.Context, dir string) error {
-	listing, err := dub.List(dir)
+	listing, err := listWatchDir(dir)
 	if err != nil {
 		return err
 	}
 	s.batch.mu.Lock()
+	s.batch.gen++
 	s.batch.watch = WatchState{Dir: dir, Active: true, W: dub.NewWatcher(dir, nil, listing), Last: s.cfg.Now()}
 	s.batch.mu.Unlock()
 	s.saveWatch(ctx)
@@ -217,6 +222,7 @@ func (s *Dubs) PauseWatch(ctx context.Context, paused bool) {
 		s.batch.mu.Unlock()
 		return
 	}
+	s.batch.gen++
 	s.batch.watch.Paused = paused
 	s.batch.mu.Unlock()
 	s.saveWatch(ctx)
@@ -229,6 +235,7 @@ func (s *Dubs) StopWatch(ctx context.Context) {
 		close(s.batch.stop)
 		s.batch.stop = nil
 	}
+	s.batch.gen++
 	s.batch.watch = WatchState{}
 	s.batch.mu.Unlock()
 	s.saveWatch(ctx)
@@ -248,6 +255,7 @@ func (s *Dubs) RestoreWatch(ctx context.Context) {
 		return
 	}
 	s.batch.mu.Lock()
+	s.batch.gen++
 	s.batch.watch = w
 	s.batch.mu.Unlock()
 	s.loop()
@@ -319,11 +327,11 @@ func (s *Dubs) ScanWatch(ctx context.Context) []string {
 		s.batch.mu.Unlock()
 		return nil
 	}
-	dir := w.Dir
+	dir, gen := w.Dir, s.batch.gen
 	s.batch.mu.Unlock()
-	listing, err := dub.List(dir)
+	listing, err := listWatchDir(dir)
 	s.batch.mu.Lock()
-	if !s.batch.watch.Active || s.batch.watch.W == nil {
+	if !s.batch.watch.Active || s.batch.watch.Paused || s.batch.watch.W == nil || s.batch.watch.Dir != dir || s.batch.gen != gen {
 		s.batch.mu.Unlock()
 		return nil
 	}
@@ -343,6 +351,7 @@ func (s *Dubs) ScanWatch(ctx context.Context) []string {
 	ready := s.batch.watch.W.Scan(listing)
 	changed := len(ready) > 0 || pending != len(s.batch.watch.W.Pending) || hadErr
 	s.batch.mu.Unlock()
+	sameWatch := true
 	if len(ready) > 0 {
 		paths := make([]string, len(ready))
 		for i, name := range ready {
@@ -350,13 +359,16 @@ func (s *Dubs) ScanWatch(ctx context.Context) []string {
 		}
 		ids, errs := s.Enqueue(ctx, paths, s.BatchSettings(ctx))
 		s.batch.mu.Lock()
-		s.batch.watch.Added += len(ids)
-		for p, err := range errs {
-			s.batch.watch.Err = filepath.Base(p) + ": " + err.Error()
+		sameWatch = s.batch.watch.Active && s.batch.watch.Dir == dir && s.batch.gen == gen
+		if sameWatch {
+			s.batch.watch.Added += len(ids)
+			for p, err := range errs {
+				s.batch.watch.Err = filepath.Base(p) + ": " + err.Error()
+			}
 		}
 		s.batch.mu.Unlock()
 	}
-	if changed {
+	if changed && sameWatch {
 		s.saveWatch(ctx)
 	}
 	return ready

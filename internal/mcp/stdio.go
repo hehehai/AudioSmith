@@ -215,7 +215,10 @@ func (p *proxy) sendQuiet(ctx context.Context, msg []byte) error {
 	if err != nil {
 		return err
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, base+"/mcp", bytes.NewReader(msg))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/mcp", bytes.NewReader(msg))
+	if err != nil {
+		return err
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	p.headers(req)
@@ -333,7 +336,10 @@ func (p *proxy) closeSession() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodDelete, base+"/mcp", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, base+"/mcp", nil)
+	if err != nil {
+		return
+	}
 	p.headers(req)
 	if resp, err := p.o.HTTP.Do(req); err == nil {
 		resp.Body.Close()

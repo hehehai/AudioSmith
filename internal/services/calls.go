@@ -241,7 +241,8 @@ type liveCall struct {
 	recipe func(text string) (core.Take, error)
 	dirty  chan struct{}
 	done   chan struct{} // the writer stopped
-	timer  *time.Timer   // the no-stream timer
+	closed bool          // guarded by Calls.mu: true once dirty is closed
+	timer  *time.Timer   // guarded by Calls.mu: the no-stream timer
 }
 
 // ErrCallVoice: the voice may not place calls (only designed voices and

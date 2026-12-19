@@ -7,9 +7,17 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hehehai/AudioSmith/internal/dsp/wav"
+)
+
+const (
+	maxACEJSONBytes = 16 << 20  // 16 MiB for ACE-Music JSON metadata/event responses
+	maxACEWAVBytes  = 256 << 20 // 256 MiB for ACE-Music WAV downloads
 )
 
 // ACEMusicRunner connects to a locally running ACE-Music-V1-Flash HTTP
@@ -23,13 +31,26 @@ type ACEMusicRunner struct {
 
 var _ Runner = (*ACEMusicRunner)(nil)
 
-// localHTTP uses Proxy: nil so local loopback calls bypass system proxies.
+// localHTTP uses Proxy: nil so local loopback calls bypass system proxies,
+// blocks HTTP redirects so loopback validation cannot be bypassed via 3xx,
+// and bounds header wait time with ResponseHeaderTimeout.
 var localHTTP = &http.Client{
 	Transport: &http.Transport{
-		Proxy:               nil,
-		MaxIdleConnsPerHost: 4,
-		IdleConnTimeout:     2 * time.Second,
+		Proxy:                 nil,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       2 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
 	},
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+func validACESessionID(id string) bool {
+	if id == "" || id == "." || id == ".." {
+		return false
+	}
+	return !strings.ContainsAny(id, "/\\?#\r\n")
 }
 
 func (r *ACEMusicRunner) httpClient() *http.Client {
@@ -165,9 +186,10 @@ func (r *ACEMusicRunner) Generate(ctx context.Context, req Request, onProgress f
 	if _, err := r.doJSON(ctx, base, http.MethodPost, "/api/sessions", body, &created); err != nil {
 		return Result{}, fmt.Errorf("acemusic create session: %w", err)
 	}
-	if created.ID == "" {
-		return Result{}, fmt.Errorf("acemusic create session: empty session id")
+	if !validACESessionID(created.ID) {
+		return Result{}, fmt.Errorf("acemusic create session: invalid session id %q", created.ID)
 	}
+	escID := url.PathEscape(created.ID)
 
 	var (
 		seen      int
@@ -204,10 +226,10 @@ func (r *ACEMusicRunner) Generate(ctx context.Context, req Request, onProgress f
 				} `json:"metadata"`
 			} `json:"events"`
 		}
-		path := "/api/sessions/" + created.ID + "/events?since=" + strconv.Itoa(seen)
+		path := "/api/sessions/" + escID + "/events?since=" + strconv.Itoa(seen)
 		if _, err := r.doJSON(ctx, base, http.MethodGet, path, nil, &page); err != nil {
 			if ctx.Err() != nil {
-				r.stopBestEffort(base, created.ID)
+				r.stopBestEffort(base, escID)
 				return Result{}, ctx.Err()
 			}
 			return Result{}, fmt.Errorf("acemusic poll events: %w", err)
@@ -281,7 +303,7 @@ func (r *ACEMusicRunner) Generate(ctx context.Context, req Request, onProgress f
 
 		select {
 		case <-ctx.Done():
-			r.stopBestEffort(base, created.ID)
+			r.stopBestEffort(base, escID)
 			return Result{}, ctx.Err()
 		case <-time.After(r.pollInterval()):
 		}
@@ -289,21 +311,21 @@ func (r *ACEMusicRunner) Generate(ctx context.Context, req Request, onProgress f
 
 download:
 	emit(Progress{Stage: "finalizing", Fraction: 0.96, AudioSeconds: audioSec, Message: "Downloading WAV"})
-	wavData, err := r.doJSON(ctx, base, http.MethodGet, "/api/sessions/"+created.ID+"/wav", nil, nil)
+	wavData, err := r.doLimit(ctx, base, http.MethodGet, "/api/sessions/"+escID+"/wav", nil, nil, maxACEWAVBytes)
 	if err != nil {
 		return Result{}, fmt.Errorf("acemusic download wav: %w", err)
 	}
+	wr, err := wav.NewReader(bytes.NewReader(wavData))
+	if err != nil {
+		return Result{}, fmt.Errorf("acemusic invalid wav: %w", err)
+	}
+	fm := wr.Format()
+	if fm.Rate <= 0 || fm.Channels <= 0 || wr.Frames() <= 0 {
+		return Result{}, fmt.Errorf("acemusic invalid wav: empty or malformed audio")
+	}
+	sr, ch, dur := fm.Rate, fm.Channels, float64(wr.Frames())/float64(fm.Rate)
 	if err := writeFileAtomic(req.OutPath, wavData); err != nil {
 		return Result{}, fmt.Errorf("acemusic write wav: %w", err)
-	}
-
-	sr, ch, dur, err := probeWAV(req.OutPath)
-	if err != nil {
-		sr, ch = 48000, 2
-		dur = audioSec
-		if dur <= 0 {
-			dur = targetDur
-		}
 	}
 
 	res := Result{
@@ -321,13 +343,17 @@ download:
 	return res, nil
 }
 
-func (r *ACEMusicRunner) stopBestEffort(base, id string) {
+func (r *ACEMusicRunner) stopBestEffort(base, escID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_, _ = r.doJSON(ctx, base, http.MethodPost, "/api/sessions/"+id+"/stop", map[string]any{}, nil)
+	_, _ = r.doJSON(ctx, base, http.MethodPost, "/api/sessions/"+escID+"/stop", map[string]any{}, nil)
 }
 
 func (r *ACEMusicRunner) doJSON(ctx context.Context, base, method, path string, body any, out any) ([]byte, error) {
+	return r.doLimit(ctx, base, method, path, body, out, maxACEJSONBytes)
+}
+
+func (r *ACEMusicRunner) doLimit(ctx context.Context, base, method, path string, body any, out any, limit int64) ([]byte, error) {
 	var raw []byte
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -355,12 +381,15 @@ func (r *ACEMusicRunner) doJSON(ctx context.Context, base, method, path string, 
 		return nil, fmt.Errorf("%w: %v", ErrServiceOffline, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 512<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s: response exceeded %d bytes", path, limit)
 	}
 	if resp.StatusCode/100 != 2 {
 		msg := strings.TrimSpace(string(data))

@@ -72,7 +72,7 @@ func (s *Music) alignMusicTake(ctx context.Context, take core.Take, outPath, raw
 	if s.align == nil {
 		return s.appendMusicNotice(ctx, take, *alignSkipNotice(core.ErrUnsupported)), nil
 	}
-	out, err := s.align.Run(ctx, AlignRequest{
+	out, err := s.align.SubmitAndWait(ctx, AlignRequest{
 		Audio:    outPath,
 		Text:     lyrics,
 		Language: language,
@@ -93,33 +93,26 @@ func (s *Music) alignMusicTake(ctx context.Context, take core.Take, outPath, raw
 		s.logf("music: align %s: %v", take.ID, err)
 		return s.appendMusicNotice(ctx, take, *alignSkipNotice(err)), nil
 	}
-	if s.takeSvc != nil {
-		if updated, err := s.takeSvc.SaveAlignment(ctx, take.ID, out.Model, out.Words); err == nil {
-			return updated, nil
-		}
+	if s.takeSvc == nil {
+		s.logf("music: align %s: cannot save alignment without Takes service", take.ID)
+		return take, nil
 	}
-	if take.Render == nil {
-		take.Render = &core.TakeRender{}
+	updated, err := s.takeSvc.SaveAlignment(ctx, take.ID, out.Model, out.Words)
+	if err != nil {
+		s.logf("music: save alignment %s: %v", take.ID, err)
+		return take, nil
 	}
-	take.Render.Aligner = out.Model
-	if len(out.Words) > 0 {
-		cp := make([]core.Word, len(out.Words))
-		copy(cp, out.Words)
-		take.Render.Words = cp
-	}
-	if err := s.takes.Put(ctx, take); err == nil && s.bus != nil {
-		s.bus.Publish(core.TakeUpdated{Take: take})
-	}
-	return take, nil
+	return updated, nil
 }
 
 func (s *Music) appendMusicNotice(ctx context.Context, take core.Take, notice core.TakeNotice) core.Take {
-	if take.Render == nil {
-		take.Render = &core.TakeRender{}
-	}
-	take.Render.Warnings = append(take.Render.Warnings, notice)
-	if err := s.takes.Put(ctx, take); err == nil && s.bus != nil {
-		s.bus.Publish(core.TakeUpdated{Take: take})
+	if s.takeSvc != nil {
+		updated, err := s.takeSvc.AppendWarning(ctx, take.ID, notice)
+		if err != nil {
+			s.logf("music: save notice %s: %v", take.ID, err)
+			return take
+		}
+		return updated
 	}
 	return take
 }

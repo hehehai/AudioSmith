@@ -69,8 +69,15 @@ type Server struct {
 	loop *listener
 	lan  *listener
 
-	wsMu     sync.Mutex
-	wsActive map[*int]context.CancelFunc
+	wsMu       sync.Mutex
+	wsActive   map[*int]wsEntry
+	wsMaxConns int
+	wsMaxLAN   int
+}
+
+type wsEntry struct {
+	cancel context.CancelFunc
+	lan    bool
 }
 
 // access is who may call a route.
@@ -232,28 +239,62 @@ func (s *Server) Stop(ctx context.Context) {
 	loop.stop(ctx)
 }
 
-// trackWS registers a WebSocket connection's cancel func so Stop/Close can
-// tear down hijacked connections immediately.
-func (s *Server) trackWS(cancel context.CancelFunc) func() {
+// defaultMaxWSConns caps total concurrent /ws/tts WebSocket connections.
+const defaultMaxWSConns = 32
+
+// defaultMaxLANWSConns caps concurrent /ws/tts WebSocket connections from
+// LAN PIN clients so LAN clients cannot exhaust loopback slots.
+const defaultMaxLANWSConns = 8
+
+// reserveWS reserves a /ws/tts connection slot and registers cancel so
+// Stop/Close can tear down hijacked connections immediately. Returns false
+// when the global or LAN concurrent connection limit is reached.
+func (s *Server) reserveWS(lan bool, cancel context.CancelFunc) (func(), bool) {
 	tok := new(int)
 	s.wsMu.Lock()
-	if s.wsActive == nil {
-		s.wsActive = map[*int]context.CancelFunc{}
+	maxAll := s.wsMaxConns
+	if maxAll <= 0 {
+		maxAll = defaultMaxWSConns
 	}
-	s.wsActive[tok] = cancel
+	maxLAN := s.wsMaxLAN
+	if maxLAN <= 0 {
+		maxLAN = defaultMaxLANWSConns
+	}
+	if len(s.wsActive) >= maxAll {
+		s.wsMu.Unlock()
+		return nil, false
+	}
+	if lan {
+		lanCount := 0
+		for _, e := range s.wsActive {
+			if e.lan {
+				lanCount++
+			}
+		}
+		if lanCount >= maxLAN {
+			s.wsMu.Unlock()
+			return nil, false
+		}
+	}
+	if s.wsActive == nil {
+		s.wsActive = map[*int]wsEntry{}
+	}
+	s.wsActive[tok] = wsEntry{cancel: cancel, lan: lan}
 	s.wsMu.Unlock()
 	return func() {
 		s.wsMu.Lock()
 		delete(s.wsActive, tok)
 		s.wsMu.Unlock()
-	}
+	}, true
 }
 
 func (s *Server) cancelAllWS() {
 	s.wsMu.Lock()
 	cancels := make([]context.CancelFunc, 0, len(s.wsActive))
-	for _, fn := range s.wsActive {
-		cancels = append(cancels, fn)
+	for _, e := range s.wsActive {
+		if e.cancel != nil {
+			cancels = append(cancels, e.cancel)
+		}
 	}
 	s.wsMu.Unlock()
 	for _, fn := range cancels {

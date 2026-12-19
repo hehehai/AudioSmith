@@ -38,11 +38,15 @@ var unsafeProbeFormats = map[string]bool{
 }
 
 // CheckMediaInput rejects playlist/external-reference file extensions, URL/protocol
-// prefixes, and playlist magic headers (even when disguised with a media extension).
+// prefixes, option-like leading hyphens, and playlist/DASH/SDP magic headers
+// (even when disguised with a media extension).
 func CheckMediaInput(path string) error {
 	trimmed := strings.TrimSpace(path)
 	if trimmed == "" {
 		return fmt.Errorf("%w: empty input path", ErrUnsafeInput)
+	}
+	if strings.HasPrefix(trimmed, "-") {
+		return fmt.Errorf("%w: input path must not start with '-'", ErrUnsafeInput)
 	}
 	lower := strings.ToLower(trimmed)
 	if strings.Contains(lower, "://") {
@@ -58,13 +62,39 @@ func CheckMediaInput(path string) error {
 		return fmt.Errorf("%w: playlist or external-reference format %q is not allowed", ErrUnsafeInput, ext)
 	}
 	if f, err := os.Open(trimmed); err == nil {
-		var buf [128]byte
+		var buf [4 << 10]byte
 		n, _ := f.Read(buf[:])
 		f.Close()
-		head := bytes.TrimPrefix(buf[:n], []byte{0xEF, 0xBB, 0xBF})
-		headStr := strings.ToLower(strings.TrimSpace(string(head)))
+		if err := checkMediaHeader(buf[:n]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkMediaHeader(raw []byte) error {
+	head := bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
+	headStr := strings.ToLower(strings.TrimSpace(string(head)))
+	for _, magic := range []string{"#extm3u", "#ext-x-", "ffconcat version", "[playlist]"} {
+		if strings.HasPrefix(headStr, magic) {
+			return fmt.Errorf("%w: playlist content is not allowed", ErrUnsafeInput)
+		}
+	}
+	// Only inspect deeper text markers when the probe window looks textual
+	// (no NUL bytes), preventing false positives on binary media containers.
+	if bytes.IndexByte(head, 0) >= 0 {
+		return nil
+	}
+	if strings.HasPrefix(headStr, "v=0\n") || strings.HasPrefix(headStr, "v=0\r\n") {
+		return fmt.Errorf("%w: SDP content is not allowed", ErrUnsafeInput)
+	}
+	if strings.Contains(headStr, "<mpd") || strings.Contains(headStr, "<asx") || strings.Contains(headStr, "<playlist") {
+		return fmt.Errorf("%w: playlist/DASH XML content is not allowed", ErrUnsafeInput)
+	}
+	for _, line := range strings.Split(headStr, "\n") {
+		lt := strings.TrimSpace(line)
 		for _, magic := range []string{"#extm3u", "#ext-x-", "ffconcat version", "[playlist]"} {
-			if strings.HasPrefix(headStr, magic) {
+			if strings.HasPrefix(lt, magic) {
 				return fmt.Errorf("%w: playlist content is not allowed", ErrUnsafeInput)
 			}
 		}

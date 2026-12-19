@@ -58,6 +58,7 @@ func (a *app) testNetwork(then func([]netCheck)) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer recoverLog("network test")
 				out[i] = reach(client, h)
 			}()
 		}
@@ -75,7 +76,10 @@ func (a *app) testNetwork(then func([]netCheck)) {
 var reach = func(client *http.Client, host string) netCheck {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodHead, host, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, host, nil)
+	if err != nil {
+		return netCheck{host: host, err: err.Error()}
+	}
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {

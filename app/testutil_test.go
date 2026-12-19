@@ -19,6 +19,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/hub"
+	"github.com/hehehai/AudioSmith/internal/oplog"
 	"github.com/hehehai/AudioSmith/internal/settings"
 )
 
@@ -72,6 +73,7 @@ func newTestAppIn(t *testing.T, dir string) (*app, *fakeEngine, *ui.Tester) {
 	a.startEngine()
 	eng.ready()
 	t.Cleanup(a.pl.Stop)
+	t.Cleanup(func() { oplog.SetSink(nil) })
 	tt := ui.NewTester(a.view, 1100, 720)
 	pinTester(tt)
 	shotApps = append(shotApps, a)

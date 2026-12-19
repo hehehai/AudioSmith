@@ -142,7 +142,7 @@ func (a *app) openDubs(lib *library) {
 	router := a.llmRouter
 	ytdlpPath := func() string { return lib.settings.Get().Dubbing.YtDlp }
 	a.dubSvc = services.NewDubs(services.DubsConfig{
-		Store: lib.store.Dubs(), Bus: lib.bus, Scheduler: lib.sched, Render: lib.svc.Render,
+		Store: lib.store.Dubs(), Bus: lib.bus, Scheduler: lib.sched, Render: lib.svc.Render, Align: lib.svc.Align,
 		Documents: lib.store.Documents(),
 		Engine: func(method string) jobs.Executor {
 			if a.dubEngine != nil {

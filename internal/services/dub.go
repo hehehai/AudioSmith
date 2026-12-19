@@ -193,6 +193,7 @@ type DubsConfig struct {
 	Engine func(method string) jobs.Executor
 	// Render renders lines through the take pipeline (svc.Render).
 	Render    *Takes
+	Align     *Align // optional: used if StageMix runs off LaneGPU and needs LaneGPU alignment
 	ModelPath func(ctx context.Context, repo string) (string, error)
 	// Models are the pipeline's models now (from the catalogue/settings).
 	Models func() DubModels

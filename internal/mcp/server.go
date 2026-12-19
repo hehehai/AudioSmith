@@ -142,13 +142,15 @@ func (s *Server) sessionInitialized(_ context.Context, req *sdk.InitializedReque
 	}
 	id := ss.ID()
 	headerClient, infoClient := "", ""
+	lan := false
 	if req.Extra != nil {
 		headerClient = strings.TrimSpace(req.Extra.Header.Get(api.HeaderClient))
+		lan = req.Extra.Header.Get(api.HeaderVia) == api.ViaLAN
 	}
 	if p := ss.InitializeParams(); p != nil && p.ClientInfo != nil {
 		infoClient = strings.TrimSpace(p.ClientInfo.Name)
 	}
-	s.sessions.opened(id, headerClient, infoClient)
+	s.sessions.openedWith(id, lan, ss.Close, headerClient, infoClient)
 	go func() {
 		ss.Wait()
 		s.sessions.closed(id)
@@ -251,8 +253,12 @@ func (s *Server) sandbox() string {
 func (s *Server) Sandbox() string { return s.sandbox() }
 
 // readable resolves a path argument: clients on this Mac (or with the
-// key) may name any file; LAN clients only files in the sandbox.
+// key) may name any regular file; LAN clients with only the PIN must send
+// audio_base64 and cannot read host paths (not even inside the sandbox).
 func (s *Server) readable(c caller, path string) (string, error) {
+	if !c.trusted() {
+		return "", fmt.Errorf("%s: LAN clients cannot read local file paths; send the audio as audio_base64", api.CodePathNotAllowed)
+	}
 	path = strings.TrimSpace(path)
 	if strings.HasPrefix(path, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -262,27 +268,16 @@ func (s *Server) readable(c caller, path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", fmt.Errorf("invalid_request: the path must be absolute (%s)", path)
 	}
-	if c.trusted() {
-		real, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			return "", fmt.Errorf("invalid_request: cannot read %s: %v", path, err)
-		}
-		return real, nil
-	}
-	// A LAN client learns nothing about files outside the sandbox, not
-	// even whether they exist (code review 11-02, L2): the same answer
-	// for every path that is not a file in it.
-	notAllowed := fmt.Errorf("%s: LAN clients may only read files in AudioSmith's MCP folder; send the audio as base64", api.CodePathNotAllowed)
-	box, err := filepath.EvalSymlinks(s.sandbox())
-	if err != nil {
-		return "", notAllowed
-	}
-	if !inside(box, filepath.Clean(path)) && !inside(s.sandbox(), filepath.Clean(path)) {
-		return "", notAllowed
-	}
 	real, err := filepath.EvalSymlinks(path)
-	if err != nil || !inside(box, real) {
-		return "", notAllowed
+	if err != nil {
+		return "", fmt.Errorf("invalid_request: cannot read %s: %v", path, err)
+	}
+	fi, err := os.Stat(real)
+	if err != nil {
+		return "", fmt.Errorf("invalid_request: cannot read %s: %v", path, err)
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("invalid_request: %s is not a regular file", path)
 	}
 	return real, nil
 }

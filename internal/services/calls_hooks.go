@@ -111,13 +111,14 @@ func (s *Calls) incoming(ctx context.Context, r telephony.VoiceRequest) telephon
 	}
 	lc := s.startLive(c)
 	lc.recipe = func(text string) (core.Take, error) { return s.cfg.Recipe(v, text) }
+	lc.changedLocked()
+	snap := c.clone()
 	s.mu.Unlock()
-	lc.changed()
-	s.publish(c.clone())
-	s.preload(o.STTModel, c.Model)
+	s.publish(snap)
+	s.preload(o.STTModel, snap.Model)
 	s.logEvent(r.CallSID, "incoming")
-	s.armNoStream(c.ID)
-	return telephony.VoiceAnswer{CallID: c.ID}
+	s.armNoStream(snap.ID)
+	return telephony.VoiceAnswer{CallID: snap.ID}
 }
 
 // armNoStream hangs up an answered call whose media stream never comes
