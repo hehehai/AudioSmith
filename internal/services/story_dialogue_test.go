@@ -20,6 +20,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/text"
+	"github.com/hehehai/AudioSmith/internal/text/plan"
 )
 
 // fakeDialogue is the engine's tts.dialogue (each generated turn a tone as
@@ -121,7 +122,7 @@ func TestSoulXParalinguisticPassthrough(t *testing.T) {
 	r.engine, r.recognizer = fd.executor, "m/asr"
 	r.models = func(repo string) ModelInfo {
 		if repo == "m/soulx" {
-			return ModelInfo{Traits: TraitsFor("soulx_podcast", []string{"dialogue", "nonVerbal"}).WithCatalog(0, []string{"[laughter]", "[sigh]", "[breath]", "[cough]"}), Revision: "rs"}
+			return ModelInfo{Traits: TraitsFor("soulx_podcast", []string{"dialogue", "nonVerbal"}).WithCatalog(0, []string{"[laughter]", "[chuckle]", "[sigh]", "[breath]", "[cough]", "[throat_clearing]"}), Revision: "rs"}
 		}
 		return kokoroInfo(repo)
 	}
@@ -172,6 +173,53 @@ func TestSoulXParalinguisticPassthrough(t *testing.T) {
 	}
 	if countSoulXTags(got[3]) != 3 {
 		t.Errorf("countSoulXTags = %d, want 3", countSoulXTags(got[3]))
+	}
+}
+
+func TestSoulXMultilingualNonVerbalTags(t *testing.T) {
+	cases := []struct {
+		raw      string
+		wantTags []string
+		wantSay  string
+	}{
+		{"[轻笑] 真的吗？", []string{"<|laughter|>"}, "真的吗？"},
+		{"【轻笑】你猜。", []string{"<|laughter|>"}, "你猜。"},
+		{"[chuckle] 嘿，[くすくす] 真有意思，[risita] 好吧。", []string{"<|laughter|>", "<|laughter|>", "<|laughter|>"}, "嘿，真有意思，好吧。"},
+		{"<|chuckling|>保留原生透传。", []string{"<|chuckling|>"}, "保留原生透传。"},
+		{"[笑] 太好笑了！[risa]", []string{"<|laughter|>", "<|laughter|>"}, "太好笑了！"},
+		{"[叹气] 今天好累，[ため息] 算了，[suspiro] 歇会儿。", []string{"<|sigh|>", "<|sigh|>", "<|sigh|>"}, "今天好累，算了，歇会儿。"},
+		{"[深呼吸] 来吧，[息] 开始。", []string{"<|breathing|>", "<|breathing|>"}, "来吧，开始。"},
+		{"[咳嗽] 嗓子哑了，[tos] 喝口水。", []string{"<|coughing|>", "<|coughing|>"}, "嗓子哑了，喝口水。"},
+		{"[清嗓] 各位好，[咳払い] 咱们开始，[carraspeo] 请听。", []string{"<|throat_clearing|>", "<|throat_clearing|>", "<|throat_clearing|>"}, "各位好，咱们开始，请听。"},
+	}
+	for _, tc := range cases {
+		stripped, protected, tags := extractSoulXTags(tc.raw)
+		if !slices.Equal(tags, tc.wantTags) {
+			t.Errorf("extractSoulXTags(%q) tags = %v, want %v", tc.raw, tags, tc.wantTags)
+		}
+		if strings.ContainsAny(stripped, "[]【】") {
+			t.Errorf("stripped %q still contains brackets", stripped)
+		}
+		// Clean spoken text for ASR (plan.Build with NonVerbal: false) must not
+		// leak any alias words or tag tokens.
+		plSay := spokenText(plan.Build(stripped, plan.Options{Lang: "zh", NonVerbal: false}))
+		if plSay != tc.wantSay {
+			t.Errorf("ASR say(%q) = %q, want %q", tc.raw, plSay, tc.wantSay)
+		}
+		restored := restoreSoulXTags(spokenText(plan.Build(protected, plan.Options{Lang: "zh", NonVerbal: false})), tags)
+		for _, wantTok := range tc.wantTags {
+			if !strings.Contains(restored, wantTok) {
+				t.Errorf("restored(%q) = %q lacks %q", tc.raw, restored, wantTok)
+			}
+		}
+	}
+	for _, tag := range []string{"[轻笑]", "【轻笑】", "[ため息]", "[suspiro]", "[清嗓]", "[throat_clearing]"} {
+		if !isSoulXBracketTag(tag) {
+			t.Errorf("isSoulXBracketTag(%q) = false, want true", tag)
+		}
+	}
+	if isSoulXBracketTag("[系统提示]") || isSoulXBracketTag("【系统提示】") {
+		t.Error("isSoulXBracketTag matched non-tag")
 	}
 }
 

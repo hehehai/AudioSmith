@@ -86,9 +86,10 @@ const (
 )
 
 // DefaultNonVerbal is the non-verbal tag vocabulary recognised by default:
-// OmniVoice's 13 tags plus [breath] and [cough] (SoulX-Podcast / Irodori).
+// the core tags ([laughter], [chuckle], [sigh], [breath], [cough],
+// [throat_clearing]) plus OmniVoice's tags.
 var DefaultNonVerbal = []string{
-	"laughter", "sigh", "breath", "cough",
+	"laughter", "chuckle", "sigh", "breath", "cough", "throat_clearing",
 	"confirmation-en",
 	"question-en", "question-ah", "question-oh", "question-ei", "question-yi",
 	"surprise-ah", "surprise-oh", "surprise-wa", "surprise-yo",
@@ -134,7 +135,9 @@ func Parse(src string, opt *Options) *Document {
 	}
 	p := parser{src: src, opt: o, nonVerbal: map[string]bool{}, reported: map[string]bool{}}
 	for _, n := range nv {
-		p.nonVerbal[strings.ToLower(n)] = true
+		if k := strings.Trim(strings.ToLower(strings.TrimSpace(n)), "[] "); k != "" {
+			p.nonVerbal[k] = true
+		}
 	}
 	p.run()
 	return &Document{Source: src, Tokens: p.toks, Diags: p.diags}
@@ -224,13 +227,18 @@ func (p *parser) inline(start, end int) {
 	prev := 0
 	tags := text.Tags(seg)
 	if strings.Contains(seg, "【") {
-		// 【对话】 markers are tags too.
-		for _, m := range markers(seg) {
-			if strings.HasPrefix(m.span.Of(seg), "【") {
-				tags = append(tags, m.span)
+		// 【对话】 markers and full-width non-verbal tags (【轻笑】…) are tags too;
+		// unrelated 【系统提示】 stays plain text.
+		fw := fullWidthTags(seg, tags, func(inner string) bool {
+			if _, ok := CanonicalNonVerbal(inner); ok {
+				return true
 			}
+			return p.nonVerbal[strings.ToLower(inner)]
+		})
+		if len(fw) > 0 {
+			tags = append(tags, fw...)
+			slices.SortFunc(tags, func(a, b text.Span) int { return a.Start - b.Start })
 		}
-		slices.SortFunc(tags, func(a, b text.Span) int { return a.Start - b.Start })
 	}
 	for _, t := range tags {
 		if t.Start > prev {
@@ -251,8 +259,7 @@ func (p *parser) addText(a, b int) {
 func (p *parser) tag(sp text.Span) {
 	raw := sp.Of(p.src)
 	if strings.HasPrefix(raw, "【") {
-		open, _ := dialogueWord(strings.TrimSuffix(strings.TrimPrefix(raw, "【"), "】"))
-		p.toks = append(p.toks, Token{Kind: Dialogue, Span: sp, Name: openClose(open)})
+		p.fullWidthTag(sp, raw)
 		return
 	}
 	if strings.HasPrefix(raw, "[[") {
@@ -306,12 +313,14 @@ func (p *parser) tag(sp text.Span) {
 			}
 		}
 		p.toks = append(p.toks, Token{Kind: StyleOff, Span: sp, Name: st})
-	case p.nonVerbal[lower]:
-		p.toks = append(p.toks, Token{Kind: NonVerbal, Span: sp, Name: lower})
 	case isDialogueWord(inner):
 		open, _ := dialogueWord(inner)
 		p.toks = append(p.toks, Token{Kind: Dialogue, Span: sp, Name: openClose(open)})
 	default:
+		if nv, ok := resolveNonVerbalMap(inner, p.nonVerbal); ok {
+			p.toks = append(p.toks, Token{Kind: NonVerbal, Span: sp, Name: nv})
+			return
+		}
 		if !p.reported[lower] {
 			p.reported[lower] = true
 			p.diag(CodeUnknownTag, text.Warning, sp, "tag", raw)

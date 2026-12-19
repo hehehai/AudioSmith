@@ -23,7 +23,7 @@ import (
 )
 
 type speechIn struct {
-	Text           string  `json:"text" jsonschema:"What to say. Markup like [pause 500ms] works; [laughter] on models with non-verbal tags."`
+	Text           string  `json:"text" jsonschema:"What to say. Markup like [pause 500ms] works. Prefer standard English non-verbal tags ([laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing]); common zh/ja/es aliases auto-normalize. Only models with non_verbal in list_models (e.g. SoulX-Podcast, OmniVoice, Irodori) voice them; others strip them cleanly (use instructions on Qwen3-TTS/VoxCPM2)."`
 	Voice          string  `json:"voice,omitempty" jsonschema:"A saved voice (id or name, see list_voices), a built-in speaker of the model, or an OpenAI voice name. Empty: this agent's voice from AudioSmith's settings, else the model's default."`
 	Model          string  `json:"model,omitempty" jsonschema:"A model id from list_models. Empty: AudioSmith's default (or one that can speak the voice)."`
 	Language       string  `json:"language,omitempty" jsonschema:"BCP-47 code (en, zh, fr…). Empty: the voice's or the model's."`
@@ -451,6 +451,9 @@ func (s *Server) listModels(ctx context.Context, req *sdk.CallToolRequest, in li
 		if len(speakers) > 0 {
 			item["voices"] = speakers
 		}
+		if len(e.NonVerbal) > 0 {
+			item["non_verbal"] = e.NonVerbal
+		}
 		out = append(out, item)
 	}
 	return result(map[string]any{"models": out})
@@ -550,7 +553,7 @@ func (s *Server) addTools() {
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_voices", Title: "List voices",
 		Description: "The saved voices, and OpenAI voice names that map to built-in speakers."}, s.listVoices)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_models", Title: "List models",
-		Description: "Speech and speech-to-text models: their friendly names (display_name in English; ui_name as AudioSmith's UI shows it, which is what the user knows: say it, pass the id), a description and tags, what they can do, their built-in voices, whether they are downloaded and their download size (size_gb), their licence, and whether they speak cloned voices only (needs_reference)."}, s.listModels)
+		Description: "Speech and speech-to-text models: their friendly names (display_name in English; ui_name as AudioSmith's UI shows it, which is what the user knows: say it, pass the id), a description and tags, what they can do, their built-in voices, their supported non-verbal tags (non_verbal), whether they are downloaded and their download size (size_gb), their licence, and whether they speak cloned voices only (needs_reference)."}, s.listModels)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "list_languages", Title: "List languages",
 		Description: "Languages a model speaks (or every speech model)."}, s.listLanguages)
 	sdk.AddTool(s.srv, &sdk.Tool{Name: "check_health", Title: "Check health",

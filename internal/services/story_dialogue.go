@@ -44,6 +44,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/dialogue"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/text"
+	"github.com/hehehai/AudioSmith/internal/text/markup"
 	"github.com/hehehai/AudioSmith/internal/text/plan"
 	vd "github.com/hehehai/AudioSmith/internal/voicedesign"
 )
@@ -132,16 +133,19 @@ func dialogueTag(l LineSpec) string {
 	return ""
 }
 
-// soulxBracketTags maps script non-verbal tags (lower-case, without
-// brackets) to SoulX-Podcast's native special tokens.
-var soulxBracketTags = map[string]string{
-	"laughter":  "<|laughter|>",
-	"laugh":     "<|laughter|>",
-	"sigh":      "<|sigh|>",
-	"breath":    "<|breathing|>",
-	"breathing": "<|breathing|>",
-	"cough":     "<|coughing|>",
-	"coughing":  "<|coughing|>",
+// soulxCanonicalTags maps canonical non-verbal tag names
+// (markup.CanonicalNonVerbal) to SoulX-Podcast's native special tokens.
+// Empirical evaluation on SoulX-Podcast 1.7B (#290) showed <|chuckling|>
+// frequently hallucinates at turn start whereas <|laughter|> reliably
+// voices natural laughter, so chuckle maps to <|laughter|> here (hand-written
+// <|chuckling|> still passes through via soulxNativeTags).
+var soulxCanonicalTags = map[string]string{
+	"laughter":        "<|laughter|>",
+	"chuckle":         "<|laughter|>",
+	"sigh":            "<|sigh|>",
+	"breath":          "<|breathing|>",
+	"cough":           "<|coughing|>",
+	"throat_clearing": "<|throat_clearing|>",
 }
 
 // soulxNativeTags are SoulX-Podcast's native paralinguistic special tokens
@@ -156,22 +160,41 @@ var soulxNativeTags = map[string]bool{
 	"<|throat_clearing|>": true,
 }
 
-// isSoulXBracketTag reports whether bracketed tag (e.g. "[laughter]") is
-// supported by SoulX-Podcast.
+// soulxNativeTag resolves an English or multilingual non-verbal tag name
+// (without brackets) via markup.CanonicalNonVerbal to SoulX-Podcast's
+// native token.
+func soulxNativeTag(inner string) (string, bool) {
+	canon, ok := markup.CanonicalNonVerbal(inner)
+	if !ok {
+		return "", false
+	}
+	native, ok := soulxCanonicalTags[canon]
+	return native, ok
+}
+
+// isSoulXBracketTag reports whether a bracketed tag (e.g. "[laughter]",
+// "[轻笑]", "【轻笑】") is supported by SoulX-Podcast.
 func isSoulXBracketTag(tag string) bool {
-	if !strings.HasPrefix(tag, "[") || !strings.HasSuffix(tag, "]") {
+	var inner string
+	switch {
+	case strings.HasPrefix(tag, "[") && strings.HasSuffix(tag, "]"):
+		inner = tag[1 : len(tag)-1]
+	case strings.HasPrefix(tag, "【") && strings.HasSuffix(tag, "】"):
+		inner = strings.TrimSuffix(strings.TrimPrefix(tag, "【"), "】")
+	default:
 		return false
 	}
-	_, ok := soulxBracketTags[strings.ToLower(strings.TrimSpace(tag[1:len(tag)-1]))]
+	_, ok := soulxNativeTag(inner)
 	return ok
 }
 
 // extractSoulXTags finds SoulX-Podcast paralinguistic tags ([laughter],
-// [laugh], [sigh], [breath], [breathing], [cough], [coughing] and native
-// <|...|> tokens) in raw, returning a stripped version for clean spoken
-// text / ASR checks, a placeholder-protected version for normalisation and
-// lexicon lowering, and the list of canonical native tags. Inline
-// [[word|say]] overrides are left untouched.
+// [chuckle], [sigh], [breath], [cough], [throat_clearing], their common
+// multilingual aliases in […] or 【…】, and native <|...|> tokens) in raw,
+// returning a stripped version for clean spoken text / ASR checks, a
+// placeholder-protected version for normalisation and lexicon lowering,
+// and the list of canonical native tags. Inline [[word|say]] overrides
+// are left untouched.
 func extractSoulXTags(raw string) (stripped, protected string, tags []string) {
 	var st, pr strings.Builder
 	for i := 0; i < len(raw); {
@@ -188,11 +211,26 @@ func extractSoulXTags(raw string) (stripped, protected string, tags []string) {
 			if end := strings.IndexByte(raw[i+1:], ']'); end >= 0 {
 				inner := raw[i+1 : i+1+end]
 				if !strings.ContainsAny(inner, "[\n\r") {
-					if native, ok := soulxBracketTags[strings.ToLower(strings.TrimSpace(inner))]; ok {
+					if native, ok := soulxNativeTag(inner); ok {
 						st.WriteByte(' ')
 						fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
 						tags = append(tags, native)
 						i += end + 2
+						continue
+					}
+				}
+			}
+		}
+		if strings.HasPrefix(raw[i:], "【") {
+			bodyStart := i + len("【")
+			if end := strings.Index(raw[bodyStart:], "】"); end >= 0 {
+				inner := raw[bodyStart : bodyStart+end]
+				if !strings.ContainsAny(inner, "【\n\r") {
+					if native, ok := soulxNativeTag(inner); ok {
+						st.WriteByte(' ')
+						fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
+						tags = append(tags, native)
+						i = bodyStart + end + len("】")
 						continue
 					}
 				}

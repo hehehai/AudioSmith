@@ -268,7 +268,8 @@ func speakerLine(src string, ln text.Span, extra map[string]bool) (Line, bool) {
 		low := strings.ToLower(name)
 		base, _, _ := strings.Cut(low, " ")
 		base, _, _ = strings.Cut(base, ":")
-		if !reserved[base] && !extra[low] && !strings.HasPrefix(low, "/") && isName(name) {
+		_, isNV := text.CanonicalNonVerbal(name)
+		if !reserved[base] && !isNV && !extra[low] && !strings.HasPrefix(low, "/") && isName(name) {
 			body := text.Span{Start: ln.Start + m[1], End: ln.End}
 			return withDirection(src, Line{Speaker: cleanName(name), Text: body.Of(src), Span: body, Kind: Tagged}), true
 		}
@@ -362,19 +363,31 @@ func cleanName(s string) string {
 	return strings.Join(words, " ")
 }
 
-// markupOnly reports whether a line is only markup tags ("[pause 1s]"):
-// it stays with the speaker line above it.
+// markupOnly reports whether a line is only markup tags ("[pause 1s]",
+// "[轻笑]", "【轻笑】"): it stays with the speaker line above it.
 func markupOnly(line string) bool {
 	line = strings.TrimSpace(line)
 	for line != "" {
-		if line[0] != '[' {
+		switch {
+		case line[0] == '[':
+			end := strings.IndexByte(line, ']')
+			if end < 0 {
+				return false
+			}
+			line = strings.TrimSpace(line[end+1:])
+		case strings.HasPrefix(line, "【"):
+			body := line[len("【"):]
+			end := strings.Index(body, "】")
+			if end < 0 {
+				return false
+			}
+			if _, ok := text.CanonicalNonVerbal(body[:end]); !ok {
+				return false
+			}
+			line = strings.TrimSpace(body[end+len("】"):])
+		default:
 			return false
 		}
-		end := strings.IndexByte(line, ']')
-		if end < 0 {
-			return false
-		}
-		line = strings.TrimSpace(line[end+1:])
 	}
 	return true
 }

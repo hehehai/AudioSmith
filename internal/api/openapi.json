@@ -4828,7 +4828,7 @@
           },
           "input": {
             "type": "string",
-            "description": "The text, at most 4096 characters. Markup ([pause 500ms], [laughter] on models that take it) is honoured.",
+            "description": "The text, at most 4096 characters. Markup ([pause 500ms]; prefer English non-verbal tags [laughter]/[chuckle]/[sigh]/[breath]/[cough]/[throat_clearing], with common zh/ja/es aliases auto-normalized; voiced only by models with non_verbal, cleanly stripped on others—use instructions on Qwen3-TTS/VoxCPM2) is honoured.",
             "maxLength": 4096
           },
           "voice": {
@@ -6558,7 +6558,7 @@
           },
           "dialogue_tags": {
             "type": "boolean",
-            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter/sighs from strong line emotions; inline [laughter], [sigh], [breath], [cough] and native <|...|> tags are always kept."
+            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter/sighs from strong line emotions; inline [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing] (and common zh/ja/es aliases) and native <|...|> tags are always kept."
           },
           "script": {
             "type": "string",
@@ -7534,7 +7534,7 @@
               "properties": {
                 "text": {
                   "type": "string",
-                  "description": "What is said (script markup works: [pause 500ms], tone tags); for a chapter line, its title."
+                  "description": "What is said (script markup works: [pause 500ms]; prefer English non-verbal tags [laughter]/[chuckle]/[sigh]/[breath]/[cough]/[throat_clearing], common zh/ja/es aliases auto-normalize, voiced only by models with non_verbal, cleanly stripped on others); for a chapter line, its title."
                 },
                 "speaker": {
                   "type": "string",
@@ -7665,11 +7665,11 @@
           },
           "dialogue_model": {
             "type": "string",
-            "description": "soulx (SoulX-Podcast, default: up to 64 turns / 3200 CJK chars per segment, keeps [laughter]/[sigh]/[breath]/[cough] & <|...|> tags), moss or vibevoice."
+            "description": "soulx (SoulX-Podcast, default: up to 64 turns / 3200 CJK chars per segment, keeps [laughter]/[chuckle]/[sigh]/[breath]/[cough]/[throat_clearing], common zh/ja/es aliases & <|...|> tags), moss or vibevoice."
           },
           "dialogue_tags": {
             "type": "boolean",
-            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter or sighs on lines with strong happy/sad emotions; inline [laughter], [sigh], [breath], [cough] and <|...|> tags are always kept."
+            "description": "Stories (SoulX-Podcast): true auto-adds natural laughter or sighs on lines with strong happy/sad emotions; inline [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing] (common zh/ja/es aliases auto-normalize) and <|...|> tags are always kept."
           },
           "align_words": {
             "type": "boolean",

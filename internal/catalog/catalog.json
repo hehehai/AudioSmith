@@ -325,7 +325,7 @@
         {"code": "en"}
       ],
       "capabilities": ["dialogue", "clone", "seed", "sampling", "steps", "nonVerbal"],
-      "nonVerbal": ["[laughter]", "[sigh]", "[breath]", "[cough]"],
+      "nonVerbal": ["[laughter]", "[chuckle]", "[sigh]", "[breath]", "[cough]", "[throat_clearing]"],
       "sampleRate": 24000,
       "rtf": 0.7,
       "size": 2425254910,

@@ -26,7 +26,6 @@
 package plan
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -234,12 +233,14 @@ func Build(src string, o Options) Plan {
 			// nothing matches inside it.
 			add(t.Span.Of(src), t.Span)
 		case markup.NonVerbal:
-			if o.NonVerbal && (o.NonVerbalTags == nil || slices.Contains(o.NonVerbalTags, t.Name)) {
-				add(" ["+t.Name+"] ", t.Span)
-			} else {
-				warn(CodeNonVerbalRemoved, t.Span, "tag", "["+t.Name+"]")
-				add(" ", t.Span)
+			if o.NonVerbal {
+				if resolved, ok := markup.ResolveNonVerbal(t.Name, o.NonVerbalTags); ok {
+					add(" ["+resolved+"] ", t.Span)
+					break
+				}
 			}
+			warn(CodeNonVerbalRemoved, t.Span, "tag", "["+t.Name+"]")
+			add(" ", t.Span)
 		case markup.Unknown:
 			if o.NonVerbal {
 				add(t.Text, t.Span)

@@ -167,6 +167,10 @@ func tagKind(tag string) editor.TokenKind {
 		return editor.TokenInvalid // Stories only
 	case slices.Contains(markup.DefaultNonVerbal, inner):
 		return editor.TokenString
+	default:
+		if _, ok := markup.CanonicalNonVerbal(inner); ok {
+			return editor.TokenString
+		}
 	}
 	return editor.TokenComment
 }
@@ -185,7 +189,7 @@ func (a *app) scriptStats() scriptStats {
 	s.statsFor, s.statsKey = a.text, key
 	doc := markup.Parse(a.text, &markup.Options{NoChapters: true})
 	st := doc.Stats()
-	pl := plan.Build(a.text, plan.Options{NonVerbal: tr.NonVerbal, Speed: tr.Speed, MaxChars: tr.MaxChars,
+	pl := plan.Build(a.text, plan.Options{NonVerbal: tr.NonVerbal, NonVerbalTags: tr.NonVerbalTags, Speed: tr.Speed, MaxChars: tr.MaxChars,
 		MaxCharsCJK: tr.MaxCharsCJK, NoNormalize: true})
 	s.stats = scriptStats{
 		chars: utf8.RuneCountInString(strings.TrimSpace(a.text)), words: st.Words, unspace: st.Chars,

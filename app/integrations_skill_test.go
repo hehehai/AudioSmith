@@ -178,7 +178,7 @@ func TestAgentSkill(t *testing.T) {
 					"licence_required", "needs_reference", "/v1/audio/speech", "response_format=srt", "confirm: true", "wait_seconds: 30",
 					"confirm_required", "busy", "job_id", "longform:…", "dub:…", "workflow:…", "reference/tools.md", `format: "m4b"`,
 					`target_languages: ["en"]`, `loudness: "podcast"`, "/api/jobs/{id}?wait=30",
-					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "generate_music", "polish_music", "align_audio", "align: true", "md-plain",
+					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "[chuckle]", "[throat_clearing]", "non_verbal", "generate_music", "polish_music", "align_audio", "align: true", "md-plain",
 					"skill_revision", health.SkillRevision, "update_available", "/api/agent-skill?agent=" + slug + "&file=SKILL.md"} {
 					if lang == "zh-Hans" && w == "port 4000" {
 						w = "端口 4000"
@@ -198,7 +198,7 @@ func TestAgentSkill(t *testing.T) {
 						t.Errorf("%s %s: stale wording %q still present", lang, slug, stale)
 					}
 				}
-				for _, rw := range []string{"irodori-tts-v4.1-small-pdd-4step-8bit", "qwen3-asr-1.7b-4bit", "parakeet-tdt-0.6b-v3", "dialogue_tags", "dialogue_note", "md-plain"} {
+				for _, rw := range []string{"irodori-tts-v4.1-small-pdd-4step-8bit", "qwen3-asr-1.7b-4bit", "parakeet-tdt-0.6b-v3", "dialogue_tags", "dialogue_note", "non_verbal", "[chuckle]", "[throat_clearing]", "md-plain"} {
 					if !strings.Contains(ref, rw) {
 						t.Errorf("%s %s: reference/tools.md lacks %q", lang, slug, rw)
 					}

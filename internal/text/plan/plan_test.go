@@ -132,11 +132,61 @@ func TestCJKChunkLimitAndSpell(t *testing.T) {
 }
 
 func TestNothingToSay(t *testing.T) {
-	for _, src := range []string{"", "   ", "[pause 1s]", "…!", "[laughter]"} {
+	for _, src := range []string{"", "   ", "[pause 1s]", "…!", "[laughter]", "[轻笑]", "【叹气】"} {
 		p := Build(src, Options{})
 		if !hasCode(p, CodeNothingToSay) {
 			t.Errorf("%q: %v / %s", src, codes(p), p.String())
 		}
+	}
+}
+
+func TestMultilingualNonVerbalLowering(t *testing.T) {
+	// 1. Model without NonVerbal (Qwen3-TTS / VoxCPM2 / Kokoro / MOSS-TTSD):
+	// multilingual aliases in […] and 【…】 are cleanly stripped with
+	// CodeNonVerbalRemoved and NEVER spoken aloud.
+	plain := Build("他[轻笑]着说，【叹气】算了，[risa] [ため息] [清嗓子]。", Options{Lang: "zh", NonVerbal: false})
+	if len(plain.Segments) != 1 || plain.Segments[0].Text != "他着说，算了，。" {
+		t.Fatalf("plain zh: %+v", plain.Segments)
+	}
+	for _, leak := range []string{"轻笑", "叹气", "risa", "ため息", "清嗓子", "laughter", "chuckle", "sigh", "throat_clearing"} {
+		if strings.Contains(plain.Segments[0].Text, leak) {
+			t.Errorf("plain engine leaked %q into %q", leak, plain.Segments[0].Text)
+		}
+	}
+	if !hasCode(plain, CodeNonVerbalRemoved) {
+		t.Errorf("expected CodeNonVerbalRemoved, got %v", codes(plain))
+	}
+
+	// 2. OmniVoice (laughter + sigh, no chuckle/cough/throat_clearing):
+	// [轻笑] and 【くすくす】 gently downgrade to [laughter]; [咳嗽] and [清嗓]
+	// are stripped with CodeNonVerbalRemoved and never read literally.
+	omniTags := []string{"laughter", "sigh", "confirmation-en"}
+	omni := Build("Well [轻笑] okay 【くすくす】 [咳嗽] [清嗓] [suspiro] done.", Options{
+		Lang: "en", NonVerbal: true, NonVerbalTags: omniTags,
+	})
+	if len(omni.Segments) != 1 {
+		t.Fatalf("omni segments: %+v", omni.Segments)
+	}
+	wantOmni := "Well [laughter] okay [laughter] [sigh] done."
+	if omni.Segments[0].Text != wantOmni {
+		t.Errorf("omni text = %q, want %q", omni.Segments[0].Text, wantOmni)
+	}
+	if !hasCode(omni, CodeNonVerbalRemoved) {
+		t.Errorf("omni should warn CodeNonVerbalRemoved for cough/throat_clearing, got %v", codes(omni))
+	}
+
+	// 3. SoulX-Podcast full 6-tag allow-list keeps all 6 canonical tags and
+	// strips OmniVoice-only tags cleanly.
+	soulxTags := []string{"laughter", "chuckle", "sigh", "breath", "cough", "throat_clearing"}
+	soulx := Build("[轻笑] [清嗓] [ため息] [息] [tos] [risa] [surprise-ah] hello.", Options{
+		Lang: "en", NonVerbal: true, NonVerbalTags: soulxTags,
+	})
+	wantSoulX := "[chuckle] [throat_clearing] [sigh] [breath] [cough] [laughter] hello."
+	if len(soulx.Segments) != 1 || soulx.Segments[0].Text != wantSoulX {
+		t.Errorf("soulx text = %+v, want %q", soulx.Segments, wantSoulX)
+	}
+	if !hasCode(soulx, CodeNonVerbalRemoved) {
+		t.Errorf("soulx should warn CodeNonVerbalRemoved for [surprise-ah], got %v", codes(soulx))
 	}
 }
 

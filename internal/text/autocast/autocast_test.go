@@ -145,10 +145,30 @@ func TestSpeaker(t *testing.T) {
 		{"[Mia] (pleading) Please?", "Mia", "pleading", len("[Mia] (pleading) "), true},
 		{"Note: no", "", "", 0, false},
 		{"他放下碗。", "", "", 0, false},
+		{"[轻笑]", "", "", 0, false},
+		{"[笑い]", "", "", 0, false},
+		{"[suspiro]", "", "", 0, false},
+		{"[轻笑] 真的吗？", "", "", 0, false},
+		{"[clear throat] Ready.", "", "", 0, false},
+		{"[aclarar la garganta]", "", "", 0, false},
 	} {
 		name, dir, body, ok := Speaker(c.line)
 		if name != c.name || dir != c.dir || body != c.body || ok != c.ok {
 			t.Errorf("%q: %q %q %d %v", c.line, name, dir, body, ok)
+		}
+	}
+}
+
+func TestMultilingualNonVerbalNotSpeakers(t *testing.T) {
+	src := "[轻笑]\n你好。\n\n[笑い]\nこんにちは。\n\n[suspiro]\nHola.\n\n林夏：真的吗？\n【轻笑】\n陈默：嗯。"
+	r := Detect(src, nil)
+	wantSpeakers := []string{"林夏", "陈默"}
+	if !slices.Equal(r.Speakers, wantSpeakers) {
+		t.Fatalf("speakers = %q, want %q (lines=%q)", r.Speakers, wantSpeakers, view(r))
+	}
+	for _, l := range r.Lines {
+		if l.Speaker == "轻笑" || l.Speaker == "笑い" || l.Speaker == "Suspiro" {
+			t.Errorf("non-verbal tag misclassified as speaker: %+v", l)
 		}
 	}
 }

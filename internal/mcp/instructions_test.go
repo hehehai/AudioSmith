@@ -65,7 +65,7 @@ func TestInstructions(t *testing.T) {
 	}
 	for _, s := range []string{"127.0.0.1", "licence_required", "model_not_downloaded", "needs_reference", "voice://{id}", "history://recent", "consent: true", "timestamps: true",
 		"job_id", "confirm: true", "confirm_required", "busy", "SoulX-Podcast", "93 curated",
-		"skill_revision", "update_available", "/api/agent-skill"} {
+		"skill_revision", "update_available", "/api/agent-skill", "non_verbal", "[chuckle]", "[throat_clearing]"} {
 		if !strings.Contains(Instructions, s) {
 			t.Errorf("the instructions lack %q", s)
 		}
@@ -103,5 +103,37 @@ func TestInstructions(t *testing.T) {
 		if !marked[id] {
 			t.Errorf("needs_reference missing %s in %v", id, marked)
 		}
+	}
+	// list_models exposes non_verbal for models that support non-verbal tags
+	// (including SoulX-Podcast's 6 core tags) and omits it for models that don't.
+	byID := map[string]map[string]any{}
+	for _, m := range out.Models {
+		byID[m["id"].(string)] = m
+	}
+	if sx, ok := byID["soulx-podcast-1.7b-8bit"]; !ok {
+		t.Errorf("list_models missing soulx-podcast-1.7b-8bit")
+	} else {
+		raw, _ := json.Marshal(sx["non_verbal"])
+		var got []string
+		json.Unmarshal(raw, &got)
+		wantSX := []string{"[laughter]", "[chuckle]", "[sigh]", "[breath]", "[cough]", "[throat_clearing]"}
+		if len(got) != len(wantSX) {
+			t.Errorf("soulx non_verbal = %v, want %v", got, wantSX)
+		} else {
+			for i, w := range wantSX {
+				if got[i] != w {
+					t.Errorf("soulx non_verbal[%d] = %q, want %q", i, got[i], w)
+				}
+			}
+		}
+	}
+	if ov, ok := byID["omnivoice-bf16"]; !ok || ov["non_verbal"] == nil {
+		t.Errorf("list_models missing non_verbal on omnivoice-bf16: %+v", ov)
+	}
+	if iro, ok := byID["irodori-tts-v4.1-small-pdd-4step-8bit"]; !ok || iro["non_verbal"] == nil {
+		t.Errorf("list_models missing non_verbal on irodori-tts-v4.1-small-pdd-4step-8bit: %+v", iro)
+	}
+	if ko, ok := byID["kokoro-82m-bf16"]; ok && ko["non_verbal"] != nil {
+		t.Errorf("kokoro should not expose non_verbal: %+v", ko["non_verbal"])
 	}
 }
