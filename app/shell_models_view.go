@@ -485,35 +485,8 @@ func mb(n int64) string {
 // ActNow app uses gets the family's dialog (models_family.go); the files
 // of one only a dev build uses stay too, but the dialog is the plain one.
 func (a *app) modelsAlerts() {
-	sharedOpen := ui.NewSignal(a.deleteAsk && len(a.deleteShared) > 0)
-	plainOpen := ui.NewSignal(a.deleteAsk && len(a.deleteShared) == 0)
-	ui.Watch(func() bool {
-		_ = a.rev.Get()
-		return a.deleteAsk && len(a.deleteShared) > 0
-	}, func(want, _ bool) {
-		if sharedOpen.Peek() != want {
-			sharedOpen.Set(want)
-		}
-	})
-	ui.Watch(func() bool {
-		_ = a.rev.Get()
-		return a.deleteAsk && len(a.deleteShared) == 0
-	}, func(want, _ bool) {
-		if plainOpen.Peek() != want {
-			plainOpen.Set(want)
-		}
-	})
-	firstPlain := true
-	ui.Watch(plainOpen.Get, func(v, _ bool) {
-		if firstPlain {
-			firstPlain = false
-			return
-		}
-		if !v && a.deleteAsk && len(a.deleteShared) == 0 {
-			a.deleteAsk = false
-			a.bumpLater()
-		}
-	})
+	sharedOpen := a.syncOpenSignal(func() bool { return a.deleteAsk && len(a.deleteShared) > 0 }, nil)
+	plainOpen := a.syncOpenSignal(func() bool { return a.deleteAsk && len(a.deleteShared) == 0 }, func() { a.deleteAsk = false })
 	a.removeSharedDialog(sharedOpen) // models_family.go
 	modalAlertDialogDynamic(plainOpen, func() (string, string, []ui.AlertButton) {
 		e := a.deleting

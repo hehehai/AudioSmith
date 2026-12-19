@@ -111,7 +111,7 @@ func swiftComponents(root string) ([]component, error) {
 func swiftComponent(root string, p swiftPin) (component, error) {
 	spdx, ok := swiftLicences[p.name]
 	if !ok {
-		return component{}, fmt.Errorf("Swift package %s has no licence in swiftLicences (internal/tools/thirdparty/tables.go): read its licence and add it", p.name)
+		return component{}, fmt.Errorf("swift package %s has no licence in swiftLicences (internal/tools/thirdparty/tables.go): read its licence and add it", p.name)
 	}
 	version := p.version
 	if version == "" {

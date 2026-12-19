@@ -210,8 +210,8 @@ func (a *app) trSpeakersBar(tr *core.Transcript, labels []string) {
 			})
 			spk := l
 			openSig := ui.NewSignal(a.trRename == spk && a.trRenOpen)
-			ui.Watch(openSig.Get, func(v, _ bool) {
-				if !v && a.trRename == spk && a.trRenOpen {
+			watchClose(openSig, func() {
+				if a.trRename == spk && a.trRenOpen {
 					a.trRenOpen = false
 					a.bump()
 				}

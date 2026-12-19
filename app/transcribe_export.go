@@ -99,15 +99,8 @@ func (a *app) exportAllTranscripts() {
 func (a *app) saveTranscriptFile(title, name, ext string, data []byte) {
 	o := mygo.SaveDialogOptions{Title: title, DefaultPath: name, Filters: fileTypes(strings.ToUpper(ext), ext)}
 	a.saveFileOr(trExportDir, o, func(dst string) {
-		a.background(func() {
-			err := os.WriteFile(dst, data, 0o644)
-			a.post(func() {
-				if err != nil {
-					a.toastWarn(i18n.T("Export failed: %v", err))
-				} else {
-					a.toast(i18n.T("Exported %s", filepath.Base(dst)))
-				}
-			})
+		a.exportInBackground(i18n.T("Exported %s", filepath.Base(dst)), func() error {
+			return os.WriteFile(dst, data, 0o644)
 		})
 	})
 }

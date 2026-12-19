@@ -225,102 +225,25 @@ func (a *app) languageChosen(code, value string) {
 
 // languagePicker is the language button and its searchable list.
 func (a *app) languagePicker() {
-	c := ui.Current()
-	t := curTheme(c)
 	p := a.preset()
 	if !p.Has(catalog.CapLanguage) && p.ID != "custom" {
 		return
 	}
 	btn := dropButton(icons.Global, a.languageLabel()).Tooltip(i18n.T("Language of the script"))
-	btn.OnClick(func() {
-		defer a.bump()
-		a.composer.langOpen = !a.composer.langOpen
-	})
-	ui.Popover(btn, usePtr(a, &a.composer.langOpen), func(panel ui.Element) {
-		panel.Style(popoverMotion())
-		codes, valueOf, all := languageSupport(p)
-		var langs []lang.Language
-		if q := strings.TrimSpace(a.composer.langQuery); q != "" {
-			langs = lang.Search(q)
-		} else {
-			langs = lang.All()
-		}
-		opts := lang.Annotate(langs, codes)
-		if all {
-			for i := range opts {
-				opts[i].Supported, opts[i].ModelCode = true, opts[i].Code
-			}
-		}
-		// What the model speaks first.
-		slices.SortStableFunc(opts, func(x, y lang.Option) int {
-			switch {
-			case x.Supported == y.Supported:
-				return 0
-			case x.Supported:
-				return -1
-			}
-			return 1
-		})
-		ui.Column().Key("lang-picker").Style(style.Width(px(t, 320)), style.Gap(px(t, 6)), style.Padding(px(t, 6))).Children(func() {
-			uiTextInput(usePtr(a, &a.composer.langQuery)).Placeholder(i18n.T("Search 650 languages")).Key("lang-search").Label(i18n.T("Search languages")).Style(searchInputRadius(t))
-			ui.Row().Style(style.Gap(px(t, 6)), style.Wrap(true)).Children(func() {
-				uiButton(i18n.T("Auto-detect")).Key("lang-auto").OnClick(func() {
-					defer a.bump()
-					a.language = ""
-					a.composer.langOpen = false
-				})
-				for _, code := range a.recentLangs {
-					if code == "" {
-						continue
-					}
-					l, ok := lang.Lookup(code)
-					if !ok {
-						continue
-					}
-					mc, supported := lang.Match(codes, code)
-					if all {
-						mc, supported = code, true
-					}
-					if !supported {
-						continue
-					}
-					uiButton(strings.TrimSpace(l.Flag() + " " + l.NameIn(i18n.Locale()))).Key("lang-recent-" + code).OnClick(func() {
-						defer a.bump()
-						a.languageChosen(code, valueOf(mc))
-					})
-				}
-			})
-			ui.List(opts, func(o lang.Option) string { return o.Code }, func(o lang.Option, _ ui.ListRow) {
-				row := ui.ButtonBase().Key("lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, 8)), style.Radius(px(t, radiusTag))).Disabled(!o.Supported).
-					Label(o.NameIn(i18n.Locale()))
-				if o.Supported {
-					row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-					row.OnClick(func() {
-						a.languageChosen(o.Code, valueOf(o.ModelCode))
-						a.bump()
-					})
-				}
-				row.Children(func() {
-					muted := style.Palette.TextMuted
-					text := style.Palette.Text
-					if !o.Supported {
-						text = muted
-					}
-					ui.Text(o.Flag()).Style(style.Width(px(t, 22)))
-					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-						name := o.NameIn(i18n.Locale())
-						if o.Native != "" && o.Native != name {
-							name += " · " + o.Native
-						}
-						ui.Text(name).Style(style.TextColor(text), style.SingleLine(true), style.Ellipsis("…"))
-						if !o.Supported {
-							ui.Text(i18n.T("Not supported by %s", modelRef(p))).Style(style.FontSize(px(t, 11)), style.TextColor(muted), style.SingleLine(true), style.Ellipsis("…"))
-						}
-					})
-					ui.Text(o.Code).Style(style.FontSize(px(t, 11)), style.TextColor(muted))
-				})
-			})
-		})
+	codes, valueOf, all := languageSupport(p)
+	a.langPicker(langPickerSpec{
+		keyPrefix:     "lang",
+		btn:           btn,
+		open:          &a.composer.langOpen,
+		query:         &a.composer.langQuery,
+		width:         320,
+		supported:     codes,
+		allSupported:  all,
+		recentRow:     true,
+		recents:       a.recentLangs[:],
+		unsupportedBy: modelRef(p),
+		onAuto:        func() { a.language, a.composer.langOpen = "", false },
+		onChoose:      func(o lang.Option) { a.languageChosen(o.Code, valueOf(o.ModelCode)) },
 	})
 }
 

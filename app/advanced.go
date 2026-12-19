@@ -51,10 +51,7 @@ func changesLabel(changes []string) string {
 func (a *app) advancedSection(page string, changes []string, locked bool, reset func(), body func()) {
 	c := ui.Current()
 	t := curTheme(c)
-	openSig := ui.NewSignal(a.advancedOpen(page))
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		a.setAdvancedOpen(page, v)
-	})
+	openSig := watchOpen(a.advancedOpen(page), func(v bool) { a.setAdvancedOpen(page, v) })
 	collapsible(i18n.T("Advanced"), openSig, func() {
 		caption(changesLabel(changes)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(strings.Join(changes, " · "))
 	}, func() {

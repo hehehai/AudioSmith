@@ -284,9 +284,7 @@ func (a *app) trExportOrder() []string {
 
 // trLanguageButton picks the language spoken, or detection.
 func (a *app) trLanguageButton(e catalog.Entry) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
+	t := curTheme(ui.Current())
 	p := &a.trLang
 	name := langName(a.prefs.Transcribe.Language)
 	var btn ui.Element
@@ -296,85 +294,22 @@ func (a *app) trLanguageButton(e catalog.Entry) {
 		btn = dropButton(icons.Global, name).Style(style.MaxWidth(px(t, 180)))
 	}
 	btn.Tooltip(i18n.T("Language spoken"))
-	btn.OnClick(func() {
-		defer a.bump()
-		p.open = !p.open
-	})
-	ui.Popover(btn, usePtr(a, &p.open), func(panel ui.Element) {
-		panel.Style(popoverMotion())
-		langs := lang.All()
-		if q := strings.TrimSpace(p.query); q != "" {
-			langs = lang.Search(q)
-		}
-		supported := a.trLanguages(a.trMode == 0)
-		opts := lang.Annotate(langs, supported)
-		if len(supported) == 0 {
-			for i := range opts {
-				opts[i].Supported = true
-			}
-		}
-		opts = sortSupported(opts)
-		choose := func(code string) {
-			p.open = false
-			a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = code })
-		}
-		ui.Column().Key("tr-lang-picker").Style(style.Width(px(t, 300)), style.Gap(px(t, sp1)), style.Padding(px(t, sp1))).Children(func() {
-			uiTextInput(usePtr(a, &p.query)).Placeholder(i18n.T("Search 650 languages")).Key("tr-lang-search").Label(i18n.T("Search languages")).Style(searchInputRadius(t))
-			auto := ui.ButtonBase().Key("tr-lang-auto").Style(style.Padding(px(t, 5), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, sp2)), style.Align(style.Center)).Label(i18n.T("Auto-detect"))
-			auto.Style(style.Hover(style.Background(k.Hover)))
-			auto.OnClick(func() {
-				defer a.bump()
-				choose("")
-			})
-			auto.Children(func() {
-				ui.Text(i18n.T("Auto-detect")).Style(style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-				if a.prefs.Transcribe.Language == "" {
-					iconMark(icons.Check, k.AccentInk, "")
-				}
-			})
-			indices := make([]int, len(opts))
-			for i := range indices {
-				indices[i] = i
-			}
-			ui.List(indices, func(i int) string { return opts[i].Code }, func(i int, _ ui.ListRow) {
-				o := opts[i]
-				row := ui.ButtonBase().Key("tr-lang-"+o.Code).Style(style.Padding(px(t, 4), px(t, sp2)), style.Radius(px(t, radiusControl)), style.Gap(px(t, 6)), style.Align(style.Center)).Disabled(!o.Supported).Label(o.NameIn(i18n.Locale()))
-				if o.Supported {
-					code := o.Code
-					row.Style(style.Hover(style.Background(k.Hover))).OnClick(func() {
-						choose(code)
-						a.bump()
-					})
-				}
-				row.Children(func() {
-					color := k.Text
-					if !o.Supported {
-						color = k.Text3
-					}
-					ui.Text(o.Flag()).Style(style.Width(px(t, 22)))
-					ui.Text(o.NameIn(i18n.Locale())).Style(style.TextColor(color), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-					if o.Code == a.prefs.Transcribe.Language {
-						iconMark(icons.Check, k.AccentInk, "")
-					}
-					ui.Text(o.Code).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))
-				})
-			}).Key("tr-lang-list").Style(style.Height(func() float32 { return min(px(t, 280), c.Size().Get().Height*0.45) }))
-		})
-	})
-}
-
-// sortSupported puts the languages a model speaks first.
-func sortSupported(opts []lang.Option) []lang.Option {
-	out := make([]lang.Option, 0, len(opts))
-	for _, o := range opts {
-		if o.Supported {
-			out = append(out, o)
-		}
+	supported := a.trLanguages(a.trMode == 0)
+	choose := func(code string) {
+		p.open = false
+		a.updateSettings(func(s *settings.Settings) { s.Transcribe.Language = code })
 	}
-	for _, o := range opts {
-		if !o.Supported {
-			out = append(out, o)
-		}
-	}
-	return out
+	a.langPicker(langPickerSpec{
+		keyPrefix:    "tr-lang",
+		btn:          btn,
+		open:         &p.open,
+		query:        &p.query,
+		selected:     a.prefs.Transcribe.Language,
+		width:        300,
+		listHeight:   280,
+		supported:    supported,
+		allSupported: len(supported) == 0,
+		onAuto:       func() { choose("") },
+		onChoose:     func(o lang.Option) { choose(o.Code) },
+	})
 }

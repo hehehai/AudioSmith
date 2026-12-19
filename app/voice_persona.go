@@ -171,16 +171,13 @@ func (a *app) exportVoiceTo(id, voiceName string, includeRef bool, licence strin
 			if err == nil {
 				a.recordVoiceExport(id, dst) // M3: the Projects page's Exports (projects.go, thread #18)
 			}
-			a.post(func() {
-				switch {
-				case errors.Is(err, services.ErrNoPreview):
+			if errors.Is(err, services.ErrNoPreview) {
+				a.post(func() {
 					a.toast(i18n.T("This voice has no sample to share as its preview (its takes stay private): lock a take as its identity on its page first."))
-				case err != nil:
-					a.toastWarn(i18n.T("Export failed: %v", err))
-				default:
-					a.toast(i18n.T("Exported %s", filepath.Base(dst)))
-				}
-			})
+				})
+				return
+			}
+			a.toastExport(err, i18n.T("Exported %s", filepath.Base(dst)))
 		})
 	})
 }

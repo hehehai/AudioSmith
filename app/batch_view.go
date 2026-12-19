@@ -468,8 +468,8 @@ func (a *app) batchConfirm() {
 		return
 	}
 	openSig := ui.NewSignal(true)
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if !v && b.confirm != "" {
+	watchClose(openSig, func() {
+		if b.confirm != "" {
 			b.confirm = ""
 			a.bump()
 		}

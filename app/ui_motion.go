@@ -155,17 +155,10 @@ func modalDialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 	})
 }
 
-// modalAlertDialog shows a confirmation dialog with the unified blurred
-// backdrop mask and enter/exit transition, preserving AlertDialog's
+// modalAlertDialogDynamic shows a persistent confirmation dialog with the
+// unified blurred backdrop mask and enter/exit transition whose title,
+// message, or buttons depend on live app state, preserving AlertDialog's
 // accessible role, default/destructive button styling, and Escape close.
-func modalAlertDialog(open *ui.Signal[bool], title, message string, buttons ...ui.AlertButton) {
-	modalAlertDialogDynamic(open, func() (string, string, []ui.AlertButton) {
-		return title, message, buttons
-	})
-}
-
-// modalAlertDialogDynamic is modalAlertDialog for persistent dialogs
-// whose title, message, or buttons depend on live app state.
 func modalAlertDialogDynamic(open *ui.Signal[bool], build func() (title, message string, buttons []ui.AlertButton)) {
 	c := ui.Current()
 	a := headerNav.app

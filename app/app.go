@@ -25,7 +25,6 @@ import (
 type app struct {
 	uiSync
 	liveState                 // live.go: what changes while work runs
-	lists        pageLists    // the tool pages' lists (ui_kit_tool.go)
 	palMemo      paletteMemo  // ⌘K's projects and takes found (palette.go)
 	modelsKind   int          // the Models page's tab (modelKinds)
 	win          *mygo.Window // nil in tests

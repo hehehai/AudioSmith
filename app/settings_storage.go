@@ -466,27 +466,9 @@ func (a *app) stResetGroup() {
 // persistently from shell.go so bumps inside them never replay enter motion.
 func (a *app) storageDialogs() {
 	c := ui.Current()
-	resetSig, eraseSig, movingSig := ui.NewSignal(a.resetAsk == "settings"), ui.NewSignal(a.resetAsk == "everything"), ui.NewSignal(a.moving)
-	syncSig := func(sig *ui.Signal[bool], want bool) {
-		if sig.Peek() != want {
-			sig.Set(want)
-		}
-	}
-	ui.Watch(a.rev.Get, func(_, _ int) {
-		syncSig(resetSig, a.resetAsk == "settings")
-		syncSig(eraseSig, a.resetAsk == "everything")
-		syncSig(movingSig, a.moving)
-	})
-	watchReset := func(sig *ui.Signal[bool], kind string) {
-		ui.Watch(sig.Get, func(v, was bool) {
-			if was && !v && a.resetAsk == kind {
-				a.resetAsk = ""
-				a.bumpLater()
-			}
-		})
-	}
-	watchReset(resetSig, "settings")
-	watchReset(eraseSig, "everything")
+	resetSig := a.syncOpenSignal(func() bool { return a.resetAsk == "settings" }, func() { a.resetAsk = "" })
+	eraseSig := a.syncOpenSignal(func() bool { return a.resetAsk == "everything" }, func() { a.resetAsk = "" })
+	movingSig := a.syncOpenSignal(func() bool { return a.moving }, nil)
 	modalDialog(resetSig, func(panel ui.Element) {
 		panel.Key("st-reset-dialog")
 		ui.Dynamic(func() {

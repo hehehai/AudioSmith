@@ -294,14 +294,6 @@ func readPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
-// mirrorPtr registers an effect inside the current component scope that
-// keeps *p updated whenever sig changes from a widget interaction.
-func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
-	ui.Effect(func() {
-		*p = sig.Get()
-	})
-}
-
 // usePtr binds p to a stable signal on a and mirrors widget writes back
 // to *p while the current component is mounted. Non-string controls
 // (toggles, segmented controls, sliders, numeric selects) schedule a
@@ -414,9 +406,67 @@ func localPtr[T comparable](p *T) *ui.Signal[T] {
 	return sig
 }
 
-// uiSize returns the current window width and height without untracked
-// reads when called inside a binding, or Peek when called outside.
-func uiSize() (float32, float32) {
-	sz := ui.Current().Size().Get()
-	return sz.Width, sz.Height
+// watchOpen returns a bool signal initialized to init and calls set
+// whenever its value changes.
+func watchOpen(init bool, set func(bool)) *ui.Signal[bool] {
+	sig := ui.NewSignal(init)
+	ui.Watch(sig.Get, func(v, _ bool) {
+		set(v)
+	})
+	return sig
+}
+
+// watchClose calls fn whenever sig transitions from true to false.
+func watchClose(sig *ui.Signal[bool], fn func()) {
+	ui.Watch(sig.Get, func(on, was bool) {
+		if was && !on {
+			fn()
+		}
+	})
+}
+
+// bindPopoverOpen wires btn's click toggle and dismiss transition to a
+// bool signal initialized to init.
+func bindPopoverOpen(btn ui.Element, init bool, onToggle func(next bool), onClose func()) *ui.Signal[bool] {
+	sig := ui.NewSignal(init)
+	btn.OnClick(func() {
+		next := !sig.Peek()
+		if onToggle != nil {
+			onToggle(next)
+		}
+		sig.Set(next)
+	})
+	if onClose != nil {
+		watchClose(sig, onClose)
+	}
+	return sig
+}
+
+// popoverBool binds btn's popover open state to *open while !disabled.
+func popoverBool(btn ui.Element, open *bool, disabled bool) *ui.Signal[bool] {
+	return bindPopoverOpen(btn, *open && !disabled, func(next bool) { *open = next }, func() { *open = false })
+}
+
+// syncOpenSignal returns a bool signal driven by want() on each a.rev
+// bump. When the widget closes the signal (true -> false) while want()
+// is still true, onClose runs (if non-nil) and a.bumpLater() is queued.
+func (a *app) syncOpenSignal(want func() bool, onClose func()) *ui.Signal[bool] {
+	sig := ui.NewSignal(want())
+	ui.Watch(func() bool {
+		_ = a.rev.Get()
+		return want()
+	}, func(w, _ bool) {
+		if sig.Peek() != w {
+			sig.Set(w)
+		}
+	})
+	if onClose != nil {
+		watchClose(sig, func() {
+			if want() {
+				onClose()
+				a.bumpLater()
+			}
+		})
+	}
+	return sig
 }

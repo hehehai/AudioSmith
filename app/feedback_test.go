@@ -35,16 +35,6 @@ func has(tt *ui.Tester, s string) bool {
 	return tt.HasText(s)
 }
 
-// hasPrefix reports whether a text on screen starts with s.
-func hasPrefix(tt *ui.Tester, s string) bool {
-	for _, x := range tt.Texts() {
-		if strings.HasPrefix(x, s) {
-			return true
-		}
-	}
-	return false
-}
-
 // fbClick clicks a label and lets the frames after it run.
 func fbClick(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()

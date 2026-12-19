@@ -104,13 +104,8 @@ func (a *app) keepsText(ls []hub.Leftover) string {
 // again), or Cancel.
 func (a *app) removeSharedDialog(openSig *ui.Signal[bool]) {
 	c := ui.Current()
-	first := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if !v && a.deleteAsk && len(a.deleteShared) > 0 {
+	watchClose(openSig, func() {
+		if a.deleteAsk && len(a.deleteShared) > 0 {
 			a.deleteAsk, a.deleteAllAsk = false, false
 			a.bumpLater()
 		}

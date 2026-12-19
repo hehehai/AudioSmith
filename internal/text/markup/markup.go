@@ -210,15 +210,11 @@ func (p *parser) run() {
 }
 
 func (p *parser) hasContent() bool {
-	for i := len(p.toks) - 1; i >= 0; i-- {
-		switch p.toks[i].Kind {
-		case Chapter, Paragraph:
-			return false
-		default:
-			return true
-		}
+	if len(p.toks) == 0 {
+		return false
 	}
-	return false
+	k := p.toks[len(p.toks)-1].Kind
+	return k != Chapter && k != Paragraph
 }
 
 // inline tokenises src[start:end] (one line).

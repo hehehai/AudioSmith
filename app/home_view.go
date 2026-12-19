@@ -33,10 +33,7 @@ type homePage struct {
 	routing bool   // the writing help is picking
 	focus   bool   // the composer takes the focus (the mic)
 	send    bool   // Enter was pressed in the box: send in the next build
-	// composing: an input method composes in the box (Enter is its own)
-	composing bool
-	tab       int  // 0 Recent, 1 Samples
-	more      bool // the More tile's menu shows
+	tab     int    // 0 Recent, 1 Samples
 
 	recent   []store.LibraryItem // the library's latest, for Recent
 	readAt   time.Time           // when they were read

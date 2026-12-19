@@ -30,32 +30,10 @@ func polishName(preset string) string {
 func (a *app) musicPolishView() {
 	c := ui.Current()
 	size := c.Size()
-	open := ui.NewSignal(a.musicPolish != nil)
+	open := a.syncOpenSignal(func() bool { return a.musicPolish != nil }, a.closeMusicPolish)
 	// The first slider edit invalidates the pair without remounting the
 	// dialog mid-drag (which would drop pointer capture).
-	ready := ui.NewSignal(a.musicPolish != nil && a.musicPolish.preview != nil)
-	ui.Watch(a.rev.Get, func(_, _ int) {
-		d := a.musicPolish
-		want := d != nil
-		if open.Peek() != want {
-			open.Set(want)
-		}
-		wantReady := d != nil && d.preview != nil
-		if ready.Peek() != wantReady {
-			ready.Set(wantReady)
-		}
-	})
-	first := true
-	ui.Watch(open.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if !v && a.musicPolish != nil {
-			a.closeMusicPolish()
-			a.bumpLater()
-		}
-	})
+	ready := a.syncOpenSignal(func() bool { return a.musicPolish != nil && a.musicPolish.preview != nil }, nil)
 	modalDialog(open, func(panel ui.Element) {
 		panel.Key("music-polish")
 		ui.Dynamic(func() {

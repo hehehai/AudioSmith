@@ -147,18 +147,14 @@ func segmentedSome(selected *ui.Signal[int], labels []string, off []bool, tips [
 	return animatedSegmented(selected, defaultSegMatchKey(selected, labels), labels, off, tips).Style(style.AlignSelf(style.Start))
 }
 
-// dialogFrame is a dialog in the look of the Settings dialog: a panel
-// over the blurred, dimmed page, at most width wide and as tall as its
-// content up to the window's height less margins, with a title row
+// dialogFrameDynamic is a dialog in the look of the Settings dialog: a
+// panel over the blurred, dimmed page, at most width wide and as tall as
+// its content up to the window's height less margins, with a title row
 // (title, a caption under it, "" for none, and ×), body in a scroll, and
-// footer pinned under a hairline. Escape, a click beside it or × close it.
-func dialogFrame(key string, open *ui.Signal[bool], title, sub string, width float32, body, footer func()) {
-	dialogFrameDynamic(key, open, func() (string, string) { return title, sub }, func(*ui.Theme) float32 { return width }, body, footer)
-}
-
-// dialogFrameDynamic is dialogFrame for persistent dialogs whose header,
-// body, and footer refresh reactively while the outer DialogBase stays
-// mounted (avoiding enter-animation flicker on a.bump).
+// footer pinned under a hairline. Header, body, and footer refresh
+// reactively while the outer DialogBase stays mounted (avoiding
+// enter-animation flicker on a.bump). Escape, a click beside it or ×
+// close it.
 func dialogFrameDynamic(key string, open *ui.Signal[bool], header func() (string, string), width func(*ui.Theme) float32, body, footer func()) {
 	c := ui.Current()
 	winSize := c.Size()

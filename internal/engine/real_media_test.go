@@ -202,7 +202,7 @@ func TestRealEngineMedia(t *testing.T) {
 	}
 	started := time.Now()
 	lctx, lcancel := context.WithTimeout(ctx, 2*time.Minute)
-	res, err = runJob(lctx, enc, proto.EncodeParams{Input: long, Output: proto.Output{Path: filepath.Join(dir, "long.m4b"), Format: "m4b"},
+	_, err = runJob(lctx, enc, proto.EncodeParams{Input: long, Output: proto.Output{Path: filepath.Join(dir, "long.m4b"), Format: "m4b"},
 		Chapters: []proto.EncodeChapter{{Title: "One", Start: 0, End: 47}, {Title: "Two", Start: 47, End: 120}, {Title: "Three", Start: 120, End: 190}},
 		Metadata: proto.EncodeMetadata{Title: "Long Book"}, Cover: coverPath})
 	lcancel()

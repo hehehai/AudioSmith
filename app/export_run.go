@@ -75,22 +75,17 @@ func (a *app) exportTo(f *exportForm, dst string) {
 		a.exp = nil
 	}
 	a.toast(i18n.T("Exporting %s…", filepath.Base(dst)))
-	a.background(func() {
+	a.writeInBackground(dst, func(dst string) error {
 		ctx := context.Background()
 		res, err := services.ExportAudio(ctx, src, dst, o, enc)
 		if err == nil {
 			err = writeExtras(tk, dst, res, extras)
 		}
-		if err == nil {
-			a.recordTakeExport(tk.ID, dst, ef.ext) // Projects → Exports
+		if err != nil {
+			return fmt.Errorf("%s", engineErrorText(err))
 		}
-		a.post(func() {
-			if err != nil {
-				a.toastWarn(i18n.T("Export failed: %v", engineErrorText(err)))
-			} else {
-				a.toast(i18n.T("Saved %s", filepath.Base(dst)))
-			}
-		})
+		a.recordTakeExport(tk.ID, dst, ef.ext) // Projects → Exports
+		return nil
 	})
 }
 
@@ -133,40 +128,31 @@ func (a *app) exportTimingTo(f *exportForm, dst string, formats []string) {
 	if a.exp == f {
 		a.exp = nil
 	}
-	a.background(func() {
+	base := strings.TrimSuffix(dst, filepath.Ext(dst))
+	firstOut := dst
+	if len(formats) == 1 {
+		firstOut = ensureExt(dst, services.AlignExportExt(formats[0]))
+	} else if len(formats) > 1 {
+		firstOut = base + "." + services.AlignExportExt(formats[0])
+	}
+	a.writeInBackground(firstOut, func(string) error {
 		al := services.TakeAlignment(tk, 0, tk.AudioSeconds)
 		title := exportTitle(tk.Text)
-		base := strings.TrimSuffix(dst, filepath.Ext(dst))
-		firstOut := dst
-		var err error
-		for i, fmtID := range formats {
-			var data []byte
-			data, err = services.ExportAlignment(al, fmtID, title)
+		for _, fmtID := range formats {
+			data, err := services.ExportAlignment(al, fmtID, title)
 			if err != nil {
-				break
+				return err
 			}
 			ext := services.AlignExportExt(fmtID)
 			outPath := base + "." + ext
 			if len(formats) == 1 {
-				outPath = dst
-				if filepath.Ext(outPath) == "" {
-					outPath += "." + ext
-				}
+				outPath = firstOut
 			}
-			if i == 0 {
-				firstOut = outPath
-			}
-			if err = os.WriteFile(outPath, data, 0o644); err != nil {
-				break
+			if err := os.WriteFile(outPath, data, 0o644); err != nil {
+				return err
 			}
 		}
-		a.post(func() {
-			if err != nil {
-				a.toastWarn(i18n.T("Export failed: %v", err))
-			} else {
-				a.toast(i18n.T("Saved %s", filepath.Base(firstOut)))
-			}
-		})
+		return nil
 	})
 }
 

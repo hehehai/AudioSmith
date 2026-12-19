@@ -67,18 +67,38 @@ func (a *app) saveFileOr(testDir string, o mygo.SaveDialogOptions, fn func(dst s
 	a.saveFile(o, fn)
 }
 
+// ensureExt appends ".<ext>" to dst when dst has no extension yet.
+func ensureExt(dst, ext string) string {
+	if ext != "" && filepath.Ext(dst) == "" {
+		return dst + "." + ext
+	}
+	return dst
+}
+
+// toastExport posts either "Export failed: <err>" or okMsg to the UI thread.
+func (a *app) toastExport(err error, okMsg string) {
+	a.post(func() {
+		if err != nil {
+			a.toastWarn(i18n.T("Export failed: %v", err))
+		} else {
+			a.toast(okMsg)
+		}
+	})
+}
+
+// exportInBackground runs write in the background, then toasts okMsg or
+// "Export failed: <err>".
+func (a *app) exportInBackground(okMsg string, write func() error) {
+	a.background(func() {
+		a.toastExport(write(), okMsg)
+	})
+}
+
 // writeInBackground runs write(dst) in the background, then toasts "Saved <name>"
 // or the error.
 func (a *app) writeInBackground(dst string, write func(dst string) error) {
-	a.background(func() {
-		err := write(dst)
-		a.post(func() {
-			if err != nil {
-				a.toastWarn(i18n.T("Export failed: %v", err))
-			} else {
-				a.toast(i18n.T("Saved %s", filepath.Base(dst)))
-			}
-		})
+	a.exportInBackground(i18n.T("Saved %s", filepath.Base(dst)), func() error {
+		return write(dst)
 	})
 }
 
@@ -88,8 +108,8 @@ func (a *app) writeInBackground(dst string, write func(dst string) error) {
 func (a *app) exportCopy(src, name string, filters []mygo.FileFilter) {
 	o := mygo.SaveDialogOptions{Title: i18n.T("Save audio as"), DefaultPath: name, Filters: filters}
 	a.saveFileOr(isoSaveDir, o, func(dst string) {
-		if len(filters) > 0 && len(filters[0].Extensions) > 0 && filepath.Ext(dst) == "" {
-			dst += "." + filters[0].Extensions[0]
+		if len(filters) > 0 && len(filters[0].Extensions) > 0 {
+			dst = ensureExt(dst, filters[0].Extensions[0])
 		}
 		a.writeInBackground(dst, func(dst string) error { return copyFile(src, dst) })
 	})

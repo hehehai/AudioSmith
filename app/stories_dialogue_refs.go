@@ -41,8 +41,7 @@ func (a *app) storyDialogueRefs(p *lfPage, locked bool) {
 	if missing > 0 {
 		trailing = func() { caption(i18n.T("%d to make", missing)).Style(s.SingleLine(true), s.NoShrink(true)) }
 	}
-	openSig := ui.NewSignal(p.open["dialogue-refs"])
-	ui.Watch(openSig.Get, func(v, _ bool) { p.open["dialogue-refs"] = v })
+	openSig := watchOpen(p.open["dialogue-refs"], func(v bool) { p.open["dialogue-refs"] = v })
 	collapsible(i18n.T("Character references"), openSig, trailing, func() {
 		for _, m := range cast {
 			ui.Row().Key("dref-"+m.ID).Style(s.Gap(px(t, sp2)), s.Align(s.Start)).Children(func() {

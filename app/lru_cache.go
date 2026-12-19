@@ -66,16 +66,6 @@ func (c *lruCache[K, V]) put(key K, val V) {
 	}
 }
 
-func (c *lruCache[K, V]) delete(key K) {
-	if c == nil {
-		return
-	}
-	if el, ok := c.items[key]; ok {
-		c.order.Remove(el)
-		delete(c.items, key)
-	}
-}
-
 func (c *lruCache[K, V]) len() int {
 	if c == nil {
 		return 0

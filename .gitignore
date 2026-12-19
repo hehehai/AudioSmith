@@ -14,6 +14,7 @@ mygo_windows_*.syso
 /resources/darwin-arm64/flash-runtime/
 /AudioSmith
 /app/app
+/*.test
 
 # The family's cue sounds (scripts/sync-sounds.sh): React Bits Sound Lab's
 # audio, used inside the app but never in this public repository

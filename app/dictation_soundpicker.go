@@ -92,14 +92,7 @@ func soundPicker(sp soundPickerSpec) {
 	}
 	b := ui.ButtonBase().Key("btn").Style(style.Width(px(t, w)), style.Height(px(t, 26)), style.Padding(0, px(t, 8)), style.Gap(px(t, 6)), style.Align(style.Center), style.Radius(px(t, radiusControl)), style.Background(k.Hover), style.Hover(style.Background(k.Pressed)), style.NoShrink(true)).Label(sp.Name).Value(label).Tooltip(label)
 	st := soundPickerStateFor(c, sp.Name)
-	openSig := ui.NewSignal(st.open)
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		st.open = v
-	})
-	b.OnClick(func() {
-		st.open = !openSig.Peek()
-		openSig.Set(st.open)
-	})
+	openSig := popoverBool(b, &st.open, false)
 	b.Children(func() {
 		v := ui.Text(label).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
 		mark := k.Text2

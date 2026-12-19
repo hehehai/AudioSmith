@@ -36,8 +36,7 @@ func TestDownloadJobSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 
 	var quit atomic.Bool
-	var sched1 *jobs.Sched
-	sched1 = jobs.New(jobs.Options{Store: store, Logf: t.Logf})
+	sched1 := jobs.New(jobs.Options{Store: store, Logf: t.Logf})
 	sched1.Register(KindDownload, DownloadExecutor(func() Downloader { return c }, func(p Progress) {
 		if p.Bytes > p.TotalBytes/2 && quit.CompareAndSwap(false, true) {
 			go sched1.Close() // the app quits half way through

@@ -157,14 +157,14 @@ func TestPerfProjectsPage(t *testing.T) {
 		t.Skip("perf")
 	}
 	lib := perfLibrary{projects: 500, transcripts: 20, dubs: 300, isolations: 100}
-	a, tt := perfApp(t, lib, "/projects")
+	_, tt := perfApp(t, lib, "/projects")
 	if n := countTexts(tt, "Project "); n == 0 || n > 100 {
 		t.Errorf("list: %d project rows built, want the ones in view (1–100)", n)
 	}
 	if ms, _ := perfFrame(tt); tooSlow(ms, 20) {
 		t.Errorf("list of ~920 items: %.2f ms a frame, want < 20 ms (28–43 ms before)", ms)
 	}
-	a, tt = perfApp(t, lib, "/projects")
+	a, tt := perfApp(t, lib, "/projects")
 	a.projects.cards = 1
 	tt.Frame()
 	if n := countTexts(tt, "Project "); n == 0 || n > 150 {

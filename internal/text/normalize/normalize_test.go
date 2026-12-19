@@ -59,7 +59,7 @@ func TestEnglishLeftAlone(t *testing.T) {
 		{"007 agent", "zero zero seven agent"},
 		{"1234567890123456789", "one two three four five six seven eight nine zero one two three four five six seven eight nine"},
 		{"Wait [pause 1.5s] for 2 [[GIF|jif]] [voice:Agent 47]", "Wait [pause 1.5s] for two [[GIF|jif]] [voice:Agent 47]"},
-		{"x\x00y​z", "xyz"},
+		{"x\x00y\u200bz", "xyz"},
 	})
 }
 

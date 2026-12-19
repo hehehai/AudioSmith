@@ -210,8 +210,7 @@ func (a *app) loudnessReport(p *lfPage, r *lfRender) {
 			failed++
 		}
 	}
-	openSig := ui.NewSignal(p.open["loudness"])
-	ui.Watch(openSig.Get, func(v, _ bool) { p.open["loudness"] = v })
+	openSig := watchOpen(p.open["loudness"], func(v bool) { p.open["loudness"] = v })
 	head := i18n.T("%s: every chapter passes", strings.ToUpper(rep.Target))
 	if failed > 0 {
 		head = i18n.N(failed, "%[2]s: %[1]d chapter fails a check", "%[2]s: %[1]d chapters fail a check", failed, strings.ToUpper(rep.Target))
@@ -289,9 +288,7 @@ func (a *app) saveOutput(r *lfRender, kind, src, ext string, bits int) {
 	rec, lib := r.rec, a.lib.svc.Library
 	a.saveFile(mygo.SaveDialogOptions{Title: i18n.T("Save as"), DefaultPath: name + "." + ext,
 		Filters: fileTypes(strings.ToUpper(ext), ext)}, func(dst string) {
-		if filepath.Ext(dst) == "" {
-			dst += "." + ext
-		}
+		dst = ensureExt(dst, ext)
 		a.background(func() { a.writeOutput(lib, rec, kind, src, dst, ext, bits) })
 	})
 }
@@ -299,13 +296,7 @@ func (a *app) saveOutput(r *lfRender, kind, src, ext string, bits int) {
 // writeOutput copies (or converts) src to dst and records the export.
 func (a *app) writeOutput(lib *services.Library, rec core.Render, kind, src, dst, ext string, bits int) {
 	err := writeRenderFile(context.Background(), lib, rec, kind, src, dst, ext, bits)
-	a.post(func() {
-		if err != nil {
-			a.toastWarn(i18n.T("Export failed: %v", err))
-		} else {
-			a.toast(i18n.T("Saved %s", filepath.Base(dst)))
-		}
-	})
+	a.toastExport(err, i18n.T("Saved %s", filepath.Base(dst)))
 }
 
 // saveChapters copies every chapter's WAV into a folder.
@@ -320,13 +311,7 @@ func (a *app) saveChapters(r *lfRender) {
 
 func (a *app) writeChapters(lib *services.Library, rec core.Render, chs []services.BookChapter, dir string, credits []string) {
 	_, err := writeRenderChapters(context.Background(), lib, rec, chs, dir, credits)
-	a.post(func() {
-		if err != nil {
-			a.toastWarn(i18n.T("Export failed: %v", err))
-		} else {
-			a.toast(i18n.N(len(chs), "Saved %d chapter", "Saved %d chapters", len(chs)))
-		}
-	})
+	a.toastExport(err, i18n.N(len(chs), "Saved %d chapter", "Saved %d chapters", len(chs)))
 }
 
 // writeRenderFile copies (or converts to a WAV of bits; 0 = as it is) a

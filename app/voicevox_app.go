@@ -11,7 +11,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"path/filepath"
 	"slices"
 	"time"
@@ -247,6 +246,3 @@ func (a *app) characterScales() *core.Scales {
 	s := a.vvScales
 	return &s
 }
-
-// isCharactersOffline reports whether err is errCharactersOffline.
-func isCharactersOffline(err error) bool { return errors.As(err, new(errCharactersOffline)) }

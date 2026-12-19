@@ -115,8 +115,8 @@ func (a *app) saveMusicStyle() {
 func (a *app) musicStyleLibrary() {
 	b := &a.musicStyles
 	open := usePtr(a, &b.open)
-	ui.Watch(open.Get, func(on, was bool) {
-		if was && !on && b.previewID != "" {
+	watchClose(open, func() {
+		if b.previewID != "" {
 			if a.pl.Current() == b.previewID {
 				a.pl.Stop()
 			}

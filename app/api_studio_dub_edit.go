@@ -33,8 +33,7 @@ func (b *apiBackend) EditDub(ctx context.Context, req api.DubEdit) (api.DubJSON,
 	}
 	_, err = b.dubs.Update(ctx, req.ID, func(p *dub.Project) error {
 		for _, ed := range req.Segments {
-			s, ok := p.Segment(ed.ID)
-			if !ok {
+			if _, ok := p.Segment(ed.ID); !ok {
 				return errBadRequest("segments", "The dub has no line %q (get_dub lists them).", ed.ID)
 			}
 			if t := strings.TrimSpace(ed.Text); t != "" {
@@ -48,7 +47,7 @@ func (b *apiBackend) EditDub(ctx context.Context, req api.DubEdit) (api.DubJSON,
 				if !slices.Contains(p.Languages(), l) {
 					return errBadRequest("segments", "The dub is not into %s.", l)
 				}
-				if s, ok = p.Segment(ed.ID); ok {
+				if s, ok := p.Segment(ed.ID); ok {
 					l = dub.LangFor(*s, l)
 				}
 				if l == p.SourceLanguage() {
@@ -56,7 +55,7 @@ func (b *apiBackend) EditDub(ctx context.Context, req api.DubEdit) (api.DubJSON,
 				}
 				p.SetText(ed.ID, l, t)
 			}
-			if s, ok = p.Segment(ed.ID); ok {
+			if s, ok := p.Segment(ed.ID); ok {
 				if sp := strings.TrimSpace(ed.Speaker); sp != "" {
 					s.Speaker = sp
 				}

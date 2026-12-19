@@ -25,16 +25,8 @@ func (a *app) onboarding() {
 		a.maybeFirstSound()
 	})
 	openSig := readPtr(a, &a.obOpen)
-	first := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if a.syncing {
-			return
-		}
-		if !v && a.obOpen {
+	watchClose(openSig, func() {
+		if !a.syncing && a.obOpen {
 			a.skipOnboarding()
 			a.bumpLater()
 		}

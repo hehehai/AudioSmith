@@ -164,8 +164,8 @@ func (a *app) settingsDialog() {
 	c := ui.Current()
 	winSize := c.Size()
 	openSig := usePtr(a, &a.settingsOpen)
-	ui.Watch(openSig.Get, func(open, _ bool) {
-		if !open && len(a.otherShown) > 0 {
+	watchClose(openSig, func() {
+		if len(a.otherShown) > 0 {
 			a.forgetOtherShown() // family_shared.go: "… uses a different …" says it once
 		}
 	})

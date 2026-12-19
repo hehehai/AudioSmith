@@ -245,65 +245,20 @@ func alignTakeSummary(t *core.Take) string {
 
 // alignLanguageButton picks the alignment language (default auto-detect).
 func (a *app) alignLanguageButton(busy bool) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
+	t := curTheme(ui.Current())
 	btn := dropButton(icons.Global, langName(a.alLang)).Key("align-lang-btn").
 		Tooltip(i18n.T("Language of the audio")).Disabled(busy).Style(s.MaxWidth(px(t, 200)))
-	btn.OnClick(func() {
-		defer a.bump()
-		a.alLangOpen = !a.alLangOpen
-	})
-	ui.Popover(btn, usePtr(a, &a.alLangOpen), func(panel ui.Element) {
-		panel.Style(popoverMotion())
-		langs := lang.All()
-		if q := strings.TrimSpace(a.alLangQ); q != "" {
-			langs = lang.Search(q)
-		}
-		choose := func(code string) {
-			a.alLang = code
-			a.alLangOpen = false
-		}
-		ui.Column().Key("align-lang-picker").Style(s.Width(px(t, 280)), s.Gap(px(t, sp1)), s.Padding(px(t, sp1))).Children(func() {
-			uiTextInput(usePtr(a, &a.alLangQ)).Placeholder(i18n.T("Search 650 languages")).Key("align-lang-search").
-				Label(i18n.T("Search languages")).Style(searchInputRadius(t))
-			auto := ui.ButtonBase().Key("align-lang-auto").Style(
-				s.Padding(px(t, 5), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, sp2)), s.Align(s.Center),
-				s.Hover(s.Background(k.Hover)),
-			).Label(i18n.T("Auto-detect")).OnClick(func() {
-				defer a.bump()
-				choose("")
-			})
-			auto.Children(func() {
-				ui.Text(i18n.T("Auto-detect")).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-				if a.alLang == "" {
-					iconMark(icons.Check, k.AccentInk, "")
-				}
-			})
-			indices := make([]int, len(langs))
-			for i := range indices {
-				indices[i] = i
-			}
-			ui.List(indices, func(i int) string { return langs[i].Code }, func(i int, _ ui.ListRow) {
-				l := langs[i]
-				code := l.Code
-				row := ui.ButtonBase().Key("align-lang-"+code).Style(
-					s.Padding(px(t, 4), px(t, sp2)), s.Radius(px(t, radiusControl)), s.Gap(px(t, 6)), s.Align(s.Center),
-					s.Hover(s.Background(k.Hover)),
-				).Label(l.NameIn(i18n.Locale())).OnClick(func() {
-					choose(code)
-					a.bump()
-				})
-				row.Children(func() {
-					ui.Text(l.Flag()).Style(s.Width(px(t, 22)))
-					ui.Text(l.NameIn(i18n.Locale())).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-					if code == a.alLang {
-						iconMark(icons.Check, k.AccentInk, "")
-					}
-					ui.Text(code).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
-				})
-			}).Key("align-lang-list").Style(s.Height(func() float32 { return min(px(t, 260), c.Size().Get().Height*0.45) }))
-		})
+	a.langPicker(langPickerSpec{
+		keyPrefix:    "align-lang",
+		btn:          btn,
+		open:         &a.alLangOpen,
+		query:        &a.alLangQ,
+		selected:     a.alLang,
+		width:        280,
+		listHeight:   260,
+		allSupported: true,
+		onAuto:       func() { a.alLang, a.alLangOpen = "", false },
+		onChoose:     func(o lang.Option) { a.alLang, a.alLangOpen = o.Code, false },
 	})
 }
 

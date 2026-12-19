@@ -135,28 +135,13 @@ func exportAvailable(f *exportForm, m4a bool, tool *ffmpeg.Tool) {
 // exportDialog is the dialog, while open (shell.go draws it over the page).
 func (a *app) exportDialog() {
 	c := ui.Current()
-	openSig := ui.NewSignal(a.exp != nil && a.exp.open)
-	ui.Watch(func() bool {
-		_ = a.rev.Get()
-		return a.exp != nil && a.exp.open
-	}, func(want, _ bool) {
-		if openSig.Peek() != want {
-			openSig.Set(want)
-		}
+	openSig := a.syncOpenSignal(func() bool { return a.exp != nil && a.exp.open }, func() {
+		a.exp.open = false
+		a.exp = nil
+	})
+	watchClose(openSig, func() {
 		if a.exp != nil && !a.exp.open {
 			a.exp = nil
-		}
-	})
-	first := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if !v && a.exp != nil && a.exp.open {
-			a.exp.open = false
-			a.exp = nil
-			a.bumpLater()
 		}
 	})
 	dialogFrameDynamic("export-dialog", openSig, func() (string, string) {

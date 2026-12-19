@@ -76,16 +76,8 @@ func updatePercent(f float64) string { return fmt.Sprintf("%d%%", int(f*100+0.5)
 func (a *app) updatePanel() {
 	u := a.updates
 	openSig := readPtr(a, &u.panelOpen)
-	first := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if a.syncing {
-			return
-		}
-		if !v && u.panelOpen {
+	watchClose(openSig, func() {
+		if !a.syncing && u.panelOpen {
 			st := u.st
 			u.panelOpen = false
 			a.pullPtr(&u.panelOpen)

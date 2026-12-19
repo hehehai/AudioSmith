@@ -13,14 +13,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/icons"
 )
 
-func (a *app) toolPage(key string, body func()) {
-	c := ui.Current()
-	t := curTheme(c)
-	scrollView(headerNav.app, key).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		ui.Column().Style(style.Padding(bodyTop(t), gutterR(t), px(t, sp8), gutterL(t)), style.Gap(px(t, sp4))).Children(body)
-	})
-}
-
 // toolList is a tool page whose list may be long: one ui.List whose first
 // item is the header (head + lead), followed by the n rows.
 type toolList struct {
@@ -33,10 +25,6 @@ type toolList struct {
 }
 
 type toolListHead struct{}
-
-// pageLists is retained for compatibility with existing fields; 1.0 lists
-// no longer require a ListState struct.
-type pageLists struct{}
 
 func textHead(s string, n int) string {
 	if len(s) <= n {

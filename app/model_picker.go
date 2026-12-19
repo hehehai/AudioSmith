@@ -194,22 +194,11 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 		}
 		ui.Icon(chev.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Text2), s.NoShrink(true))
 	})
-	openSig := ui.NewSignal(a.pickerOpen[key] && !o.Locked)
-	btn.OnClick(func() {
-		next := !openSig.Peek()
+	openSig := bindPopoverOpen(btn, a.pickerOpen[key] && !o.Locked, func(next bool) {
 		a.pickerOpen[key] = next
 		a.pickerFind[key] = ""
-		openSig.Set(next)
-	})
-	firstOpen := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if firstOpen {
-			firstOpen = false
-			return
-		}
-		if !v && a.pickerOpen[key] {
-			a.pickerOpen[key] = false
-		}
+	}, func() {
+		a.pickerOpen[key] = false
 	})
 	fitPopover(btn, openSig, 0, func() { // popover_fit.go: never past the window
 		a.pickerList(key, openSig, w, cur, recs, set, o)

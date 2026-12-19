@@ -193,11 +193,7 @@ func (a *app) musicWriterButton() {
 func (a *app) musicWriterDialog() {
 	w := &a.musicWriter
 	open := usePtr(a, &w.open)
-	ui.Watch(open.Get, func(on, was bool) {
-		if was && !on {
-			w.stop()
-		}
-	})
+	watchClose(open, w.stop)
 	dialogFrameDynamic("music-writing-dialog", open, func() (string, string) {
 		return i18n.T("Local AI"), i18n.T("Offline · %s", a.localLLMEntry().DisplayName())
 	}, func(t *ui.Theme) float32 { return px(t, 540) }, func() {

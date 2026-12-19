@@ -165,22 +165,7 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 		})
 		ui.Icon(icons.AltArrowRight.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(k.Text2), style.NoShrink(true))
 	})
-	openSig := ui.NewSignal(a.musicModelOpen && !a.musicRunning)
-	btn.OnClick(func() {
-		next := !openSig.Peek()
-		a.musicModelOpen = next
-		openSig.Set(next)
-	})
-	firstOpen := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if firstOpen {
-			firstOpen = false
-			return
-		}
-		if !v && a.musicModelOpen {
-			a.musicModelOpen = false
-		}
-	})
+	openSig := popoverBool(btn, &a.musicModelOpen, a.musicRunning)
 	fitPopover(btn, openSig, 0, func() {
 		ui.Column().Key("music-model-list").Style(style.Width(px(t, 320)), style.Gap(px(t, 2)), style.Padding(px(t, 6))).Children(func() {
 			for _, e := range entries {
@@ -344,22 +329,7 @@ func (a *app) musicLanguagePicker(e catalog.Entry) {
 		curLabel = labels[idx]
 	}
 	btn := dropButton(icons.Global, curLabel).Key("music-lang").Label(i18n.T("Language")).Tooltip(i18n.T("Vocal language")).Disabled(a.musicRunning)
-	openSig := ui.NewSignal(a.musicLangOpen && !a.musicRunning)
-	btn.OnClick(func() {
-		next := !openSig.Peek()
-		a.musicLangOpen = next
-		openSig.Set(next)
-	})
-	firstOpen := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if firstOpen {
-			firstOpen = false
-			return
-		}
-		if !v && a.musicLangOpen {
-			a.musicLangOpen = false
-		}
-	})
+	openSig := popoverBool(btn, &a.musicLangOpen, a.musicRunning)
 	fitPopover(btn, openSig, 0, func() {
 		ui.ScrollView().Key("music-lang-scroll").Style(style.MaxHeight(px(t, 260)), style.MinHeight(0)).Children(func() {
 			ui.Column().Key("music-lang-list").Style(style.Width(px(t, 200)), style.Gap(px(t, 2)), style.Padding(px(t, 6))).Children(func() {

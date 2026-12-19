@@ -211,18 +211,12 @@ func (a *app) exportPronunciation() {
 	o := mygo.SaveDialogOptions{Title: i18n.T("Export the pronunciation dictionary"), DefaultPath: "pronunciation.json",
 		Filters: fileTypes(i18n.T("JSON"), "json")}
 	a.saveFile(o, func(dst string) {
-		a.background(func() {
+		a.exportInBackground(i18n.T("Exported %s", dst), func() error {
 			data, err := svc.Export(context.Background())
-			if err == nil {
-				err = os.WriteFile(dst, data, 0o644)
+			if err != nil {
+				return err
 			}
-			a.post(func() {
-				if err != nil {
-					a.toastWarn(i18n.T("Export failed: %v", err))
-				} else {
-					a.toast(i18n.T("Exported %s", dst))
-				}
-			})
+			return os.WriteFile(dst, data, 0o644)
 		})
 	})
 }

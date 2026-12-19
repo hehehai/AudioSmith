@@ -124,15 +124,16 @@ func (a *app) saveRenderAlignment(r *lfRender, format string) {
 	name := services.SafeFileName(r.rec.Title, "audiobook") + "." + ext
 	rec, lib := r.rec, a.lib.svc.Library
 	write := func(dst string) {
-		if filepath.Ext(dst) == "" {
-			dst += "." + ext
-		}
-		a.background(func() {
+		dst = ensureExt(dst, ext)
+		a.writeInBackground(dst, func(dst string) error {
 			data, err := services.ExportAlignment(al, format, rec.Title)
-			if err == nil {
-				err = os.WriteFile(dst, data, 0o644)
+			if err != nil {
+				return err
 			}
-			if err == nil && lib != nil {
+			if err := os.WriteFile(dst, data, 0o644); err != nil {
+				return err
+			}
+			if lib != nil {
 				_, _ = lib.RecordExport(context.Background(), core.Export{
 					Kind:      "timestamps",
 					SourceID:  rec.ID,
@@ -142,13 +143,7 @@ func (a *app) saveRenderAlignment(r *lfRender, format string) {
 					Format:    ext,
 				})
 			}
-			a.post(func() {
-				if err != nil {
-					a.toastWarn(i18n.T("Export failed: %v", err))
-				} else {
-					a.toast(i18n.T("Saved %s", filepath.Base(dst)))
-				}
-			})
+			return nil
 		})
 	}
 	if lfAlignExportDir != "" {

@@ -25,7 +25,6 @@ const (
 
 // Auth styles.
 const (
-	AuthBearer  = "bearer"    // Authorization: Bearer <key>
 	AuthXAPIKey = "x-api-key" // x-api-key: <key> (Anthropic)
 	AuthAPIKey  = "api-key"   // api-key: <key> (Azure OpenAI)
 	AuthNone    = "none"

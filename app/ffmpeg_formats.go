@@ -67,9 +67,7 @@ func (a *app) ffmpegMenuItems(m *ui.Menu, formats []string, save func(format str
 func (a *app) saveEncodedAs(name, format string, write func(dst string) error) {
 	ext := formatExt(format)
 	run := func(dst string) {
-		if filepath.Ext(dst) == "" {
-			dst += "." + ext
-		}
+		dst = ensureExt(dst, ext)
 		a.toast(i18n.T("Saving %s…", filepath.Base(dst)))
 		a.writeInBackground(dst, write)
 	}

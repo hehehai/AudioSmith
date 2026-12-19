@@ -109,20 +109,8 @@ func (w *File) ReadFrames(from, to int64) (dsp.Buffer, error) {
 	}
 }
 
-// ReadRange reads frames [from, to) of the WAV file at path (clamped; to
-// < 0 reads to the end) without reading the rest.
-func ReadRange(path string, from, to int64) (dsp.Buffer, Format, error) {
-	w, err := Open(path)
-	if err != nil {
-		return dsp.Buffer{}, Format{}, err
-	}
-	defer w.Close()
-	b, err := w.ReadFrames(from, to)
-	return b, w.Format(), err
-}
-
-// ReadSeconds reads the seconds [from, to) of the WAV file at path, like
-// ReadRange.
+// ReadSeconds reads the seconds [from, to) of the WAV file at path
+// (clamped; to < 0 reads to the end) without reading the rest.
 func ReadSeconds(path string, from, to float64) (dsp.Buffer, Format, error) {
 	w, err := Open(path)
 	if err != nil {

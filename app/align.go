@@ -567,9 +567,7 @@ func (a *app) exportAlignFile() {
 		Filters:     fileTypes(strings.ToUpper(ext), ext),
 	}
 	a.saveFileOr(alignExportDir, o, func(dst string) {
-		if filepath.Ext(dst) == "" {
-			dst += "." + ext
-		}
+		dst = ensureExt(dst, ext)
 		a.writeInBackground(dst, func(dst string) error { return os.WriteFile(dst, data, 0o644) })
 	})
 }

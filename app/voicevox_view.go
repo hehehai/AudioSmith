@@ -221,26 +221,7 @@ func (a *app) characterAdvanced() {
 
 // characterAskModal confirms a character's terms before its first take.
 func (a *app) characterAskModal() {
-	openSig := ui.NewSignal(a.vvAsk != nil)
-	ui.Watch(func() bool {
-		_ = a.rev.Get()
-		return a.vvAsk != nil
-	}, func(want, _ bool) {
-		if openSig.Peek() != want {
-			openSig.Set(want)
-		}
-	})
-	first := true
-	ui.Watch(openSig.Get, func(v, _ bool) {
-		if first {
-			first = false
-			return
-		}
-		if !v && a.vvAsk != nil {
-			a.vvAsk = nil
-			a.bumpLater()
-		}
-	})
+	openSig := a.syncOpenSignal(func() bool { return a.vvAsk != nil }, func() { a.vvAsk = nil })
 	modalDialog(openSig, func(panel ui.Element) {
 		ui.Dynamic(func() {
 			_ = a.rev.Get()

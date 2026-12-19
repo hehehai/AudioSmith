@@ -76,8 +76,7 @@ func lfImportButton(p *lfPage, key, tip string, locked bool) ui.Element {
 func (a *app) lfSection(p *lfPage, key, title, summary string, fn func()) {
 	c := ui.Current()
 	t := curTheme(c)
-	openSig := ui.NewSignal(p.open[key])
-	ui.Watch(openSig.Get, func(v, _ bool) {
+	openSig := watchOpen(p.open[key], func(v bool) {
 		if p.open[key] != v {
 			p.open[key] = v
 			a.bump()
