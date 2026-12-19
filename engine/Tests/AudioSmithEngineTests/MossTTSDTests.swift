@@ -187,6 +187,52 @@ final class MossTTSDTests: XCTestCase {
         }
     }
 
+    func testSampleAudioSliceMatchesArray() {
+        let codes = MossTTSDTokens.codebookSize
+        let nVQ = MossTTSDTokens.nVQ
+        var flat = [Float](repeating: 0, count: nVQ * codes)
+        for i in 0 ..< nVQ {
+            for c in 0 ..< codes {
+                // Distinct per-codebook distribution; deliberately elevate audioPad to verify masking on non-zero slice offsets.
+                flat[i * codes + c] = c == MossTTSDTokens.audioPad
+                    ? 50
+                    : Float(((i * 31 + c * 17) % 97) - 48) * 0.1
+            }
+        }
+        var seen = [Bool](repeating: false, count: codes)
+        for c in stride(from: 0, to: codes, by: 7) { seen[c] = true }
+
+        // Greedy path (temperature = 0, with repetition penalty).
+        var greedyCfg = MossTTSDSampling()
+        greedyCfg.audioTemperature = 0
+        var greedyArray = MossTTSDSampler(config: greedyCfg, seed: 42)
+        var greedySlice = MossTTSDSampler(config: greedyCfg, seed: 42)
+        for i in 0 ..< nVQ {
+            let slice = flat[(i * codes) ..< ((i + 1) * codes)]
+            let copy = Array(slice)
+            XCTAssertEqual(greedySlice.processAudio(slice, seen: seen), greedyArray.processAudio(copy, seen: seen))
+            let a = greedyArray.sampleAudio(copy, seen: seen)
+            let b = greedySlice.sampleAudio(slice, seen: seen)
+            XCTAssertEqual(b, a, "greedy codebook \(i)")
+            XCTAssertNotEqual(b, MossTTSDTokens.audioPad)
+        }
+
+        // Stochastic sampling path (same seed must draw identical tokens across all 16 codebooks).
+        var sampleArray = MossTTSDSampler(seed: 12345)
+        var sampleSlice = MossTTSDSampler(seed: 12345)
+        for _ in 0 ..< 4 {
+            for i in 0 ..< nVQ {
+                let slice = flat[(i * codes) ..< ((i + 1) * codes)]
+                let copy = Array(slice)
+                XCTAssertEqual(sampleSlice.processAudio(slice, seen: seen), sampleArray.processAudio(copy, seen: seen))
+                let a = sampleArray.sampleAudio(copy, seen: seen)
+                let b = sampleSlice.sampleAudio(slice, seen: seen)
+                XCTAssertEqual(b, a, "sampled codebook \(i)")
+                XCTAssertNotEqual(b, MossTTSDTokens.audioPad)
+            }
+        }
+    }
+
     func testSingleTurnPromptRows() {
         let encode: (String) -> [Int] = { $0.unicodeScalars.map { Int($0.value) } }
         let ref = [[Int]](repeating: Array(0 ..< 16), count: 3)

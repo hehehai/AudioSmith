@@ -123,7 +123,10 @@ extension MediaWorker {
         defer { spill.remove() }
         let estimate = max(media.probe.duration * Double(AudioSeal.sampleRate), 1)
         sealLock.lock()
-        defer { sealLock.unlock() }
+        defer {
+            MLX.Memory.clearCache()
+            sealLock.unlock()
+        }
         let model = try audioSeal(dir, out: out, job: job)
         var count16 = 0
         try using(device: sealDevice) {
@@ -198,7 +201,10 @@ extension MediaWorker {
         var sums = [Double](repeating: 0, count: AudioSeal.bits)
         var counted = 0
         sealLock.lock()
-        defer { sealLock.unlock() }
+        defer {
+            MLX.Memory.clearCache()
+            sealLock.unlock()
+        }
         let model = try audioSeal(dir, out: out, job: job)
         try using(device: sealDevice) {
             var first = true
@@ -218,7 +224,6 @@ extension MediaWorker {
                 progress.send("detecting")
             }
         }
-        MLX.Memory.clearCache()
         let detected = prob.reduce(0) { $0 + ($1 > threshold ? 1 : 0) }
         let probability = x.isEmpty ? 0 : Double(detected) / Double(x.count)
         let bits = sums.map { 1 / (1 + exp(-$0 / Double(max(counted, 1)))) }

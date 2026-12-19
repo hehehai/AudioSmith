@@ -131,7 +131,10 @@ extension Analyzer {
         let media = try await openMedia(p.audio)
         guard media.probe.hasAudio else { throw EngineError.unsupportedMedia(media.url.path, "it has no audio") }
         let model = try await stemModel(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let rate = model.sampleRate
         let total = media.probe.duration
         let progress = JobProgress(out: out, job: job)
@@ -213,7 +216,10 @@ extension Analyzer {
             if let dir { return try SortformerModel.fromModelDirectory(dir) }
             return try await SortformerModel.fromPretrained(p.model)
         }
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let samples = try await decodeMono(p.audio, sampleRate: 16000)
         let audioSeconds = Double(samples.count) / 16000
         let progress = JobProgress(out: out, job: job)
@@ -222,7 +228,6 @@ extension Analyzer {
         let started = Date()
         let output = try await model.generate(audio: MLXArray(samples), sampleRate: 16000, threshold: 0.5, minDuration: 0.25, mergeGap: 0.5)
         try Task.checkCancellation()
-        MLX.Memory.clearCache()
         var turns = output.segments.map { Turn(start: round3(Double($0.start)), end: round3(Double($0.end)), speaker: String($0.speaker)) }
         turns.sort { ($0.start, $0.end) < ($1.start, $1.end) }
         let speakers = Set(turns.map(\.speaker)).count

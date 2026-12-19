@@ -131,7 +131,10 @@ final class Synthesizer: @unchecked Sendable {
         }
 
         let model = try await acquire(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
 
         var refPath = nonEmpty(p.refAudio)
         var refText = nonEmpty(p.refText)
@@ -351,7 +354,6 @@ final class Synthesizer: @unchecked Sendable {
         } catch {
             throw RPCError(Code.internal, "Could not write \(p.output.path): \(error.localizedDescription)")
         }
-        MLX.Memory.clearCache()
 
         let audioSeconds = Double(samples.count) / Double(sampleRate)
         return SynthesizeResult(output: p.output.path, model: p.model, sampleRate: sampleRate, channels: 1,
@@ -370,7 +372,10 @@ final class Synthesizer: @unchecked Sendable {
             throw EngineError.unsupported("\(shortName(p.model)) cannot encode voices", capability: "voicePrompt")
         }
         let model = try await acquire(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         guard let qwen = model as? Qwen3TTSModel else {
             throw EngineError.unsupported("\(shortName(p.model)) cannot encode voices", capability: "voicePrompt")
         }
