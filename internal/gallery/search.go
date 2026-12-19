@@ -3,6 +3,7 @@ package gallery
 import (
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
@@ -142,11 +143,6 @@ func terms(q string) []string {
 	})
 }
 
-type matcher struct {
-	q     Query
-	terms []string
-}
-
 // useCases are a's use cases: its own (curated), or its category's.
 func (a *Archetype) useCases() []string {
 	if len(a.Uses) > 0 {
@@ -158,118 +154,116 @@ func (a *Archetype) useCases() []string {
 	return nil
 }
 
-// match reports whether item i passes every filter except skip.
-func (m *matcher) match(g *Gallery, i int, skip Facet) bool {
-	a := &g.items[i]
-	q := &m.q
-	if q.Featured && !a.Featured {
-		return false
-	}
-	if q.FavoritesOnly && (q.Favorites == nil || !q.Favorites.Has(a.ID)) {
-		return false
-	}
-	if skip != FacetCategory && q.Category != "" && !slices.Contains(a.useCases(), CategoryID(q.Category)) {
-		return false
-	}
-	if skip != FacetGender && q.Gender != "" && a.Gender != q.Gender {
-		return false
-	}
-	if skip != FacetAge && q.Age != "" && a.Age != q.Age {
-		return false
-	}
-	if skip != FacetLanguage && q.Language != "" && !slices.Contains(a.Languages, q.Language) {
-		return false
-	}
-	for _, t := range m.terms {
-		if !strings.Contains(g.hay[i], t) {
-			return false
-		}
-	}
-	return true
-}
-
-// Search filters, counts facets and returns one page. Results keep the
-// gallery's order.
+// Search evaluates filters and facet counts in one pass over the gallery.
+// A voice excluded by just one facet still contributes to that facet's
+// alternatives. Results keep the gallery's order, with PreferLanguage
+// voices placed first when Language is not set.
 func (g *Gallery) Search(q Query) Page {
-	m := &matcher{q: q, terms: terms(q.Text)}
 	limit := q.Limit
 	if limit <= 0 {
 		limit = DefaultLimit
 	}
 	limit = min(limit, MaxLimit)
-	offset := max(q.Offset, 0)
+	p := Page{Offset: max(q.Offset, 0), Next: -1, Facets: make(map[Facet][]FacetCount, len(Facets))}
 
-	var hits []int
+	var text []string
+	words := terms(q.Text)
+	if len(words) > 0 {
+		text = g.hay()
+	}
+	category := CategoryID(q.Category)
+	preferLang := q.PreferLanguage != "" && q.Language == ""
+
+	var hits, pref, rest []int
+	cats := make(map[string]int, len(categories))
+	genders := make(map[string]int, 4)
+	ages := make(map[string]int, 6)
+	langs := make(map[string]int, len(Languages))
+
+voices:
 	for i := range g.items {
-		if m.match(g, i, "") {
-			hits = append(hits, i)
+		a := &g.items[i]
+		if q.Featured && !a.Featured || q.FavoritesOnly && (q.Favorites == nil || !q.Favorites.Has(a.ID)) {
+			continue
 		}
-	}
-	if q.PreferLanguage != "" && q.Language == "" && len(hits) > 1 {
-		pref := make([]int, 0, len(hits))
-		rest := make([]int, 0, len(hits))
-		for _, idx := range hits {
-			if slices.Contains(g.items[idx].Languages, q.PreferLanguage) {
-				pref = append(pref, idx)
-			} else {
-				rest = append(rest, idx)
+		for _, term := range words {
+			if !strings.Contains(text[i], term) {
+				continue voices
 			}
 		}
-		hits = append(pref, rest...)
-	}
-	p := Page{Total: len(hits), Offset: offset, Next: -1, Items: []Archetype{}}
-	if offset < len(hits) {
-		end := min(offset+limit, len(hits))
-		for _, i := range hits[offset:end] {
-			p.Items = append(p.Items, g.items[i])
-		}
-		if end < len(hits) {
-			p.Next = end
-		}
-	}
-	p.Facets = g.facetCounts(m)
-	return p
-}
-
-// facetCounts counts, for each facet, the results each of its values would
-// give with all other filters kept (so picking a value never empties the
-// list unexpectedly).
-func (g *Gallery) facetCounts(m *matcher) map[Facet][]FacetCount {
-	out := map[Facet][]FacetCount{}
-	for _, f := range Facets {
-		counts := map[string]int{}
-		for i := range g.items {
-			if !m.match(g, i, f) {
-				continue
+		uses := a.useCases()
+		byCategory := q.Category == "" || slices.Contains(uses, category)
+		byGender := q.Gender == "" || a.Gender == q.Gender
+		byAge := q.Age == "" || a.Age == q.Age
+		byLanguage := q.Language == "" || slices.Contains(a.Languages, q.Language)
+		if byGender && byAge && byLanguage {
+			for _, u := range uses {
+				cats[u]++
 			}
-			a := &g.items[i]
-			switch f {
-			case FacetCategory:
-				for _, u := range a.useCases() {
-					counts[u]++
+		}
+		if byCategory && byAge && byLanguage && a.Gender != "" {
+			genders[a.Gender]++
+		}
+		if byCategory && byGender && byLanguage && a.Age != "" {
+			ages[a.Age]++
+		}
+		if byCategory && byGender && byAge {
+			for _, l := range a.Languages {
+				langs[l]++
+			}
+		}
+		if byCategory && byGender && byAge && byLanguage {
+			if preferLang {
+				if slices.Contains(a.Languages, q.PreferLanguage) {
+					pref = append(pref, i)
+				} else {
+					rest = append(rest, i)
 				}
-			case FacetGender:
-				counts[a.Gender]++
-			case FacetAge:
-				counts[a.Age]++
-			case FacetLanguage:
-				for _, l := range a.Languages {
-					counts[l]++
-				}
+			} else if p.Total >= p.Offset && len(hits) < limit {
+				hits = append(hits, i)
 			}
+			p.Total++
 		}
-		delete(counts, "")
+	}
+	if preferLang {
+		all := append(pref, rest...)
+		if p.Offset < len(all) {
+			hits = all[p.Offset:min(p.Offset+limit, len(all))]
+		}
+	}
+	p.Items = make([]Archetype, len(hits))
+	for i, idx := range hits {
+		p.Items[i] = g.items[idx]
+	}
+	if p.Offset+len(hits) < p.Total {
+		p.Next = p.Offset + len(hits)
+	}
+	opts := facetOptions()
+	fillFacet := func(f Facet, counts map[string]int) {
 		var list []FacetCount
-		for _, v := range facetValues(f) {
+		for _, v := range opts[f] {
 			if n := counts[v.Value]; n > 0 {
 				v.Count = n
 				list = append(list, v)
 			}
 		}
-		out[f] = list
+		p.Facets[f] = list
+	}
+	fillFacet(FacetCategory, cats)
+	fillFacet(FacetGender, genders)
+	fillFacet(FacetAge, ages)
+	fillFacet(FacetLanguage, langs)
+	return p
+}
+
+// Labels are populated by the locale tables' init functions.
+var facetOptions = sync.OnceValue(func() map[Facet][]FacetCount {
+	out := make(map[Facet][]FacetCount, len(Facets))
+	for _, f := range Facets {
+		out[f] = facetValues(f)
 	}
 	return out
-}
+})
 
 // facetValues lists every value of a facet in display order, with labels.
 func facetValues(f Facet) []FacetCount {
@@ -298,7 +292,7 @@ func facetValues(f Facet) []FacetCount {
 
 // FacetValues lists every value of a facet in display order (Count = 0),
 // for building the filter UI before any search.
-func FacetValues(f Facet) []FacetCount { return facetValues(f) }
+func FacetValues(f Facet) []FacetCount { return slices.Clone(facetOptions()[f]) }
 
 var languageNames = map[string]vd.Text{
 	"en": {En: "English", Zh: "英语"}, "zh": {En: "Chinese", Zh: "中文"}, "es": {En: "Spanish", Zh: "西班牙语"},

@@ -6,6 +6,8 @@ package main
 // animations or washed-out opacity while background jobs run).
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -245,20 +247,17 @@ func (a *app) tasksPopover() {
 		if !hasTasks {
 			ui.Text(i18n.T("Nothing is running.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text3), s.Padding(px(t, 2), px(t, 4), px(t, sp1)), s.NoShrink(true))
 		} else {
-			scrollView(a, "bell-notices").Style(
+			cards := slices.Clone(a.actCards)
+			ui.List(cards, func(cd actCard) string { return cd.key }, func(cd actCard, _ ui.ListRow) {
+				ui.Row().Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() { a.taskControls(cd, true) })
+			}).Style(
 				s.MaxHeight(func() float32 {
 					avail := max(winSize.Get().Height-px(t, 152), px(t, 120))
 					return min(px(t, 240), avail*0.45)
 				}),
 				s.MinHeight(0),
 				s.Shrink(1),
-			).Children(func() {
-				ui.Column().Style(s.Gap(px(t, 2))).Role(ui.RoleList).Label(i18n.T("In progress")).Children(func() {
-					for _, cd := range a.actCards {
-						a.bellTaskRow(cd)
-					}
-				})
-			})
+			).Key("bell-cards").Label(i18n.T("In progress"))
 		}
 		ui.Divider()
 		a.noticeCentreIn(func() float32 {
@@ -268,47 +267,5 @@ func (a *app) tasksPopover() {
 			}
 			return min(px(t, 300), max(winSize.Get().Height-px(t, 176), px(t, 100)))
 		})
-	})
-}
-
-func (a *app) bellTaskRow(cd actCard) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	ui.Row().Key("task-"+cd.key).Style(s.Gap(px(t, sp1)), s.Align(s.Center)).Children(func() {
-		label := cd.title
-		if cd.detail != "" {
-			label += " · " + cd.detail
-		}
-		b := ui.ButtonBase().Key("open").Style(
-			s.Grow(1),
-			s.MinWidth(0),
-			s.Gap(px(t, sp2)),
-			s.Align(s.Center),
-			s.Padding(px(t, 6), px(t, 6)),
-			s.Radius(px(t, radiusControl)),
-			s.Hover(s.Background(k.Hover)),
-		).Label(label).OnClick(func() {
-			if cd.open != nil {
-				a.noticesOpen = false
-				cd.open()
-				a.bump()
-			}
-		})
-		key := cd.key
-		b.Children(func() {
-			// Its detail and bar are live (live.go).
-			a.liveRegion(func() {
-				if cur, ok := a.actCardOf(key); ok {
-					taskCardFace(cur, true)
-				}
-			})
-		})
-		if cd.action != nil {
-			iconButton(cd.action.icon, cd.action.tip).Key("action").OnClick(func() {
-				cd.action.run()
-				a.bump()
-			})
-		}
 	})
 }

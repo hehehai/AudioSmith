@@ -18,6 +18,7 @@
 package loudness
 
 import (
+	"iter"
 	"math"
 	"slices"
 
@@ -365,11 +366,13 @@ func MeasureWith(b dsp.Buffer, o Options) Stats {
 // oversampling buffers stay small instead of growing to the whole
 // buffer (code review 11-02: measuring 10 min of stereo allocated 4 GB).
 func writeChunked(m *Meter, b dsp.Buffer) {
-	const chunk = 16384
-	step := chunk * max(b.Channels, 1)
-	for i := 0; i < len(b.Samples); i += step {
-		m.Write(b.Samples[i:min(i+step, len(b.Samples))])
+	for block := range sampleBlocks(b) {
+		m.Write(block)
 	}
+}
+
+func sampleBlocks(b dsp.Buffer) iter.Seq[[]float32] {
+	return slices.Chunk(b.Samples, 16384*max(b.Channels, 1))
 }
 
 // Integrated returns the integrated loudness of a buffer (no true peak work).

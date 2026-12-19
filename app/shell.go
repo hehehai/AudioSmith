@@ -163,6 +163,7 @@ func (a *app) openShell(lib *library) {
 	a.licences = lib.licences
 	a.models = map[string]*modelState{}
 	a.jobList = map[string]jobs.Job{}
+	a.jobOrder = nil
 	a.loadSettingsForm()
 
 	core.On(a.bus, func(ev core.NotificationPosted) {

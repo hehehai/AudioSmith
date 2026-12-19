@@ -65,6 +65,110 @@ type raWord struct {
 	Start, End float64
 }
 
+// raBlockState summarises unread/active/read state for up to 32 words so
+// playback ticks do not fan out across every word in a long paragraph.
+type raBlockState struct {
+	phase  int8   // 0=all unread, 1=mixed, 2=all read
+	active uint32 // bit i set when word i is currently spoken
+	read   uint32 // bit i set when word i has already been read
+}
+
+func (st raBlockState) wordState(localIdx int) int {
+	switch st.phase {
+	case 0:
+		return 0
+	case 2:
+		return 2
+	}
+	bit := uint32(1) << uint(localIdx)
+	if st.active&bit != 0 {
+		return 1
+	}
+	if st.read&bit != 0 {
+		return 2
+	}
+	return 0
+}
+
+type raCursor struct {
+	readBefore int // count of leading words with End <= pos
+	active     int // index of active word, or -1
+}
+
+func raWordsMonotonic(words []raWord) bool {
+	for i, w := range words {
+		if w.End < w.Start {
+			return false
+		}
+		if i > 0 && w.Start < words[i-1].End {
+			return false
+		}
+	}
+	return true
+}
+
+func evalRaCursor(words []raWord, pos float64) raCursor {
+	if pos < 0 || len(words) == 0 {
+		return raCursor{active: -1}
+	}
+	readBefore := sort.Search(len(words), func(i int) bool { return words[i].End > pos })
+	active := -1
+	if readBefore < len(words) && pos >= words[readBefore].Start && pos < words[readBefore].End {
+		active = readBefore
+	}
+	return raCursor{readBefore: readBefore, active: active}
+}
+
+func evalRaBlockCursor(bStart, bEnd int, cur raCursor) raBlockState {
+	if cur.readBefore >= bEnd {
+		return raBlockState{phase: 2}
+	}
+	if cur.readBefore <= bStart && (cur.active < bStart || cur.active >= bEnd) {
+		return raBlockState{phase: 0}
+	}
+	var st raBlockState
+	st.phase = 1
+	if n := cur.readBefore - bStart; n > 0 {
+		st.read = (uint32(1) << uint(n)) - 1
+	}
+	if cur.active >= bStart && cur.active < bEnd {
+		st.active = uint32(1) << uint(cur.active-bStart)
+	}
+	return st
+}
+
+func raWordsBounds(words []raWord) (minStart, maxEnd float64) {
+	if len(words) == 0 {
+		return 0, 0
+	}
+	minStart, maxEnd = words[0].Start, words[0].End
+	for _, w := range words[1:] {
+		minStart = min(minStart, w.Start)
+		maxEnd = max(maxEnd, w.End)
+	}
+	return minStart, maxEnd
+}
+
+func evalRaBlockPos(block []raWord, pos, minStart, maxEnd float64) raBlockState {
+	if pos < 0 || pos < minStart {
+		return raBlockState{phase: 0}
+	}
+	if pos >= maxEnd {
+		return raBlockState{phase: 2}
+	}
+	st := raBlockState{phase: 1}
+	for i, w := range block {
+		bit := uint32(1) << uint(i)
+		switch {
+		case pos >= w.Start && pos < w.End:
+			st.active |= bit
+		case pos >= w.End:
+			st.read |= bit
+		}
+	}
+	return st
+}
+
 // wordsOf splits plain text into display words: spaced scripts by
 // spaces, unspaced ones (Han, kana…) a character each, punctuation kept
 // with the word before it.
@@ -321,41 +425,57 @@ func (a *app) readAlongView(p *lfPage, r *lfRender) {
 				}
 				// Spaced words keep a space's gap after them; unspaced ones
 				// (Han, kana…) sit side by side, as the text has them.
+				words := para.Words
+				monotonic := raWordsMonotonic(words)
+				var cursorMemo *ui.Memo[raCursor]
+				if monotonic {
+					cursorMemo = ui.NewMemo(func() raCursor {
+						return evalRaCursor(words, posMemo.Get())
+					})
+				}
 				ui.Row().Key("ra-cur-"+strconv.Itoa(pi)).Style(style.Wrap(true), style.GapX(0), style.GapY(px(t, 4))).Children(func() {
-					for wi, w := range para.Words {
-						gap := float32(0)
-						if wi+1 < len(para.Words) && spaceBetween(w.Text, para.Words[wi+1].Text) {
-							gap = px(t, 4)
+					for bStart := 0; bStart < len(words); bStart += alignFollowBlockSize {
+						bEnd := min(bStart+alignFollowBlockSize, len(words))
+						block := words[bStart:bEnd]
+						var blockMemo *ui.Memo[raBlockState]
+						if monotonic {
+							bs, be := bStart, bEnd
+							blockMemo = ui.NewMemo(func() raBlockState {
+								return evalRaBlockCursor(bs, be, cursorMemo.Get())
+							})
+						} else {
+							bMin, bMax := raWordsBounds(block)
+							blockMemo = ui.NewMemo(func() raBlockState {
+								return evalRaBlockPos(block, posMemo.Get(), bMin, bMax)
+							})
 						}
-						pad := px(t, 1)
-						if text.IsUnspaced(firstRune(w.Text)) {
-							pad = 0
-						}
-						start, end := w.Start, w.End
-						stateMemo := ui.NewMemo(func() int {
-							pos := posMemo.Get()
-							switch {
-							case pos >= start && pos < end:
-								return 1
-							case pos >= end:
-								return 2
-							default:
-								return 0
+						for bi, w := range block {
+							wi := bStart + bi
+							gap := float32(0)
+							if wi+1 < len(words) && spaceBetween(w.Text, words[wi+1].Text) {
+								gap = px(t, 4)
 							}
-						})
-						ui.ButtonBase().Key("w"+strconv.Itoa(wi)).Label(w.Text).Style(style.Radius(3), style.Padding(0, pad), style.Margin(0, gap, 0, 0),
-							style.Background(func() style.Color { return ifColor(stateMemo.Get() == 1, style.Palette.Selection, style.Transparent) })).Children(func() {
-							ui.Text(w.Text).Style(style.TextColor(func() style.Color {
-								switch stateMemo.Get() {
-								case 1:
-									return k.Text
-								case 2:
-									return k.Text2
-								default:
-									return style.Palette.Text
-								}
-							}), style.FontSize(px(t, 15)), style.FontWeight(400))
-						}).OnClick(func() { seek(start) })
+							pad := px(t, 1)
+							if text.IsUnspaced(firstRune(w.Text)) {
+								pad = 0
+							}
+							localIdx, start := bi, w.Start
+							ui.ButtonBase().Key("w"+strconv.Itoa(wi)).Label(w.Text).Style(style.Radius(3), style.Padding(0, pad), style.Margin(0, gap, 0, 0),
+								style.Background(func() style.Color {
+									return ifColor(blockMemo.Get().wordState(localIdx) == 1, style.Palette.Selection, style.Transparent)
+								})).Children(func() {
+								ui.Text(w.Text).Style(style.TextColor(func() style.Color {
+									switch blockMemo.Get().wordState(localIdx) {
+									case 1:
+										return k.Text
+									case 2:
+										return k.Text2
+									default:
+										return style.Palette.Text
+									}
+								}), style.FontSize(px(t, 15)), style.FontWeight(400))
+							}).OnClick(func() { seek(start) })
+						}
 					}
 				})
 			}

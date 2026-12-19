@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Workflow is a page (or API use) that picks a speech model.
@@ -123,20 +124,20 @@ type Presets struct {
 //go:embed presets.json
 var presetsJSON []byte
 
-var builtinPresets = func() *Presets {
+var builtinPresets = sync.OnceValue(func() *Presets {
 	var p Presets
 	if err := json.Unmarshal(presetsJSON, &p); err != nil {
 		panic("presets.json: " + err.Error()) // caught by TestPresets
 	}
 	return &p
-}()
+})
 
 // BuiltinPresets returns the embedded presets. Do not modify them.
-func BuiltinPresets() *Presets { return builtinPresets }
+func BuiltinPresets() *Presets { return builtinPresets() }
 
 // PresetFor is the preset of the model with id.
 func PresetFor(id string) (Preset, bool) {
-	p, ok := builtinPresets.Models[id]
+	p, ok := BuiltinPresets().Models[id]
 	return p, ok
 }
 
@@ -167,9 +168,9 @@ func (p *Presets) byLanguage(lang string) (rec map[string][]string, defs map[str
 // gets the "en" list, or, when no model there clones or designs in it,
 // the models recommended for other languages (presets_use.go).
 func (c *Catalog) Recommended(w Workflow, lang string) []Entry {
-	rec, _ := builtinPresets.byLanguage(lang)
+	rec, _ := BuiltinPresets().byLanguage(lang)
 	out := c.entries(rec[string(w)])
-	if _, listed := builtinPresets.RecommendByLanguage[BaseLanguage(lang)]; !listed {
+	if _, listed := BuiltinPresets().RecommendByLanguage[BaseLanguage(lang)]; !listed {
 		out = c.coverLanguages(w, out, []string{lang})
 	}
 	return out
@@ -195,7 +196,7 @@ func (c *Catalog) IsRecommended(w Workflow, lang, id string) bool {
 // language lang; haveVoice says whether they have saved voices (models
 // that need one fall back to one that does not).
 func (c *Catalog) DefaultModel(w Workflow, lang string, haveVoice bool) (Entry, bool) {
-	rec, defs := builtinPresets.byLanguage(lang)
+	rec, defs := BuiltinPresets().byLanguage(lang)
 	id := defs[string(w)]
 	if haveVoice {
 		if v := defs[string(w)+"WithVoice"]; v != "" {

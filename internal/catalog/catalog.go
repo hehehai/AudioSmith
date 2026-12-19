@@ -20,6 +20,7 @@ package catalog
 import (
 	_ "embed"
 	"encoding/json"
+	"sync"
 )
 
 // Task is a kind of work a model does. One model may do several.
@@ -297,16 +298,18 @@ type Licence struct {
 //go:embed catalog.json
 var builtinJSON []byte
 
-var builtin = func() *Catalog {
+// Builtin decodes on first use so short-lived launches (e.g. stdio relay)
+// do not parse and validate catalog.json eagerly at package init.
+var builtin = sync.OnceValue(func() *Catalog {
 	c, err := Parse(builtinJSON)
 	if err != nil {
 		panic("catalog.json: " + err.Error()) // caught by TestBuiltin
 	}
 	return c
-}()
+})
 
 // Builtin returns the embedded catalogue. Do not modify it.
-func Builtin() *Catalog { return builtin }
+func Builtin() *Catalog { return builtin() }
 
 // Swap makes c the built-in catalogue until restore is called. Tests use
 // it for entries no shipped model has (a model that only clones voices,
@@ -314,7 +317,7 @@ func Builtin() *Catalog { return builtin }
 // else reads the catalogue.
 func Swap(c *Catalog) (restore func()) {
 	old := builtin
-	builtin = c
+	builtin = func() *Catalog { return c }
 	return func() { builtin = old }
 }
 

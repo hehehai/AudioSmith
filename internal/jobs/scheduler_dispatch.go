@@ -5,6 +5,7 @@ package jobs
 // each run ended.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,7 +29,7 @@ func (s *Sched) depState(id string) (State, bool) {
 // all succeeded, failed or cancelled (and so its dependents) when one
 // failed, was interrupted (it will not run again on its own, so this job
 // would wait forever) or was cancelled. Caller holds mu.
-func (s *Sched) evaluate(e *entry, publish bool) {
+func (s *Sched) evaluate(e *entry) {
 	if e.job.State != StateWaiting {
 		return
 	}
@@ -37,19 +38,15 @@ func (s *Sched) evaluate(e *entry, publish bool) {
 		st, ok := s.depState(d)
 		switch {
 		case !ok:
-			s.unlink(e)
 			s.finishLocked(e, StateFailed, &Error{Code: CodeDependency, Message: "A job it depends on is gone: " + d})
 			return
 		case st == StateFailed:
-			s.unlink(e)
 			s.finishLocked(e, StateFailed, &Error{Code: CodeDependency, Message: "A job it depends on failed"})
 			return
 		case st == StateInterrupted:
-			s.unlink(e)
 			s.finishLocked(e, StateFailed, &Error{Code: CodeDependency, Message: "A job it depends on was interrupted"})
 			return
 		case st == StateCancelled:
-			s.unlink(e)
 			s.finishLocked(e, StateCancelled, &Error{Code: CodeCancelled, Message: "A job it depends on was cancelled"})
 			return
 		case st != StateSucceeded:
@@ -59,10 +56,16 @@ func (s *Sched) evaluate(e *entry, publish bool) {
 	if ready {
 		s.unlink(e)
 		e.job.State = StateQueued
-		if publish {
-			s.out(e, nil, true)
-		}
+		s.ready[e.job.ID] = e
+		s.out(e, nil, true)
 		s.poke()
+	}
+}
+
+// link registers a waiting job, including one requeued by Retry.
+func (s *Sched) link(e *entry) {
+	for _, d := range e.job.After {
+		s.dependents[d] = append(s.dependents[d], e.job.ID)
 	}
 }
 
@@ -79,22 +82,30 @@ func (s *Sched) unlink(e *entry) {
 	}
 }
 
-// finishLocked makes a non-running job terminal and settles its
-// dependents. Caller holds mu.
+// finishLocked records a job's final state (including interruptions)
+// and settles its dependents. Caller holds mu.
 func (s *Sched) finishLocked(e *entry, st State, jerr *Error) {
+	delete(s.ready, e.job.ID)
+	if e.job.State == StateWaiting {
+		s.unlink(e)
+	}
 	e.job.State, e.job.Err, e.job.Finished = st, jerr, s.opts.Now()
 	s.retire(e)
 	s.out(e, nil, true)
-	s.settleDependents(e.job.ID)
+	for _, d := range s.takeDependents(e.job.ID) {
+		if de := s.jobs[d]; de != nil {
+			s.evaluate(de)
+		}
+	}
 }
 
 // retire records a terminal entry and drops the oldest finished ones
 // from memory. Caller holds mu.
 func (s *Sched) retire(e *entry) {
-	s.done[e.job.ID] = e.job.State
-	if i := slices.Index(s.finished, e.job.ID); i >= 0 { // interrupted, then cancelled
-		s.finished = slices.Delete(s.finished, i, i+1)
+	if s.done[e.job.ID] == StateInterrupted { // interrupted, then cancelled
+		s.finished = slices.DeleteFunc(s.finished, func(id string) bool { return id == e.job.ID })
 	}
+	s.done[e.job.ID] = e.job.State
 	s.finished = append(s.finished, e.job.ID)
 	for len(s.finished) > s.opts.KeepFinished {
 		id := s.finished[0]
@@ -109,25 +120,12 @@ func (s *Sched) retire(e *entry) {
 // Retry: terminal, or interrupted.
 func ended(st State) bool { return st.Terminal() || st == StateInterrupted }
 
-// settleDependents re-evaluates the waiting jobs that depend on id. Caller holds mu.
-func (s *Sched) settleDependents(id string) {
-	for _, d := range slices.Clone(s.dependents[id]) {
-		if e, ok := s.jobs[d]; ok {
-			s.evaluate(e, true)
-		}
-	}
-	if st, ok := s.depState(id); ok && st.Terminal() {
-		delete(s.dependents, id)
-	}
-}
-
-// interruptLocked ends a run as Interrupted: Retry may re-queue it, and
-// the jobs waiting on it fail (they would wait forever). Caller holds mu.
-func (s *Sched) interruptLocked(e *entry, jerr *Error) {
-	e.job.State, e.job.Err, e.job.Finished = StateInterrupted, jerr, s.opts.Now()
-	s.retire(e)
-	s.out(e, nil, true)
-	s.settleDependents(e.job.ID)
+// Detach before walking: settling a child unlinks it from all parents.
+// Otherwise a fan-out would repeatedly scan and compact the same slice.
+func (s *Sched) takeDependents(id string) []string {
+	deps := s.dependents[id]
+	delete(s.dependents, id)
+	return deps
 }
 
 // poke wakes the dispatcher.
@@ -155,7 +153,7 @@ func (s *Sched) loop() {
 func (s *Sched) dispatch() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.started || s.closed {
+	if !s.started || s.closed || (len(s.ready) == 0 && len(s.holds) == 0) {
 		return
 	}
 	now := s.opts.Now()
@@ -167,10 +165,21 @@ func (s *Sched) dispatch() {
 		e       *entry
 		h       *hold
 	}
+	compare := func(a, b cand) int {
+		if a.prio != b.prio {
+			return cmp.Compare(b.prio, a.prio)
+		}
+		if c := a.created.Compare(b.created); c != 0 {
+			return c
+		}
+		return strings.Compare(a.id, b.id)
+	}
 	var queued []cand
+	best := make(map[Lane]int)
 	var wake time.Time
-	for _, e := range s.jobs {
+	for _, e := range s.ready {
 		if e.job.State != StateQueued {
+			delete(s.ready, e.job.ID)
 			continue
 		}
 		if e.notBefore.After(now) {
@@ -179,22 +188,31 @@ func (s *Sched) dispatch() {
 			}
 			continue
 		}
-		queued = append(queued, cand{lane: e.job.Lane, prio: e.job.Priority, created: e.job.Created, id: e.job.ID, e: e})
+		j := &e.job
+		free := s.slots(j.Lane) - s.running[j.Lane]
+		if free <= 0 {
+			continue
+		}
+		c := cand{lane: j.Lane, prio: j.Priority, created: j.Created, id: j.ID, e: e}
+		// With one slot free only the best runnable job can start. Keep
+		// missing executors in order: failures don't consume a slot.
+		if _, ok := s.execs[j.Kind]; free == 1 && ok {
+			if i, found := best[j.Lane]; found {
+				if compare(c, queued[i]) < 0 {
+					queued[i] = c
+				}
+				continue
+			}
+			best[j.Lane] = len(queued)
+		}
+		queued = append(queued, c)
 	}
 	for h := range s.holds {
-		if !h.running {
+		if !h.running && s.running[h.lane] < s.slots(h.lane) {
 			queued = append(queued, cand{lane: h.lane, prio: h.prio, created: h.created, id: h.id, h: h})
 		}
 	}
-	slices.SortFunc(queued, func(a, b cand) int {
-		if a.prio != b.prio {
-			return int(b.prio - a.prio)
-		}
-		if c := a.created.Compare(b.created); c != 0 {
-			return c
-		}
-		return strings.Compare(a.id, b.id)
-	})
+	slices.SortFunc(queued, compare)
 	for _, c := range queued {
 		if s.running[c.lane] >= s.slots(c.lane) {
 			continue
@@ -214,6 +232,7 @@ func (s *Sched) dispatch() {
 }
 
 func (s *Sched) startLocked(e *entry) {
+	delete(s.ready, e.job.ID)
 	ex, ok := s.execs[e.job.Kind]
 	if !ok {
 		s.finishLocked(e, StateFailed, &Error{Code: CodeNoExecutor, Message: "Nothing can run jobs of kind " + e.job.Kind})
@@ -257,7 +276,7 @@ func (s *Sched) execute(ctx context.Context, e *entry, run int, ex Executor, job
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			if e.run == run && e.job.State == StateRunning {
-				s.out(e, slices.Clone(c), false)
+				s.out(e, c, false)
 			}
 		}
 	}
@@ -318,12 +337,13 @@ func (s *Sched) finishRun(e *entry, run int, res json.RawMessage, err, cause err
 		if jerr.Retryable && e.job.Attempt-e.base < max(e.job.MaxAttempts, 1) {
 			e.job.State, e.job.Err = StateQueued, jerr
 			e.notBefore = now.Add(s.opts.RetryDelay(e.job.Attempt))
+			s.ready[e.job.ID] = e
 			s.out(e, nil, true)
 			s.poke()
 			return
 		}
 		if jerr.Code == CodeInterrupted {
-			s.interruptLocked(e, jerr)
+			s.finishLocked(e, StateInterrupted, jerr)
 		} else {
 			s.finishLocked(e, StateFailed, jerr)
 		}

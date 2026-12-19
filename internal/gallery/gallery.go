@@ -129,7 +129,7 @@ func (a Archetype) PreviewLine() (text, lang string) {
 type Gallery struct {
 	items []Archetype
 	byID  map[string]int
-	hay   []string // folded search text per item
+	hay   func() []string // folded text, built lazily on first text query
 	// fallback finds the ids not listed (the earlier gallery's).
 	fallback func(id string) (Archetype, bool)
 }
@@ -165,7 +165,7 @@ func Default() *Gallery {
 // voice, a model and speaker for a built-in one (curated); valid
 // attributes and a preview line (earlier gallery). Order is kept.
 func New(items []Archetype) (*Gallery, error) {
-	g := &Gallery{items: slices.Clone(items), byID: make(map[string]int, len(items)), hay: make([]string, len(items))}
+	g := &Gallery{items: slices.Clone(items), byID: make(map[string]int, len(items))}
 	for i, a := range g.items {
 		var err error
 		if a.Curated() {
@@ -180,8 +180,15 @@ func New(items []Archetype) (*Gallery, error) {
 			return nil, fmt.Errorf("gallery: duplicate id %q", a.ID)
 		}
 		g.byID[a.ID] = i
-		g.hay[i] = haystack(a)
 	}
+	// Browsing, resolving saved voices and legacy IDs need no text index.
+	g.hay = sync.OnceValue(func() []string {
+		text := make([]string, len(g.items))
+		for i, a := range g.items {
+			text[i] = haystack(a)
+		}
+		return text
+	})
 	return g, nil
 }
 

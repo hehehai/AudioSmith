@@ -134,9 +134,12 @@ func (c *Client) planAll(ctx context.Context, e catalog.Entry) ([]*plan, Plan, e
 
 // filePaths are the paths of files; nil for none.
 func filePaths(files []catalog.File) []string {
-	var out []string
-	for _, f := range files {
-		out = append(out, f.Path)
+	if len(files) == 0 {
+		return nil
+	}
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = f.Path
 	}
 	return out
 }

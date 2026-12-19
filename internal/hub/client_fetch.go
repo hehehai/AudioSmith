@@ -40,15 +40,17 @@ type partsFile struct {
 // file when chunked, else the length of the file (written in order, by us
 // or by huggingface_hub, which uses the same name).
 func partialDone(blob string, size int64, chunks int) (int64, *partsFile) {
-	var pf partsFile
-	if data, err := os.ReadFile(blob + ".incomplete.parts"); err == nil && json.Unmarshal(data, &pf) == nil && pf.Size == size && len(pf.Done) == chunks && chunks > 1 {
-		var done int64
-		for i, d := range pf.Done {
-			if d {
-				done += min(pf.Chunk, size-int64(i)*pf.Chunk)
+	if chunks > 1 {
+		var pf partsFile
+		if data, err := os.ReadFile(blob + ".incomplete.parts"); err == nil && json.Unmarshal(data, &pf) == nil && pf.Size == size && len(pf.Done) == chunks {
+			var done int64
+			for i, d := range pf.Done {
+				if d {
+					done += min(pf.Chunk, size-int64(i)*pf.Chunk)
+				}
 			}
+			return done, &pf
 		}
-		return done, &pf
 	}
 	if st, err := os.Stat(blob + ".incomplete"); err == nil && st.Size() <= size {
 		return st.Size(), nil
