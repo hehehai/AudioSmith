@@ -86,25 +86,14 @@ func (a *app) voicesPage() {
 	t := c.Theme()
 	pageHeaderBar(pageHead{
 		title:  i18n.T("My voices"),
-		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices"), width: 156},
+		search: &headSearch{key: "voices-search", value: &a.voiceQuery, placeholder: i18n.T("Search voices")},
 		tools: func(hn bool) {
-			if !hn {
-				headerFit(segmentedStyle(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind")).Label(i18n.T("Kind")).Style(style.NoShrink(true))
-			}
 			iconButton(icons.Import, i18n.T("Import")).Tooltip(i18n.T("Import a .asvoice or .ovsvoice file")).OnClick(func() {
 				defer a.bump()
 				a.chooseVoiceFile()
 			})
 		},
 		more: func(m *ui.Menu) {
-			m.Submenu(i18n.T("Kind"), func(m *ui.Menu) {
-				for i, l := range voiceKinds() {
-					m.Item(l).Checked(a.voiceKind == i).OnClick(func() {
-						defer a.bump()
-						a.voiceKind = i
-					})
-				}
-			})
 			if a.mineLangShown() {
 				m.Submenu(i18n.T("Language"), a.mineLangMenu)
 			}
@@ -142,10 +131,7 @@ func (a *app) voicesTable(narrow bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	vs := a.shownVoices()
-	head := 0
-	if a.voiceLang != "" || len(vs) == 0 {
-		head = 1
-	}
+	const head = 1
 	indices := make([]int, head+len(vs))
 	for i := range indices {
 		indices[i] = i
@@ -161,7 +147,10 @@ func (a *app) voicesTable(narrow bool) {
 			return
 		}
 		ui.Column().Key("head").Style(style.Gap(px(t, sp2))).Children(func() {
-			a.mineLangFilter()
+			ui.Row().Key("voices-filters").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
+				segmentedStyle(usePtr(a, &a.voiceKind), voiceKinds()...).Key("voices-kind").Label(i18n.T("Kind")).Style(style.NoShrink(true))
+				a.mineLangFilter()
+			})
 			if len(vs) == 0 {
 				a.voicesEmpty()
 			}
