@@ -10,11 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/jobs"
@@ -79,7 +79,7 @@ func (m *Manager) Synthesize(ctx context.Context, p proto.SynthesizeParams) (pro
 		return res, &jobs.Error{Code: proto.CodeInternal, Message: "the engine's audio: " + err.Error()}
 	}
 	f := r.Format()
-	if err := writeFile(p.Output.Path, data); err != nil {
+	if err := core.WriteFileAtomic(p.Output.Path, data, 0o644); err != nil {
 		return res, &jobs.Error{Code: proto.CodeInternal, Message: err.Error()}
 	}
 	res = proto.SynthesizeResult{Output: p.Output.Path, Model: p.Model, SampleRate: f.Rate, Channels: f.Channels, Frames: r.Frames(),
@@ -142,27 +142,4 @@ func (m *Manager) jobError(ctx context.Context, v Voice, err error) error {
 		return &jobs.Error{Code: proto.CodeBadRequest, Data: data, Message: brand + ": " + he.Error()}
 	}
 	return &jobs.Error{Code: proto.CodeInternal, Data: data, Message: brand + ": " + err.Error()}
-}
-
-// writeFile writes data to path through a temporary file beside it, so
-// path never holds part of a file.
-func writeFile(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".vv-*.wav")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return nil
 }

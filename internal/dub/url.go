@@ -117,13 +117,11 @@ func LookupHost(ctx context.Context, host string) ([]netip.Addr, error) {
 // The yt-dlp build URL import uses: the standalone macOS binary (no
 // Python), pinned. Update all together. YtDlpPath is the file under a
 // source of GitHub releases (github.com, or the ActNow mirror, which
-// keeps this pinned file: actnowkit's mirror package); YtDlpURL is
-// github.com's.
+// keeps this pinned file: actnowkit's mirror package).
 const (
 	YtDlpVersion = "2026.08.19"
 	YtDlpSHA256  = "0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202"
 	YtDlpPath    = "/yt-dlp/yt-dlp/releases/download/" + YtDlpVersion + "/yt-dlp_macos"
-	YtDlpURL     = mirror.GitHub + YtDlpPath
 	YtDlpSize    = 37146048
 )
 

@@ -410,7 +410,7 @@ func (s *Server) ExportTranscript(ctx context.Context, req TranscriptExport) (Ex
 	if err != nil {
 		return ExportJSON{}, err
 	}
-	if err := writeAtomic(dst, data); err != nil {
+	if err := core.WriteFileAtomic(dst, data, 0o644); err != nil {
 		return ExportJSON{}, err
 	}
 	return ExportJSON{Files: []string{dst}, Format: format, Bytes: int64(len(data)), Seconds: t.Duration}, nil
@@ -423,28 +423,6 @@ func baseTitle(title string) string {
 		title = strings.TrimSuffix(title, ext)
 	}
 	return title
-}
-
-// writeAtomic writes data to path through a temporary file.
-func writeAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".audiosmith-*")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-	}
-	return err
 }
 
 // Workflows lists the saved workflows.

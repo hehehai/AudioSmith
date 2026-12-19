@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -48,7 +47,7 @@ func (b *apiBackend) exportTakeAlignment(ctx context.Context, t core.Take, req a
 	ext := services.AlignExportExt(alignFmt)
 	fallback := strings.TrimSuffix(exportName(&t), ".wav")
 	dst := filepath.Join(req.Dir, api.SafeName(req.Filename, fallback, ext))
-	if err := writeExportFileAtomic(dst, data); err != nil {
+	if err := core.WriteFileAtomic(dst, data, 0o644); err != nil {
 		return api.ExportJSON{}, err
 	}
 	recTitle := strings.Join(strings.Fields(t.Text), " ")
@@ -120,7 +119,7 @@ func writeTakeCompanions(t core.Take, dst string, res services.ExportedAudio, re
 	for _, f := range list {
 		if f == "txt" {
 			p := base + ".txt"
-			if err := writeExportFileAtomic(p, []byte(strings.TrimSpace(t.Text)+"\n")); err != nil {
+			if err := core.WriteFileAtomic(p, []byte(strings.TrimSpace(t.Text)+"\n"), 0o644); err != nil {
 				return extras, err
 			}
 			extras = append(extras, p)
@@ -143,31 +142,10 @@ func writeTakeCompanions(t core.Take, dst string, res services.ExportedAudio, re
 			return extras, err
 		}
 		p := base + "." + services.AlignExportExt(f)
-		if err := writeExportFileAtomic(p, data); err != nil {
+		if err := core.WriteFileAtomic(p, data, 0o644); err != nil {
 			return extras, err
 		}
 		extras = append(extras, p)
 	}
 	return extras, nil
-}
-
-func writeExportFileAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".audiosmith-export-*")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-	}
-	return err
 }

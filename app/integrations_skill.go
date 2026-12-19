@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/hehehai/AudioSmith/internal/catalog"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 )
 
@@ -295,22 +296,7 @@ func installSkill(dir string, files []skillDoc) (backups []string, err error) {
 			}
 			backups = append(backups, backup)
 		}
-		tmp, err := os.CreateTemp(filepath.Dir(path), ".skill-*")
-		if err != nil {
-			return backups, err
-		}
-		_, err = tmp.WriteString(f.Text)
-		if cerr := tmp.Close(); err == nil {
-			err = cerr
-		}
-		if err == nil {
-			err = os.Chmod(tmp.Name(), 0o644)
-		}
-		if err == nil {
-			err = os.Rename(tmp.Name(), path)
-		}
-		if err != nil {
-			os.Remove(tmp.Name())
+		if err := core.WriteFileAtomic(path, []byte(f.Text), 0o644); err != nil {
 			return backups, err
 		}
 	}

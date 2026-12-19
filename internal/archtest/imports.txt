@@ -68,6 +68,7 @@ dsp/stretch              dsp
 
 dsp/wav                  dsp
 
+dub                      core
 dub                      dialogue
 dub                      doc/subtitle
 dub                      dsp
@@ -103,10 +104,12 @@ family                   settings
 
 gallery                  voicedesign
 
+gallery/persona          core
 gallery/persona          lang
 gallery/persona          voicedesign
 
 hub                      catalog
+hub                      core
 hub                      jobs
 hub                      logs
 hub                      volume
@@ -127,6 +130,7 @@ mcp                      services
 mcp                      voicedesign
 
 music                    catalog
+music                    core
 music                    dsp/wav
 
 notify                   core
@@ -207,6 +211,7 @@ translate                text/markup
 
 voicedesign              text
 
+voicevox                 core
 voicevox                 dsp/wav
 voicevox                 engine/proto
 voicevox                 jobs

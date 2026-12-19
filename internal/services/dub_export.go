@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/hehehai/AudioSmith/internal/dsp/wav"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -418,19 +418,14 @@ func languageTitle(tag string) string {
 }
 
 // writeAtomic writes data to path through a temporary file of a random
-// name beside it, created exclusively (code review 11-02, N2: a
-// predictable "<path>.tmp" in a shared folder could be a symlink planted
-// to overwrite another file).
+// name beside it, created exclusively (code review 11-02, N2).
 func writeAtomic(path string, data []byte) error {
-	return wav.WriteFileAtomic(path, 0o644, func(f *os.File) error {
-		_, err := f.Write(data)
-		return err
-	})
+	return core.WriteFileAtomic(path, data, 0o644)
 }
 
 // writeZip writes the ZIP of entries to path, like writeAtomic.
 func writeZip(path string, entries []dub.ZipEntry) error {
-	return wav.WriteFileAtomic(path, 0o644, func(f *os.File) error {
+	return core.WriteAtomic(path, 0o644, func(f *os.File) error {
 		return dub.WriteZip(f, entries)
 	})
 }

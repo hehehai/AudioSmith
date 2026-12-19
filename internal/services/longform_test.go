@@ -294,9 +294,9 @@ func (e *lfEnv) wait(t *testing.T, id string) (core.Render, RenderBody) {
 		}
 		time.Sleep(3 * time.Millisecond)
 	}
-	r, b, _ := e.svc.Longform.Get(ctx, id)
+	_, b, _ := e.svc.Longform.Get(ctx, id)
 	t.Fatalf("render %s still runs: %+v", id, b.Chapters)
-	return r, b
+	return core.Render{}, b
 }
 
 func storySpec() LongformSpec {

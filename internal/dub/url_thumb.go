@@ -27,6 +27,8 @@ import (
 	"time"
 
 	_ "golang.org/x/image/webp" // FetchThumbnail
+
+	"github.com/hehehai/AudioSmith/internal/core"
 )
 
 // Limits of FetchThumbnail.
@@ -138,16 +140,7 @@ func FetchThumbnail(ctx context.Context, raw, dir string, o ThumbOptions) (strin
 		return "", err
 	}
 	name := thumbFilePrefix + ext
-	tmp, err := os.CreateTemp(dir, ".thumb-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(tmp.Name()) // after the rename: nothing
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return "", err
-	}
-	if err := tmp.Close(); err != nil {
+	if err := core.WriteFileAtomic(filepath.Join(dir, name), data, 0o644); err != nil {
 		return "", err
 	}
 	// One cover a project: a WebP replacing a JPEG leaves no other.
@@ -155,9 +148,6 @@ func FetchThumbnail(ctx context.Context, raw, dir string, o ThumbOptions) (strin
 		if e != ext {
 			os.Remove(filepath.Join(dir, thumbFilePrefix+e))
 		}
-	}
-	if err := os.Rename(tmp.Name(), filepath.Join(dir, name)); err != nil {
-		return "", err
 	}
 	return name, nil
 }

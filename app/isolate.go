@@ -20,7 +20,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
-	"github.com/hehehai/AudioSmith/internal/dsp/wav"
 	"github.com/hehehai/AudioSmith/internal/dub"
 	"github.com/hehehai/AudioSmith/internal/engine"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -298,7 +297,7 @@ func copyFile(src, dst string) error {
 	defer in.Close()
 	// A temporary file of a random name, created exclusively: the folder
 	// may be shared (code review 11-02, N2).
-	return wav.WriteFileAtomic(dst, 0o644, func(f *os.File) error {
+	return core.WriteAtomic(dst, 0o644, func(f *os.File) error {
 		_, err := io.Copy(f, in)
 		return err
 	})

@@ -351,21 +351,10 @@ func copyFromFS(fsys fs.FS, name, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.part")
-	if err != nil {
+	return core.WriteAtomic(dst, 0o644, func(tmp *os.File) error {
+		_, err := io.Copy(tmp, f)
 		return err
-	}
-	_, err = io.Copy(tmp, f)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), dst)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-	}
-	return err
+	})
 }
 
 // sampleNarrate opens Text to speech with a narration sample's script.

@@ -64,7 +64,7 @@ func TestOpenMigratesAndReopens(t *testing.T) {
 		}
 	}
 	s.Close()
-	s = openTest(t, dir)
+	_ = openTest(t, dir)
 	if matches, _ := filepath.Glob(filepath.Join(dir, "*.bak-*")); len(matches) != 0 {
 		t.Errorf("backups without a migration: %v", matches)
 	}

@@ -372,11 +372,7 @@ func (s *Isolations) write(iso Isolation) error {
 		return err
 	}
 	path := filepath.Join(s.Dir(iso.ID), IsolateMeta)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return core.WriteFileAtomic(path, data, 0o644)
 }
 
 // update applies fn to the saved isolation id, stamps and publishes it.

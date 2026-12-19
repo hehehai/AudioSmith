@@ -40,7 +40,7 @@ func askUser(ctx context.Context, req *sdk.CallToolRequest, message string) erro
 		return fmt.Errorf("%s: the confirmation could not be shown (%v): nothing was done; ask the user in the chat", api.CodeConfirmRequired, err)
 	}
 	if res == nil || res.Action != "accept" {
-		return errors.New(CodeDeclined + ": the user did not confirm it in the dialog: nothing was done. Do not try again unless they ask.")
+		return errors.New(CodeDeclined + ": the user did not confirm it in the dialog: nothing was done; do not try again unless they ask")
 	}
 	return nil
 }

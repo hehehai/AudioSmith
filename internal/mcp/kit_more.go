@@ -155,11 +155,9 @@ func (s *Server) convertVoice(ctx context.Context, req *sdk.CallToolRequest, in 
 			}
 		}
 	}
-	name := firstNonEmpty(in.Filename, res.Take.ID+".wav")
-	if !strings.HasSuffix(strings.ToLower(name), ".wav") {
-		name += ".wav"
-	}
-	extra, file, note, err := s.audio(mode, nil, res.Output, "audio/wav", name)
+	extra, file, note, err := s.deliverAudio(audioDelivery{
+		Trusted: true, Mode: mode, Src: res.Output, Name: in.Filename, Fallback: res.Take.ID,
+	})
 	if err != nil {
 		return nil, nil, err
 	}

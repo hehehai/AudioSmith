@@ -54,7 +54,6 @@ const WorkflowOwner = "workflow:"
 // Error codes of workflow runs (besides the engine's and the translators').
 const (
 	WorkflowCodeInvalid  = "workflow.invalid"   // the graph has errors (Run refuses)
-	WorkflowCodeBusy     = "workflow.busy"      // a run is going on
 	WorkflowCodeNoInput  = "workflow.no_input"  // a step got no value
 	WorkflowCodeNoSTT    = "workflow.no_stt"    // no speech-to-text model
 	WorkflowCodeNoSpeech = "workflow.no_speech" // transcription found nothing

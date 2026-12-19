@@ -7,9 +7,7 @@ package mcp
 import (
 	"context"
 	"errors"
-	"io"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -70,25 +68,13 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	if in.Speed != 0 && (in.Speed < 0.25 || in.Speed > 4) {
 		return nil, nil, errors.New("invalid_request: speed must be between 0.25 and 4")
 	}
-	mode := strings.ToLower(strings.TrimSpace(in.Output))
-	if mode == "" {
-		mode = s.o.Backend.Settings().API.Output()
+	mode, err := s.outputModeFor(c, in.Output, in.Filename)
+	if err != nil {
+		return nil, nil, err
 	}
-	if mode != "inline" && mode != "file" && mode != "both" {
-		return nil, nil, errors.New("invalid_request: output is inline, file or both")
-	}
-	if !c.trusted() {
-		if strings.TrimSpace(in.Filename) != "" || mode == "file" {
-			return nil, nil, errors.New(api.CodeUnauthorized + ": writing files to the Mac's MCP folder requires loopback or the API key; use output \"inline\" over LAN")
-		}
-		mode = "inline"
-	}
-	subFmt := strings.ToLower(strings.TrimSpace(in.SubtitleFormat))
-	if subFmt != "" {
-		var err error
-		if subFmt, err = api.AlignFormat("subtitle_format", subFmt); err != nil {
-			return nil, nil, toolError(err)
-		}
+	subFmt, err := normalizeSubtitleFormat(in.SubtitleFormat)
+	if err != nil {
+		return nil, nil, err
 	}
 	wantAlign := in.Align || subFmt != ""
 	sp, err := s.o.API.StartSpeech(ctx, api.SpeechParams{Text: in.Text, Model: in.Model, Voice: in.Voice, Instructions: in.Instructions,
@@ -119,33 +105,15 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 	} else if wantAlign {
 		out.AlignWarning = firstNonEmpty(alignWarningOf(res.Take), "forced alignment did not produce word timestamps")
 	}
-	var extra []sdk.Content
-	if mode == "inline" || mode == "both" {
-		fi, err := os.Stat(res.Output)
-		if err != nil {
-			return nil, nil, err
-		}
-		if fi.Size() > maxInline {
-			if c.trusted() {
-				out.Note = "The take is too long to send inline: it was written to a file."
-				mode = "file"
-			} else {
-				out.Note = "The take is too long to send inline: download it from audio_url."
-			}
-		} else {
-			data, err := os.ReadFile(res.Output)
-			if err != nil {
-				return nil, nil, err
-			}
-			extra = append(extra, &sdk.AudioContent{Data: data, MIMEType: "audio/wav"})
-		}
+	extra, file, note, err := s.deliverAudio(audioDelivery{
+		Trusted: c.trusted(), Mode: mode, Src: res.Output, Name: in.Filename, Fallback: res.Take.ID, Noun: "take",
+	})
+	if err != nil {
+		return nil, nil, err
 	}
-	if c.trusted() && (mode == "file" || mode == "both") {
-		path, err := s.writeFile(res.Output, in.Filename, res.Take.ID)
-		if err != nil {
-			return nil, nil, err
-		}
-		out.File = path
+	out.File = file
+	if note != "" {
+		out.Note = note
 	}
 	if subFmt != "" && (res.Take.HasWords() || (res.Take.Render != nil && len(res.Take.Render.Chunks) > 0)) {
 		al := services.TakeAlignment(res.Take, 0, 0)
@@ -154,52 +122,15 @@ func (s *Server) generateSpeech(ctx context.Context, req *sdk.CallToolRequest, i
 			return nil, nil, err
 		}
 		out.Subtitle = string(data)
-		if out.File != "" {
-			subPath := strings.TrimSuffix(out.File, filepath.Ext(out.File)) + "." + services.AlignExportExt(subFmt)
-			if err := writeBytesAtomic(subPath, data); err != nil {
+		if c.trusted() && out.File != "" {
+			subPath, err := writeCompanionSubtitle(out.File, subFmt, data)
+			if err != nil {
 				return nil, nil, err
 			}
 			out.SubtitleFile = subPath
 		}
 	}
 	return result(out, extra...)
-}
-
-// writeFile copies a take into the sandbox under a safe name.
-func (s *Server) writeFile(src, name, id string) (string, error) {
-	dir := s.sandbox()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	name = filepath.Base(strings.TrimSpace(name))
-	if name == "" || name == "." || name == "/" || strings.HasPrefix(name, ".") {
-		name = id + ".wav"
-	}
-	if !strings.HasSuffix(strings.ToLower(name), ".wav") {
-		name += ".wav"
-	}
-	dst := filepath.Join(dir, name)
-	in, err := os.Open(src)
-	if err != nil {
-		return "", err
-	}
-	defer in.Close()
-	tmp, err := os.CreateTemp(dir, ".audiosmith-*")
-	if err != nil {
-		return "", err
-	}
-	_, err = io.Copy(tmp, in)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), dst)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-		return "", err
-	}
-	return dst, nil
 }
 
 type cloneIn struct {

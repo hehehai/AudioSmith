@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/hehehai/AudioSmith/internal/core"
 )
 
 func sum(b []byte) string {
@@ -131,26 +133,9 @@ func Write(w io.Writer, b *Bundle, lim Limits) error {
 
 // WriteFile writes the bundle to path atomically (temp file + rename).
 func WriteFile(path string, b *Bundle, lim Limits) error {
-	tmp, err := os.CreateTemp(dirOf(path), ".asvoice-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := Write(tmp, b, lim); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
-func dirOf(p string) string {
-	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
-		return p[:i+1]
-	}
-	return "."
+	return core.WriteAtomic(path, 0o644, func(f *os.File) error {
+		return Write(f, b, lim)
+	})
 }
 
 // container is a ZIP opened within limits.

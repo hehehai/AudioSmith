@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/store/sqlitestore"
 )
 
@@ -72,11 +73,7 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return core.WriteFileAtomic(path, data, 0o644)
 }
 
 // readLocation reads location.json of the default folder def.

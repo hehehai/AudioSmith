@@ -56,25 +56,13 @@ type musicOut struct {
 
 func (s *Server) generateMusic(ctx context.Context, req *sdk.CallToolRequest, in musicIn) (*sdk.CallToolResult, any, error) {
 	c := s.caller(req)
-	mode := strings.ToLower(strings.TrimSpace(in.Output))
-	if mode == "" {
-		mode = s.o.Backend.Settings().API.Output()
+	mode, err := s.outputModeFor(c, in.Output, in.Filename)
+	if err != nil {
+		return nil, nil, err
 	}
-	if mode != "inline" && mode != "file" && mode != "both" {
-		return nil, nil, errors.New("invalid_request: output is inline, file or both")
-	}
-	if !c.trusted() {
-		if strings.TrimSpace(in.Filename) != "" || mode == "file" {
-			return nil, nil, errors.New(api.CodeUnauthorized + ": writing files to the Mac's MCP folder requires loopback or the API key; use output \"inline\" over LAN")
-		}
-		mode = "inline"
-	}
-	subFmt := strings.ToLower(strings.TrimSpace(in.SubtitleFormat))
-	if subFmt != "" {
-		var err error
-		if subFmt, err = api.AlignFormat("subtitle_format", subFmt); err != nil {
-			return nil, nil, toolError(err)
-		}
+	subFmt, err := normalizeSubtitleFormat(in.SubtitleFormat)
+	if err != nil {
+		return nil, nil, err
 	}
 	wantAlign := in.Align || subFmt != ""
 	res, err := s.o.API.GenerateMusic(ctx, api.MusicRequest{
@@ -119,33 +107,15 @@ func (s *Server) generateMusic(ctx context.Context, req *sdk.CallToolRequest, in
 	if res.Credit != "" {
 		out.Note = "Credit the audio as \"" + res.Credit + "\" wherever it is published."
 	}
-	var extra []sdk.Content
-	if mode == "inline" || mode == "both" {
-		fi, err := os.Stat(res.File)
-		if err != nil {
-			return nil, nil, err
-		}
-		if fi.Size() > maxInline {
-			if c.trusted() {
-				out.Note = "The track is too long to send inline: it was written to a file."
-				mode = "file"
-			} else {
-				out.Note = "The track is too long to send inline: download it from audio_url."
-			}
-		} else {
-			data, err := os.ReadFile(res.File)
-			if err != nil {
-				return nil, nil, err
-			}
-			extra = append(extra, &sdk.AudioContent{Data: data, MIMEType: "audio/wav"})
-		}
+	extra, file, note, err := s.deliverAudio(audioDelivery{
+		Trusted: c.trusted(), Mode: mode, Src: res.File, Name: in.Filename, Fallback: res.TakeID, Noun: "track",
+	})
+	if err != nil {
+		return nil, nil, err
 	}
-	if c.trusted() && (mode == "file" || mode == "both") {
-		path, err := s.writeFile(res.File, in.Filename, res.TakeID)
-		if err != nil {
-			return nil, nil, err
-		}
-		out.File = path
+	out.File = file
+	if note != "" {
+		out.Note = note
 	}
 	if subFmt != "" && out.Subtitle == "" && len(res.Words) > 0 {
 		al := services.AlignOutput{
@@ -158,8 +128,8 @@ func (s *Server) generateMusic(ctx context.Context, req *sdk.CallToolRequest, in
 		}
 	}
 	if c.trusted() && subFmt != "" && out.Subtitle != "" && out.File != "" {
-		subPath := strings.TrimSuffix(out.File, filepath.Ext(out.File)) + "." + services.AlignExportExt(subFmt)
-		if err := writeBytesAtomic(subPath, []byte(out.Subtitle)); err != nil {
+		subPath, err := writeCompanionSubtitle(out.File, subFmt, []byte(out.Subtitle))
+		if err != nil {
 			return nil, nil, err
 		}
 		out.SubtitleFile = subPath

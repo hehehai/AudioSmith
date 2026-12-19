@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,8 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hehehai/AudioSmith/internal/api"
+	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/services"
 )
 
 // KitTools are the tools of kit.go and kit_more.go, in the order they are
@@ -40,67 +43,157 @@ func (s *Server) outputMode(arg string) (string, error) {
 	return mode, nil
 }
 
-// audio is audio for a result as mode asks: inline content and/or a
-// file. data is the audio, or nil to read src; src is the file already
-// on disk (returned as file in file mode when name is ""), else a copy
-// named name is written to the agents' folder.
-func (s *Server) audio(mode string, data []byte, src, mime, name string) (extra []sdk.Content, file, note string, err error) {
-	if data == nil && (mode == "inline" || mode == "both") {
-		fi, err := os.Stat(src)
-		if err != nil {
-			return nil, "", "", err
+// outputModeFor resolves a call's output mode and enforces LAN PIN restrictions
+// against writing files to the Mac's MCP folder.
+func (s *Server) outputModeFor(c caller, arg, filename string) (string, error) {
+	mode, err := s.outputMode(arg)
+	if err != nil {
+		return "", err
+	}
+	if !c.trusted() {
+		if strings.TrimSpace(filename) != "" || mode == "file" {
+			return "", errors.New(api.CodeUnauthorized + ": writing files to the Mac's MCP folder requires loopback or the API key; use output \"inline\" over LAN")
 		}
-		if fi.Size() <= maxInline {
-			if data, err = os.ReadFile(src); err != nil {
+		mode = "inline"
+	}
+	return mode, nil
+}
+
+// normalizeSubtitleFormat validates an optional subtitle_format argument.
+func normalizeSubtitleFormat(raw string) (string, error) {
+	subFmt := strings.ToLower(strings.TrimSpace(raw))
+	if subFmt == "" {
+		return "", nil
+	}
+	subFmt, err := api.AlignFormat("subtitle_format", subFmt)
+	if err != nil {
+		return "", toolError(err)
+	}
+	return subFmt, nil
+}
+
+// audioDelivery describes how to return audio inline and/or as a file.
+type audioDelivery struct {
+	Trusted  bool   // caller may read/write files in the Mac's agents' folder
+	Mode     string // "inline", "file", or "both"
+	Data     []byte // in-memory bytes, or nil to read/copy from Src
+	Src      string // existing file on disk
+	MIME     string // MIME type (defaults to "audio/wav")
+	Name     string // requested filename in the agents' folder ("" keeps Src for trusted callers)
+	Fallback string // fallback take/track id for safe .wav naming via writeFile
+	Noun     string // "take" or "track" for oversized-inline note; "" uses kit default
+}
+
+// deliverAudio packages audio as inline AudioContent and/or a file according to
+// d.Mode and d.Trusted. Oversized files (> maxInline) are never read into RAM:
+// trusted callers fall back to a file, while untrusted LAN PIN callers get a
+// download note and never receive host paths.
+func (s *Server) deliverAudio(d audioDelivery) (extra []sdk.Content, file, note string, err error) {
+	mode := d.Mode
+	mime := firstNonEmpty(d.MIME, "audio/wav")
+	if mode == "inline" || mode == "both" {
+		var size int64
+		if d.Data != nil {
+			size = int64(len(d.Data))
+		} else {
+			fi, err := os.Stat(d.Src)
+			if err != nil {
 				return nil, "", "", err
 			}
+			size = fi.Size()
 		}
-	}
-	if mode == "inline" || mode == "both" {
-		if len(data) == 0 || len(data) > maxInline {
-			note, mode = "The audio is too long to send inline: its file is given instead.", "file"
+		if (d.Data != nil && size == 0) || size > maxInline {
+			switch {
+			case !d.Trusted:
+				note = "The " + firstNonEmpty(d.Noun, "audio") + " is too long to send inline: download it from audio_url."
+			case d.Noun != "":
+				note, mode = "The "+d.Noun+" is too long to send inline: it was written to a file.", "file"
+			default:
+				note, mode = "The audio is too long to send inline: its file is given instead.", "file"
+			}
 		} else {
-			extra = append(extra, &sdk.AudioContent{Data: data, MIMEType: mime})
-		}
-	}
-	if mode == "file" || mode == "both" {
-		switch {
-		case name == "" && src != "":
-			file = src
-		default:
+			data := d.Data
 			if data == nil {
-				if data, err = os.ReadFile(src); err != nil {
+				if data, err = os.ReadFile(d.Src); err != nil {
 					return nil, "", "", err
 				}
 			}
-			file, err = s.writeBytes(name, data)
+			extra = append(extra, &sdk.AudioContent{Data: data, MIMEType: mime})
+		}
+	}
+	if d.Trusted && (mode == "file" || mode == "both") {
+		switch {
+		case d.Fallback != "":
+			file, err = s.writeFile(d.Src, d.Name, d.Fallback)
+		case d.Name == "" && d.Src != "":
+			file = d.Src
+		case d.Data != nil:
+			file, err = s.writeBytes(d.Name, d.Data)
+		default:
+			file, err = s.copyToSandbox(d.Src, api.SafeName(d.Name, "audio", ""))
 		}
 	}
 	return extra, file, note, err
 }
 
-// writeBytes writes data to the agents' folder as name (a file name).
+// audio is a shorthand for trusted local kit tools.
+func (s *Server) audio(mode string, data []byte, src, mime, name string) (extra []sdk.Content, file, note string, err error) {
+	return s.deliverAudio(audioDelivery{Trusted: true, Mode: mode, Data: data, Src: src, MIME: mime, Name: name})
+}
+
+// writeBytes writes data atomically to the agents' folder as name.
 func (s *Server) writeBytes(name string, data []byte) (string, error) {
 	dir := s.sandbox()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	dst := filepath.Join(dir, api.SafeName(name, "audio", ""))
-	tmp, err := os.CreateTemp(dir, ".audiosmith-*")
+	if err := core.WriteFileAtomic(dst, data, 0o644); err != nil {
+		return "", err
+	}
+	return dst, nil
+}
+
+// copyToSandbox copies src atomically into the agents' folder under safeName.
+func (s *Server) copyToSandbox(src, safeName string) (string, error) {
+	dir := s.sandbox()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	in, err := os.Open(src)
 	if err != nil {
 		return "", err
 	}
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
+	defer in.Close()
+	dst := filepath.Join(dir, safeName)
+	if err := core.WriteAtomic(dst, 0o644, func(f *os.File) error {
+		_, err := io.Copy(f, in)
+		return err
+	}); err != nil {
+		return "", err
 	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), dst)
+	return dst, nil
+}
+
+// writeFile copies a WAV take into the sandbox under a safe .wav name.
+func (s *Server) writeFile(src, name, id string) (string, error) {
+	name = filepath.Base(strings.TrimSpace(name))
+	if name == "" || name == "." || name == "/" || strings.HasPrefix(name, ".") {
+		name = id + ".wav"
 	}
-	if err != nil {
-		os.Remove(tmp.Name())
+	if !strings.HasSuffix(strings.ToLower(name), ".wav") {
+		name += ".wav"
 	}
-	return dst, err
+	return s.copyToSandbox(src, name)
+}
+
+// writeCompanionSubtitle writes a formatted subtitle file beside audioFile.
+func writeCompanionSubtitle(audioFile, subFmt string, data []byte) (string, error) {
+	subPath := strings.TrimSuffix(audioFile, filepath.Ext(audioFile)) + "." + services.AlignExportExt(subFmt)
+	if err := core.WriteFileAtomic(subPath, data, 0o644); err != nil {
+		return "", err
+	}
+	return subPath, nil
 }
 
 func (s *Server) isolateVoice(ctx context.Context, req *sdk.CallToolRequest, in api.IsolateRequest) (*sdk.CallToolResult, any, error) {

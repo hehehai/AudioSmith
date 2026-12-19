@@ -6,6 +6,8 @@ import (
 	"io"
 	"math"
 	"os"
+
+	"github.com/hehehai/AudioSmith/internal/core"
 )
 
 // Peaks is a waveform pyramid for the timeline: the loudest sample of
@@ -121,26 +123,19 @@ func (p *Peaks) Bars(from, to float64, n int) []float32 {
 
 // WritePeaks saves level 0 (the others are rebuilt when read).
 func WritePeaks(path string, p *Peaks) error {
-	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return err
-	}
 	var hdr [8]byte
 	copy(hdr[:4], "ASPK")
 	binary.LittleEndian.PutUint32(hdr[4:], uint32(p.PerSecond))
-	_, err = f.Write(hdr[:])
-	if err == nil && len(p.Levels) > 0 {
-		_, err = f.Write(p.Levels[0])
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
+	return core.WriteAtomic(path, 0o644, func(f *os.File) error {
+		if _, err := f.Write(hdr[:]); err != nil {
+			return err
+		}
+		if len(p.Levels) > 0 {
+			_, err := f.Write(p.Levels[0])
+			return err
+		}
+		return nil
+	})
 }
 
 // ReadPeaks reads a pyramid WritePeaks saved.

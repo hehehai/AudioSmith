@@ -238,7 +238,7 @@ func TestDubDialogueFallback(t *testing.T) {
 		tr.DialogueTakes[first]++
 		p.PutTrack(tr)
 	})
-	p = e.run(t, p.ID, RunRequest{Through: dub.StageMix})
+	e.run(t, p.ID, RunRequest{Through: dub.StageMix})
 	ds = e.dialogues()
 	if texts, n := spoken(ds[len(ds)-1]); len(texts) != 6 || n != 0 || *ds[len(ds)-1].Seed == *ds[0].Seed {
 		t.Errorf("retake: %d turns, seed %d", len(texts), *ds[len(ds)-1].Seed)
@@ -318,7 +318,7 @@ func TestDubDialogueTranslationRate(t *testing.T) {
 	e := newDubEnv(t, 6)
 	e.models = dialogueModels()
 	p := e.create(t, func(p *dub.Project) { p.ChooseTargets([]string{"zh-Hans"}) })
-	p = e.run(t, p.ID, RunRequest{Through: dub.StageTranslate})
+	e.run(t, p.ID, RunRequest{Through: dub.StageTranslate})
 	want := 1 / dub.FitRate(dialogueRates.rate(dialogueModels().Dialogue[0]), 1)
 	if e.tr.speed >= 1 || e.tr.speed != want {
 		t.Errorf("speed %v, want %v", e.tr.speed, want)

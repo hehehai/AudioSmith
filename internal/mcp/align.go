@@ -162,7 +162,10 @@ func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bo
 			if err != nil {
 				return alignOut{}, toolError(err)
 			}
-			if err := writeBytesAtomic(dst, data); err != nil {
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				return alignOut{}, err
+			}
+			if err := core.WriteFileAtomic(dst, data, 0o644); err != nil {
 				return alignOut{}, err
 			}
 			out.File = dst
@@ -178,30 +181,6 @@ func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bo
 	out.Words = words
 	out.Segments = stripSegmentWords(al.Segments)
 	return out, nil
-}
-
-func writeBytesAtomic(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".audiosmith-*")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		os.Remove(tmp.Name())
-	}
-	return err
 }
 
 func round3(f float64) float64 { return math.Round(f*1000) / 1000 }

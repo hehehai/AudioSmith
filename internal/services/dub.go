@@ -84,7 +84,6 @@ const (
 	DubWarnCaptions      = "dub.captions"      // the downloaded captions were used instead of transcription
 	DubWarnNoReference   = "dub.no_reference"  // a speaker with too little speech: the default voice
 	DubWarnVoice         = "dub.voice"         // a cast voice could not be resolved: the default voice
-	DubWarnNoBackground  = "dub.no_background" // keep background, but nothing to keep it from
 	DubWarnAlignSkipped  = "dub.align_skipped" // forced alignment skipped or failed on dubbed speech track
 	DubCodeNoSource      = "dub.no_source"
 	DubCodeNoSpeech      = "dub.no_speech"     // transcription found no speech

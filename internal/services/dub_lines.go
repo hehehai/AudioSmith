@@ -345,7 +345,7 @@ func (s *Dubs) renderWork(ctx context.Context, sc *stageCtx, work []dubWork, dd 
 		} else if needsCheck(p, seg, l, w.take) && !dd.has(seg.ID) {
 			// Checked once all are made (a conversation's line is
 			// checked as its fallback, dd.mark).
-			checks = append(checks, checkedLine{w.i, w.key, w.take})
+			checks = append(checks, checkedLine(w))
 			checked[seg.ID] = r
 			return nil
 		}

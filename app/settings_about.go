@@ -27,7 +27,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/api"
 	"github.com/hehehai/AudioSmith/internal/catalog"
-	"github.com/hehehai/AudioSmith/internal/dsp/wav"
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/hub"
 	"github.com/hehehai/AudioSmith/internal/i18n"
@@ -273,7 +273,7 @@ func redactedSettings(s settings.Settings) []byte {
 func writeBundle(path, diag string, prefs settings.Settings, logDir string) error {
 	// A temporary file of a random name, created exclusively: the folder
 	// may be shared (code review 11-02, N2).
-	return wav.WriteFileAtomic(path, 0o644, func(f *os.File) error {
+	return core.WriteAtomic(path, 0o644, func(f *os.File) error {
 		return writeBundleZip(f, diag, prefs, logDir)
 	})
 }

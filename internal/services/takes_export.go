@@ -47,35 +47,18 @@ func (s *Takes) export(ctx context.Context, id, dst string) error {
 	return copyFile(ctx, s.store.AudioPath(t), dst)
 }
 
-func copyFile(ctx context.Context, src, dst string) (err error) {
+func copyFile(ctx context.Context, src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.part")
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			out.Close()
-			os.Remove(out.Name())
+	return core.WriteAtomic(dst, 0o644, func(out *os.File) error {
+		if _, err := io.Copy(out, ctxReader{ctx, in}); err != nil {
+			return err
 		}
-	}()
-	if _, err = io.Copy(out, ctxReader{ctx, in}); err != nil {
-		return err
-	}
-	if err = out.Sync(); err != nil {
-		return err
-	}
-	if err = out.Close(); err != nil {
-		return err
-	}
-	if err = os.Chmod(out.Name(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(out.Name(), dst)
+		return out.Sync()
+	})
 }
 
 // ctxReader stops a copy when its context ends.
