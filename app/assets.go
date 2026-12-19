@@ -11,6 +11,9 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
+	"hash/fnv"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -114,13 +117,104 @@ func (a *app) refreshAssetExports() {
 	})
 }
 
+// otherAssetsKey identifies the snapshot of inputs to otherAssets so
+// sorting and merging are skipped when nothing changed.
+type otherAssetsKey struct {
+	locale                    string
+	takeRev                   uint64
+	nLF, nEx, nIso, nTr, nDub int
+	sig                       uint64
+}
+
+func (a *app) otherAssetsKey() otherAssetsKey {
+	hw := fnv.New64a()
+	var num [8]byte
+	addStr := func(s string) {
+		binary.LittleEndian.PutUint64(num[:], uint64(len(s)))
+		hw.Write(num[:])
+		hw.Write([]byte(s))
+	}
+	addInt := func(v int64) {
+		binary.LittleEndian.PutUint64(num[:], uint64(v))
+		hw.Write(num[:])
+	}
+	for _, id := range a.lfRecent {
+		addStr(id)
+		if r := a.lfRenders[id]; r != nil {
+			addStr(string(r.rec.State))
+			addStr(string(r.rec.Kind))
+			addStr(r.name)
+			addInt(r.rec.UpdatedAt.UnixNano())
+			addInt(int64(math.Float64bits(r.rec.AudioSeconds)))
+			if r.body.Output != nil {
+				addStr(r.body.Output.Book)
+			}
+		}
+	}
+	for _, e := range a.history.exports {
+		addStr(e.ID)
+		addStr(e.Kind)
+		addStr(e.SourceID)
+		addStr(e.ProjectID)
+		addStr(e.Title)
+		addStr(e.Path)
+		addInt(e.CreatedAt.UnixNano())
+	}
+	for _, x := range a.isoList {
+		addStr(x.ID)
+		addStr(x.Title)
+		addStr(x.Input)
+		addStr(x.Vocals)
+		addStr(x.Background)
+		addStr(x.Clean)
+		addInt(x.UpdatedAt.UnixNano())
+		addInt(x.CreatedAt.UnixNano())
+		addInt(int64(math.Float64bits(x.Duration)))
+	}
+	for _, tr := range a.trList {
+		addStr(tr.ID)
+		addStr(tr.Title)
+		addStr(tr.Audio)
+		addStr(tr.SourcePath)
+		addStr(trFirstWords(tr))
+		addInt(tr.CreatedAt.UnixNano())
+		addInt(int64(math.Float64bits(tr.Duration)))
+	}
+	for _, r := range a.dubList {
+		addStr(r.ID)
+		addStr(r.Source)
+		addInt(r.CreatedAt.UnixNano())
+		addInt(int64(math.Float64bits(r.Duration)))
+	}
+	return otherAssetsKey{
+		locale:  i18n.Locale(),
+		takeRev: a.history.takeRev,
+		nLF:     len(a.lfRecent),
+		nEx:     len(a.history.exports),
+		nIso:    len(a.isoList),
+		nTr:     len(a.trList),
+		nDub:    len(a.dubList),
+		sig:     hw.Sum64(),
+	}
+}
+
 // assets are every asset, newest first, before the filters: the takes'
-// rows as takeAssets keeps them, then the rest (far fewer), merged.
+// rows as takeAssets keeps them, then the rest (far fewer), merged and
+// cached until an input changes.
 func (a *app) assets() []asset {
 	a.refreshAssetExports()
 	takes := a.takeAssets()
-	rest := a.otherAssets()
-	slices.SortStableFunc(rest, func(x, y asset) int { return y.at.Compare(x.at) })
+	h := &a.history
+	key := a.otherAssetsKey()
+	rest := h.otherRows
+	if rest == nil || h.otherKey != key {
+		rest = a.otherAssets()
+		slices.SortStableFunc(rest, func(x, y asset) int { return y.at.Compare(x.at) })
+		h.otherKey, h.otherRows = key, rest
+	}
+	if h.mergedRows != nil && h.mergedTake == h.takeRev && h.mergedKey == key {
+		return h.mergedRows
+	}
 	// Merged as a stable sort of takes then rest would order them: the
 	// takes are newest first already (sortTakes), a take first on a tie.
 	out := make([]asset, 0, len(takes)+len(rest))
@@ -134,6 +228,7 @@ func (a *app) assets() []asset {
 			j++
 		}
 	}
+	h.mergedTake, h.mergedKey, h.mergedRows = h.takeRev, key, out
 	return out
 }
 
@@ -180,6 +275,7 @@ func (a *app) takeAssets() []asset {
 			open: func() { a.reuse(tk) }, del: func() { a.deleteClip(tk) }})
 	}
 	h.takeSig, h.takeRows, h.takeLocale = sig, out, i18n.Locale()
+	h.takeRev++
 	return out
 }
 
@@ -361,6 +457,7 @@ func (a *app) playAsset(as asset) {
 	if err := a.pl.Toggle(as.key, as.path); err != nil {
 		a.toastWarn(i18n.T("Can't play: %v", err))
 	}
+	a.releasePreview()
 }
 
 // assetPlaying reports whether an asset plays.

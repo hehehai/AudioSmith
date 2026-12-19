@@ -45,7 +45,7 @@ func (a *app) agentSkillCard(in integration) {
 	if ag.Client == "" {
 		name = i18n.T("your agent")
 	}
-	dir, perr := skillTarget(in.Slug)
+	dir, perr := a.cachedSkillTarget(in.Slug)
 	canInstall := ag.Client != "" && perr == nil
 	card().Children(func() {
 		ui.Column().Style(s.Gap(px(t, sp1))).Children(func() {
@@ -83,14 +83,15 @@ func (a *app) agentSkillCard(in integration) {
 			})
 		})
 		if canInstall {
+			displayDir := a.cachedSkillDir(in.Slug)
 			switch skillState(dir, files) {
 			case "same":
 				ui.Row().Key("integ-skill-state").Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 					ui.Icon(icons.CheckCircle.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.Success), s.NoShrink(true))
-					truncText(i18n.T("Installed: %s", skillDir(in.Slug)+"/")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
+					truncText(i18n.T("Installed: %s", displayDir+"/")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2))
 				})
 			case "differs":
-				caption(i18n.T("%s holds another version (your voices or settings changed since): install again to update it.", skillDir(in.Slug)+"/")).Style(s.Wrap(true))
+				caption(i18n.T("%s holds another version (your voices or settings changed since): install again to update it.", displayDir+"/")).Style(s.Wrap(true))
 			}
 		}
 	})
@@ -105,16 +106,16 @@ func (a *app) skillAskDialog() {
 		if !a.skillAsk || ag.Client == "" {
 			return "", ""
 		}
-		return i18n.T("Install the skill for %s?", ag.Name), skillDir(slug) + "/"
+		return i18n.T("Install the skill for %s?", ag.Name), a.cachedSkillDir(slug) + "/"
 	}, func(t *ui.Theme) float32 { return px(t, 480) }, func() {
 		slug := a.skillAskSlug
 		ag := promptAgents[slug]
-		dir, perr := skillTarget(slug)
+		dir, perr := a.cachedSkillTarget(slug)
 		if !a.skillAsk || ag.Client == "" || perr != nil {
 			return
 		}
 		files := agentSkillFiles(slug, a.promptEnvOf())
-		ui.Text(i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", skillDir(slug)+"/", skillRefPath, ag.Name))
+		ui.Text(i18n.T("AudioSmith writes the skill to %s (SKILL.md and %s). %s reads it in every new chat; it holds no API key.", a.cachedSkillDir(slug)+"/", skillRefPath, ag.Name))
 		switch skillState(dir, files) {
 		case "differs":
 			caption(i18n.T("Different files are there: each is kept beside it as a backup (SKILL.md.bak-…).")).Style(s.Wrap(true))
@@ -124,7 +125,7 @@ func (a *app) skillAskDialog() {
 	}, func() {
 		slug := a.skillAskSlug
 		ag := promptAgents[slug]
-		dir, perr := skillTarget(slug)
+		dir, perr := a.cachedSkillTarget(slug)
 		if !a.skillAsk || ag.Client == "" || perr != nil {
 			return
 		}

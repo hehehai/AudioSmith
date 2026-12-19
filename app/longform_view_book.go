@@ -159,25 +159,45 @@ func (a *app) lfBookCard(p *lfPage, locked bool) {
 	})
 }
 
-// coverCache holds decoded covers by path (main thread only).
-var coverCache = map[string]*ui.Bitmap{}
+// coverCache holds bounded LRU decoded cover thumbnails by path (main thread only).
+var (
+	coverCache   = newLRUCache[string, *ui.Bitmap](coverCacheMax)
+	coverPending = map[string]bool{}
+)
+
+// decodeCoverBitmap decodes image bytes scaled down to thumbnail dimensions
+// (at most coverMaxSide pixels on either side) so multi-megapixel covers
+// never remain in RAM as oversized RGBA bitmaps.
+func decodeCoverBitmap(data []byte) *ui.Bitmap {
+	bmp, err := ui.DecodeBitmapScaled(data, coverMaxSide)
+	if err != nil {
+		return nil
+	}
+	return bmp
+}
 
 // coverBitmap is a cover's thumbnail, decoded in the background.
 func (a *app) coverBitmap(path string) *ui.Bitmap {
 	if path == "" {
 		return nil
 	}
-	if bmp, ok := coverCache[path]; ok {
+	if bmp, ok := coverCache.get(path); ok {
 		return bmp
 	}
-	coverCache[path] = nil
+	if coverPending[path] {
+		return nil
+	}
+	coverPending[path] = true
 	a.background(func() {
 		data, err := os.ReadFile(path)
 		var bmp *ui.Bitmap
 		if err == nil {
-			bmp, _ = ui.DecodeBitmap(data)
+			bmp = decodeCoverBitmap(data)
 		}
-		a.post(func() { coverCache[path] = bmp })
+		a.post(func() {
+			delete(coverPending, path)
+			coverCache.put(path, bmp)
+		})
 	})
 	return nil
 }

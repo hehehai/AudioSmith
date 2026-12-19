@@ -128,15 +128,17 @@ func (a *app) wfRunPanel() {
 		caption(wfRunStateText(run, busy)).Style(style.SingleLine(true))
 	})
 	ui.ProgressBar(float64(done) / float64(max(total, 1))).Label(i18n.T("%d / %d items ready", done, total))
-	if j, ok := a.wfRunningJob(); ok {
-		if n := w.Node(wfJobNode(j)); n != nil {
-			msg := n.StepName(n.Kind.Label())
-			if j.Progress.Message != "" {
-				msg += " · " + j.Progress.Message
+	a.liveRegion(func() {
+		if j, ok := a.wfRunningJob(); ok {
+			if n := w.Node(wfJobNode(j)); n != nil {
+				msg := n.StepName(n.Kind.Label())
+				if j.Progress.Message != "" {
+					msg += " · " + j.Progress.Message
+				}
+				caption(msg)
 			}
-			caption(msg)
 		}
-	}
+	})
 	if failed > 0 {
 		ui.Text(i18n.N(failed, "%d item failed: fix it, then Retry.", "%d items failed: fix them, then Retry.", failed)).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger))
 	}

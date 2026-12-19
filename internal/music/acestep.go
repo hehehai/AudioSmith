@@ -270,10 +270,19 @@ func (r *AceStepRunner) Generate(ctx context.Context, req Request, onProgress fu
 	}
 
 	start := time.Now()
+	const progressThrottle = 150 * time.Millisecond
+	var lastEmit time.Time
+	var lastStage string
 	emit := func(p Progress) {
-		if onProgress != nil {
-			onProgress(p)
+		if onProgress == nil {
+			return
 		}
+		now := time.Now()
+		if p.Stage == lastStage && p.Fraction < 0.95 && !lastEmit.IsZero() && now.Sub(lastEmit) < progressThrottle {
+			return
+		}
+		lastEmit, lastStage = now, p.Stage
+		onProgress(p)
 	}
 
 	workDir, err := os.MkdirTemp("", "audiosmith-acestep-*")

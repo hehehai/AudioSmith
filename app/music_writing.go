@@ -253,7 +253,7 @@ func (a *app) musicWriterDialog() {
 		if d.ready {
 			ghostButton(i18n.T("Discard")).OnClick(func() { *d = musicDraft{}; a.bump() })
 			ui.Box().Style(style.Grow(1))
-			draft := bindPtr(a, &d.text)
+			draft := readPtr(a, &d.text)
 			uiButton(w.task.action()).Key("music-accept").Disabled(func() bool {
 				return strings.TrimSpace(draft.Get()) == "" || d.source != a.composition() || a.musicRunning
 			}).OnClick(a.acceptMusicDraft)

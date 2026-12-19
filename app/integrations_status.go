@@ -26,11 +26,13 @@ type agentConnStatus struct {
 	lastSeen       time.Time
 	configured     bool
 	skillInstalled bool
+	skillDir       string
 }
 
 type agentDiskStatus struct {
 	configured     bool
 	skillInstalled bool
+	skillDir       string
 }
 
 // integHomeDir resolves the home folder for read-only local config probes.
@@ -40,8 +42,13 @@ var integHomeDir = os.UserHomeDir
 // integStatusCooldown limits automatic disk rescans from rapid MCP events.
 var integStatusCooldown = 2 * time.Second
 
-// integConfigMaxBytes caps how much of a local config file we read.
+// integConfigMaxBytes caps how much of a non-JSON local config file we read.
 const integConfigMaxBytes = 2 << 20
+
+// integJSONMaxBytes caps total bytes scanned by the streaming JSON MCP probe
+// (handles large ~/.claude.json files >2 MiB without bounding heap usage to
+// file size or allowing unbounded reads).
+const integJSONMaxBytes = 32 << 20
 
 // isMCPAgent reports whether slug is an MCP agent card that shows connection
 // and local configuration status.
@@ -121,6 +128,7 @@ func (a *app) mergeLiveIntegStatus() bool {
 		next := agentConnStatus{
 			configured:     prev.configured,
 			skillInstalled: prev.skillInstalled,
+			skillDir:       prev.skillDir,
 		}
 		for _, cl := range active {
 			if matchAgentClient(slug, cl) {
@@ -192,9 +200,11 @@ func (a *app) refreshIntegStatus(force bool) {
 					if d, ok := disk[slug]; ok {
 						cur.configured = d.configured
 						cur.skillInstalled = d.skillInstalled
+						cur.skillDir = d.skillDir
 					} else {
 						cur.configured = false
 						cur.skillInstalled = false
+						cur.skillDir = ""
 					}
 					a.integStatus[slug] = cur
 				}
@@ -213,9 +223,11 @@ func (a *app) refreshIntegStatus(force bool) {
 func scanAgentDiskStatus(home string) map[string]agentDiskStatus {
 	out := make(map[string]agentDiskStatus, len(promptAgents))
 	for slug := range promptAgents {
+		base := agentSkillsBaseIn(home, slug)
 		out[slug] = agentDiskStatus{
 			configured:     detectAgentConfig(home, slug),
 			skillInstalled: detectAgentSkill(home, slug),
+			skillDir:       skillDirFromBase(base),
 		}
 	}
 	return out
@@ -262,6 +274,10 @@ func readSmallFile(path string) ([]byte, bool) {
 		return nil, false
 	}
 	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		return nil, false
+	}
 	data, err := io.ReadAll(io.LimitReader(f, integConfigMaxBytes))
 	if err != nil {
 		return nil, false
@@ -269,25 +285,133 @@ func readSmallFile(path string) ([]byte, bool) {
 	return data, true
 }
 
-// hasJSONMCPServer checks only whether top-level mcpServers contains an
-// "audiosmith" key (case-insensitive), without parsing values or secrets.
-func hasJSONMCPServer(path string) bool {
-	data, ok := readSmallFile(path)
+// skipJSONValue consumes one complete JSON value from dec without
+// materializing nested objects or arrays into heap structures.
+func skipJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := tok.(json.Delim)
 	if !ok {
+		return nil
+	}
+	if delim != '{' && delim != '[' {
+		return io.ErrUnexpectedEOF
+	}
+	depth := 1
+	for depth > 0 {
+		t, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		if d, ok := t.(json.Delim); ok {
+			switch d {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+			}
+		}
+	}
+	return nil
+}
+
+// hasJSONMCPServerReader streams a top-level JSON object and checks only
+// whether top-level "mcpServers" contains an "audiosmith" key (case-insensitive),
+// without parsing or retaining values or secrets.
+func hasJSONMCPServerReader(r io.Reader) bool {
+	dec := json.NewDecoder(io.LimitReader(r, integJSONMaxBytes))
+	tok, err := dec.Token()
+	if err != nil {
 		return false
 	}
-	var doc struct {
-		MCPServers map[string]json.RawMessage `json:"mcpServers"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
 		return false
 	}
-	for k := range doc.MCPServers {
-		if strings.EqualFold(strings.TrimSpace(k), "audiosmith") {
-			return true
+	for dec.More() {
+		kt, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		key, ok := kt.(string)
+		if !ok {
+			return false
+		}
+		if key != "mcpServers" {
+			if err := skipJSONValue(dec); err != nil {
+				return false
+			}
+			continue
+		}
+		vt, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		vd, ok := vt.(json.Delim)
+		if !ok {
+			continue
+		}
+		if vd == '[' {
+			// Skip an array value for malformed mcpServers.
+			depth := 1
+			for depth > 0 {
+				t, err := dec.Token()
+				if err != nil {
+					return false
+				}
+				if d, ok := t.(json.Delim); ok {
+					switch d {
+					case '{', '[':
+						depth++
+					case '}', ']':
+						depth--
+					}
+				}
+			}
+			continue
+		}
+		if vd != '{' {
+			return false
+		}
+		for dec.More() {
+			skt, err := dec.Token()
+			if err != nil {
+				return false
+			}
+			srvKey, ok := skt.(string)
+			if !ok {
+				return false
+			}
+			if err := skipJSONValue(dec); err != nil {
+				return false
+			}
+			if strings.EqualFold(strings.TrimSpace(srvKey), "audiosmith") {
+				return true
+			}
+		}
+		if _, err := dec.Token(); err != nil {
+			return false
 		}
 	}
 	return false
+}
+
+// hasJSONMCPServer checks only whether top-level mcpServers contains an
+// "audiosmith" key (case-insensitive), without parsing values or secrets.
+// Uses streaming JSON decoding so configs larger than 2 MiB (e.g. ~/.claude.json)
+// are handled accurately in bounded memory.
+func hasJSONMCPServer(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	return hasJSONMCPServerReader(f)
 }
 
 // hasCodexMCPServer checks ~/.codex/config.toml for [mcp_servers.audiosmith

@@ -317,7 +317,7 @@ func (a *app) musicMainColumn(panelShown bool) {
 				})
 			}
 
-			prompt := bindPtr(a, &a.musicPrompt)
+			prompt := readPtr(a, &a.musicPrompt)
 			ui.Show(func() bool { return strings.TrimSpace(prompt.Get()) == "" }, a.musicExampleChips)
 		})
 		ui.Column().Key("music-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
@@ -418,12 +418,12 @@ func (a *app) musicBottomBar(panelShown bool) {
 	if a.musicMode == musicModeInstrumental {
 		modeLabel = i18n.T("Instrumental")
 	}
-	duration := bindPtr(a, &a.musicDuration)
+	duration := readPtr(a, &a.musicDuration)
 	entry := a.musicEntry()
 	if !panelShown && entry.ID != "" {
 		modeLabel += " · " + entry.DisplayName()
 	}
-	prompt, lyrics := bindPtr(a, &a.musicPrompt), bindPtr(a, &a.musicLyrics)
+	prompt, lyrics := readPtr(a, &a.musicPrompt), readPtr(a, &a.musicLyrics)
 	instrumental := a.musicMode == musicModeInstrumental
 	length := func() int { return flashTextLength(prompt.Get(), lyrics.Get(), instrumental) }
 	unavailable := a.flashUnavailable(entry)

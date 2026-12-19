@@ -132,27 +132,7 @@ func exportAudio(ctx context.Context, src, dst string, o AudioExport, enc AudioE
 	if err := checkExportFree(filepath.Dir(dst), exportNeed(src, o)); err != nil {
 		return ExportedAudio{}, err
 	}
-	if _, ok := ExportLoudness[o.Loudness]; !ok {
-		return exportStreamed(ctx, src, dst, o, enc)
-	}
-	var res ExportedAudio
-	in, _, err := wav.ReadFile(src)
-	if err != nil {
-		return res, err
-	}
-	if err := ctx.Err(); err != nil {
-		return res, err
-	}
-	out, offset, lufs := ProcessAudio(in, o)
-	in = dsp.Buffer{} // let it go before writing
-	res.Seconds, res.Offset, res.Loudness = out.Seconds(), offset, lufs
-	if err := ctx.Err(); err != nil {
-		return res, err
-	}
-	res.Bytes, err = writeExport(ctx, dst, o, enc, func(path string, e wav.Encoding) error {
-		return wav.WriteFile(path, out, e, wav.Options{Dither: e == wav.PCM16})
-	})
-	return res, err
+	return exportStreamed(ctx, src, dst, o, enc)
 }
 
 // writeExport writes dst through write, which writes a WAV of the

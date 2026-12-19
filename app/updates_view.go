@@ -75,7 +75,7 @@ func updatePercent(f float64) string { return fmt.Sprintf("%d%%", int(f*100+0.5)
 // what can be done in the phase it is in.
 func (a *app) updatePanel() {
 	u := a.updates
-	openSig := bindPtr(a, &u.panelOpen)
+	openSig := readPtr(a, &u.panelOpen)
 	first := true
 	ui.Watch(openSig.Get, func(v, _ bool) {
 		if first {

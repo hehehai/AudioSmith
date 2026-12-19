@@ -47,6 +47,14 @@ type historyView struct {
 	takeSig    []takeAssetSig
 	takeRows   []asset
 	takeLocale string
+	takeRev    uint64
+
+	// Cached sorted otherAssets and merged assets list (assets.go).
+	otherKey   otherAssetsKey
+	otherRows  []asset
+	mergedTake uint64
+	mergedKey  otherAssetsKey
+	mergedRows []asset
 }
 
 // searchTakes looks the query up in the library's full-text index in
@@ -112,9 +120,12 @@ func takeModelName(t *core.Take) string {
 
 // historyModels are the models of the takes, for the filter.
 func (a *app) historyModels() []string {
+	seen := make(map[string]struct{}, 8)
 	var out []string
-	for _, t := range a.takes {
-		if n := takeModelName(&t); !slices.Contains(out, n) {
+	for i := range a.takes {
+		n := takeModelName(&a.takes[i])
+		if _, ok := seen[n]; !ok {
+			seen[n] = struct{}{}
 			out = append(out, n)
 		}
 	}
@@ -274,12 +285,12 @@ func (a *app) historySettings() {
 func (a *app) waveform(cl *core.Take) {
 	c := ui.Current()
 	t := curTheme(c)
-	peaks, ready := a.peaks[cl.ID]
+	peaks, ready := a.getPeaks(cl.ID)
 	if !ready {
 		// Computed (or read from the disk cache) in the background; a
 		// placeholder is drawn until then. Guarded: requested once.
 		a.requestPeaks(cl)
-		peaks, ready = a.peaks[cl.ID]
+		peaks, ready = a.getPeaks(cl.ID)
 	}
 	w := ui.ButtonBase().Key("wave").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 44))).Label(i18n.T("Waveform")).Tooltip(i18n.T("Click to seek"))
 	w.OnPointer(func(ev ui.PointerEvent) {

@@ -396,10 +396,43 @@ func (a *app) dubPutRecord(p *dub.Project) {
 	slices.SortStableFunc(a.dubList, func(x, y store.DubRecord) int { return y.UpdatedAt.Compare(x.UpdatedAt) })
 }
 
+func dubPhaseRunning(ph dub.Phase) bool {
+	return ph == dub.PhasePreparing || ph == dub.PhaseTranslating || ph == dub.PhaseGenerating
+}
+
+// dubProgressOnly reports whether cur differs from old only by in-flight
+// pipeline progress while staying in the same running phase and structural
+// shape.
+func dubProgressOnly(old, cur *dub.Project) bool {
+	if old == nil || cur == nil {
+		return false
+	}
+	ph := cur.Phase()
+	if !dubPhaseRunning(ph) || old.Phase() != ph {
+		return false
+	}
+	if old.Title != cur.Title || old.Source.Path != cur.Source.Path || old.Source.Duration != cur.Source.Duration {
+		return false
+	}
+	if !slices.Equal(old.Targets, cur.Targets) || len(old.Segments) != len(cur.Segments) {
+		return false
+	}
+	if old.Speakers != cur.Speakers || old.Media.Audio != cur.Media.Audio ||
+		old.Media.Vocals != cur.Media.Vocals || old.Media.Background != cur.Media.Background ||
+		old.Media.Peaks != cur.Media.Peaks || old.Media.Poster != cur.Media.Poster {
+		return false
+	}
+	if len(old.Segments) > 0 && old.Segments[0].ID != cur.Segments[0].ID {
+		return false
+	}
+	return true
+}
+
 // dubChanged applies a saved project.
 func (a *app) dubChanged(ev services.DubChanged) {
 	if ev.Deleted {
 		a.dubList = slices.DeleteFunc(a.dubList, func(r store.DubRecord) bool { return r.ID == ev.ID })
+		delete(a.dubCovers, ev.ID)
 		if a.dub != nil && a.dub.ID == ev.ID {
 			a.dubStopPlayer()
 			a.dub = nil
@@ -411,20 +444,41 @@ func (a *app) dubChanged(ev services.DubChanged) {
 		return
 	}
 	p := ev.Project
-	if i := slices.IndexFunc(a.dubList, func(r store.DubRecord) bool { return r.ID == p.ID }); i >= 0 && p.Batch == "" &&
-		a.dubList[i].Phase == string(dub.PhaseGenerating) && p.Phase() == dub.PhaseDone {
-		a.notify(core.SeveritySuccess, i18n.T("Dub finished"), firstOf(p.Title, p.Source.Name), "/dub/"+p.ID)
+	var oldRec store.DubRecord
+	hadRec := false
+	if i := slices.IndexFunc(a.dubList, func(r store.DubRecord) bool { return r.ID == p.ID }); i >= 0 {
+		oldRec, hadRec = a.dubList[i], true
+		if p.Batch == "" && oldRec.Phase == string(dub.PhaseGenerating) && p.Phase() == dub.PhaseDone {
+			a.notify(core.SeveritySuccess, i18n.T("Dub finished"), firstOf(p.Title, p.Source.Name), "/dub/"+p.ID)
+		}
 	}
 	a.dubPutRecord(p)
 	a.batchChanged(p)
 	if a.dub == nil || a.dub.ID != p.ID {
+		if dubPhaseRunning(p.Phase()) {
+			if p.Batch != "" {
+				if a.router.Path() != "/batch" {
+					a.markLive()
+				}
+			} else if hadRec && oldRec.Phase == string(p.Phase()) && oldRec.Title == p.Title &&
+				oldRec.Source == p.Source.Path && oldRec.Duration == p.Source.Duration &&
+				slices.Equal(oldRec.Languages, p.Targets) {
+				a.markLive()
+			}
+		}
 		return
 	}
 	if a.dubSaving > 0 {
 		a.dubStale = p
+		a.markLive()
 		return
 	}
+	oldOpen := a.dub
+	oldStep, oldLang, oldCur := a.dubStep, a.dubLang, a.dubCur
 	a.dubAdopt(p)
+	if dubProgressOnly(oldOpen, p) && a.dubStep == oldStep && a.dubLang == oldLang && a.dubCur == oldCur {
+		a.markLive()
+	}
 }
 
 // dubAdopt takes the saved copy of the open project.

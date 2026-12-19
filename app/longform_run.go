@@ -97,6 +97,7 @@ func renderProgressOnly(old, cur *lfRender) bool {
 func (a *app) renderChanged(ev core.RenderChanged) {
 	if ev.Deleted {
 		delete(a.lfRenders, ev.Render.ID)
+		delete(a.lfAuditions, ev.Render.ID)
 		a.sortRecent()
 		a.projects.dirty = true
 		return
@@ -126,11 +127,13 @@ func (a *app) renderEnded(r *lfRender) {
 			if f := r.body.Chapters[0].File; f != "" {
 				a.pl.Stop()
 				a.pl.Toggle("audition:"+r.rec.ID, f)
+				a.releasePreview()
 			}
 			_ = au
 		} else if r.rec.State == core.RenderFailed {
 			a.toastWarn(i18n.T("The preview failed: %s", renderErrorText(&r.body)))
 		}
+		delete(a.lfAuditions, r.rec.ID)
 		return
 	}
 	switch r.rec.State {

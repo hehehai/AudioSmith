@@ -47,9 +47,11 @@ type uiSync struct {
 }
 
 type ptrBinding struct {
-	sig  any
-	sync func()
-	pull func()
+	sig    any
+	sync   func()
+	pull   func()
+	refs   int
+	pinned bool
 }
 
 func (a *app) initUI() {
@@ -83,19 +85,24 @@ func (a *app) initUI() {
 }
 
 // saveCarets snapshots the live caret/selection of every tracked TextInput
-// and TextArea before a.rev triggers a ui.Dynamic rebuild.
+// and TextArea before a.rev triggers a ui.Dynamic rebuild. Rebuilding the
+// map each pass also drops any stale entries for unmounted fields without
+// clearing carets mid-rebuild.
 func (a *app) saveCarets() {
-	if a == nil || len(a.caretSavers) == 0 {
+	if a == nil {
 		return
 	}
-	if a.textSels == nil {
-		a.textSels = make(map[any]savedTextSel)
+	if len(a.caretSavers) == 0 {
+		a.textSels = nil
+		return
 	}
+	sels := make(map[any]savedTextSel, len(a.caretSavers))
 	for k, fn := range a.caretSavers {
 		if fn != nil && *fn != nil {
-			a.textSels[k] = (*fn)()
+			sels[k] = (*fn)()
 		}
 	}
+	a.textSels = sels
 }
 
 // keepTextAreaCaret preserves ta's caret and selection across ui.Dynamic
@@ -213,13 +220,7 @@ func (a *app) bumpLater() {
 	})
 }
 
-// bindPtr returns a stable *ui.Signal[T] bound to p. Widget writes to the
-// signal are mirrored back to *p; callers that mutate *p directly call
-// a.bump() to push the new value into the signal.
-func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
-	if a == nil {
-		return ui.NewSignal(*p)
-	}
+func ensurePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}
@@ -252,6 +253,47 @@ func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
+// bindPtr returns a stable *ui.Signal[T] bound to p outside a component
+// lifecycle (pinned for the app's lifetime). Views should prefer readPtr,
+// usePtr, or sliderPtr so bindings are released automatically on unmount.
+func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
+	if a == nil {
+		return ui.NewSignal(*p)
+	}
+	sig := ensurePtr(a, p)
+	b := a.ptrs[p]
+	b.pinned = true
+	a.ptrs[p] = b
+	return sig
+}
+
+// readPtr returns a stable *ui.Signal[T] bound to p for the lifetime of the
+// current reactive component scope. Concurrent holders share one entry via
+// reference counting; when the last holder unmounts (and the entry is not
+// pinned externally), the entry is removed from a.ptrs and a.textSels.
+func readPtr[T comparable](a *app, p *T) *ui.Signal[T] {
+	if a == nil {
+		return ui.NewSignal(*p)
+	}
+	sig := ensurePtr(a, p)
+	b := a.ptrs[p]
+	b.refs++
+	a.ptrs[p] = b
+	ui.OnCleanup(func() {
+		cur, ok := a.ptrs[p]
+		if !ok || cur.sig != sig {
+			return
+		}
+		cur.refs--
+		if cur.refs <= 0 && !cur.pinned {
+			delete(a.ptrs, p)
+		} else {
+			a.ptrs[p] = cur
+		}
+	})
+	return sig
+}
+
 // mirrorPtr registers an effect inside the current component scope that
 // keeps *p updated whenever sig changes from a widget interaction.
 func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
@@ -265,7 +307,7 @@ func mirrorPtr[T comparable](sig *ui.Signal[T], p *T) {
 // (toggles, segmented controls, sliders, numeric selects) schedule a
 // view refresh when user interaction changes *p.
 func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
-	sig := bindPtr(a, p)
+	sig := readPtr(a, p)
 	first := true
 	ui.Watch(sig.Get, func(v, _ T) {
 		if first {
@@ -297,7 +339,7 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 // rebuild the page and interrupt the slider drag). Pair with a reactive
 // label reading sig.Get().
 func sliderPtr(a *app, p *float64) *ui.Signal[float64] {
-	sig := bindPtr(a, p)
+	sig := readPtr(a, p)
 	first := true
 	ui.Watch(sig.Get, func(v, _ float64) {
 		if first {

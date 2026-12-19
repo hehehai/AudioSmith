@@ -358,7 +358,8 @@ type takesState struct {
 	// AudioPath (the Engine page shows the directory).
 	takeStore    store.Takes
 	takes        []core.Take          // snapshot, newest first
-	peaks        map[string][]float32 // waveform by take id; empty when there is none
+	peaks        map[string][]float32 // waveform by take id; bounded by peaksLRU
+	peaksLRU     lruIndex[string]     // recency order for peaks eviction
 	peaksPending map[string]bool      // waveforms being computed
 	pl           audio.Player
 	lastClipID   string          // the Studio's "Latest take"
@@ -470,7 +471,10 @@ func (a *app) takeDeleted(id string) {
 	if a.pl.Current() == id {
 		a.pl.Stop()
 	}
-	delete(a.peaks, id)
+	a.releasePreview()
+	a.deletePeaks(id)
+	delete(a.checkOpen, id)
+	delete(a.checking, id)
 	if a.lastClipID == id {
 		a.lastClipID = ""
 	}
@@ -517,12 +521,14 @@ func (a *app) takeCreated(t core.Take) {
 			a.toastWarn(i18n.T("Could not play: %v", err))
 		}
 	}
+	a.releasePreview()
 }
 
 func (a *app) play(t *core.Take) {
 	if err := a.pl.Toggle(t.ID, a.takeStore.AudioPath(*t)); err != nil {
 		a.toastWarn(i18n.T("Could not play: %v", err))
 	}
+	a.releasePreview()
 }
 
 // postFromAudio dispatches fn from an audio OnEnd goroutine onto the UI
@@ -542,6 +548,7 @@ func (a *app) postFromAudio(fn func()) {
 // queues a view refresh (deferred while hidden, so hidden windows do 0 rebuilds).
 func (a *app) onPlaybackEnd() {
 	a.pl.FinishEnded()
+	a.releasePreview()
 	if a.voicePickers.previewID != "" && !a.pl.Playing(a.voicePickers.previewID) {
 		a.voicePickers.previewKey, a.voicePickers.previewID = "", ""
 	}
@@ -580,7 +587,7 @@ func (a *app) requestPeaks(t *core.Take) {
 		a.post(func() {
 			delete(a.peaksPending, id)
 			if a.findTake(id) != nil {
-				a.peaks[id] = p
+				a.putPeaks(id, p)
 			}
 		})
 	})
