@@ -342,13 +342,24 @@ func (s *Dubs) put(ctx context.Context, p *dub.Project, doc []byte) error {
 		src = p.Source.URL
 	}
 	err := s.cfg.Store.Put(ctx, store.DubRecord{ID: p.ID, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, Batch: p.Batch,
-		Title: p.Title, Source: src, Languages: p.Targets, Phase: string(p.Phase()), Duration: p.Source.Duration, Doc: doc})
+		Title: p.Title, Source: src, Languages: p.Targets, Phase: string(p.Phase()), Duration: p.Source.Duration,
+		CoverPath: dubProjectCover(p), Doc: doc})
 	if err != nil {
 		s.cache.drop(p.ID) // the row may or may not have changed
 		return err
 	}
 	s.cache.saved(p.ID, p, doc)
 	return nil
+}
+
+func dubProjectCover(p *dub.Project) string {
+	if p.Media.Poster != "" {
+		return p.Media.Poster
+	}
+	if p.Source.Meta != nil && p.Source.Meta.Thumbnail != "" {
+		return p.Source.Meta.Thumbnail
+	}
+	return ""
 }
 
 func (s *Dubs) publish(p *dub.Project) {

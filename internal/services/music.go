@@ -374,20 +374,10 @@ func (s *Music) Generate(ctx context.Context, req MusicRequest) (core.Take, erro
 
 // List returns generated music takes, newest first. limit <= 0 returns all.
 func (s *Music) List(ctx context.Context, limit int) ([]core.Take, error) {
-	all, err := s.takes.List(ctx, core.TakeQuery{})
-	if err != nil {
-		return nil, err
+	if limit < 0 {
+		limit = 0
 	}
-	out := make([]core.Take, 0)
-	for _, t := range all {
-		if t.Origin == core.TakeMusic || t.Music != nil {
-			out = append(out, t)
-			if limit > 0 && len(out) >= limit {
-				break
-			}
-		}
-	}
-	return out, nil
+	return s.takes.List(ctx, core.TakeQuery{Origin: core.TakeMusic, Limit: limit})
 }
 
 // Delete removes a music take and its audio file.

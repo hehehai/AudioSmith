@@ -1,6 +1,7 @@
 package sqlitestore
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 func init() {
 	libParts = append(libParts, libPart{
 		sql:      `SELECT 'dub' AS src, id, 'dub' AS cat, title, phase AS detail, updated_at AS at FROM dubs`,
+		countSQL: `SELECT 'dub' AS src, 'dub' AS cat, COUNT(*) AS n FROM dubs`,
 		where:    `batch = ''`,
 		fts:      `seq IN (SELECT rowid FROM dubs_fts WHERE dubs_fts MATCH ?)`,
 		like:     `(title LIKE ? ESCAPE '\' OR source LIKE ? ESCAPE '\')`,
@@ -39,12 +41,38 @@ func (s *Store) Dubs() store.Dubs {
 
 func (r *dubRepo) Dir() string { return r.dir }
 
-const dubUpsert = `INSERT INTO dubs (id, created_at, updated_at, batch, title, source, languages, phase, duration, doc)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+const dubUpsert = `INSERT INTO dubs (id, created_at, updated_at, batch, title, source, languages, phase, duration, cover_path, doc)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
   created_at = excluded.created_at, updated_at = excluded.updated_at, batch = excluded.batch,
   title = excluded.title, source = excluded.source, languages = excluded.languages,
-  phase = excluded.phase, duration = excluded.duration, doc = excluded.doc`
+  phase = excluded.phase, duration = excluded.duration, cover_path = excluded.cover_path, doc = excluded.doc`
+
+func dubDocCover(doc json.RawMessage) string {
+	if !bytes.Contains(doc, []byte("poster")) && !bytes.Contains(doc, []byte("thumbnail")) {
+		return ""
+	}
+	var m struct {
+		Media struct {
+			Poster string `json:"poster"`
+		} `json:"media"`
+		Source struct {
+			Meta *struct {
+				Thumbnail string `json:"thumbnail"`
+			} `json:"meta"`
+		} `json:"source"`
+	}
+	if json.Unmarshal(doc, &m) != nil {
+		return ""
+	}
+	if m.Media.Poster != "" {
+		return m.Media.Poster
+	}
+	if m.Source.Meta != nil {
+		return m.Source.Meta.Thumbnail
+	}
+	return ""
+}
 
 func (r *dubRepo) Put(ctx context.Context, d store.DubRecord) error {
 	if err := validID(d.ID); err != nil {
@@ -53,17 +81,21 @@ func (r *dubRepo) Put(ctx context.Context, d store.DubRecord) error {
 	if len(d.Doc) == 0 || !json.Valid(d.Doc) {
 		return fmt.Errorf("dub %s: document is not JSON: %w", d.ID, core.ErrInvalid)
 	}
+	cover := d.CoverPath
+	if cover == "" {
+		cover = dubDocCover(d.Doc)
+	}
 	_, err := r.db.Execute(ctx, dubUpsert, d.ID, d.CreatedAt.UnixMilli(), d.UpdatedAt.UnixMilli(), d.Batch, d.Title, d.Source,
-		strings.Join(d.Languages, ","), d.Phase, d.Duration, string(d.Doc))
+		strings.Join(d.Languages, ","), d.Phase, d.Duration, cover, string(d.Doc))
 	return wrap("dub "+d.ID, err)
 }
 
-const dubColumns = `id, created_at, updated_at, batch, title, source, languages, phase, duration`
+const dubColumns = `id, created_at, updated_at, batch, title, source, languages, phase, duration, cover_path`
 
 func scanDub(row []any) store.DubRecord {
 	d := store.DubRecord{
 		ID: asString(row[0]), CreatedAt: fromMS(row[1]), UpdatedAt: fromMS(row[2]), Batch: asString(row[3]),
-		Title: asString(row[4]), Source: asString(row[5]), Phase: asString(row[7]),
+		Title: asString(row[4]), Source: asString(row[5]), Phase: asString(row[7]), CoverPath: asString(row[9]),
 	}
 	if l := asString(row[6]); l != "" {
 		d.Languages = strings.Split(l, ",")
@@ -74,8 +106,8 @@ func scanDub(row []any) store.DubRecord {
 	case int64:
 		d.Duration = float64(v)
 	}
-	if len(row) > 9 {
-		d.Doc = json.RawMessage(asBytes(row[9]))
+	if len(row) > 10 {
+		d.Doc = json.RawMessage(asBytes(row[10]))
 	}
 	return d
 }

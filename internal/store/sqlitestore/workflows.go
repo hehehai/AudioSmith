@@ -16,6 +16,7 @@ import (
 func init() {
 	libParts = append(libParts, libPart{
 		sql:      `SELECT 'workflow' AS src, id, 'workflow' AS cat, name AS title, state AS detail, updated_at AS at FROM workflows`,
+		countSQL: `SELECT 'workflow' AS src, 'workflow' AS cat, COUNT(*) AS n FROM workflows`,
 		fts:      `seq IN (SELECT rowid FROM workflows_fts WHERE workflows_fts MATCH ?)`,
 		like:     `(name LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')`,
 		likeArgs: 2,

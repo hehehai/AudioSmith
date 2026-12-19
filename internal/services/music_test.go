@@ -235,3 +235,47 @@ func TestMusicVariantsPreserveLegacyRepo(t *testing.T) {
 		}
 	}
 }
+
+func TestMusicListSemantics(t *testing.T) {
+	ctx := context.Background()
+	st, err := sqlitestore.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	svc := New(Config{Store: st, Bus: core.NewBus()})
+	defer svc.Close(ctx)
+
+	// Empty store returns non-nil empty slice.
+	if empty, err := svc.Music.List(ctx, 10); err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("empty List = %#v, %v", empty, err)
+	}
+
+	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	takes := []core.Take{
+		{ID: "s1", CreatedAt: t0, File: "s1.wav", Text: "speech", Model: "m/tts", Origin: core.TakeStudio},
+		{ID: "m1", CreatedAt: t0.Add(time.Second), File: "m1.wav", Text: "song 1", Model: "m/ace", Origin: core.TakeMusic, Starred: true, Music: &core.TakeMusicMeta{Prompt: "song 1"}},
+		{ID: "s2", CreatedAt: t0.Add(2 * time.Second), File: "s2.wav", Text: "speech 2", Model: "m/tts"},
+		// Legacy music take with Music metadata set but empty Origin.
+		{ID: "m2", CreatedAt: t0.Add(3 * time.Second), File: "m2.wav", Text: "song 2", Model: "m/ace", Music: &core.TakeMusicMeta{Prompt: "song 2"}},
+		{ID: "m3", CreatedAt: t0.Add(4 * time.Second), File: "m3.wav", Text: "song 3", Model: "m/ace", Origin: core.TakeMusic},
+	}
+	for _, tk := range takes {
+		if err := st.Takes().Put(ctx, tk); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, err := svc.Music.List(ctx, 0)
+	if err != nil || len(all) != 3 || all[0].ID != "m3" || all[1].ID != "m2" || all[2].ID != "m1" || !all[2].Starred {
+		t.Fatalf("List(0) = %+v, err=%v", all, err)
+	}
+	neg, err := svc.Music.List(ctx, -5)
+	if err != nil || len(neg) != 3 {
+		t.Fatalf("List(-5) = %d, err=%v", len(neg), err)
+	}
+	limited, err := svc.Music.List(ctx, 2)
+	if err != nil || len(limited) != 2 || limited[0].ID != "m3" || limited[1].ID != "m2" {
+		t.Fatalf("List(2) = %+v, err=%v", limited, err)
+	}
+}

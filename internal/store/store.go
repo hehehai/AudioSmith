@@ -57,6 +57,9 @@ type Takes interface {
 	Get(ctx context.Context, id string) (core.Take, error)
 	// List returns matching takes, newest first.
 	List(ctx context.Context, q core.TakeQuery) ([]core.Take, error)
+	// Prunable returns IDs beyond keep, excluding starred and project
+	// takes before counting. Never loads recipes or scripts.
+	Prunable(ctx context.Context, keep int) ([]string, error)
 	// Delete removes the take and its audio file.
 	Delete(ctx context.Context, id string) error
 	// AudioDir is the directory take audio lives in (the engine writes

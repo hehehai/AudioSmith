@@ -36,6 +36,10 @@ func (s *Store) ImportHistoryJSON(ctx context.Context) (int, error) {
 		// Leave the marker unset: the next start tries again.
 		return 0, fmt.Errorf("sqlitestore: reading history.json: %w", err)
 	}
+	v, err := userVersion(ctx, s.db)
+	if err != nil {
+		return 0, wrap("sqlitestore: importing history.json", err)
+	}
 	stmts := make([]sqlite.Statement, 0, len(takes)+1)
 	for _, t := range takes {
 		// MVP takes have no relations; drop any, as they would point nowhere.
@@ -45,7 +49,13 @@ func (s *Store) ImportHistoryJSON(ctx context.Context) (int, error) {
 			return 0, fmt.Errorf("sqlitestore: importing history.json: %w", err)
 		}
 		// A take already in the store wins over its history.json copy.
-		st.SQL = takeInsertIgnore
+		if v >= 8 {
+			st.SQL = takeInsertIgnore
+		} else {
+			// Migration 1..7 databases predate takes.origin; drop the origin arg (index 12).
+			st.SQL = takeInsertIgnoreV1
+			st.Args = append(st.Args[:12:12], st.Args[13])
+		}
 		stmts = append(stmts, st)
 	}
 	now := time.Now()
@@ -61,6 +71,11 @@ func (s *Store) ImportHistoryJSON(ctx context.Context) (int, error) {
 }
 
 const takeInsertIgnore = `INSERT INTO takes (id, created_at, file, text, model, voice_id, project_id, job_id, starred,
+  sample_rate, audio_seconds, gen_seconds, origin, recipe)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO NOTHING`
+
+const takeInsertIgnoreV1 = `INSERT INTO takes (id, created_at, file, text, model, voice_id, project_id, job_id, starred,
   sample_rate, audio_seconds, gen_seconds, recipe)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO NOTHING`

@@ -18,21 +18,24 @@ import (
 // pollStats polls engine.stats while jobs run (and once after each),
 // publishing changes and keeping resident models within the budget.
 func (s *supervisor) pollStats(w *worker, p *proc) {
-	tick := time.NewTicker(s.cfg.StatsEvery)
-	defer tick.Stop()
-	var lastIdlePoll time.Time
+	// Start/end of a job, unload, memory pressure and settings changes all
+	// poke pollNow. With no job or idle-unload need there is nothing to poll;
+	// leave the timer disarmed instead of waking every worker periodically.
+	timer := time.NewTimer(time.Hour)
+	timer.Stop()
+	defer timer.Stop()
 	for {
+		var tick <-chan time.Time
+		if wait := s.pollDelay(w, p); wait > 0 {
+			timer.Reset(wait)
+			tick = timer.C
+		} else {
+			timer.Stop()
+		}
 		select {
 		case <-p.exited:
 			return
-		case <-tick.C:
-			if p.jobCount() == 0 {
-				// Idle: poll now and then only to unload idle models.
-				if !s.idlePollDue(w, lastIdlePoll) {
-					continue
-				}
-				lastIdlePoll = time.Now()
-			}
+		case <-tick:
 		case <-p.pollNow:
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -65,17 +68,19 @@ func (s *supervisor) pollStats(w *worker, p *proc) {
 	}
 }
 
-// idlePollDue reports whether an idle worker's stats should be polled to
-// find models idle for longer than the idle-unload limit.
-func (s *supervisor) idlePollDue(w *worker, last time.Time) bool {
+// pollDelay returns how long pollStats should sleep before the next poll, or 0
+// when there are no active jobs and no idle-unload check is needed.
+func (s *supervisor) pollDelay(w *worker, p *proc) time.Duration {
+	if p.jobCount() > 0 {
+		return s.cfg.StatsEvery
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idle := s.cfg.IdleUnload
 	if idle <= 0 || w.status.Stats == nil || len(w.status.Stats.Models) == 0 {
-		return false
+		return 0
 	}
-	every := min(max(idle/4, time.Second), 30*time.Second)
-	return time.Since(last) >= every
+	return min(max(idle/4, time.Second), 30*time.Second)
 }
 
 // SetMemoryBudget changes Config.MemoryBudget and applies it at once.
@@ -100,6 +105,11 @@ func (s *supervisor) SetCacheDir(dir string) {
 func (s *supervisor) SetIdleUnload(d time.Duration) {
 	s.mu.Lock()
 	s.cfg.IdleUnload = max(d, 0)
+	for _, w := range s.workers {
+		if w.proc != nil && w.status.Stats != nil && len(w.status.Stats.Models) > 0 {
+			w.proc.poll() // reschedule, including when unloading was off
+		}
+	}
 	s.mu.Unlock()
 	go s.evict()
 }

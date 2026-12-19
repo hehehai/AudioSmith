@@ -246,21 +246,25 @@ type libraryRepo struct{ db *sqlite.DB }
 // libPart is one source of the library: a SELECT of (src, id, cat, title,
 // detail, at) with its search condition.
 type libPart struct {
-	sql      string // SELECT … FROM … (WHERE added)
-	where    string // condition always applied ("" = none)
-	fts      string // "seq IN (SELECT rowid FROM x_fts WHERE x_fts MATCH ?)"
-	like     string // the LIKE condition for short searches, with one ? per likeArgs
-	likeArgs int
-	category func(string) bool // whether the part can list category
-	catWhere func(string) (string, []any)
+	sql        string // SELECT … FROM … (WHERE added)
+	countSQL   string // SELECT src, cat, COUNT(*) AS n FROM … (WHERE/GROUP BY added)
+	countGroup string // GROUP BY column for countSQL ("" = constant cat)
+	where      string // condition always applied ("" = none)
+	fts        string // "seq IN (SELECT rowid FROM x_fts WHERE x_fts MATCH ?)"
+	like       string // the LIKE condition for short searches, with one ? per likeArgs
+	likeArgs   int
+	category   func(string) bool // whether the part can list category
+	catWhere   func(string) (string, []any)
 }
 
 var libParts = []libPart{
 	{
-		sql:      `SELECT 'project' AS src, id, kind AS cat, title, summary AS detail, updated_at AS at FROM projects`,
-		fts:      `seq IN (SELECT rowid FROM projects_fts WHERE projects_fts MATCH ?)`,
-		like:     `title LIKE ? ESCAPE '\'`,
-		likeArgs: 1,
+		sql:        `SELECT 'project' AS src, id, kind AS cat, title, summary AS detail, updated_at AS at FROM projects`,
+		countSQL:   `SELECT 'project' AS src, kind AS cat, COUNT(*) AS n FROM projects`,
+		countGroup: `kind`,
+		fts:        `seq IN (SELECT rowid FROM projects_fts WHERE projects_fts MATCH ?)`,
+		like:       `title LIKE ? ESCAPE '\'`,
+		likeArgs:   1,
 		category: func(c string) bool {
 			return c == "" || c == store.LibDub || c == store.LibStory || c == store.LibAudiobook || c == store.LibTranscript
 		},
@@ -268,36 +272,42 @@ var libParts = []libPart{
 	},
 	{
 		// Finished renders, filed under their project's kind.
-		sql:      `SELECT 'render' AS src, id, kind AS cat, title, state AS detail, updated_at AS at FROM renders`,
-		where:    `audition = 0 AND state = 'done'`,
-		fts:      `seq IN (SELECT rowid FROM renders_fts WHERE renders_fts MATCH ?)`,
-		like:     `title LIKE ? ESCAPE '\'`,
-		likeArgs: 1,
-		category: func(c string) bool { return c == "" || c == store.LibStory || c == store.LibAudiobook },
-		catWhere: func(c string) (string, []any) { return `kind = ?`, []any{c} },
+		sql:        `SELECT 'render' AS src, id, kind AS cat, title, state AS detail, updated_at AS at FROM renders`,
+		countSQL:   `SELECT 'render' AS src, kind AS cat, COUNT(*) AS n FROM renders`,
+		countGroup: `kind`,
+		where:      `audition = 0 AND state = 'done'`,
+		fts:        `seq IN (SELECT rowid FROM renders_fts WHERE renders_fts MATCH ?)`,
+		like:       `title LIKE ? ESCAPE '\'`,
+		likeArgs:   1,
+		category:   func(c string) bool { return c == "" || c == store.LibStory || c == store.LibAudiobook },
+		catWhere:   func(c string) (string, []any) { return `kind = ?`, []any{c} },
 	},
 	{
 		sql:      `SELECT 'voice' AS src, id, 'voice' AS cat, name AS title, kind AS detail, updated_at AS at FROM voices`,
+		countSQL: `SELECT 'voice' AS src, 'voice' AS cat, COUNT(*) AS n FROM voices`,
 		fts:      `seq IN (SELECT rowid FROM voices_fts WHERE voices_fts MATCH ?)`,
 		like:     `(name LIKE ? ESCAPE '\' OR search LIKE ? ESCAPE '\')`,
 		likeArgs: 2,
 		category: func(c string) bool { return c == "" || c == store.LibVoice },
 	},
 	{
-		sql:      `SELECT 'take' AS src, id, CASE WHEN json_extract(recipe, '$.origin') = 'music' THEN 'music' ELSE 'take' END AS cat, text AS title, model AS detail, created_at AS at FROM takes`,
-		fts:      `seq IN (SELECT rowid FROM takes_fts WHERE takes_fts MATCH ?)`,
-		like:     `text LIKE ? ESCAPE '\'`,
-		likeArgs: 1,
-		category: func(c string) bool { return c == "" || c == store.LibTake || c == store.LibMusic },
+		sql:        `SELECT 'take' AS src, id, CASE WHEN origin = 'music' THEN 'music' ELSE 'take' END AS cat, text AS title, model AS detail, created_at AS at FROM takes`,
+		countSQL:   `SELECT 'take' AS src, origin AS cat, COUNT(*) AS n FROM takes`,
+		countGroup: `origin`,
+		fts:        `seq IN (SELECT rowid FROM takes_fts WHERE takes_fts MATCH ?)`,
+		like:       `text LIKE ? ESCAPE '\'`,
+		likeArgs:   1,
+		category:   func(c string) bool { return c == "" || c == store.LibTake || c == store.LibMusic },
 		catWhere: func(c string) (string, []any) {
 			if c == store.LibMusic {
-				return `json_extract(recipe, '$.origin') = 'music'`, nil
+				return `origin = 'music'`, nil
 			}
-			return `COALESCE(json_extract(recipe, '$.origin'), '') != 'music'`, nil
+			return `origin != 'music'`, nil
 		},
 	},
 	{
 		sql:      `SELECT 'export' AS src, id, 'export' AS cat, title, path AS detail, created_at AS at FROM exports`,
+		countSQL: `SELECT 'export' AS src, 'export' AS cat, COUNT(*) AS n FROM exports`,
 		fts:      `seq IN (SELECT rowid FROM exports_fts WHERE exports_fts MATCH ?)`,
 		like:     `(title LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\')`,
 		likeArgs: 2,
@@ -305,6 +315,29 @@ var libParts = []libPart{
 	},
 	// Transcripts (M2): a transcripts table adds its part here; until then
 	// transcript projects are listed through the projects part.
+}
+
+func libPartWhere(p libPart, category, search string) ([]string, []any) {
+	var where []string
+	var args []any
+	if p.where != "" {
+		where = append(where, p.where)
+	}
+	if category != "" && p.catWhere != nil {
+		w, a := p.catWhere(category)
+		where, args = append(where, w), append(args, a...)
+	}
+	if search != "" {
+		if useFTS(search) {
+			where, args = append(where, p.fts), append(args, ftsPhrase(search))
+		} else {
+			where = append(where, p.like)
+			for range p.likeArgs {
+				args = append(args, likePattern(search))
+			}
+		}
+	}
+	return where, args
 }
 
 // query builds the UNION of the parts that can list category, matching
@@ -320,24 +353,8 @@ func libQuery(category, search string, top int) (string, []any) {
 		if !p.category(category) {
 			continue
 		}
-		var where []string
-		if p.where != "" {
-			where = append(where, p.where)
-		}
-		if category != "" && p.catWhere != nil {
-			w, a := p.catWhere(category)
-			where, args = append(where, w), append(args, a...)
-		}
-		if search != "" {
-			if useFTS(search) {
-				where, args = append(where, p.fts), append(args, ftsPhrase(search))
-			} else {
-				where = append(where, p.like)
-				for range p.likeArgs {
-					args = append(args, likePattern(search))
-				}
-			}
-		}
+		where, pargs := libPartWhere(p, category, search)
+		args = append(args, pargs...)
 		sql := p.sql
 		if len(where) > 0 {
 			sql += ` WHERE ` + strings.Join(where, ` AND `)
@@ -351,11 +368,37 @@ func libQuery(category, search string, top int) (string, []any) {
 	return strings.Join(parts, "\nUNION ALL\n"), args
 }
 
-// libCategory files a row: projects, renders and takes by kind, the rest by source.
+// libCountQuery builds a per-part COUNT(*) UNION so SQLite uses covering
+// indexes (such as takes_origin_created) without scanning text/recipe pages.
+func libCountQuery(search string) (string, []any) {
+	search = strings.TrimSpace(search)
+	var parts []string
+	var args []any
+	for _, p := range libParts {
+		where, pargs := libPartWhere(p, "", search)
+		args = append(args, pargs...)
+		sql := p.countSQL
+		if len(where) > 0 {
+			sql += ` WHERE ` + strings.Join(where, ` AND `)
+		}
+		if p.countGroup != "" {
+			sql += ` GROUP BY ` + p.countGroup
+		}
+		parts = append(parts, sql)
+	}
+	return strings.Join(parts, "\nUNION ALL\n"), args
+}
+
+// libCategory files a row: projects and renders by kind, takes by music vs take, the rest by source.
 func libCategory(source, kind string) string {
 	switch source {
-	case "project", "render", "take":
+	case "project", "render":
 		return kind
+	case "take":
+		if kind == store.LibMusic {
+			return store.LibMusic
+		}
+		return store.LibTake
 	}
 	return source
 }
@@ -384,14 +427,17 @@ func (r *libraryRepo) Search(ctx context.Context, q store.LibraryQuery) ([]store
 }
 
 func (r *libraryRepo) Counts(ctx context.Context, search string) (map[string]int, error) {
-	sql, args := libQuery("", search, 0)
-	rows, err := r.db.Query(ctx, `SELECT src, cat, COUNT(*) FROM (`+sql+`) GROUP BY src, cat`, args...)
+	sql, args := libCountQuery(search)
+	rows, err := r.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, wrap("library counts", err)
 	}
 	out := map[string]int{}
 	for _, row := range rows.Values {
 		n := int(asInt(row[2]))
+		if n == 0 {
+			continue
+		}
 		out[libCategory(asString(row[0]), asString(row[1]))] += n
 		out[""] += n
 	}

@@ -114,3 +114,34 @@ func TestUnloadSkipsAModelUsedSince(t *testing.T) {
 	}
 	waitLoaded(t, sup, 0)
 }
+
+func TestStatsWakeOnlyForWorkAndSettings(t *testing.T) {
+	s := &supervisor{cfg: Config{IdleUnload: 10 * time.Minute, StatsEvery: 2 * time.Second}}
+	w, p := &worker{}, &proc{pollNow: make(chan struct{}, 1)}
+	w.proc = p
+	s.workers = map[proto.Role]*worker{proto.RoleGPU: w}
+	s.roles = []proto.Role{proto.RoleGPU}
+	if got := s.pollDelay(w, p); got != 0 {
+		t.Fatalf("empty worker scheduled wake in %s", got)
+	}
+	p.pending = map[string]*call{"j": {job: true}}
+	if got := s.pollDelay(w, p); got != 2*time.Second {
+		t.Fatalf("busy delay %s", got)
+	}
+	delete(p.pending, "j")
+	w.status.Stats = &proto.StatsResult{Models: []proto.LoadedModel{{Model: "a"}}}
+	if got := s.pollDelay(w, p); got != 30*time.Second {
+		t.Fatalf("idle delay %s", got)
+	}
+	s.cfg.IdleUnload = 0
+	if got := s.pollDelay(w, p); got != 0 {
+		t.Fatalf("disabled delay %s", got)
+	}
+	// Enabling IdleUnload while a model is resident must wake the sleeping poll loop.
+	s.SetIdleUnload(2 * time.Minute)
+	select {
+	case <-p.pollNow:
+	default:
+		t.Fatal("SetIdleUnload did not wake pollStats for resident model")
+	}
+}

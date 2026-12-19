@@ -217,8 +217,7 @@ func (a *app) closeDubs() {
 
 // --- the projects ------------------------------------------------------------------
 
-// loadDubs reads the Dub page's projects, then (in the background) the
-// covers of the latest.
+// loadDubs reads the Dub page's projects with their projected covers in one query.
 func (a *app) loadDubs() {
 	svc := a.dubSvc
 	a.background(func() {
@@ -229,29 +228,32 @@ func (a *app) loadDubs() {
 				return
 			}
 			a.dubList, a.dubLoaded = l, true
-			a.loadDubCovers(l[:min(len(l), 40)])
+			a.applyDubCovers(l)
 		})
 	})
 }
 
-// loadDubCovers reads the covers of dubs (their projects say them).
-func (a *app) loadDubCovers(l []store.DubRecord) {
-	svc := a.dubSvc
-	a.background(func() {
-		covers := map[string]string{}
-		for _, r := range l {
-			if p, err := svc.Get(context.Background(), r.ID); err == nil {
-				if path := a.dubCoverPath(p); path != "" {
-					covers[r.ID] = path
-				}
-			}
+func (a *app) applyDubCovers(l []store.DubRecord) {
+	if a.dubCovers == nil {
+		a.dubCovers = map[string]string{}
+	}
+	for _, r := range l {
+		if path := a.dubRecordCoverPath(r); path != "" {
+			a.dubCovers[r.ID] = path
+		} else {
+			delete(a.dubCovers, r.ID)
 		}
-		a.post(func() {
-			for id, path := range covers {
-				a.dubCovers[id] = path
-			}
-		})
-	})
+	}
+}
+
+func (a *app) dubRecordCoverPath(r store.DubRecord) string {
+	if r.CoverPath == "" {
+		return ""
+	}
+	if filepath.IsAbs(r.CoverPath) || a.dubSvc == nil {
+		return r.CoverPath
+	}
+	return a.dubSvc.Path(r.ID, r.CoverPath)
 }
 
 // openDub opens a dub's editor (/dub/{id}).
@@ -382,10 +384,18 @@ func (a *app) dubPutRecord(p *dub.Project) {
 	if p.Batch != "" {
 		return
 	}
+	cover := p.Media.Poster
+	if cover == "" && p.Source.Meta != nil {
+		cover = p.Source.Meta.Thumbnail
+	}
 	r := store.DubRecord{ID: p.ID, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, Title: p.Title, Source: p.Source.Path,
-		Languages: p.Targets, Phase: string(p.Phase()), Duration: p.Source.Duration}
-	if path := a.dubCoverPath(p); path != "" && a.dubCovers != nil {
-		a.dubCovers[p.ID] = path
+		Languages: p.Targets, Phase: string(p.Phase()), Duration: p.Source.Duration, CoverPath: cover}
+	if a.dubCovers != nil {
+		if path := a.dubCoverPath(p); path != "" {
+			a.dubCovers[p.ID] = path
+		} else {
+			delete(a.dubCovers, p.ID)
+		}
 	}
 	if i := slices.IndexFunc(a.dubList, func(x store.DubRecord) bool { return x.ID == p.ID }); i >= 0 {
 		a.dubList[i] = r

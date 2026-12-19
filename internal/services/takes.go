@@ -450,20 +450,13 @@ func (s *Takes) Prune(ctx context.Context) (int, error) {
 	if keep <= 0 {
 		return 0, nil
 	}
-	all, err := s.store.List(ctx, core.TakeQuery{})
+	ids, err := s.store.Prunable(ctx, keep)
 	if err != nil {
 		return 0, err
 	}
-	n, deleted := 0, 0
-	for _, t := range all {
-		if t.Starred || t.ProjectID != "" {
-			continue
-		}
-		n++
-		if n <= keep {
-			continue
-		}
-		if err := s.Delete(ctx, t.ID); err != nil && !errors.Is(err, core.ErrNotFound) {
+	deleted := 0
+	for _, id := range ids {
+		if err := s.Delete(ctx, id); err != nil && !errors.Is(err, core.ErrNotFound) {
 			return deleted, err
 		}
 		deleted++

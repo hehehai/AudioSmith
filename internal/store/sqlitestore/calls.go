@@ -16,6 +16,7 @@ import (
 func init() {
 	libParts = append(libParts, libPart{
 		sql:      `SELECT 'call' AS src, id, 'call' AS cat, title, outcome || '|' || status AS detail, updated_at AS at FROM calls`,
+		countSQL: `SELECT 'call' AS src, 'call' AS cat, COUNT(*) AS n FROM calls`,
 		fts:      `seq IN (SELECT rowid FROM calls_fts WHERE calls_fts MATCH ?)`,
 		like:     `(title LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')`,
 		likeArgs: 2,

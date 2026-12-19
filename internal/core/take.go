@@ -193,7 +193,8 @@ type TakeQuery struct {
 	Model     string
 	VoiceID   string
 	ProjectID string
-	Starred   bool // only starred takes
-	Limit     int  // 0 = no limit
+	Origin    string // filter by Take.Origin (e.g. TakeMusic); "" matches all
+	Starred   bool   // only starred takes
+	Limit     int    // 0 = no limit
 	Offset    int
 }

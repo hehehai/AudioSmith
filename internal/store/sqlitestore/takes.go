@@ -28,13 +28,26 @@ func (r *takeRepo) AudioDir() string { return r.dir }
 func (r *takeRepo) AudioPath(t core.Take) string { return filepath.Join(r.dir, t.File) }
 
 const takeUpsert = `INSERT INTO takes (id, created_at, file, text, model, voice_id, project_id, job_id, starred,
-  sample_rate, audio_seconds, gen_seconds, recipe)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  sample_rate, audio_seconds, gen_seconds, origin, recipe)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
   created_at = excluded.created_at, file = excluded.file, text = excluded.text, model = excluded.model,
   voice_id = excluded.voice_id, project_id = excluded.project_id, job_id = excluded.job_id,
   starred = excluded.starred, sample_rate = excluded.sample_rate, audio_seconds = excluded.audio_seconds,
-  gen_seconds = excluded.gen_seconds, recipe = excluded.recipe`
+  gen_seconds = excluded.gen_seconds, origin = excluded.origin, recipe = excluded.recipe`
+
+// takeOrigin returns the indexed origin column value for t. Legacy music
+// takes with Music metadata but empty Origin are indexed as TakeMusic so
+// origin-indexed queries match them without scanning recipe JSON.
+func takeOrigin(t core.Take) string {
+	if t.Origin != "" {
+		return t.Origin
+	}
+	if t.Music != nil {
+		return core.TakeMusic
+	}
+	return ""
+}
 
 func takeStatement(t core.Take) (sqlite.Statement, error) {
 	if err := validID(t.ID); err != nil {
@@ -49,7 +62,7 @@ func takeStatement(t core.Take) (sqlite.Statement, error) {
 	}
 	return sqlite.Statement{SQL: takeUpsert, Args: []any{
 		t.ID, t.CreatedAt.UnixMilli(), t.File, t.Text, t.Model, nullable(t.VoiceID), nullable(t.ProjectID),
-		nullable(t.JobID), t.Starred, t.SampleRate, t.AudioSeconds, t.GenSeconds, string(recipe),
+		nullable(t.JobID), t.Starred, t.SampleRate, t.AudioSeconds, t.GenSeconds, takeOrigin(t), string(recipe),
 	}}, nil
 }
 
@@ -84,7 +97,7 @@ func (r *takeRepo) Get(ctx context.Context, id string) (core.Take, error) {
 	return scanTake(rows.Values[0])
 }
 
-func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {
+func takeWhere(q core.TakeQuery) (string, []any) {
 	var where []string
 	var args []any
 	if s := strings.TrimSpace(q.Search); s != "" {
@@ -105,26 +118,88 @@ func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, err
 	if q.ProjectID != "" {
 		where, args = append(where, `t.project_id = ?`), append(args, q.ProjectID)
 	}
+	if q.Origin != "" {
+		where, args = append(where, `t.origin = ?`), append(args, q.Origin)
+	}
 	if q.Starred {
 		where = append(where, `t.starred = 1`)
 	}
-	sql := `SELECT ` + takeColumns + ` FROM takes t`
-	if len(where) > 0 {
-		sql += ` WHERE ` + strings.Join(where, ` AND `)
+	if len(where) == 0 {
+		return "", nil
 	}
-	sql += ` ORDER BY t.created_at DESC, t.id DESC`
-	sql, args = page(sql, args, q.Limit, q.Offset)
+	return ` WHERE ` + strings.Join(where, ` AND `), args
+}
+
+// TakeCount counts matching takes across all pages without reading recipes.
+func (s *Store) TakeCount(ctx context.Context, q core.TakeQuery) (int, error) {
+	where, args := takeWhere(q)
+	rows, err := s.db.Query(ctx, `SELECT count(*) FROM takes t`+where, args...)
+	if err != nil {
+		return 0, wrap("count takes", err)
+	}
+	if len(rows.Values) == 0 {
+		return 0, nil
+	}
+	return int(asInt(rows.Values[0][0])), nil
+}
+
+// TakeModels enumerates distinct take models without reading scripts or recipes.
+func (s *Store) TakeModels(ctx context.Context) ([]string, error) {
+	rows, err := s.db.Query(ctx, `SELECT DISTINCT model FROM takes`)
+	if err != nil {
+		return nil, wrap("take models", err)
+	}
+	out := make([]string, 0, len(rows.Values))
+	for _, row := range rows.Values {
+		out = append(out, asString(row[0]))
+	}
+	return out, nil
+}
+
+func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {
+	where, args := takeWhere(q)
+	const order = ` ORDER BY t.created_at DESC, t.id DESC`
+	sql := `SELECT ` + takeColumns + ` FROM takes t`
+	if q.Limit > 0 {
+		// Sort/skip only row IDs first so full recipes are fetched for the requested page alone.
+		var ids string
+		ids, args = page(`SELECT t.seq FROM takes t`+where+order, args, q.Limit, q.Offset)
+		sql += ` WHERE t.seq IN (` + ids + `)` + order
+	} else {
+		sql, args = page(sql+where+order, args, q.Limit, q.Offset)
+	}
 	rows, err := r.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, wrap("takes", err)
 	}
 	out := make([]core.Take, 0, len(rows.Values))
 	for _, row := range rows.Values {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		t, err := scanTake(row)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, t)
+	}
+	return out, nil
+}
+
+// Prunable returns take IDs beyond keep, excluding starred and project takes
+// before counting. Uses the takes_prunable index without reading recipes.
+func (r *takeRepo) Prunable(ctx context.Context, keep int) ([]string, error) {
+	if keep <= 0 {
+		return nil, nil
+	}
+	rows, err := r.db.Query(ctx,
+		`SELECT id FROM takes WHERE starred = 0 AND project_id IS NULL ORDER BY created_at DESC, id DESC LIMIT -1 OFFSET ?`, keep)
+	if err != nil {
+		return nil, wrap("prunable takes", err)
+	}
+	out := make([]string, 0, len(rows.Values))
+	for _, row := range rows.Values {
+		out = append(out, asString(row[0]))
 	}
 	return out, nil
 }

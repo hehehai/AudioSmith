@@ -98,6 +98,76 @@ func TestStreamCap(t *testing.T) {
 	}
 }
 
+func TestStreamCloseReleasesStorage(t *testing.T) {
+	s := NewStream(1000, 2, 30)
+	// Span multiple streamBlock chunks with non-aligned writes to test block boundaries.
+	totalSamples := streamBlock*2 + 37*2
+	pcm := make([]byte, totalSamples*2)
+	for i := range totalSamples {
+		binary.LittleEndian.PutUint16(pcm[2*i:], uint16(int16((i%500)-250)))
+	}
+	for off := 0; off < len(pcm); {
+		step := min(len(pcm)-off, 1234) // odd frame count (617 samples), truncated to even stereo frames
+		// Make step a multiple of 4 bytes (2 channels * 2 bytes) so every frame is written cleanly.
+		step -= step % 4
+		if step == 0 {
+			step = len(pcm) - off
+		}
+		s.AppendPCM16(pcm[off : off+step])
+		off += step
+	}
+	s.Finish()
+	r := s.NewReader()
+	var got []float32
+	buf := make([]float32, 1024)
+	for {
+		n, err := r.Read(buf)
+		got = append(got, buf[:n]...)
+		if err == io.EOF {
+			break
+		}
+	}
+	if len(got) != totalSamples {
+		t.Fatalf("read %d samples across blocks, want %d", len(got), totalSamples)
+	}
+	for i := range totalSamples {
+		want := float32(int16((i%500)-250)) / 32768
+		if d := got[i] - want; d > 1e-6 || d < -1e-6 {
+			t.Fatalf("sample %d: got %v want %v", i, got[i], want)
+		}
+	}
+	// Seek across block boundaries.
+	if err := r.SetPosition(int64(streamBlock/2 + 10)); err != nil {
+		t.Fatal(err)
+	}
+	var one [2]float32
+	if n, err := r.Read(one[:]); err != nil || n != 2 {
+		t.Fatalf("seek read: %d %v", n, err)
+	}
+	wantIdx := (streamBlock/2 + 10) * 2
+	if want := float32(int16((wantIdx%500)-250)) / 32768; one[0] != want {
+		t.Fatalf("after seek sample %d: got %v want %v", wantIdx, one[0], want)
+	}
+
+	wantSec := s.Seconds()
+	wantLen := r.Len()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	blocksNil := s.blocks == nil
+	s.mu.Unlock()
+	if !blocksNil {
+		t.Fatal("Close did not release stream blocks")
+	}
+	if s.Seconds() != wantSec || r.Len() != wantLen {
+		t.Fatalf("Close lost metadata: sec=%v (want %v), len=%d (want %d)", s.Seconds(), wantSec, r.Len(), wantLen)
+	}
+	if _, err := r.Read(one[:]); err != io.EOF {
+		t.Fatalf("Read after Close: %v, want EOF", err)
+	}
+}
+
 func TestPlayerPlaysAStream(t *testing.T) {
 	var pl Player
 	s := NewStream(8000, 1, 0)

@@ -20,6 +20,9 @@ type DubRecord struct {
 	Languages []string // the target languages
 	Phase     string   // the service's summary of where the project is
 	Duration  float64  // the source's length, seconds
+	// CoverPath is the cover file name inside the project's directory
+	// (Media.Poster, else Source.Meta.Thumbnail; "" = none).
+	CoverPath string
 	// Doc is the project document; List leaves it nil.
 	Doc json.RawMessage
 }

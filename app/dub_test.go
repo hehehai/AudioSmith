@@ -17,6 +17,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/llm"
 	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
+	"github.com/hehehai/AudioSmith/internal/store"
 	"github.com/hehehai/AudioSmith/internal/translate"
 )
 
@@ -445,5 +446,73 @@ func TestBatchPage(t *testing.T) {
 	tt.Frame()
 	if a.batch.watch.Active {
 		t.Error("still watching")
+	}
+}
+
+type failOnGetDubStore struct {
+	store.Dubs
+	gets int
+}
+
+func (f *failOnGetDubStore) Get(ctx context.Context, id string) (store.DubRecord, error) {
+	f.gets++
+	return f.Dubs.Get(ctx, id)
+}
+
+func TestLoadDubsUsesProjectedCoversWithoutNPlusOneGet(t *testing.T) {
+	d := newDubTest(t, 0)
+	a := d.a
+	ctx := context.Background()
+	now := time.Now()
+	st := a.lib.store.Dubs()
+	if err := st.Put(ctx, store.DubRecord{
+		ID: "d-poster", CreatedAt: now, UpdatedAt: now, Title: "Poster", Source: "/v/a.mp4",
+		CoverPath: "poster.jpg", Doc: []byte(`{"id":"d-poster","media":{"poster":"poster.jpg"}}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Put(ctx, store.DubRecord{
+		ID: "d-thumb", CreatedAt: now, UpdatedAt: now.Add(time.Second), Title: "Thumb", Source: "https://example.com/v",
+		Doc: []byte(`{"id":"d-thumb","source":{"meta":{"thumbnail":"thumb.jpg"}}}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Put(ctx, store.DubRecord{
+		ID: "d-abs", CreatedAt: now, UpdatedAt: now.Add(2 * time.Second), Title: "Abs", Source: "/v/b.mp4",
+		CoverPath: "/tmp/custom-cover.jpg", Doc: []byte(`{"id":"d-abs"}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Put(ctx, store.DubRecord{
+		ID: "d-none", CreatedAt: now, UpdatedAt: now.Add(3 * time.Second), Title: "None", Source: "/v/c.wav",
+		Doc: []byte(`{"id":"d-none"}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	spy := &failOnGetDubStore{Dubs: st}
+	a.dubSvc = services.NewDubs(services.DubsConfig{Store: spy, Bus: a.lib.bus, Documents: a.lib.store.Documents()})
+	a.dubCovers = map[string]string{"d-none": "/stale.jpg"}
+	a.dubLoaded = false
+	a.loadDubs()
+	d.tt.Frame()
+	if !a.dubLoaded {
+		t.Fatal("dubs not loaded")
+	}
+
+	if spy.gets != 0 {
+		t.Fatalf("loadDubs called Dubs.Get %d times, want 0", spy.gets)
+	}
+	if got, want := a.dubCovers["d-poster"], a.dubSvc.Path("d-poster", "poster.jpg"); got != want {
+		t.Errorf("d-poster cover = %q, want %q", got, want)
+	}
+	if got, want := a.dubCovers["d-thumb"], a.dubSvc.Path("d-thumb", "thumb.jpg"); got != want {
+		t.Errorf("d-thumb cover = %q, want %q", got, want)
+	}
+	if got := a.dubCovers["d-abs"]; got != "/tmp/custom-cover.jpg" {
+		t.Errorf("d-abs cover = %q, want /tmp/custom-cover.jpg", got)
+	}
+	if got, ok := a.dubCovers["d-none"]; ok {
+		t.Errorf("d-none stale cover not cleared: %q", got)
 	}
 }

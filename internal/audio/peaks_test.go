@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"context"
 	"encoding/binary"
 	"math"
 	"os"
@@ -21,7 +22,7 @@ func TestPeaksOf(t *testing.T) {
 }
 
 // writeWAV writes a mono 16-bit swelling sine.
-func writeWAV(t *testing.T, path string, rate, frames int) {
+func writeWAV(t testing.TB, path string, rate, frames int) {
 	t.Helper()
 	data := make([]byte, 44+2*frames)
 	copy(data, "RIFF")
@@ -171,5 +172,46 @@ func TestPlayerStreams(t *testing.T) {
 	pl.Stop()
 	if pl.Current() != "" || pl.Active() {
 		t.Error("not stopped")
+	}
+}
+
+func TestBucketBoundaries(t *testing.T) {
+	for _, total := range []int64{160, 161, 8191, 8192, 8193, 32771} {
+		for i := range 160 {
+			end := bucketEnd(i, 160, total)
+			if (end-1)*160/total != int64(i) || end*160/total != int64(i+1) {
+				t.Fatalf("bucket %d ends at %d of %d frames", i, end, total)
+			}
+		}
+	}
+	if bucketEnd(1, 4, math.MaxInt64) != 1<<62 {
+		t.Fatal("bucket end overflowed")
+	}
+}
+
+func TestPeakCacheCancelledAndOversized(t *testing.T) {
+	dir := t.TempDir()
+	cache := PeakCache{Dir: dir, N: 160}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := cache.GetContext(ctx, "clip", "not-a-file"); err != context.Canceled {
+		t.Fatalf("cancelled GetContext: %v", err)
+	}
+	// Oversized or damaged cache files must be rejected without reading them in full.
+	if err := os.WriteFile(filepath.Join(dir, "clip.f32"), make([]byte, 4*cache.N+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.Get("clip", "not-a-file"); err == nil {
+		t.Fatal("oversized cache file was accepted")
+	}
+	// When real audio is present, an oversized cache file is ignored and overwritten cleanly.
+	wavPath := filepath.Join(dir, "clip.wav")
+	writeWAV(t, wavPath, 24000, 2400)
+	if err := os.WriteFile(filepath.Join(dir, "clip2.f32"), make([]byte, 4*cache.N+4096), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := cache.Get("clip2", wavPath)
+	if err != nil || len(got) != cache.N {
+		t.Fatalf("recompute after oversized cache: len=%d err=%v", len(got), err)
 	}
 }
