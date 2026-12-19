@@ -156,11 +156,6 @@ func TestDialogueTokens(t *testing.T) {
 	if strings.Contains(d.Plain(), "对话") || strings.Contains(d.Plain(), "dialogue") {
 		t.Fatalf("plain %q", d.Plain())
 	}
-	for _, r := range d.Runs() {
-		if r.Kind == Dialogue {
-			t.Fatal("a marker in the runs")
-		}
-	}
 	if Dialogue.String() != "dialogue" {
 		t.Fatal(Dialogue.String())
 	}

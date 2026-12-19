@@ -30,7 +30,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/dsp"
 	"github.com/hehehai/AudioSmith/internal/dsp/dynamics"
 	"github.com/hehehai/AudioSmith/internal/dsp/filter"
-	"github.com/hehehai/AudioSmith/internal/dsp/loudness"
 )
 
 // Band is one EQ band.
@@ -154,42 +153,4 @@ func (pr *Processor) Process(samples []float32) {
 	if pr.comp != nil {
 		pr.comp.Process(samples)
 	}
-}
-
-// Report describes a mastering run.
-type Report struct {
-	Preset   string           `json:"preset"`
-	Loudness *loudness.Report `json:"loudness,omitempty"` // when a loudness target applied
-}
-
-// Apply runs preset p over b and returns a new buffer (b is not modified).
-// If target is non-nil it replaces the preset's own loudness step (e.g.
-// loudness.ACX for an audiobook).
-func Apply(b dsp.Buffer, p Preset, target *loudness.Target) (dsp.Buffer, Report, error) {
-	r := Report{Preset: p.ID}
-	if err := b.Check(); err != nil {
-		return b, r, err
-	}
-	var pre float64
-	if p.Compressor != nil {
-		if in := loudness.Integrated(b); !math.IsInf(in, -1) {
-			pre = Reference - in
-		}
-	}
-	pr, err := NewProcessor(p, b.Rate, b.Channels, pre)
-	if err != nil {
-		return b, r, err
-	}
-	out := b.Clone()
-	pr.Process(out.Samples)
-	t := target
-	if t == nil && p.Loudness != 0 {
-		t = &loudness.Target{ID: p.ID, Integrated: p.Loudness, MinIntegrated: p.Loudness - 1, MaxIntegrated: p.Loudness + 1, TruePeak: p.TruePeak}
-	}
-	if t != nil {
-		var lr loudness.Report
-		out, lr = loudness.Normalize(out, *t, loudness.NormalizeOptions{})
-		r.Loudness = &lr
-	}
-	return out, r, nil
 }

@@ -180,16 +180,6 @@ func needsFFmpeg(what string) error {
 	return &proto.Error{Code: proto.CodeUnsupported, Message: what + " needs ffmpeg: set it up in Settings → Audio tools.", Data: data}
 }
 
-// isNeedsFFmpeg reports needsFFmpeg's error (also as a jobs.Error).
-func isNeedsFFmpeg(code string, data json.RawMessage) bool {
-	if code != proto.CodeUnsupported {
-		return false
-	}
-	var d struct{ Capability string }
-	json.Unmarshal(data, &d)
-	return d.Capability == "ffmpeg"
-}
-
 func remarshal(in, out any) error {
 	if raw, ok := in.(json.RawMessage); ok {
 		return json.Unmarshal(raw, out)

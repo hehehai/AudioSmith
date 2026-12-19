@@ -255,7 +255,7 @@ func expDirected(t *testing.T, doc services.LongformDoc, dir, v string) services
 	// "A" then the parts on top: E (emotion gaps), F (character tracks),
 	// D (whole dialogue), M (on MOSS-TTSD), T (its emotion tags); "#n" adds n to the seed.
 	if strings.Contains(flags, "D") || strings.Contains(flags, "M") {
-		e, _ := dialogueEntry()
+		e := dialogueEntries()[0]
 		if strings.Contains(flags, "M") {
 			e, _ = dialogueByName("moss")
 		}
@@ -397,8 +397,15 @@ func expLines(t *testing.T, ctx context.Context, sup engine.Supervisor, lib *lib
 			gap = math.Round((lp.Start-res.Lines[i-1].End)*1000) / 1000
 		}
 		fold := strings.NewReplacer("她", "他", "它", "他")
+		var inst string
+		switch {
+		case l.Emotion != "":
+			inst = services.EmotionInstruct(l.Emotion, l.Intensity, l.Direction, false, spec.Lang == "zh")
+		case l.Direction != "" || l.Persona != "" || spec.Scene != "":
+			inst = services.StoryInstruct(text, spec.Scene, l.Persona, l.Direction, l.Intensity)
+		}
 		out = append(out, expLine{N: i + 1, Who: l.Character, Text: text, Emotion: l.Emotion, Intensity: l.Intensity, Turn: l.Turn, Direction: l.Direction,
-			Instruct: services.LineInstruct(lines, i, spec.Scene), Start: lp.Start, End: lp.End, Gap: gap, File: filepath.Base(f),
+			Instruct: inst, Start: lp.Start, End: lp.End, Gap: gap, File: filepath.Base(f),
 			Heard: tr.Text, CER: dub.Drift(fold.Replace(text), fold.Replace(tr.Text))})
 	}
 	return out

@@ -16,11 +16,39 @@ func speech(rate, ch int, dBFS float64) dsp.Buffer {
 	return dsp.Remix(s, ch)
 }
 
+func applyBuf(b dsp.Buffer, p Preset, target *loudness.Target) (dsp.Buffer, *loudness.Report, error) {
+	if err := b.Check(); err != nil {
+		return b, nil, err
+	}
+	var pre float64
+	if p.Compressor != nil {
+		if in := loudness.Integrated(b); !math.IsInf(in, -1) {
+			pre = Reference - in
+		}
+	}
+	pr, err := NewProcessor(p, b.Rate, b.Channels, pre)
+	if err != nil {
+		return b, nil, err
+	}
+	out := b.Clone()
+	pr.Process(out.Samples)
+	t := target
+	if t == nil && p.Loudness != 0 {
+		t = &loudness.Target{ID: p.ID, Integrated: p.Loudness, MinIntegrated: p.Loudness - 1, MaxIntegrated: p.Loudness + 1, TruePeak: p.TruePeak}
+	}
+	if t != nil {
+		var lr loudness.Report
+		out, lr = loudness.Normalize(out, *t, loudness.NormalizeOptions{})
+		return out, &lr, nil
+	}
+	return out, nil, nil
+}
+
 func TestRawIsIdentity(t *testing.T) {
 	in := speech(24000, 1, -12)
-	out, r, err := Apply(in, Raw, nil)
-	if err != nil || r.Loudness != nil {
-		t.Fatal(err, r)
+	out, lr, err := applyBuf(in, Raw, nil)
+	if err != nil || lr != nil {
+		t.Fatal(err, lr)
 	}
 	for i := range in.Samples {
 		if in.Samples[i] != out.Samples[i] {
@@ -36,14 +64,14 @@ func TestPresetsHitTargets(t *testing.T) {
 			for _, c := range []struct{ rate, ch int }{{24000, 1}, {48000, 2}, {16000, 1}} {
 				in := speech(c.rate, c.ch, -25)
 				ref := in.Clone()
-				out, r, err := Apply(in, p, nil)
+				out, lr, err := applyBuf(in, p, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
 				if in.Samples[100] != ref.Samples[100] {
 					t.Fatal("input modified")
 				}
-				st := r.Loudness.After
+				st := lr.After
 				if math.Abs(st.Integrated-p.Loudness) > 0.2 || st.TruePeak > p.TruePeak+0.05 || out.Frames() != in.Frames() {
 					t.Errorf("%d/%d: I %.2f (want %v), TP %.2f (≤ %v)", c.rate, c.ch, st.Integrated, p.Loudness, st.TruePeak, p.TruePeak)
 				}
@@ -51,9 +79,9 @@ func TestPresetsHitTargets(t *testing.T) {
 		})
 	}
 	// An explicit target replaces the preset's own.
-	_, r, _ := Apply(speech(24000, 1, -10), Podcast, &loudness.ACX)
-	if r.Loudness.Target != "acx" || math.Abs(r.Loudness.After.Integrated+19) > 0.2 {
-		t.Errorf("override: %+v", r.Loudness)
+	_, lr, _ := applyBuf(speech(24000, 1, -10), Podcast, &loudness.ACX)
+	if lr.Target != "acx" || math.Abs(lr.After.Integrated+19) > 0.2 {
+		t.Errorf("override: %+v", lr)
 	}
 }
 
@@ -103,7 +131,7 @@ func TestCompressionNarrowsRange(t *testing.T) {
 	m.Write(in.Samples)
 	before, _, _ := m.Range()
 	for _, p := range []Preset{Broadcast, Podcast} {
-		out, _, _ := Apply(in, p, nil)
+		out, _, _ := applyBuf(in, p, nil)
 		m := loudness.NewMeter(24000, 1, loudness.Options{SkipTruePeak: true})
 		m.Write(out.Samples)
 		after, _, _ := m.Range()
@@ -122,19 +150,19 @@ func TestLookupAndErrors(t *testing.T) {
 		t.Error("unknown preset")
 	}
 	bad := Preset{ID: "x", EQ: []Band{{"notch", 1000, 1, 3}}}
-	if _, _, err := Apply(speech(24000, 1, -20), bad, nil); err == nil {
+	if _, _, err := applyBuf(speech(24000, 1, -20), bad, nil); err == nil {
 		t.Error("bad band type")
 	}
-	if _, _, err := Apply(dsp.Buffer{}, Broadcast, nil); err == nil {
+	if _, _, err := applyBuf(dsp.Buffer{}, Broadcast, nil); err == nil {
 		t.Error("bad buffer")
 	}
 	if _, err := json.Marshal(Presets); err != nil {
 		t.Error(err)
 	}
 	// Silence passes through without error.
-	out, r, err := Apply(dsptest.Silence(24000, 1, 1), Broadcast, nil)
-	if err != nil || dsp.Peak(out.Samples) != 0 || r.Loudness.Compliant {
-		t.Errorf("silence: %v %+v", err, r.Loudness)
+	out, lr, err := applyBuf(dsptest.Silence(24000, 1, 1), Broadcast, nil)
+	if err != nil || dsp.Peak(out.Samples) != 0 || lr.Compliant {
+		t.Errorf("silence: %v %+v", err, lr)
 	}
 }
 
@@ -142,6 +170,6 @@ func BenchmarkBroadcast24kMono(b *testing.B) {
 	x := speech(24000, 1, -20)
 	b.SetBytes(int64(len(x.Samples) * 4))
 	for b.Loop() {
-		Apply(x, Broadcast, nil)
+		applyBuf(x, Broadcast, nil)
 	}
 }

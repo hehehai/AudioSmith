@@ -181,24 +181,6 @@ func (a *app) syncLinked() {
 	}
 }
 
-// designGenerate renders the script with the draft's voice.
-func (a *app) designGenerate() {
-	d := &a.design
-	e, ok := voiceCatalog().ByLabel(d.model)
-	if !ok || !canDesign(e) || strings.TrimSpace(d.script) == "" {
-		return
-	}
-	lang := d.speechLang()
-	low, err := vd.Lower(designTarget(e), d.recipe(), vd.Options{Lang: designTextLang(lang)})
-	if err != nil {
-		a.toastWarn(err.Error())
-		return
-	}
-	t := core.Take{Text: strings.TrimSpace(d.script), Model: e.Repo, Voice: low.Voice, Seed: low.Seed,
-		Language: modelLanguage(e, lang), VoiceID: d.linked}
-	a.voiceGenerate("design", "", t, a.designGenerate)
-}
-
 // designSave saves the draft as a designed voice (or updates the linked
 // one). Its sample is the last preview when that is of this very recipe;
 // otherwise one is rendered when the engine is ready, else on the first

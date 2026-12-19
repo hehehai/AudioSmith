@@ -47,11 +47,10 @@ type uiSync struct {
 }
 
 type ptrBinding struct {
-	sig    any
-	sync   func()
-	pull   func()
-	refs   int
-	pinned bool
+	sig  any
+	sync func()
+	pull func()
+	refs int
 }
 
 func (a *app) initUI() {
@@ -253,24 +252,10 @@ func ensurePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	return sig
 }
 
-// bindPtr returns a stable *ui.Signal[T] bound to p outside a component
-// lifecycle (pinned for the app's lifetime). Views should prefer readPtr,
-// usePtr, or sliderPtr so bindings are released automatically on unmount.
-func bindPtr[T comparable](a *app, p *T) *ui.Signal[T] {
-	if a == nil {
-		return ui.NewSignal(*p)
-	}
-	sig := ensurePtr(a, p)
-	b := a.ptrs[p]
-	b.pinned = true
-	a.ptrs[p] = b
-	return sig
-}
-
 // readPtr returns a stable *ui.Signal[T] bound to p for the lifetime of the
 // current reactive component scope. Concurrent holders share one entry via
-// reference counting; when the last holder unmounts (and the entry is not
-// pinned externally), the entry is removed from a.ptrs and a.textSels.
+// reference counting; when the last holder unmounts, the entry is removed
+// from a.ptrs and a.textSels.
 func readPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	if a == nil {
 		return ui.NewSignal(*p)
@@ -285,7 +270,7 @@ func readPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 			return
 		}
 		cur.refs--
-		if cur.refs <= 0 && !cur.pinned {
+		if cur.refs <= 0 {
 			delete(a.ptrs, p)
 		} else {
 			a.ptrs[p] = cur

@@ -218,3 +218,31 @@ func dialogFrameDynamic(key string, open *ui.Signal[bool], header func() (string
 		})
 	})
 }
+
+// confirmAlertSig shows a two-button confirmation AlertDialog driven by open.
+// When destructive is true, the action button uses danger styling and Cancel
+// keeps default keyboard focus.
+func (a *app) confirmAlertSig(open *ui.Signal[bool], title, body, action string, destructive bool, onCancel, onConfirm func()) {
+	ui.AlertDialog(open, title, body,
+		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: onCancel},
+		ui.AlertButton{Label: action, Destructive: destructive, OnClick: onConfirm},
+	)
+}
+
+// confirmAlert shows a two-button confirmation AlertDialog bound to *open.
+// Closing clears *open and refreshes the view; confirming also runs onConfirm.
+func (a *app) confirmAlert(open *bool, title, body, action string, destructive bool, onConfirm func()) {
+	a.confirmAlertSig(usePtr(a, open), title, body, action, destructive,
+		func() {
+			*open = false
+			a.bump()
+		},
+		func() {
+			*open = false
+			if onConfirm != nil {
+				onConfirm()
+			}
+			a.bump()
+		},
+	)
+}

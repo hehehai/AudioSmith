@@ -70,30 +70,6 @@ func TestBus(t *testing.T) {
 	nilBus.Subscribe(func(Event) {})()
 }
 
-func TestStream(t *testing.T) {
-	b := NewBus()
-	s := NewStream(b, 2, "test.")
-	b.Publish(ping{1})
-	b.Publish(pong{}) // other topic: not buffered
-	b.Publish(ping{2})
-	b.Publish(ping{3}) // dropped
-	if !s.Lagged() || s.Lagged() {
-		t.Error("Lagged should report once")
-	}
-	if ev := <-s.C; ev.(ping).n != 1 {
-		t.Errorf("first %v", ev)
-	}
-	s.Close()
-	s.Close()
-	b.Publish(ping{4}) // after Close: no panic
-	if ev, ok := <-s.C; !ok || ev.(ping).n != 2 {
-		t.Errorf("buffered event after close: %v %v", ev, ok)
-	}
-	if _, ok := <-s.C; ok {
-		t.Error("C not closed")
-	}
-}
-
 func TestLicenceError(t *testing.T) {
 	var err error = &LicenceRequiredError{Model: "m", Licence: "cc-by-nc-4.0", Name: "CC BY-NC 4.0"}
 	if !errors.Is(err, ErrLicenceRequired) || !strings.Contains(err.Error(), "CC BY-NC 4.0") {

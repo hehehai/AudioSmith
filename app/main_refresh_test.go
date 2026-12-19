@@ -19,7 +19,7 @@ func TestMainRefreshHiddenBurst(t *testing.T) {
 	frames(tt)
 	builds := 0
 	a.onPageBuild = func() { builds++ }
-	stage := bindPtr(a, &a.trJob.stage)
+	stage := readPtr(a, &a.trJob.stage)
 	for round := range 4 {
 		tt.SetWindowHidden(true)
 		builds = 0

@@ -317,13 +317,9 @@ func (a *app) projConfirm() {
 	if it.kind == projStory || it.kind == projBook {
 		body = i18n.T("Its finished renders and exported files are kept; its unfinished renders are deleted.")
 	}
-	ui.AlertDialog(usePtr(a, &s.confirmOpen), i18n.T("Delete “%s”?", it.title), body,
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
-			a.deleteProj(it)
-			a.bump()
-		}},
-	)
+	a.confirmAlert(&s.confirmOpen, i18n.T("Delete “%s”?", it.title), body, i18n.T("Delete"), true, func() {
+		a.deleteProj(it)
+	})
 }
 
 // renameProject renames a story or a book.

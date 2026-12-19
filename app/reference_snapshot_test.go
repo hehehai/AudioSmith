@@ -99,7 +99,7 @@ func snapshotsReferences(t *testing.T, out string) {
 		shoot("r05-editor-designed-none", func() { a.openVoiceEditor(kid.ID) })
 		a.edit = nil
 
-		soulx, _ := dialogueEntry()
+		soulx := dialogueEntries()[0]
 		shoot("r06-stories-dialogue-refs", func() {
 			a.navigate("/stories")
 			p := a.lfStories

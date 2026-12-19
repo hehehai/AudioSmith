@@ -22,6 +22,12 @@ func speech(seconds, dBFS float64) dsp.Buffer {
 
 func sil(sec float64) dsp.Buffer { return dsptest.Silence(rate, 1, sec) }
 
+func checkBuf(b dsp.Buffer, o Options) Report {
+	c := NewChecker(b.Rate, b.Channels, o)
+	c.Write(b.Samples)
+	return c.Report()
+}
+
 func codes(r Report) map[string][]Issue {
 	m := map[string][]Issue{}
 	for _, is := range r.Issues {
@@ -75,7 +81,7 @@ func TestCheck(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			r := Check(c.b, Options{})
+			r := checkBuf(c.b, Options{})
 			got := codes(r)
 			for _, w := range c.want {
 				is := got[w.code]
@@ -102,17 +108,17 @@ func TestCheck(t *testing.T) {
 }
 
 func TestJumpSign(t *testing.T) {
-	up := codes(Check(dsptest.Concat(speech(6, -24), speech(6, -6)), Options{}))["loudness_jump"]
-	down := codes(Check(dsptest.Concat(speech(6, -6), speech(6, -22)), Options{}))["loudness_jump"]
+	up := codes(checkBuf(dsptest.Concat(speech(6, -24), speech(6, -6)), Options{}))["loudness_jump"]
+	down := codes(checkBuf(dsptest.Concat(speech(6, -6), speech(6, -22)), Options{}))["loudness_jump"]
 	if len(up) != 1 || up[0].Value < 14 || len(down) != 1 || down[0].Value > -12 {
 		t.Errorf("up %+v down %+v", up, down)
 	}
 	// A smaller step stays under the default 8 LU.
-	if j := codes(Check(dsptest.Concat(speech(6, -12), speech(6, -6)), Options{}))["loudness_jump"]; len(j) != 0 {
+	if j := codes(checkBuf(dsptest.Concat(speech(6, -12), speech(6, -6)), Options{}))["loudness_jump"]; len(j) != 0 {
 		t.Errorf("6 dB step flagged: %+v", j)
 	}
 	// …unless the threshold is lowered.
-	if j := codes(Check(dsptest.Concat(speech(6, -12), speech(6, -6)), Options{JumpLU: 4}))["loudness_jump"]; len(j) != 1 {
+	if j := codes(checkBuf(dsptest.Concat(speech(6, -12), speech(6, -6)), Options{JumpLU: 4}))["loudness_jump"]; len(j) != 1 {
 		t.Errorf("JumpLU 4: %+v", j)
 	}
 }
@@ -125,7 +131,7 @@ func TestStereoAndStreaming(t *testing.T) {
 	}
 	st := dsptest.Channels(l, r)
 	st.Samples[2*rate*2+1] = float32(math.NaN())
-	want := Check(st, Options{})
+	want := checkBuf(st, Options{})
 	c := NewChecker(rate, 2, Options{})
 	for s := st.Samples; len(s) > 0; {
 		k := min(len(s), 2*777)
@@ -150,7 +156,7 @@ func TestTruncation(t *testing.T) {
 	for i := range 300 {
 		b.Samples[i*rate/40] = float32(math.NaN())
 	}
-	r := Check(b, Options{MaxIssues: 50})
+	r := checkBuf(b, Options{MaxIssues: 50})
 	if n := len(codes(r)["invalid_samples"]); n != 50 || !r.Truncated {
 		t.Errorf("%d issues, truncated %v", n, r.Truncated)
 	}
@@ -160,6 +166,6 @@ func BenchmarkCheck(b *testing.B) {
 	x := speech(30, -6)
 	b.SetBytes(int64(len(x.Samples) * 4))
 	for b.Loop() {
-		Check(x, Options{})
+		checkBuf(x, Options{})
 	}
 }

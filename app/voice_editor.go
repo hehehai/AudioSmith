@@ -568,20 +568,14 @@ func ncNote(v *core.Voice) string {
 func (a *app) editorAlerts(v *core.Voice) {
 	e := a.edit
 	id := v.ID
-	ui.AlertDialog(usePtr(a, &e.unlockOpen), i18n.T("Unlock this voice?"), i18n.T("Takes will no longer reuse the locked audio and seed, so they may sound a little different each time."),
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Unlock voice"), OnClick: func() {
+	a.confirmAlert(&e.unlockOpen, i18n.T("Unlock this voice?"), i18n.T("Takes will no longer reuse the locked audio and seed, so they may sound a little different each time."),
+		i18n.T("Unlock voice"), false, func() {
 			a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) { return svc.Unlock(ctx, id) }, i18n.T("Voice unlocked"))
-			a.bump()
-		}},
-	)
-	ui.AlertDialog(usePtr(a, &e.revokeOpen), i18n.T("Revoke the verification?"), i18n.T("The consent recording is deleted. You can record it again at any time."),
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Revoke verification"), Destructive: true, OnClick: func() {
+		})
+	a.confirmAlert(&e.revokeOpen, i18n.T("Revoke the verification?"), i18n.T("The consent recording is deleted. You can record it again at any time."),
+		i18n.T("Revoke verification"), true, func() {
 			a.voiceAction(func(ctx context.Context, svc core.VoiceService) (core.Voice, error) {
 				return svc.RevokeConsent(ctx, id)
 			}, i18n.T("Verification revoked"))
-			a.bump()
-		}},
-	)
+		})
 }

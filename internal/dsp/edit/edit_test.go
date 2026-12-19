@@ -9,6 +9,31 @@ import (
 	"github.com/hehehai/AudioSmith/internal/dsp/dsptest"
 )
 
+func concatBuf(rate, channels int, segs [][]float32, joins []Join) (dsp.Buffer, []Span, error) {
+	var maxC float64
+	for _, jn := range joins {
+		maxC = math.Max(maxC, jn.Crossfade)
+	}
+	out := dsp.Buffer{Rate: rate, Channels: channels}
+	j := NewJoiner(rate, channels, maxC, func(s []float32) error {
+		out.Samples = append(out.Samples, s...)
+		return nil
+	})
+	spans := make([]Span, len(segs))
+	for i, s := range segs {
+		var jn Join
+		if i < len(joins) {
+			jn = joins[i]
+		}
+		sp, err := j.Append(s, jn)
+		if err != nil {
+			return out, spans, err
+		}
+		spans[i] = sp
+	}
+	return out, spans, j.Close()
+}
+
 func TestConcatJoins(t *testing.T) {
 	const r = 24000
 	a := dsptest.Noise(r, 2, -20, 1, 1)
@@ -25,7 +50,7 @@ func TestConcatJoins(t *testing.T) {
 		{"gap wins", Join{Gap: 0.1, Crossfade: 0.05}, 48000 + 2400, 24000 + 2400},
 	}
 	for _, c := range cases {
-		out, spans, err := Concat(r, 2, [][]float32{a.Samples, b.Samples}, []Join{{}, c.join})
+		out, spans, err := concatBuf(r, 2, [][]float32{a.Samples, b.Samples}, []Join{{}, c.join})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +65,7 @@ func TestConcatJoins(t *testing.T) {
 		}
 	}
 	// Equal power keeps the level of uncorrelated material through the fade.
-	out, _, _ := Concat(r, 2, [][]float32{a.Samples, b.Samples}, []Join{{}, {Crossfade: 0.05}})
+	out, _, _ := concatBuf(r, 2, [][]float32{a.Samples, b.Samples}, []Join{{}, {Crossfade: 0.05}})
 	mid := out.Slice(24000-1200, 24000)
 	if l := dsp.DB(dsp.RMS(mid.Samples)); math.Abs(l+20) > 1 {
 		t.Errorf("crossfade region %.2f dB, want −20 ±1", l)
@@ -50,7 +75,7 @@ func TestConcatJoins(t *testing.T) {
 	for i := range dc.Samples {
 		dc.Samples[i] = 0.5
 	}
-	out, _, _ = Concat(r, 1, [][]float32{dc.Samples, dc.Samples}, []Join{{}, {Crossfade: 0.05, Curve: dsp.Linear}})
+	out, _, _ = concatBuf(r, 1, [][]float32{dc.Samples, dc.Samples}, []Join{{}, {Crossfade: 0.05, Curve: dsp.Linear}})
 	for i, v := range out.Samples {
 		if math.Abs(float64(v)-0.5) > 1e-6 {
 			t.Fatalf("linear crossfade sample %d = %v", i, v)
@@ -58,11 +83,11 @@ func TestConcatJoins(t *testing.T) {
 	}
 	// A crossfade longer than a segment is clamped to it.
 	short := dsptest.Sine(r, 1, 440, -6, 0.01, 0)
-	out, spans, _ := Concat(r, 1, [][]float32{dc.Samples, short.Samples}, []Join{{}, {Crossfade: 0.05}})
+	out, spans, _ := concatBuf(r, 1, [][]float32{dc.Samples, short.Samples}, []Join{{}, {Crossfade: 0.05}})
 	if out.Frames() != 4800 || spans[1].Start != 4800-240 {
 		t.Errorf("clamped crossfade: %d frames, %v", out.Frames(), spans)
 	}
-	if _, _, err := Concat(r, 2, [][]float32{{1}}, nil); !errors.Is(err, ErrFormat) {
+	if _, _, err := concatBuf(r, 2, [][]float32{{1}}, nil); !errors.Is(err, ErrFormat) {
 		t.Error("partial frame")
 	}
 }
@@ -76,7 +101,7 @@ func TestJoinerStreams(t *testing.T) {
 		segs = append(segs, dsptest.Noise(r, 1, -20, 0.2+0.01*float64(i%7), uint64(i)).Samples)
 		joins = append(joins, g.Join(Boundary(i%5)))
 	}
-	want, wantSpans, _ := Concat(r, 1, segs, joins)
+	want, wantSpans, _ := concatBuf(r, 1, segs, joins)
 	var got []float32
 	j := NewJoiner(r, 1, 0.05, func(s []float32) error {
 		got = append(got, s...)
@@ -149,28 +174,6 @@ func TestTrim(t *testing.T) {
 	q := dsptest.Concat(dsptest.Sine(r, 1, 300, -45, 0.3, 0), dsptest.Sine(r, 1, 300, -6, 0.5, 0))
 	if s, _ := TrimRange(q, TrimOptions{ThresholdDB: -30, Keep: -1}); s != 7200 {
 		t.Errorf("threshold −30: start %d", s)
-	}
-}
-
-func TestPauses(t *testing.T) {
-	const r = 16000
-	tone := func(sec float64) dsp.Buffer { return dsptest.Sine(r, 1, 200, -10, sec, 0) }
-	sil := func(sec float64) dsp.Buffer { return dsptest.Silence(r, 1, sec) }
-	b := dsptest.Concat(sil(0.4), tone(0.5), sil(1.5), tone(0.5), sil(0.2), tone(0.5), sil(1))
-	ps := Pauses(b, 0.3, TrimOptions{})
-	if len(ps) != 1 || math.Abs(dsp.SecondsAt(ps[0].End-ps[0].Start, r)-1.5) > 0.03 {
-		t.Fatalf("pauses %v", ps)
-	}
-	out, cuts := LimitPauses(b, 0.4, TrimOptions{})
-	if len(cuts) != 1 {
-		t.Fatalf("cuts %v", cuts)
-	}
-	ps = Pauses(out, 0.3, TrimOptions{})
-	if len(ps) != 1 || math.Abs(dsp.SecondsAt(ps[0].End-ps[0].Start, r)-0.4) > 0.03 {
-		t.Errorf("after limit: %v", ps)
-	}
-	if d := b.Seconds() - out.Seconds(); math.Abs(d-1.1) > 0.03 {
-		t.Errorf("removed %.3f s, want 1.1", d)
 	}
 }
 

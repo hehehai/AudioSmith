@@ -23,10 +23,8 @@ func FuzzParse(f *testing.F) {
 				t.Fatalf("pause %d", tk.Millis)
 			}
 		}
-		d.Runs()
 		d.Stats()
 		d.Plain()
-		d.Validate(func(string) bool { return false })
 	})
 }
 

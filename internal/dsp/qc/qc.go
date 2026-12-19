@@ -446,10 +446,3 @@ func (c *Checker) jumps() []Issue {
 	}
 	return out
 }
-
-// Check scans a whole buffer.
-func Check(b dsp.Buffer, o Options) Report {
-	c := NewChecker(b.Rate, b.Channels, o)
-	c.Write(b.Samples)
-	return c.Report()
-}

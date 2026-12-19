@@ -209,17 +209,8 @@ func (a *app) isoConfirmDialog() {
 	if !a.isoConfirmOpen {
 		return
 	}
-	ui.AlertDialog(usePtr(a, &a.isoConfirmOpen), i18n.T("Delete this isolation?"), i18n.T("Its stems are deleted. The file you dropped is kept."),
-		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
-			a.isoConfirmOpen = false
-			a.isoDelete(a.isoConfirm, true)
-			a.bump()
-		}},
-		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
-			a.isoConfirmOpen = false
-			a.bump()
-		}},
-	)
+	a.confirmAlert(&a.isoConfirmOpen, i18n.T("Delete this isolation?"), i18n.T("Its stems are deleted. The file you dropped is kept."),
+		i18n.T("Delete"), true, func() { a.isoDelete(a.isoConfirm, true) })
 }
 
 // isolationPage is /isolate/{id}: its stems with play and save, or how

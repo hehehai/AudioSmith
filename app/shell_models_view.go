@@ -5,7 +5,6 @@ package main
 // The state, the downloads and the licence dialog are shell_models.go.
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -469,17 +468,7 @@ func (a *app) modelStateText(e catalog.Entry, m *modelState) string {
 }
 
 // mb formats bytes as the Models page shows them.
-func mb(n int64) string {
-	switch {
-	case n >= 1e9:
-		return fmt.Sprintf("%.2f GB", float64(n)/1e9)
-	case n >= 1e6:
-		return fmt.Sprintf("%.0f MB", float64(n)/1e6)
-	case n >= 1e3:
-		return fmt.Sprintf("%.0f KB", float64(n)/1e3)
-	}
-	return fmt.Sprintf("%d B", n)
-}
+func mb(n int64) string { return formatBytes(n, "%.2f GB", "%.0f MB") }
 
 // modelsAlerts asks before deleting a model. A model another installed
 // ActNow app uses gets the family's dialog (models_family.go); the files

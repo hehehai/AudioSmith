@@ -148,7 +148,7 @@ func TestRemoveKeepsShared(t *testing.T) {
 	if err != nil || r.Deleted || !slices.Equal(r.Kept, []string{"Dicta"}) || r.Freed != 0 || len(r.Decision.Users) != 1 {
 		t.Fatalf("remove %+v %v", r, err)
 	}
-	if l, _ := Status(fx.Hub, e); l.State != Downloaded {
+	if l, _ := StatusIn([]string{fx.Hub}, e); l.State != Downloaded {
 		t.Errorf("after removing from AudioSmith: %+v", l)
 	}
 	if fx.Claimed(BundleID, ref) {
@@ -219,7 +219,7 @@ func TestDeleteRefusedWhileLocked(t *testing.T) {
 			if err != nil || freed != 0 || len(kept) != 1 || !kept[0].Busy || kept[0].BusyBy != "Dicta" {
 				t.Fatalf("clean up while locked: freed %d, kept %+v, %v", freed, kept, err)
 			}
-			if l, _ := Status(cache, e); l.State != Downloaded {
+			if l, _ := StatusIn([]string{cache}, e); l.State != Downloaded {
 				t.Errorf("files went: %+v", l)
 			}
 			release()

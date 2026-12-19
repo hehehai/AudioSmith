@@ -165,15 +165,20 @@ func TestMediaSupFallback(t *testing.T) {
 	if _, err := engine.Probe(ctx, sup, filepath.Join(dir, "a.webm")); !errors.As(err, &je) || je.Code != proto.CodeUnsupportedMedia {
 		t.Errorf("probe without ffmpeg: %v", err)
 	}
+	isNeedsFFmpeg := func(pe *proto.Error) bool {
+		var d struct{ Capability string }
+		_ = json.Unmarshal(pe.Data, &d)
+		return pe.Code == proto.CodeUnsupported && d.Capability == "ffmpeg"
+	}
 	_, err := sup.Call(ctx, proto.RoleMedia, "j1", proto.MethodMediaEncode, proto.EncodeParams{Input: "in.wav", Output: proto.Output{Path: filepath.Join(dir, "o.mp3"), Format: "mp3"}}, nil)
 	var pe *proto.Error
-	if !errors.As(err, &pe) || !isNeedsFFmpeg(pe.Code, pe.Data) {
+	if !errors.As(err, &pe) || !isNeedsFFmpeg(pe) {
 		t.Errorf("mp3 without ffmpeg: %v", err)
 	}
 	if res, err := sup.Call(ctx, proto.RoleMedia, "j2", proto.MethodMediaEncode, proto.EncodeParams{Output: proto.Output{Format: "m4a"}}, nil); err != nil || !strings.Contains(string(res), "m4a") {
 		t.Errorf("m4a goes to the engine: %s %v", res, err)
 	}
-	if _, err := sup.Call(ctx, proto.RoleMedia, "j3", methodBurn, BurnParams{}, nil); !errors.As(err, &pe) || !isNeedsFFmpeg(pe.Code, pe.Data) {
+	if _, err := sup.Call(ctx, proto.RoleMedia, "j3", methodBurn, BurnParams{}, nil); !errors.As(err, &pe) || !isNeedsFFmpeg(pe) {
 		t.Errorf("burn without ffmpeg: %v", err)
 	}
 

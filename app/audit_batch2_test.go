@@ -31,7 +31,7 @@ import (
 //   - Mounting forms/story lines adds entries to a.ptrs.
 //   - Unmounting lines or switching pages drops ref-counted entries and textSels.
 //   - Concurrent bindings on the same pointer only delete when the last holder unmounts.
-//   - Calling usePtr/sliderPtr/readPtr/bindPtr outside a UI scope never panics.
+//   - Calling usePtr/sliderPtr/readPtr outside a UI scope never panics.
 //   - Remounting after cleanup preserves full two-way sync.
 func TestPtrRefCountCleanupAndResync(t *testing.T) {
 	// Outside any UI scope (no current window/owner): must never panic.
@@ -248,8 +248,8 @@ func TestPreviewAndBoundedCachesRelease(t *testing.T) {
 		t.Fatal("c00 missing before touch")
 	}
 	cache.put("c_extra", bmp)
-	if cache.len() != coverCacheMax {
-		t.Errorf("coverCache len = %d, want %d", cache.len(), coverCacheMax)
+	if cache.order.Len() != coverCacheMax {
+		t.Errorf("coverCache len = %d, want %d", cache.order.Len(), coverCacheMax)
 	}
 	if _, ok := cache.get("c00"); !ok {
 		t.Errorf("recently touched c00 was evicted")

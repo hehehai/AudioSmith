@@ -4,7 +4,6 @@ package main
 // renders; split from longform_view.go.
 
 import (
-	"fmt"
 	"strconv"
 	"time"
 
@@ -274,13 +273,7 @@ func (a *app) chapterTracker(r *lfRender) {
 }
 
 // lfClock is "M:SS" or "H:MM:SS".
-func lfClock(d time.Duration) string {
-	s := int(d.Round(time.Second) / time.Second)
-	if s >= 3600 {
-		return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
-	}
-	return fmt.Sprintf("%d:%02d", s/60, s%60)
-}
+func lfClock(d time.Duration) string { return clockSec(int(d.Round(time.Second) / time.Second)) }
 
 // interruptedRenders lists this page's renders that stopped or failed
 // (other than the one shown), with Resume.

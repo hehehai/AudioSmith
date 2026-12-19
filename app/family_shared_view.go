@@ -128,10 +128,9 @@ func (a *app) modelsMoveDialog() {
 	p := a.modelsMovePlan
 	msg := i18n.N(p.Models, "%d model (%s) moves there; what the folder has already is not copied again. AudioSmith then keeps its models there, with the other ActNow apps. You can cancel: what has moved stays there.",
 		"%d models (%s) move there; what the folder has already is not copied again. AudioSmith then keeps its models there, with the other ActNow apps. You can cancel: what has moved stays there.", p.Models, mb(p.Bytes))
-	ui.AlertDialog(usePtr(a, &a.modelsMoveAsk), i18n.T("Move AudioSmith's models to %s?", p.To), msg,
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Move"), OnClick: func() { a.startModelsMove(p) }},
-	)
+	a.confirmAlert(&a.modelsMoveAsk, i18n.T("Move AudioSmith's models to %s?", p.To), msg, i18n.T("Move"), false, func() {
+		a.startModelsMove(p)
+	})
 }
 
 // modelsMoveProgress is the banner while the models move: how far, what it

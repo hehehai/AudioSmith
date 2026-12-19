@@ -26,7 +26,7 @@ func TestStoryDialogueReferences(t *testing.T) {
 	kid := addVoice(t, a, core.Voice{Name: "Kid", Kind: core.VoiceDesigned, Design: "一个七岁的小女孩", Language: "zh", Seed: 3,
 		CreatedWith: vdm.Repo, DesignAttrs: attrsOf("一个七岁的小女孩")}, 0)
 	a.voiceChanged(core.VoiceChanged{Voice: kid})
-	soulx, _ := dialogueEntry()
+	soulx := dialogueEntries()[0]
 	p := a.lfStories
 	p.doc.Model, p.doc.Language = vdm.Repo, "zh"
 	p.doc.Production.Dialogue, p.doc.Production.DialogueModel = true, soulx.Repo

@@ -50,10 +50,8 @@ dsp/loudness             dsp/filter
 dsp/master               dsp
 dsp/master               dsp/dynamics
 dsp/master               dsp/filter
-dsp/master               dsp/loudness
 
 dsp/mix                  dsp
-dsp/mix                  dsp/resample
 
 dsp/qc                   dsp
 dsp/qc                   dsp/loudness

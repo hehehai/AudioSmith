@@ -324,9 +324,19 @@ func TestSoftwareUpdateSettings(t *testing.T) {
 	if e.a.prefs.Updates.AutoCheckOn() || e.a.updates.autoOn.Load() {
 		t.Error("automatic checks not turned off")
 	}
-	if s, err := settings.Migrate(mustJSON(t, e.a.prefs)); err != nil || s.Updates.AutoCheckOn() || !s.Updates.AutoInstall {
+	if s, err := openSettingsDoc(mustJSON(t, e.a.prefs)); err != nil || s.Updates.AutoCheckOn() || !s.Updates.AutoInstall {
 		t.Errorf("not kept: %+v %v", s.Updates, err)
 	}
+}
+
+type rawSettingsDoc []byte
+
+func (d rawSettingsDoc) Get(context.Context, string) ([]byte, bool, error) { return d, true, nil }
+func (d rawSettingsDoc) Put(context.Context, string, []byte) error         { return nil }
+
+func openSettingsDoc(data []byte) (settings.Settings, error) {
+	st, err := settings.Open(context.Background(), rawSettingsDoc(data), nil)
+	return st.Get(), err
 }
 
 func mustJSON(t *testing.T, v any) []byte {
@@ -452,13 +462,13 @@ func TestBetaUpdatesDefault(t *testing.T) {
 	// The setting survives a save: nil stays nil (the default follows the
 	// copy), a choice stays.
 	data, _ := json.Marshal(settings.Defaults())
-	if s, err := settings.Migrate(data); err != nil || s.Updates.Beta != nil {
+	if s, err := openSettingsDoc(data); err != nil || s.Updates.Beta != nil {
 		t.Errorf("defaults: %+v, %v", s.Updates, err)
 	}
 	s := settings.Defaults()
 	s.Updates.Beta = &off
 	data, _ = json.Marshal(s)
-	if s, err := settings.Migrate(data); err != nil || s.Updates.Beta == nil || *s.Updates.Beta {
+	if s, err := openSettingsDoc(data); err != nil || s.Updates.Beta == nil || *s.Updates.Beta {
 		t.Errorf("a choice: %+v, %v", s.Updates, err)
 	}
 }

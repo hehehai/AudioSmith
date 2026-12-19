@@ -143,12 +143,13 @@ func (v *v02) design(t *testing.T) string {
 	d.description = "A calm, warm middle-aged male narrator with a deep voice, speaking slowly."
 	d.reparse()
 	d.script = "Welcome back. Tonight's story begins on a quiet road, far from the city."
-	a.designGenerate()
-	v.wait(t, "design preview", 15*time.Minute, func() bool { j := a.voiceJob("design", ""); return j != nil && !j.running() })
-	j := a.voiceJob("design", "")
-	if j.err != "" || j.take == nil {
-		t.Fatalf("design preview: %s", j.err)
+	a.designGenerateCandidates()
+	v.wait(t, "design preview", 15*time.Minute, func() bool { return !a.candsRunning() })
+	j := a.candJob(0)
+	if j == nil || j.err != "" || j.take == nil {
+		t.Fatalf("design preview: %+v", j)
 	}
+	a.pickCandidate(0)
 	preview := j.take
 	d.saveName = "V02 Narrator"
 	n := len(a.voices)

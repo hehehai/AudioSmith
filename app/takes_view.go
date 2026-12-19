@@ -252,7 +252,7 @@ func (a *app) takeDetails(tk *core.Take) {
 					})
 					row.Children(func() {
 						ui.Textf("%d", i+1).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.Width(px(t, 18)), style.NoShrink(true))
-						ui.Text(noticeTime(ch.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.Width(px(t, 48)), style.NoShrink(true))
+						ui.Text(tlClock(ch.Start)).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(k.AccentInk), style.Width(px(t, 48)), style.NoShrink(true))
 						ui.Text(ch.Text).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 						if ch.Cached {
 							ui.Text(i18n.T("cached")).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3))

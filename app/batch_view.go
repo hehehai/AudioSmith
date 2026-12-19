@@ -467,23 +467,19 @@ func (a *app) batchConfirm() {
 	if b.confirm == "" {
 		return
 	}
-	openSig := ui.NewSignal(true)
-	watchClose(openSig, func() {
+	clear := func() {
 		if b.confirm != "" {
 			b.confirm = ""
 			a.bump()
 		}
-	})
-	ui.AlertDialog(openSig, i18n.T("Delete this dub?"), i18n.T("The project and every file made for it are deleted. The source file is kept."),
-		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
+	}
+	openSig := ui.NewSignal(true)
+	watchClose(openSig, clear)
+	a.confirmAlertSig(openSig, i18n.T("Delete this dub?"), i18n.T("The project and every file made for it are deleted. The source file is kept."),
+		i18n.T("Delete"), true, clear, func() {
 			id := b.confirm
 			b.confirm = ""
 			a.deleteDub(id)
 			a.bump()
-		}},
-		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
-			b.confirm = ""
-			a.bump()
-		}},
-	)
+		})
 }

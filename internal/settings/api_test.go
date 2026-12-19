@@ -8,12 +8,12 @@ func TestAPIDefaults(t *testing.T) {
 		t.Fatalf("defaults %+v", d.API)
 	}
 	// A document from before M5 gains them.
-	s, err := Migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
+	s, _, err := migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
 	if err != nil || !s.API.Enabled || s.API.Port != DefaultAPIPort {
 		t.Fatalf("old document: %+v %v", s.API, err)
 	}
 	// Turned off stays off.
-	s, _ = Migrate([]byte(`{"api":{"enabled":false,"port":4000}}`))
+	s, _, _ = migrate([]byte(`{"api":{"enabled":false,"port":4000}}`))
 	if s.API.Enabled || s.API.LoopbackPort() != 4000 || s.API.LANPort() != 4001 {
 		t.Fatalf("off: %+v", s.API)
 	}

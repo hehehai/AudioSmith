@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
@@ -96,15 +95,11 @@ func (a *app) homeAsk() {
 	it := hp.ask
 	name := core.TruncateName(strings.Join(strings.Fields(it.title), " "), 40) // a take's title is its whole script
 	note := firstOf(it.delNote, i18n.T("This cannot be undone."))
-	ui.AlertDialog(usePtr(a, &hp.askOpen), i18n.T("Delete “%s”?", name), note,
-		ui.AlertButton{Label: i18n.T("Cancel")},
-		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
-			if it.del != nil {
-				a.homeDelete(it)
-				a.bump()
-			}
-		}},
-	)
+	a.confirmAlert(&hp.askOpen, i18n.T("Delete “%s”?", name), note, i18n.T("Delete"), true, func() {
+		if it.del != nil {
+			a.homeDelete(it)
+		}
+	})
 }
 
 // homeDelete deletes a row of Recent (asked already).

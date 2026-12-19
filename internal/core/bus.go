@@ -23,9 +23,8 @@ type Event interface {
 // in subscription order, on the publisher's goroutine, and returns when
 // they have all returned. That keeps events in order and tests
 // deterministic, at the price of one rule: handlers must not block. A
-// MyGo window hands the event to Window.Update; an HTTP/SSE client uses
-// Stream, which drops (and flags) events it cannot buffer. Publishers must
-// not hold their own locks while publishing.
+// MyGo window hands the event to Window.Update. Publishers must not hold
+// their own locks while publishing.
 //
 // The zero Bus is ready to use. A nil *Bus discards events, so packages
 // can take an optional bus.
@@ -125,49 +124,3 @@ func On[T Event](b *Bus, fn func(T)) (unsubscribe func()) {
 		}
 	})
 }
-
-// Stream is a buffered subscription for consumers on their own goroutine,
-// like an SSE or WebSocket connection. When its buffer is full new events
-// are dropped and Lagged reports it: the consumer should then re-read the
-// state it mirrors (e.g. GET the job) rather than trust the stream.
-type Stream struct {
-	C      <-chan Event
-	c      chan Event
-	lagged atomic.Bool
-	stop   func()
-	once   sync.Once
-}
-
-// NewStream subscribes a buffer of size events to topics (see Subscribe).
-func NewStream(b *Bus, size int, topics ...string) *Stream {
-	s := &Stream{c: make(chan Event, max(size, 1))}
-	s.C = s.c
-	var mu sync.Mutex // orders sends with Close
-	closed := false
-	unsub := b.Subscribe(func(ev Event) {
-		mu.Lock()
-		defer mu.Unlock()
-		if closed {
-			return
-		}
-		select {
-		case s.c <- ev:
-		default:
-			s.lagged.Store(true)
-		}
-	}, topics...)
-	s.stop = func() {
-		unsub()
-		mu.Lock()
-		closed = true
-		close(s.c)
-		mu.Unlock()
-	}
-	return s
-}
-
-// Lagged reports whether events were dropped, and clears the flag.
-func (s *Stream) Lagged() bool { return s.lagged.Swap(false) }
-
-// Close unsubscribes and closes C. It is safe to call more than once.
-func (s *Stream) Close() { s.once.Do(s.stop) }

@@ -276,26 +276,15 @@ func (a *app) lfConfirm(p *lfPage) {
 	}
 	switch {
 	case p.confirm == "new":
-		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("Start a new project?"), i18n.T("The current draft has unsaved changes. Save your current work first."),
-			ui.AlertButton{Label: i18n.T("Cancel")},
-			ui.AlertButton{Label: i18n.T("Discard and start new"), Destructive: true, OnClick: func() {
-				a.newLf(p)
-				a.bump()
-			}},
-		)
+		a.confirmAlert(&p.confirmOpen, i18n.T("Start a new project?"), i18n.T("The current draft has unsaved changes. Save your current work first."),
+			i18n.T("Discard and start new"), true, func() { a.newLf(p) })
 	case p.confirm == "clear":
 		msg := i18n.T("Remove the whole manuscript? This cannot be undone.")
 		if p.kind == core.ProjectStory {
 			msg = i18n.N(len(p.doc.Lines), "Clear %d line and the text being reviewed? The cast stays. This cannot be undone.",
 				"Clear all %d lines and the text being reviewed? The cast stays. This cannot be undone.", len(p.doc.Lines))
 		}
-		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("Clear the script?"), msg,
-			ui.AlertButton{Label: i18n.T("Cancel")},
-			ui.AlertButton{Label: i18n.T("Clear"), Destructive: true, OnClick: func() {
-				a.clearLf(p)
-				a.bump()
-			}},
-		)
+		a.confirmAlert(&p.confirmOpen, i18n.T("Clear the script?"), msg, i18n.T("Clear"), true, func() { a.clearLf(p) })
 	case p.confirm == "changed":
 		title := strings.TrimSpace(p.saveName)
 		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("“%s” was changed elsewhere", title), i18n.T("It was saved from another place, such as an agent through the Local API, after you opened it here. Your changes on this page are not saved yet."),
@@ -310,22 +299,12 @@ func (a *app) lfConfirm(p *lfPage) {
 			}},
 		)
 	case p.confirm == "delete:": // a draft never saved (lfDeleteItem)
-		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("Discard this draft?"), i18n.T("It was never saved: its text is gone for good. Its finished renders are kept."),
-			ui.AlertButton{Label: i18n.T("Cancel")},
-			ui.AlertButton{Label: i18n.T("Discard"), Destructive: true, OnClick: func() {
-				a.lfDeleteOpen(p, "")
-				a.bump()
-			}},
-		)
+		a.confirmAlert(&p.confirmOpen, i18n.T("Discard this draft?"), i18n.T("It was never saved: its text is gone for good. Its finished renders are kept."),
+			i18n.T("Discard"), true, func() { a.lfDeleteOpen(p, "") })
 	case strings.HasPrefix(p.confirm, "delete:"):
 		id := strings.TrimPrefix(p.confirm, "delete:")
-		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("Delete this project permanently?"), i18n.T("Its finished renders and exported files are kept; its unfinished renders are deleted."),
-			ui.AlertButton{Label: i18n.T("Cancel")},
-			ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
-				a.lfDeleteOpen(p, id)
-				a.bump()
-			}},
-		)
+		a.confirmAlert(&p.confirmOpen, i18n.T("Delete this project permanently?"), i18n.T("Its finished renders and exported files are kept; its unfinished renders are deleted."),
+			i18n.T("Delete"), true, func() { a.lfDeleteOpen(p, id) })
 	default:
 		title := p.confirm
 		for _, pr := range p.projects {
@@ -334,13 +313,8 @@ func (a *app) lfConfirm(p *lfPage) {
 			}
 		}
 		target := p.confirm
-		ui.AlertDialog(usePtr(a, &p.confirmOpen), i18n.T("Open “%s”?", title), i18n.T("It replaces the current draft. Save your current work first."),
-			ui.AlertButton{Label: i18n.T("Cancel")},
-			ui.AlertButton{Label: i18n.T("Open"), OnClick: func() {
-				a.openLfProject(target)
-				a.bump()
-			}},
-		)
+		a.confirmAlert(&p.confirmOpen, i18n.T("Open “%s”?", title), i18n.T("It replaces the current draft. Save your current work first."),
+			i18n.T("Open"), false, func() { a.openLfProject(target) })
 	}
 }
 

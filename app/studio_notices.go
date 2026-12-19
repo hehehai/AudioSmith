@@ -5,7 +5,6 @@ package main
 // warnings and Check audio's findings (core.TakeNotice).
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -94,10 +93,4 @@ func noticeText(n core.TakeNotice) string {
 		return codeText(n.Code, n.Params)
 	}
 	return n.Code
-}
-
-// noticeTime formats where a notice is: "0:12.3".
-func noticeTime(seconds float64) string {
-	m := int(seconds) / 60
-	return fmt.Sprintf("%d:%04.1f", m, seconds-float64(m*60))
 }

@@ -15,22 +15,22 @@ func TestM2Defaults(t *testing.T) {
 		t.Fatalf("defaults %+v %+v", d.Dictation, d.Transcribe)
 	}
 	// A document from before M2 gains them.
-	s, err := Migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
+	s, _, err := migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
 	if err != nil || s.Dictation != d.Dictation || s.Transcribe != d.Transcribe {
 		t.Fatalf("old document: %+v %v", s.Dictation, err)
 	}
 	// Legacy transcribe without outputFormat defaults to txt.
-	s, err = Migrate([]byte(`{"version":2,"transcribe":{"mode":"fast"}}`))
+	s, _, err = migrate([]byte(`{"version":2,"transcribe":{"mode":"fast"}}`))
 	if err != nil || s.Transcribe.Mode != TranscribeFast || s.Transcribe.OutputFormat != TranscribeOutputTXT {
 		t.Fatalf("legacy transcribe: %+v %v", s.Transcribe, err)
 	}
 	// Invalid outputFormat in stored JSON falls back to txt.
-	s, err = Migrate([]byte(`{"version":2,"transcribe":{"outputFormat":"docx"}}`))
+	s, _, err = migrate([]byte(`{"version":2,"transcribe":{"outputFormat":"docx"}}`))
 	if err != nil || s.Transcribe.OutputFormat != TranscribeOutputTXT {
 		t.Fatalf("invalid outputFormat: %+v %v", s.Transcribe, err)
 	}
 	// A partial section keeps what it has.
-	s, _ = Migrate([]byte(`{"dictation":{"mode":"hold"}}`))
+	s, _, _ = migrate([]byte(`{"dictation":{"mode":"hold"}}`))
 	if s.Dictation.Mode != DictationHold || s.Dictation.Shortcut != DefaultShortcut || !s.Dictation.Enabled {
 		t.Fatalf("partial: %+v", s.Dictation)
 	}

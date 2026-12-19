@@ -25,14 +25,17 @@ var (
 	micIcon        = icons.Microphone3
 )
 
-// clock shows seconds as "1:05" or "1:02:05".
-func clock(s float64) string {
-	n := int(max(s, 0))
+// clockSec formats whole seconds as "1:05" or "1:02:05".
+func clockSec(n int) string {
+	n = max(n, 0)
 	if n >= 3600 {
 		return fmt.Sprintf("%d:%02d:%02d", n/3600, n/60%60, n%60)
 	}
 	return fmt.Sprintf("%d:%02d", n/60, n%60)
 }
+
+// clock shows seconds as "1:05" or "1:02:05".
+func clock(s float64) string { return clockSec(int(s)) }
 
 // transcribePage is /transcripts (0.5 F2): the composer (a file, a
 // recording; the language, speakers and quality), the run and the list

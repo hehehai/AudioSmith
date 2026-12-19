@@ -50,8 +50,8 @@ func TestRealEngineAuxPaths(t *testing.T) {
 	if err := hub.New(hub.Options{CacheDir: cache}).Download(ctx, e, nil); err != nil {
 		t.Fatal(err)
 	}
-	l, _ := hub.Status(cache, e)
-	aux := hub.AuxSnapshots(cache, e)
+	l, _ := hub.StatusIn([]string{cache}, e)
+	aux := hub.AuxSnapshotsIn([]string{cache}, e)
 	const g2p = "beshkenadze/kitten-tts-g2p"
 	if l.State != hub.Downloaded || aux[g2p] == "" {
 		t.Fatalf("Kokoro %+v, aux %v", l, aux)

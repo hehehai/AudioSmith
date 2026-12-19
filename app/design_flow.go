@@ -142,16 +142,13 @@ func designNameGuess(d *designState) string {
 }
 
 // designSample is the take to keep as the saved voice's sample: the
-// picked candidate's (or a preview's) when it is of the draft as it is.
+// picked candidate's when it is of the draft as it is.
 func (a *app) designSample() *core.Take {
 	key := a.designKey()
 	for i := range a.design.cands {
 		if j := a.candJob(i); j != nil && j.take != nil && a.designTakeKey(j.take) == key {
 			return j.take
 		}
-	}
-	if j := a.voiceJob("design", ""); j != nil && j.take != nil && a.designTakeKey(j.take) == key {
-		return j.take
 	}
 	return nil
 }

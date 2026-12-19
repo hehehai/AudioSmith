@@ -37,18 +37,22 @@ func bitsLabel(bits int) string {
 	return i18n.T("%d-bit", bits)
 }
 
-// humanBytes formats a file size: "840 KB", "12.4 MB".
-func humanBytes(n int64) string {
+// formatBytes formats a byte count with decimal units using the given GB/MB
+// format verbs.
+func formatBytes(n int64, gbFmt, mbFmt string) string {
 	switch {
 	case n >= 1e9:
-		return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+		return fmt.Sprintf(gbFmt, float64(n)/1e9)
 	case n >= 1e6:
-		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+		return fmt.Sprintf(mbFmt, float64(n)/1e6)
 	case n >= 1e3:
 		return fmt.Sprintf("%.0f KB", float64(n)/1e3)
 	}
 	return fmt.Sprintf("%d B", n)
 }
+
+// humanBytes formats a file size: "840 KB", "12.4 MB".
+func humanBytes(n int64) string { return formatBytes(n, "%.1f GB", "%.1f MB") }
 
 // fileDetails is "1.2 MB · 24 kHz · 16-bit · mono".
 func fileDetails(t *core.Take) string {
@@ -155,7 +159,7 @@ func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice) {
 			row.Children(func() {
 				ui.Box().Style(style.Width(px(th, 6)), style.Height(px(th, 6)), style.Radius(px(th, 3)), style.Background(color), style.NoShrink(true))
 				if seek {
-					ui.Text(noticeTime(n.Start)).Style(style.Font(monoFont), style.FontSize(px(th, fsMicro)), style.TextColor(tok(th).Text3), style.Width(px(th, 52)), style.NoShrink(true))
+					ui.Text(tlClock(n.Start)).Style(style.Font(monoFont), style.FontSize(px(th, fsMicro)), style.TextColor(tok(th).Text3), style.Width(px(th, 52)), style.NoShrink(true))
 				}
 				ui.Text(noticeText(n)).Style(style.FontSize(px(th, fsCaption)), style.Grow(1), style.MinWidth(0))
 			})

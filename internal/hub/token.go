@@ -154,10 +154,6 @@ func TokenFile() string {
 	return filepath.Join(home, ".cache", "huggingface", "token")
 }
 
-// Token finds the token and where it came from (see above), without a
-// shared one; "" when none.
-func Token(k Keychain) (string, TokenSource) { return TokenFrom(nil, k) }
-
 // TokenFrom finds the token and where it came from (see above); shared
 // reads the family's shared token (nil = none; an error counts as none).
 func TokenFrom(shared func() (string, error), k Keychain) (string, TokenSource) {

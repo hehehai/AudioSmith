@@ -82,7 +82,6 @@ const (
 	CodeUnclosedStyle = "markup.unclosed_style" // style
 	CodeStrayClose    = "markup.stray_close"    // style
 	CodeBadOverride   = "markup.bad_override"   // tag
-	CodeUnknownVoice  = "markup.unknown_voice"  // voice (from Validate)
 )
 
 // DefaultNonVerbal is the non-verbal tag vocabulary recognised by default:
@@ -464,27 +463,6 @@ func (d *Document) VoiceNames() []string {
 	return out
 }
 
-// Validate returns the parse diagnostics plus one CodeUnknownVoice per
-// distinct voice name for which known returns false (known nil: none).
-func (d *Document) Validate(known func(name string) bool) []text.Diagnostic {
-	out := slices.Clone(d.Diags)
-	if known == nil {
-		return out
-	}
-	seen := map[string]bool{}
-	for _, t := range d.Tokens {
-		if t.Kind == Voice && t.Name != "" && !seen[t.Name] {
-			seen[t.Name] = true
-			if !known(t.Name) {
-				out = append(out, text.Diagnostic{Code: CodeUnknownVoice, Severity: text.Warning, Span: t.Span,
-					Params: map[string]string{"voice": t.Name}})
-			}
-		}
-	}
-	slices.SortStableFunc(out, func(a, b text.Diagnostic) int { return a.Span.Start - b.Span.Start })
-	return out
-}
-
 // Stats summarises a document for the editor's stats line.
 type Stats struct {
 	Chapters    int // at least 1 when there is any content
@@ -515,57 +493,6 @@ func (d *Document) Stats() Stats {
 		s.Chapters = 1
 	}
 	return s
-}
-
-// Run is a piece of the flattened script with the markup state in effect:
-// what the synthesis layer turns into engine calls.
-type Run struct {
-	Token            // Text, NonVerbal, Override, Pause or Unknown
-	Chapter int      // index into Chapters()
-	Voice   string   // "" = default voice
-	Styles  []string // active styles, outermost first (shared; do not modify)
-}
-
-// Has reports whether style is active.
-func (r Run) Has(style string) bool { return slices.Contains(r.Styles, style) }
-
-// Runs flattens the document: voice and style state are applied to every
-// spoken token and pause. Voice resets at each chapter; styles left open
-// end with their chapter.
-func (d *Document) Runs() []Run {
-	var out []Run
-	chs := d.Chapters()
-	chapterAt := func(i int) int {
-		for c := len(chs) - 1; c >= 0; c-- {
-			if i >= chs[c].First {
-				return c
-			}
-		}
-		return 0
-	}
-	voice := ""
-	var styles []string
-	for i, t := range d.Tokens {
-		switch t.Kind {
-		case Chapter:
-			voice, styles = "", nil
-		case Voice:
-			voice = t.Name
-		case StyleOn:
-			styles = append(slices.Clip(styles), t.Name)
-		case StyleOff:
-			for k := len(styles) - 1; k >= 0; k-- {
-				if styles[k] == t.Name {
-					styles = slices.Delete(slices.Clone(styles), k, k+1)
-					break
-				}
-			}
-		case Paragraph, Dialogue:
-		default:
-			out = append(out, Run{Token: t, Chapter: chapterAt(i), Voice: voice, Styles: styles})
-		}
-	}
-	return out
 }
 
 // Plain returns the document's spoken text with all markup removed:

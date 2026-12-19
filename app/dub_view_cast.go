@@ -316,26 +316,18 @@ func (a *app) dubConfirmDialog() {
 		a.dubConfirmOpen = false
 		return
 	}
-	ui.AlertDialog(usePtr(a, &a.dubConfirmOpen), title, msg,
-		ui.AlertButton{Label: yes, Destructive: true, OnClick: func() {
-			a.dubConfirmOpen = false
-			switch {
-			case what == "remove":
-				a.dubRemoveSource()
-			case what == "transcribe":
-				a.dubRun(services.RunRequest{Through: dub.StageReferences, Force: []dub.Stage{dub.StageTranscribe}})
-			case what == "story":
-				a.dubToStory()
-			case strings.HasPrefix(what, "delete:"):
-				a.deleteDub(strings.TrimPrefix(what, "delete:"))
-			}
-			a.bump()
-		}},
-		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
-			a.dubConfirmOpen = false
-			a.bump()
-		}},
-	)
+	a.confirmAlert(&a.dubConfirmOpen, title, msg, yes, true, func() {
+		switch {
+		case what == "remove":
+			a.dubRemoveSource()
+		case what == "transcribe":
+			a.dubRun(services.RunRequest{Through: dub.StageReferences, Force: []dub.Stage{dub.StageTranscribe}})
+		case what == "story":
+			a.dubToStory()
+		case strings.HasPrefix(what, "delete:"):
+			a.deleteDub(strings.TrimPrefix(what, "delete:"))
+		}
+	})
 }
 
 // --- Dub → Story ---------------------------------------------------------------------------------

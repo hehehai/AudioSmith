@@ -12,11 +12,11 @@ func TestSetupMigration(t *testing.T) {
 	if Defaults().Setup.Done {
 		t.Error("a fresh install skips the setup")
 	}
-	s, _ := Migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
+	s, _, _ := migrate([]byte(`{"version":1,"general":{"language":"en"}}`))
 	if !s.Setup.Done {
 		t.Error("an install from before the wizard sees it")
 	}
-	s, _ = Migrate([]byte(`{"version":1,"setup":{"done":false}}`))
+	s, _, _ = migrate([]byte(`{"version":1,"setup":{"done":false}}`))
 	if s.Setup.Done {
 		t.Error("an unfinished setup counts as done")
 	}
@@ -25,7 +25,7 @@ func TestSetupMigration(t *testing.T) {
 // TestPaletteDropped: 0.3 removed the accent palette; a document saved
 // with one still loads, and the next save leaves it out.
 func TestPaletteDropped(t *testing.T) {
-	s, err := Migrate([]byte(`{"version":1,"setup":{"done":true},"appearance":{"theme":"dark","palette":"violet","rail":true}}`))
+	s, _, err := migrate([]byte(`{"version":1,"setup":{"done":true},"appearance":{"theme":"dark","palette":"violet","rail":true}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

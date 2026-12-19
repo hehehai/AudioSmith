@@ -101,7 +101,7 @@ func TestReferencesAB(t *testing.T) {
 	vdm, _ := catalog.Builtin().ByID("qwen3-tts-1.7b-voicedesign-4bit")
 	cv, _ := catalog.Builtin().ByID("qwen3-tts-0.6b-customvoice-8bit")
 	base, _ := catalog.Builtin().ByID("qwen3-tts-1.7b-base-8bit")
-	soulx, _ := dialogueEntry()
+	soulx := dialogueEntries()[0]
 	started := time.Now()
 	logStep := func(s string) { t.Logf("[%5.0f s] %s", time.Since(started).Seconds(), s) }
 	// gen renders a take through TakeService (nothing plays).

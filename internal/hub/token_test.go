@@ -35,17 +35,17 @@ func TestToken(t *testing.T) {
 	}
 	t.Setenv("HF_TOKEN", "")
 	t.Setenv("HF_TOKEN_PATH", filepath.Join(t.TempDir(), "token"))
-	if tok, src := Token(k); tok != "hf_fromkeychain" || src != TokenKeychain {
+	if tok, src := TokenFrom(nil, k); tok != "hf_fromkeychain" || src != TokenKeychain {
 		t.Errorf("keychain: %q %q", tok, src)
 	}
 	t.Setenv("HF_TOKEN", "hf_env")
-	if tok, src := Token(k); tok != "hf_env" || src != TokenEnv {
+	if tok, src := TokenFrom(nil, k); tok != "hf_env" || src != TokenEnv {
 		t.Errorf("env: %q %q", tok, src)
 	}
 	t.Setenv("HF_TOKEN", "")
 	security = func(string, ...string) ([]byte, error) { return nil, ErrNoKeychain }
 	os.WriteFile(os.Getenv("HF_TOKEN_PATH"), []byte("hf_file\n"), 0o600)
-	if tok, src := Token(k); tok != "hf_file" || src != TokenCLI {
+	if tok, src := TokenFrom(nil, k); tok != "hf_file" || src != TokenCLI {
 		t.Errorf("file: %q %q", tok, src)
 	}
 	if MaskToken("hf_abcdefghijkl") != "hf_…ijkl" || MaskToken("short") != "•••••" {

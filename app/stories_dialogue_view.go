@@ -25,15 +25,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/services"
 )
 
-// dialogueEntry is the catalogue's first (default) dialogue model.
-func dialogueEntry() (catalog.Entry, bool) {
-	es := dialogueEntries()
-	if len(es) == 0 {
-		return catalog.Entry{}, false
-	}
-	return es[0], true
-}
-
 // dialogueEntries are the catalogue's dialogue models, in its order.
 func dialogueEntries() []catalog.Entry {
 	var out []catalog.Entry

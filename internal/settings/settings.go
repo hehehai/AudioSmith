@@ -267,21 +267,16 @@ func Defaults() Settings {
 	return s
 }
 
-// Migrate upgrades a stored document to Version, filling fields added
-// since with their defaults. Unknown fields are dropped.
-func Migrate(data []byte) (Settings, error) {
-	s, _, err := migrate(data)
-	return s, err
-}
-
-// Migration is a change Migrate made to a stored value, for the
+// Migration is a change migrate made to a stored value, for the
 // operations log: the setting's JSON path, the value before and after.
 type Migration struct {
 	Field    string
 	From, To any
 }
 
-// migrate is Migrate, also listing the stored values it changed.
+// migrate upgrades a stored document to Version, filling fields added
+// since with their defaults (unknown fields are dropped) and listing
+// the stored values it changed.
 func migrate(data []byte) (Settings, []Migration, error) {
 	s := Defaults()
 	if len(data) == 0 {

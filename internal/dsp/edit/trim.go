@@ -1,10 +1,6 @@
 package edit
 
-import (
-	"math"
-
-	"github.com/hehehai/AudioSmith/internal/dsp"
-)
+import "github.com/hehehai/AudioSmith/internal/dsp"
 
 // TrimOptions configure silence detection for trimming.
 type TrimOptions struct {
@@ -35,22 +31,6 @@ func (o TrimOptions) norm() TrimOptions {
 	return o
 }
 
-// activity returns, per window of w frames (the last may be shorter),
-// whether its RMS is at or above thr (a linear mean square).
-func activity(b dsp.Buffer, w int, thr float64) []bool {
-	n := b.Frames()
-	out := make([]bool, (n+w-1)/w)
-	for k := range out {
-		lo, hi := k*w, min((k+1)*w, n)
-		var e float64
-		for _, v := range b.Samples[lo*b.Channels : hi*b.Channels] {
-			e += float64(v) * float64(v)
-		}
-		out[k] = e/float64((hi-lo)*b.Channels) >= thr
-	}
-	return out
-}
-
 // TrimRange returns the frames [start, end) of b to keep: from Keep before
 // the first window above the threshold to Keep after the last. All-silent
 // audio gives start == end.
@@ -74,68 +54,4 @@ func Trim(b dsp.Buffer, o TrimOptions) dsp.Buffer {
 		dsp.FadeOut(out, f, dsp.EqualPower)
 	}
 	return out
-}
-
-// Pause is a stretch of internal silence, in frames.
-type Pause = Span
-
-// Pauses returns the silent stretches between sounds that last at least
-// minPause seconds (leading and trailing silence excluded).
-func Pauses(b dsp.Buffer, minPause float64, o TrimOptions) []Pause {
-	o = o.norm()
-	w := max(dsp.FramesAt(o.Window, b.Rate), 1)
-	act := activity(b, w, math.Pow(10, o.ThresholdDB/10))
-	minW := int(math.Ceil(minPause * float64(b.Rate) / float64(w)))
-	var out []Pause
-	seen := false
-	run := -1
-	for k, a := range act {
-		switch {
-		case a:
-			if seen && run >= 0 && k-run >= minW {
-				out = append(out, Pause{run * w, k * w})
-			}
-			seen, run = true, -1
-		case run < 0:
-			run = k
-		}
-	}
-	return out
-}
-
-// LimitPauses shortens every internal pause longer than maxPause seconds
-// to maxPause, cutting from its middle with a short crossfade, and returns
-// the new audio and the removed spans (in input frames). Use it to tighten
-// TTS output that pauses too long, or to fit a dubbing slot.
-func LimitPauses(b dsp.Buffer, maxPause float64, o TrimOptions) (dsp.Buffer, []Span) {
-	o = o.norm()
-	maxF := dsp.FramesAt(maxPause, b.Rate)
-	cf := min(o.Fade, maxPause/4)
-	c := dsp.FramesAt(cf, b.Rate)
-	var cuts []Span
-	for _, p := range Pauses(b, maxPause, o) {
-		// Keep maxF+c frames of the pause; the crossfade overlaps c of them.
-		keep := maxF + c
-		if p.End-p.Start <= keep {
-			continue
-		}
-		s := p.Start + keep/2
-		cuts = append(cuts, Span{s, s + (p.End - p.Start - keep)})
-	}
-	if len(cuts) == 0 {
-		return b.Clone(), nil
-	}
-	var segs [][]float32
-	prev := 0
-	for _, c := range cuts {
-		segs = append(segs, b.Slice(prev, c.Start).Samples)
-		prev = c.End
-	}
-	segs = append(segs, b.Slice(prev, b.Frames()).Samples)
-	joins := make([]Join, len(segs))
-	for i := range joins {
-		joins[i] = Join{Crossfade: cf}
-	}
-	out, _, _ := Concat(b.Rate, b.Channels, segs, joins)
-	return out, cuts
 }

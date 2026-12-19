@@ -66,13 +66,6 @@ func (c *lruCache[K, V]) put(key K, val V) {
 	}
 }
 
-func (c *lruCache[K, V]) len() int {
-	if c == nil {
-		return 0
-	}
-	return c.order.Len()
-}
-
 // lruIndex tracks recency for an external map[K]V so callers (and tests) can
 // continue inspecting the map directly while keeping its size bounded.
 type lruIndex[K comparable] struct {

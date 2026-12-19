@@ -147,42 +147,13 @@ func TestChaptersAndStats(t *testing.T) {
 	}
 }
 
-func TestValidateVoices(t *testing.T) {
+func TestVoiceNames(t *testing.T) {
 	d := Parse("[voice:Mara] a [voice:Ghost] b [voice:Ghost] c [voice:default] [zzz]", nil)
 	if got := d.VoiceNames(); !slices.Equal(got, []string{"Mara", "Ghost"}) {
 		t.Errorf("VoiceNames %q", got)
 	}
-	ds := d.Validate(func(n string) bool { return n == "Mara" })
-	if gc := codes(ds); !slices.Equal(gc, []string{CodeUnknownVoice, CodeUnknownTag}) || ds[0].Params["voice"] != "Ghost" {
-		t.Errorf("Validate %+v", ds)
-	}
-}
-
-func TestRuns(t *testing.T) {
-	d := Parse("[voice:A][slow]one [emphasis]two[/emphasis][/slow] three[pause]\n# Next\nfour [fast]five", nil)
-	type r struct {
-		what, voice string
-		styles      string
-		chapter     int
-	}
-	var got []r
-	for _, x := range d.Runs() {
-		w := x.Text
-		if x.Kind == Pause {
-			w = "pause"
-		}
-		got = append(got, r{strings.TrimSpace(w), x.Voice, strings.Join(x.Styles, "+"), x.Chapter})
-	}
-	want := []r{
-		{"one", "A", "slow", 0}, {"two", "A", "slow+emphasis", 0}, {"three", "A", "", 0}, {"pause", "A", "", 0},
-		{"", "A", "", 0}, // the line break before the heading
-		{"four", "", "", 1}, {"five", "", "fast", 1},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("runs\n got  %+v\n want %+v", got, want)
-	}
-	if !d.Runs()[1].Has(Emphasis) {
-		t.Error("Has")
+	if gc := codes(d.Diags); !slices.Equal(gc, []string{CodeUnknownTag}) {
+		t.Errorf("Diags %+v", d.Diags)
 	}
 }
 

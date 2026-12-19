@@ -76,9 +76,6 @@ var emotionSchema = func() *llm.Schema {
 	return s
 }()
 
-// EmotionSchema is the JSON schema of the emotion director's answer.
-func EmotionSchema() *llm.Schema { return emotionSchema }
-
 type emotionData struct {
 	storyData
 	Vocab []EmotionWord

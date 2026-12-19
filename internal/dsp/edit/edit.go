@@ -7,7 +7,6 @@ package edit
 
 import (
 	"errors"
-	"math"
 
 	"github.com/hehehai/AudioSmith/internal/dsp"
 )
@@ -127,34 +126,6 @@ func (j *Joiner) Close() error {
 		return j.err
 	}
 	return j.drain(0)
-}
-
-// Concat joins segments (all of rate/channels); joins[i] applies before
-// segs[i] (joins may be nil or shorter: missing joins are plain butt
-// joins). It returns the result and each segment's span.
-func Concat(rate, channels int, segs [][]float32, joins []Join) (dsp.Buffer, []Span, error) {
-	var maxC float64
-	for _, jn := range joins {
-		maxC = math.Max(maxC, jn.Crossfade)
-	}
-	out := dsp.Buffer{Rate: rate, Channels: channels}
-	j := NewJoiner(rate, channels, maxC, func(s []float32) error {
-		out.Samples = append(out.Samples, s...)
-		return nil
-	})
-	spans := make([]Span, len(segs))
-	for i, s := range segs {
-		var jn Join
-		if i < len(joins) {
-			jn = joins[i]
-		}
-		sp, err := j.Append(s, jn)
-		if err != nil {
-			return out, spans, err
-		}
-		spans[i] = sp
-	}
-	return out, spans, j.Close()
 }
 
 // Boundary is the kind of break between two pieces of a script.

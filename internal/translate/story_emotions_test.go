@@ -40,7 +40,7 @@ func TestDirectEmotions(t *testing.T) {
 	if fmt.Sprint(got.Lines) != want {
 		t.Errorf("lines %v\nwant  %s", got.Lines, want)
 	}
-	raw, _ := json.Marshal(EmotionSchema())
+	raw, _ := json.Marshal(emotionSchema)
 	if !strings.Contains(string(raw), `"intensity":{"type":"integer"}`) || !strings.Contains(string(raw), `"turn":{"type":"boolean"}`) {
 		t.Errorf("schema %s", raw)
 	}

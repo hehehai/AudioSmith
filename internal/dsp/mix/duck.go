@@ -1,3 +1,5 @@
+// Package mix provides ducking envelopes for lowering background audio under
+// speech regions.
 package mix
 
 import (
@@ -7,6 +9,30 @@ import (
 
 	"github.com/hehehai/AudioSmith/internal/dsp"
 )
+
+// Duck configures how a background track is lowered during speech regions.
+type Duck struct {
+	DepthDB  float64 // gain while ducked; default −12 dB
+	Attack   float64 // ramp down before speech starts, s; default 0.15
+	Release  float64 // ramp up after speech ends, s; default 0.4
+	MergeGap float64 // speech regions closer than this merge (no pumping), s; default 0.6
+}
+
+func (d Duck) norm() Duck {
+	if d.DepthDB == 0 {
+		d.DepthDB = -12
+	}
+	if d.Attack <= 0 {
+		d.Attack = 0.15
+	}
+	if d.Release <= 0 {
+		d.Release = 0.4
+	}
+	if d.MergeGap <= 0 {
+		d.MergeGap = 0.6
+	}
+	return d
+}
 
 // Span is a frame range [Start, End).
 type Span struct {
@@ -106,40 +132,4 @@ func (e *Envelope) Apply(b dsp.Buffer) {
 			b.Samples[i*b.Channels+c] *= g
 		}
 	}
-}
-
-// SpeechRegions finds where key is active: 50 ms windows whose RMS reaches
-// thresholdDB (dBFS; default −40 if 0), in key's frames.
-func SpeechRegions(key dsp.Buffer, thresholdDB float64) []Span {
-	if thresholdDB == 0 {
-		thresholdDB = -40
-	}
-	thr := math.Pow(10, thresholdDB/10)
-	w := max(dsp.FramesAt(0.05, key.Rate), 1)
-	var out []Span
-	n := key.Frames()
-	for s := 0; s < n; s += w {
-		e := min(s+w, n)
-		var acc float64
-		for _, v := range key.Samples[s*key.Channels : e*key.Channels] {
-			acc += float64(v) * float64(v)
-		}
-		if acc/float64((e-s)*key.Channels) < thr {
-			continue
-		}
-		if k := len(out); k > 0 && out[k-1].End == s {
-			out[k-1].End = e
-		} else {
-			out = append(out, Span{s, e})
-		}
-	}
-	return out
-}
-
-// Sidechain returns a copy of bg ducked wherever key (aligned at frame 0, same
-// rate) has sound above thresholdDB, with d's depth and timing.
-func Sidechain(bg, key dsp.Buffer, thresholdDB float64, d Duck) dsp.Buffer {
-	out := bg.Clone()
-	NewEnvelope(bg.Rate, SpeechRegions(key, thresholdDB), d).Apply(out)
-	return out
 }

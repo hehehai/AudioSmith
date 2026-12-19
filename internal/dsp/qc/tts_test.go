@@ -22,14 +22,14 @@ func TestTTSHasNoClicks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(codes(Check(b, Options{}))["click"]); n != 0 {
-			t.Errorf("%s: %d clicks: %+v", filepath.Base(path), n, codes(Check(b, Options{}))["click"])
+		if n := len(codes(checkBuf(b, Options{}))["click"]); n != 0 {
+			t.Errorf("%s: %d clicks: %+v", filepath.Base(path), n, codes(checkBuf(b, Options{}))["click"])
 		}
 		// One real click in a loud part.
 		withClick := dsp.Buffer{Rate: b.Rate, Channels: b.Channels, Samples: append([]float32(nil), b.Samples...)}
 		at := loudestFrame(withClick)
 		withClick.Samples[at*b.Channels] += 0.5
-		got := codes(Check(withClick, Options{}))["click"]
+		got := codes(checkBuf(withClick, Options{}))["click"]
 		if len(got) != 1 || got[0].Start > float64(at)/float64(b.Rate)+0.01 || got[0].Start < float64(at)/float64(b.Rate)-0.01 {
 			t.Errorf("%s: the added click at %.3f s: %+v", filepath.Base(path), float64(at)/float64(b.Rate), got)
 		}

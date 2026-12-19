@@ -654,7 +654,7 @@ func snapshotsAgentSkill(t *testing.T, out string) {
 				a.skillAsk = true
 				shot("agent-skill-dialog", 1100, 720)
 				a.skillAsk = false
-				dir, _ := skillTarget("claude-code")
+				dir := filepath.Join(home, strings.TrimPrefix(skillDir("claude-code"), "~/"))
 				installSkill(dir, agentSkillFiles("claude-code", a.promptEnvOf()))
 				shot("agent-skill-installed", 1100, 1100)
 				a.navigate("/integrations/mcp")

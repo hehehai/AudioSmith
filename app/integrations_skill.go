@@ -258,15 +258,6 @@ func yamlString(s string) string {
 // skillHome is the home folder skills are installed under (tests set it).
 var skillHome = os.UserHomeDir
 
-// skillTarget is the absolute path of an agent's user-level skill folder.
-func skillTarget(slug string) (string, error) {
-	home, err := skillHome()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, strings.TrimPrefix(skillDir(slug), "~/")), nil
-}
-
 // skillState is what installing files into dir would do: "" new, "same"
 // nothing, "differs" replace (with backups).
 func skillState(dir string, files []skillDoc) string {

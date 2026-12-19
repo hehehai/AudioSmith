@@ -35,14 +35,7 @@ func (c *Client) Status(ctx context.Context, e catalog.Entry) (Local, error) {
 	return StatusIn(append([]string{c.opts.CacheDir}, c.opts.AlsoIn...), e)
 }
 
-// Status is Client.Status for a cache directory. An entry whose
-// auxiliary repos are not all there is Partial, and its Missing lists
-// them as "<repo>:".
-func Status(cacheDir string, e catalog.Entry) (Local, error) {
-	return StatusIn([]string{cacheDir}, e)
-}
-
-// StatusIn is Status across folders, the first one first: a move of the
+// StatusIn is Client.Status across folders, the first one first: a move of the
 // models that did not finish leaves each repo in one or the other
 // (#101 M2). Each repo counts from the first folder that has it
 // downloaded, else from the first folder.
@@ -157,15 +150,8 @@ func (s statusScan) entry(e catalog.Entry) Local {
 	return l
 }
 
-// AuxSnapshots are the snapshot directories of e's auxiliary repos in
-// cacheDir at their pinned commits (repo id → directory), those that are
-// there: the engine loads them from these (proto.ParamAuxPaths).
-func AuxSnapshots(cacheDir string, e catalog.Entry) map[string]string {
-	return AuxSnapshotsIn([]string{cacheDir}, e)
-}
-
-// AuxSnapshotsIn is AuxSnapshots across folders (StatusIn), the first one
-// first.
+// AuxSnapshotsIn are the snapshot directories of e's auxiliary repos across
+// dirs at their pinned commits (repo id → directory), checking dirs in order.
 func AuxSnapshotsIn(dirs []string, e catalog.Entry) map[string]string {
 	out := map[string]string{}
 	for _, a := range e.Aux {

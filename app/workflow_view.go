@@ -454,15 +454,6 @@ func (a *app) wfConfirmDialog() {
 	if i := slices.IndexFunc(a.wfList, func(r store.WorkflowRecord) bool { return r.ID == id }); i >= 0 {
 		name = a.wfList[i].Name
 	}
-	ui.AlertDialog(usePtr(a, &a.wfAsk), i18n.T("Delete “%s”?", name), i18n.T("The workflow, its last run and the results kept in the app are deleted. Files it exported stay."),
-		ui.AlertButton{Label: i18n.T("Delete"), Destructive: true, OnClick: func() {
-			a.wfAsk = false
-			a.wfDelete(id)
-			a.bump()
-		}},
-		ui.AlertButton{Label: i18n.T("Cancel"), OnClick: func() {
-			a.wfAsk = false
-			a.bump()
-		}},
-	)
+	a.confirmAlert(&a.wfAsk, i18n.T("Delete “%s”?", name), i18n.T("The workflow, its last run and the results kept in the app are deleted. Files it exported stay."),
+		i18n.T("Delete"), true, func() { a.wfDelete(id) })
 }
