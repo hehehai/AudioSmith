@@ -109,7 +109,10 @@ extension Synthesizer {
             throw EngineError.unsupported("\(shortName(p.model)) cannot go on from earlier turns", capability: "continuation")
         }
         let m = try await acquire(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         guard let vv = m as? VibeVoiceTTSModel else {
             throw EngineError.unsupported("\(shortName(p.model)) cannot speak dialogues", capability: "dialogue")
         }
@@ -168,7 +171,6 @@ extension Synthesizer {
             o.text = script.turns[i]
             turns.append(o)
         }
-        MLX.Memory.clearCache()
         let total = Date().timeIntervalSince(started)
         let mixed = DialogueMixed(output: url.path, frames: Int64(samples.count), audioSeconds: seconds)
         return DialogueResult(model: p.model, sampleRate: vv.sampleRate, channels: 1, turns: turns, mixed: mixed,

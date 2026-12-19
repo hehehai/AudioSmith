@@ -110,7 +110,12 @@ final class ModelStore: @unchecked Sendable {
         if bytes > 0 { makeRoom(for: bytes) }
         let started = Date()
         let before = MLX.Memory.activeMemory
-        let loaded: T
+        var loaded: T?
+        var stored = false
+        defer {
+            if !stored { loaded = nil }
+            MLX.Memory.clearCache()
+        }
         do {
             loaded = try await load()
         } catch let error as EngineError {
@@ -122,11 +127,13 @@ final class ModelStore: @unchecked Sendable {
             throw EngineError.loadFailed("\(shortName(model)): \(errorMessage(error))")
         }
         try Task.checkCancellation()
-        let r = Resident(model: loaded, task: task, sampleRate: sampleRate(loaded),
+        let modelObj = loaded!
+        let r = Resident(model: modelObj, task: task, sampleRate: sampleRate(modelObj),
                          bytes: Int64(max(MLX.Memory.activeMemory - before, 0)), lastUsed: Date(), inUse: 1)
         insert(model, r)
+        stored = true
         out.logLine("info", String(format: "Loaded %@ in %.1f s", model, Date().timeIntervalSince(started)), job: job)
-        return (loaded, r)
+        return (modelObj, r)
     }
 
     /// The bytes resident models may take when the app has not said

@@ -38,7 +38,10 @@ extension Synthesizer {
         }
 
         let model = try await acquireMoss(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         guard let codec = model.codec else { throw EngineError.loadFailed("MOSS-TTSD: no codec") }
 
         let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
@@ -85,6 +88,7 @@ extension Synthesizer {
         let ended = generated.last?[0] == MossTTSDTokens.imEnd
         out.logLine("info", String(format: "MOSS-TTSD: %d prompt rows, %d rows in %.1f s (%.1f rows/s)%@", rows.count, generated.count,
                                    genSeconds, Double(generated.count) / max(genSeconds, 1e-6), ended ? "" : ", stopped at the limit"), job: job)
+        MLX.Memory.clearCache()
         progress.send("decoding", force: true)
         let (samples, frames) = try model.speech(prompt: rows, generated: generated) { Task.isCancelled }
         try Task.checkCancellation()
@@ -105,7 +109,6 @@ extension Synthesizer {
             o.text = MossTTSDText.turnText(t.text)
             outTurns.append(o)
         }
-        MLX.Memory.clearCache()
         let total = Date().timeIntervalSince(started)
         let mixed = DialogueMixed(output: url.path, frames: Int64(samples.count), audioSeconds: seconds,
                                   codes: frames.flatMap { $0 }, codebooks: n)
@@ -120,7 +123,10 @@ extension Synthesizer {
             throw EngineError.badRequest("MOSS-TTSD requires both ref_audio and ref_text")
         }
         let model = try await acquireMoss(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         guard model.codec != nil else { throw EngineError.loadFailed("MOSS-TTSD: no codec") }
 
         let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
@@ -158,6 +164,7 @@ extension Synthesizer {
         let ended = generated.last?[0] == MossTTSDTokens.imEnd
         out.logLine("info", String(format: "MOSS-TTSD synthesize: %d prompt rows, %d rows in %.1f s (%.1f rows/s)%@", rows.count, generated.count,
                                    genSeconds, Double(generated.count) / max(genSeconds, 1e-6), ended ? "" : ", stopped at the limit"), job: job)
+        MLX.Memory.clearCache()
         progress.send("decoding", force: true)
         let (samples, _) = try model.speech(prompt: rows, generated: generated) { Task.isCancelled }
         try Task.checkCancellation()

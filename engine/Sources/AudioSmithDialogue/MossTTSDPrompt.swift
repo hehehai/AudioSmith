@@ -208,7 +208,7 @@ public struct MossTTSDSampler: Sendable {
     }
 
     /// One audio row's processed logits (removed entries -infinity).
-    public func processAudio(_ logits: [Float], seen: [Bool]) -> [Float] {
+    public func processAudio(_ logits: ArraySlice<Float>, seen: [Bool]) -> [Float] {
         let t = config.audioTemperature > 0 ? config.audioTemperature : 1
         var s = logits.map { $0 / t }
         s[MossTTSDTokens.audioPad] = -.infinity
@@ -220,6 +220,10 @@ public struct MossTTSDSampler: Sendable {
         }
         if config.audioTemperature <= 0 { return s }
         return Self.topKP(s, k: config.audioTopK, p: config.audioTopP)
+    }
+
+    public func processAudio(_ logits: [Float], seen: [Bool]) -> [Float] {
+        processAudio(logits[...], seen: seen)
     }
 
     /// The text row's processed logits; allowed says which ids may be drawn.
@@ -268,8 +272,12 @@ public struct MossTTSDSampler: Sendable {
         return last
     }
 
-    public mutating func sampleAudio(_ logits: [Float], seen: [Bool]) -> Int {
+    public mutating func sampleAudio(_ logits: ArraySlice<Float>, seen: [Bool]) -> Int {
         draw(processAudio(logits, seen: seen), greedy: config.audioTemperature <= 0)
+    }
+
+    public mutating func sampleAudio(_ logits: [Float], seen: [Bool]) -> Int {
+        sampleAudio(logits[...], seen: seen)
     }
 
     public mutating func sampleText(_ logits: [Float], allowed: (Int) -> Bool) -> Int {

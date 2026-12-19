@@ -392,8 +392,7 @@ final class MossTTSDModel: @unchecked Sendable {
             if let audio {
                 let flat = audio.asArray(Float.self)
                 for i in 0 ..< n where channels[i] {
-                    let logits = Array(flat[(i * codes) ..< ((i + 1) * codes)])
-                    row[i + 1] = sampler.sampleAudio(logits, seen: i == 0 ? seen0 : seenRest)
+                    row[i + 1] = sampler.sampleAudio(flat[(i * codes) ..< ((i + 1) * codes)], seen: i == 0 ? seen0 : seenRest)
                 }
             }
             seen0[row[1]] = true

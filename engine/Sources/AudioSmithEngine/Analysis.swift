@@ -35,7 +35,10 @@ final class Analyzer: @unchecked Sendable {
             throw EngineError.unsupported("\(shortName(p.model)) cannot translate", capability: "translate")
         }
         let model = try await sttModel(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
 
         let samples = try await decodeMono(p.audio, sampleRate: 16000)
         let audioSeconds = Double(samples.count) / 16000
@@ -76,7 +79,6 @@ final class Analyzer: @unchecked Sendable {
             (text, segments, detected) = convert(output)
         }
         try Task.checkCancellation()
-        MLX.Memory.clearCache()
         let seconds = Date().timeIntervalSince(started)
         let code = languageCode(detected) ?? languageCode(p.language) ?? "und"
         if segments.isEmpty, !text.isEmpty {
@@ -180,7 +182,10 @@ final class Analyzer: @unchecked Sendable {
                                                  sampleRate: { _ in 16000 }, estimate: weightBytes(dir)) {
             try await loadAligner(p.model, dir: dir)
         }
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let samples = try await decodeMono(p.audio, sampleRate: 16000)
         let audioSeconds = Double(samples.count) / 16000
         let progress = JobProgress(out: out, job: job)
@@ -192,7 +197,6 @@ final class Analyzer: @unchecked Sendable {
         let modelLanguage = (lang == "zh" || lang == "ja" || lang == "yue") ? "Chinese" : (languageName(lang) ?? "English")
         let audio = MLXArray(samples)
         let result = try await runCancellable { model.generate(audio: audio, text: text, language: modelLanguage) }
-        MLX.Memory.clearCache()
         let words = result.items.map { Word(text: $0.text, start: round3($0.startTime), end: round3($0.endTime)) }
         return AlignResult(model: p.model, words: words, audioSeconds: audioSeconds, seconds: Date().timeIntervalSince(started))
     }
@@ -215,7 +219,10 @@ final class Analyzer: @unchecked Sendable {
             if let dir { return try SileroVAD.fromModelDirectory(dir) }
             return try await SileroVAD.fromPretrained(p.model)
         }
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let samples = try await decodeMono(p.audio, sampleRate: 16000)
         let audioSeconds = Double(samples.count) / 16000
         JobProgress(out: out, job: job).send("detecting", force: true)
@@ -251,7 +258,10 @@ final class Analyzer: @unchecked Sendable {
             if let dir { return try DeepFilterNetModel.fromLocal(dir, subfolder: DeepFilterNetModel.defaultSubfolder) }
             return try await DeepFilterNetModel.fromPretrained(p.model)
         }
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let rate = model.sampleRate
         let media = try await openMedia(p.audio)
         let progress = JobProgress(out: out, job: job)
@@ -285,13 +295,11 @@ final class Analyzer: @unchecked Sendable {
             }
             _ = try readAudio(media, sampleRate: rate, channels: 1) { try stream.push($0, process: enhance, emit: emit) }
             try stream.finish(process: enhance, emit: emit)
-            MLX.Memory.clearCache()
             if writer.frames == 0 { throw EngineError.unsupportedMedia(media.url.path, "it has no audio samples") }
             progress.send("writing", force: true)
             do { try writer.finish() } catch { throw cannotWrite(error) }
         } catch {
             writer.cancel()
-            MLX.Memory.clearCache()
             throw error
         }
         let frames = writer.frames

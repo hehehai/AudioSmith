@@ -169,7 +169,10 @@ extension Analyzer {
         guard !p.model.isEmpty else { throw EngineError.badRequest("Missing model") }
         guard !p.messages.isEmpty else { throw EngineError.badRequest("No messages") }
         let llm = try await llmModel(p.model, path: p.modelPath, job: job, offline: offline)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
         let started = Date()
         var prompt = try chatTokens(llm, p.messages)
         // A constrained reply starts after an opening ```json line, as the
@@ -294,7 +297,6 @@ extension Analyzer {
         try Task.checkCancellation()
         if stopped { finish = "stop" }
         flush(final: true)
-        MLX.Memory.clearCache()
         let decodeSeconds = Date().timeIntervalSince(decodeStart)
         return LLMGenerateResult(text: text, finishReason: finish, model: p.model, promptTokens: prompt.count,
                                  completionTokens: completion, seconds: Date().timeIntervalSince(started),

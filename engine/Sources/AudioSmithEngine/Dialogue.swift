@@ -52,7 +52,10 @@ extension Synthesizer {
         }
 
         let model = try await acquireDialogue(p.model, path: p.modelPath, job: job, offline: offline, auxPaths: auxPaths)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
 
         let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
         MLXRandom.seed(UInt64(bitPattern: seed))
@@ -82,6 +85,10 @@ extension Synthesizer {
         let started = Date()
         var context = SoulXContext(references: blocks)
         var cache = try model.model.newCache(parameters: nil)
+        defer {
+            cache = []
+            MLX.Memory.clearCache()
+        }
         var cached = 0
         var turns: [DialogueTurnOut] = []
         var total = 0.0
@@ -142,8 +149,6 @@ extension Synthesizer {
         if sampler.rasFallbacks > 0 || context.rebuilds > 0 {
             out.logLine("info", "SoulX-Podcast: \(sampler.rasFallbacks) repetition fallbacks, context rebuilt \(context.rebuilds) times", job: job)
         }
-        cache = []
-        MLX.Memory.clearCache()
         let seconds = Date().timeIntervalSince(started)
         return DialogueResult(model: p.model, sampleRate: SoulXModel.sampleRate, channels: 1, turns: turns, mixed: nil,
                               audioSeconds: total, seconds: seconds, rtf: seconds > 0 ? total / seconds : 0, seed: seed)
@@ -233,7 +238,10 @@ extension Synthesizer {
             throw EngineError.badRequest("SoulX-Podcast requires both ref_audio and ref_text")
         }
         let model = try await acquireDialogue(p.model, path: p.modelPath, job: job, offline: offline, auxPaths: auxPaths)
-        defer { store.release(p.model) }
+        defer {
+            MLX.Memory.clearCache()
+            store.release(p.model)
+        }
 
         let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
         MLXRandom.seed(UInt64(bitPattern: seed))
@@ -254,6 +262,10 @@ extension Synthesizer {
 
         var context = SoulXContext(references: [block])
         var cache = try model.model.newCache(parameters: nil)
+        defer {
+            cache = []
+            MLX.Memory.clearCache()
+        }
         var cached = 0
         let turnTokens = model.encode(SoulXPrompt.turn(speaker: 0, text: text))
         _ = context.begin(text: turnTokens)
@@ -267,6 +279,8 @@ extension Synthesizer {
             progress.send("generating")
         }
         let lmSeconds = Date().timeIntervalSince(lmStart)
+        cache = []
+        MLX.Memory.clearCache()
         let codes = generated.compactMap(SoulXVocab.local).filter { $0 < SoulXVocab.speechCount }
         progress.send("decoding", force: true)
         let flowStart = Date()
@@ -277,7 +291,6 @@ extension Synthesizer {
         if sampler.rasFallbacks > 0 {
             out.logLine("info", "SoulX-Podcast: \(sampler.rasFallbacks) repetition fallbacks", job: job)
         }
-        cache = []
         try Task.checkCancellation()
         guard !samples.isEmpty else { throw RPCError(Code.internal, "SoulX-Podcast produced no audio") }
         return try finishSynthesize(p, samples: samples, sampleRate: SoulXModel.sampleRate, bits: bits,

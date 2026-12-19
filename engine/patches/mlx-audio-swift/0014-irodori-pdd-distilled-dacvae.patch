@@ -346,30 +346,208 @@ index fb7e2f2..65e0ca5 100644
          latentPatchSize = try c.decodeIfPresent(Int.self, forKey: .latentPatchSize) ?? 1
          modelDim = try c.decodeIfPresent(Int.self, forKey: .modelDim) ?? 1280
 diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
-index 3ca9494..433102f 100644
+index 3ca9494..2edf50f 100644
 --- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
 +++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSModel.swift
-@@ -296,7 +296,14 @@ public final class IrodoriTTSModel: Module, @unchecked Sendable {
-         params.swayCoeff = s.swayCoeff
+@@ -234,87 +234,102 @@ public final class IrodoriTTSModel: Module, @unchecked Sendable {
+             return now - clock
+         }
  
-         let latentOut: MLXArray
+-        let (textIDs, textMask) = try prepareText(text)
+-
+-        var captionIDs: MLXArray?
+-        var captionMask: MLXArray?
+-        if config.dit.useCaptionCondition {
+-            // Upstream strips the caption but does not normalise it.
+-            let cap = (caption ?? Self.defaultCaption).trimmingCharacters(in: .whitespacesAndNewlines)
+-            let c = try prepareCaption(cap)
+-            captionIDs = c.ids
+-            captionMask = c.mask
+-        }
++        let latentOut: MLXArray
++        let latentSteps: Int
++        do {
++            let (textIDs, textMask) = try prepareText(text)
++
++            var captionIDs: MLXArray?
++            var captionMask: MLXArray?
++            if config.dit.useCaptionCondition {
++                // Upstream strips the caption but does not normalise it.
++                let cap = (caption ?? Self.defaultCaption).trimmingCharacters(in: .whitespacesAndNewlines)
++                let c = try prepareCaption(cap)
++                captionIDs = c.ids
++                captionMask = c.mask
++            }
+ 
+-        var refLatent: MLXArray?
+-        var refMask: MLXArray?
+-        if let refAudio {
+-            let r = try encodeRefAudio(refAudio)
+-            refLatent = r.latent
+-            refMask = r.mask
+-        }
+-        // Zero speaker context when needed (matches Python defaults)
+-        if config.dit.useSpeakerConditionResolved || !config.dit.useCaptionCondition {
+-            if refLatent == nil { refLatent = zeroReferenceLatent() }
+-            if refMask == nil { refMask = MLXArray.zeros([1, refLatent!.shape[1]], dtype: .bool) }
+-        }
++            var refLatent: MLXArray?
++            var refMask: MLXArray?
++            if let refAudio {
++                let r = try encodeRefAudio(refAudio)
++                refLatent = r.latent
++                refMask = r.mask
++            }
++            // Zero speaker context when needed (matches Python defaults)
++            if config.dit.useSpeakerConditionResolved || !config.dit.useCaptionCondition {
++                if refLatent == nil { refLatent = zeroReferenceLatent() }
++                if refMask == nil { refMask = MLXArray.zeros([1, refLatent!.shape[1]], dtype: .bool) }
++            }
+ 
+-        // Encode once: duration prediction and the sampler share these states.
+-        let encoded = model.encodeConditionsFull(
+-            textInputIDs: textIDs, textMask: textMask,
+-            refLatent: refLatent, refMask: refMask,
+-            captionInputIDs: captionIDs, captionMask: captionMask)
+-        eval([encoded.textState, encoded.speakerState, encoded.captionState].compactMap { $0 })
+-        timings.encode = lap()
+-
+-        let latentSteps = try computeLatentSteps(
+-            text: text, textMask: textMask,
+-            refMask: refMask, captionMask: captionMask,
+-            encoded: encoded,
+-            secondsOverride: secondsOverride)
+-        timings.duration = lap()
+-
+-        let patchedSteps = Int(ceil(Double(latentSteps) / Double(config.dit.latentPatchSize)))
+-
+-        var params = IrodoriSamplerParams()
+-        let s = config.sampler
+-        params.numSteps = s.numSteps
+-        params.cfgScaleText = s.cfgScaleText
+-        params.cfgScaleSpeaker = s.cfgScaleSpeaker
+-        params.cfgScaleCaption = s.cfgScaleCaption
+-        params.cfgGuidanceMode = s.cfgGuidanceMode
+-        params.cfgMinT = s.cfgMinT
+-        params.cfgMaxT = s.cfgMaxT
+-        params.truncationFactor = s.truncationFactor
+-        params.rescaleK = s.rescaleK
+-        params.rescaleSigma = s.rescaleSigma
+-        params.contextKvCache = s.contextKvCache
+-        params.speakerKvScale = s.speakerKvScale
+-        params.speakerKvMinT = s.speakerKvMinT
+-        params.speakerKvMaxLayers = s.speakerKvMaxLayers
+-        params.tScheduleMode = s.tScheduleMode
+-        params.swayCoeff = s.swayCoeff
++            try Task.checkCancellation()
+ 
+-        let latentOut: MLXArray
 -        if config.dit.useMeanflow {
-+        if config.dit.usePDD {
-+            // PDD bakes CFG into distillation with one velocity head per step.
-+            latentOut = try irodoriSamplePDD(
-+                model: model, encoded: encoded,
-+                latentDim: config.dit.patchedLatentDim,
-+                sequenceLength: patchedSteps,
-+                rngSeed: rngSeed)
-+        } else if config.dit.useMeanflow {
-             // MeanFlow bakes CFG into distillation: RF-only knobs above do not apply.
-             latentOut = try irodoriSampleEulerMeanFlow(
-                 model: model, encoded: encoded,
+-            // MeanFlow bakes CFG into distillation: RF-only knobs above do not apply.
+-            latentOut = try irodoriSampleEulerMeanFlow(
+-                model: model, encoded: encoded,
+-                latentDim: config.dit.patchedLatentDim,
+-                sequenceLength: patchedSteps,
+-                rngSeed: rngSeed, numSteps: s.numSteps)
+-        } else {
+-            latentOut = try irodoriSampleEulerCFG(
+-                model: model,
++            // Encode once: duration prediction and the sampler share these states.
++            let encoded = model.encodeConditionsFull(
+                 textInputIDs: textIDs, textMask: textMask,
+                 refLatent: refLatent, refMask: refMask,
+-                captionInputIDs: captionIDs, captionMask: captionMask,
+-                latentDim: config.dit.patchedLatentDim,
+-                sequenceLength: patchedSteps,
+-                rngSeed: rngSeed, params: params,
+-                encoded: encoded)
++                captionInputIDs: captionIDs, captionMask: captionMask)
++            eval([encoded.textState, encoded.speakerState, encoded.captionState].compactMap { $0 })
++            timings.encode = lap()
++
++            latentSteps = try computeLatentSteps(
++                text: text, textMask: textMask,
++                refMask: refMask, captionMask: captionMask,
++                encoded: encoded,
++                secondsOverride: secondsOverride)
++            timings.duration = lap()
++
++            let patchedSteps = Int(ceil(Double(latentSteps) / Double(config.dit.latentPatchSize)))
++
++            var params = IrodoriSamplerParams()
++            let s = config.sampler
++            params.numSteps = s.numSteps
++            params.cfgScaleText = s.cfgScaleText
++            params.cfgScaleSpeaker = s.cfgScaleSpeaker
++            params.cfgScaleCaption = s.cfgScaleCaption
++            params.cfgGuidanceMode = s.cfgGuidanceMode
++            params.cfgMinT = s.cfgMinT
++            params.cfgMaxT = s.cfgMaxT
++            params.truncationFactor = s.truncationFactor
++            params.rescaleK = s.rescaleK
++            params.rescaleSigma = s.rescaleSigma
++            params.contextKvCache = s.contextKvCache
++            params.speakerKvScale = s.speakerKvScale
++            params.speakerKvMinT = s.speakerKvMinT
++            params.speakerKvMaxLayers = s.speakerKvMaxLayers
++            params.tScheduleMode = s.tScheduleMode
++            params.swayCoeff = s.swayCoeff
++
++            if config.dit.usePDD {
++                // PDD bakes CFG into distillation with one velocity head per step.
++                latentOut = try irodoriSamplePDD(
++                    model: model, encoded: encoded,
++                    latentDim: config.dit.patchedLatentDim,
++                    sequenceLength: patchedSteps,
++                    rngSeed: rngSeed)
++            } else if config.dit.useMeanflow {
++                // MeanFlow bakes CFG into distillation: RF-only knobs above do not apply.
++                latentOut = try irodoriSampleEulerMeanFlow(
++                    model: model, encoded: encoded,
++                    latentDim: config.dit.patchedLatentDim,
++                    sequenceLength: patchedSteps,
++                    rngSeed: rngSeed, numSteps: s.numSteps)
++            } else {
++                latentOut = try irodoriSampleEulerCFG(
++                    model: model,
++                    textInputIDs: textIDs, textMask: textMask,
++                    refLatent: refLatent, refMask: refMask,
++                    captionInputIDs: captionIDs, captionMask: captionMask,
++                    latentDim: config.dit.patchedLatentDim,
++                    sequenceLength: patchedSteps,
++                    rngSeed: rngSeed, params: params,
++                    encoded: encoded)
++            }
++            timings.sampler = lap()
+         }
+-        timings.sampler = lap()
++        // Release encoded condition states, reference latents, and DiT intermediates before DACVAE decode.
++        MLX.Memory.clearCache()
++        try Task.checkCancellation()
+ 
+         // Decode latent → waveform. (1, T, latentDim) → (1, latentDim, T)
+         let latentForDecode = latentOut.transposed(0, 2, 1)
 diff --git a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
-index 64f4d3e..bccf69a 100644
+index 64f4d3e..9df6c2f 100644
 --- a/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
 +++ b/Sources/MLXAudioTTS/Models/IrodoriTTS/IrodoriTTSSampling.swift
-@@ -506,6 +506,87 @@ func irodoriSampleEulerMeanFlow(
+@@ -276,6 +276,7 @@ func irodoriSampleEulerCFG(
+ 
+     // ---- Euler steps ----
+     for i in 0..<params.numSteps {
++        try Task.checkCancellation()
+         let t = tSchedule[i]
+         let tNext = tSchedule[i + 1]
+         let tArr = MLX.full([batchSize], values: t)
+@@ -488,6 +489,7 @@ func irodoriSampleEulerMeanFlow(
+     // linspace(1, 0, numSteps + 1)
+     let tSchedule = (0 ... numSteps).map { 1.0 - Float($0) / Float(numSteps) }
+     for i in 0 ..< numSteps {
++        try Task.checkCancellation()
+         let t = tSchedule[i]
+         let tNext = tSchedule[i + 1]
+         let velocity = try model.forwardWithConditions(
+@@ -506,6 +508,88 @@ func irodoriSampleEulerMeanFlow(
      return xT
  }
  
@@ -434,6 +612,7 @@ index 64f4d3e..bccf69a 100644
 +
 +    let times = irodoriPDDSchedule(steps: steps)
 +    for i in 0 ..< steps {
++        try Task.checkCancellation()
 +        let t = times[i]
 +        let tNext = times[i + 1]
 +        let out = try model.forwardWithConditions(
