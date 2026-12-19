@@ -49,6 +49,12 @@ type Store interface {
 	Close() error
 }
 
+// TakePage is one page of takes with the total number of matching takes.
+type TakePage struct {
+	Items []core.Take
+	Total int
+}
+
 // Takes stores takes and their audio files.
 type Takes interface {
 	// Put inserts or replaces a take (by ID). Its audio file must already
@@ -57,6 +63,12 @@ type Takes interface {
 	Get(ctx context.Context, id string) (core.Take, error)
 	// List returns matching takes, newest first.
 	List(ctx context.Context, q core.TakeQuery) ([]core.Take, error)
+	// Count returns the total number of takes matching q without reading recipes.
+	Count(ctx context.Context, q core.TakeQuery) (int, error)
+	// Page returns one page of matching takes together with the total count.
+	Page(ctx context.Context, q core.TakeQuery) (TakePage, error)
+	// Models returns the distinct model repos stored in takes without reading recipes.
+	Models(ctx context.Context) ([]string, error)
 	// Prunable returns IDs beyond keep, excluding starred and project
 	// takes before counting. Never loads recipes or scripts.
 	Prunable(ctx context.Context, keep int) ([]string, error)

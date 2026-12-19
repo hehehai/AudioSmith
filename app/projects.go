@@ -215,13 +215,13 @@ func (a *app) openItem(it store.LibraryItem) {
 	case "voice":
 		a.openVoiceEditor(it.ID)
 	case "take":
-		if t := a.findTake(it.ID); t != nil {
+		a.withTake(it.ID, func(t *core.Take) {
 			if it.Category == store.LibMusic || t.Origin == core.TakeMusic || t.Music != nil {
 				a.reuseMusic(t)
 			} else {
 				a.reuse(t)
 			}
-		}
+		})
 	case "render": // its project, whose page shows it (assets.go)
 		if r := a.lfRenders[it.ID]; r != nil {
 			a.openRenderAsset(r.rec)
@@ -232,20 +232,19 @@ func (a *app) openItem(it store.LibraryItem) {
 // recordTakeExport records that a take was saved to dst in format ("wav",
 // "mp3"…), from any goroutine: the Projects page lists it under Exports.
 func (a *app) recordTakeExport(id, dst, format string) {
-	lib := a.lib.svc.Library
-	title := id
-	a.post(func() {
-		if t := a.findTake(id); t != nil {
+	lib := a.lib.svc
+	a.background(func() {
+		ctx := context.Background()
+		title := id
+		if t, err := lib.Takes.Get(ctx, id); err == nil {
 			title = strings.Join(strings.Fields(t.Text), " ")
 			if r := []rune(title); len(r) > 80 {
 				title = string(r[:80]) + "…"
 			}
 		}
-		a.background(func() {
-			if _, err := lib.RecordExport(context.Background(), core.Export{Kind: "take", SourceID: id, Title: title, Path: dst, Format: format}); err != nil {
-				a.post(func() { a.toastWarn(i18n.T("Could not record the export: %v", err)) })
-			}
-		})
+		if _, err := lib.Library.RecordExport(ctx, core.Export{Kind: "take", SourceID: id, Title: title, Path: dst, Format: format}); err != nil {
+			a.post(func() { a.toastWarn(i18n.T("Could not record the export: %v", err)) })
+		}
 	})
 }
 

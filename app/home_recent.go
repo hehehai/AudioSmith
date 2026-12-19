@@ -46,6 +46,9 @@ func (a *app) homeFollow(bus *core.Bus) {
 		}
 		a.post(func() {
 			a.homeUI.changed++
+			if _, isDub := ev.(services.DubChanged); isDub {
+				a.history.otherRev++
+			}
 			if a.router == nil || a.router.Path() != "/home" {
 				a.markNoRefresh()
 			}
@@ -63,9 +66,7 @@ func (a *app) homeLibDelete(it store.LibraryItem, title string) (func(), string)
 	switch it.Source {
 	case "take":
 		return func() {
-			if tk := a.findTake(id); tk != nil {
-				a.deleteClip(tk)
-			}
+			a.deleteClip(&core.Take{ID: id})
 		}, ""
 	case "dub":
 		return func() { a.deleteDub(id) }, i18n.T("The project and every file made for it are deleted. The source file is kept.")

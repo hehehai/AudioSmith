@@ -189,12 +189,16 @@ func (t Take) HasWords() bool {
 
 // TakeQuery selects takes. The zero value is every take, newest first.
 type TakeQuery struct {
-	Search    string // full-text over the script (SQLite FTS5); "" matches all
-	Model     string
-	VoiceID   string
-	ProjectID string
-	Origin    string // filter by Take.Origin (e.g. TakeMusic); "" matches all
-	Starred   bool   // only starred takes
-	Limit     int    // 0 = no limit
-	Offset    int
+	Search        string // full-text over the script (SQLite FTS5); "" matches all
+	Model         string
+	Models        []string // any of these repos (one display name may cover several)
+	MusicModels   []string // when non-nil, restrict to music takes whose music.modelId is in this list ("" for legacy)
+	StudioOnly    bool     // Studio history: no project and studio/empty origin
+	VoiceID       string
+	ProjectID     string
+	Origin        string // filter by Take.Origin (e.g. TakeMusic); "" matches all
+	ExcludeOrigin string // exclude takes with this Origin (e.g. TakeMusic for Speech filter)
+	Starred       bool   // only starred takes
+	Limit         int    // 0 = no limit
+	Offset        int
 }

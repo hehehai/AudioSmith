@@ -43,6 +43,10 @@ const paletteGroupMax = 5
 func (a *app) paletteRows() []paletteRow {
 	q := strings.TrimSpace(a.paletteQuery)
 	if q == "" {
+		if a.takePages.palette.cancel != nil {
+			a.takePages.palette.clear()
+			a.paletteStale()
+		}
 		return append(a.paletteQuick(), a.paletteRecent()...)
 	}
 	var out []paletteRow
@@ -191,6 +195,7 @@ type paletteMemo struct {
 type paletteSig struct {
 	takes   *core.Take
 	nTakes  int
+	takeRev int
 	lf      *store.LibraryItem
 	nLf     int
 	dubs    *store.DubRecord
@@ -207,7 +212,7 @@ type paletteSig struct {
 // keeps them.
 func (a *app) paletteFound(q string) (projects, takes []paletteRow) {
 	a.refreshProjects() // when they changed
-	sig := paletteSig{takes: first(a.takes), nTakes: len(a.takes), lf: first(a.projects.lf), nLf: len(a.projects.lf),
+	sig := paletteSig{takes: first(a.takes), nTakes: len(a.takes), takeRev: a.takePages.revision, lf: first(a.projects.lf), nLf: len(a.projects.lf),
 		dubs: first(a.dubList), nDubs: len(a.dubList), trs: first(a.trList), nTrs: len(a.trList), isos: first(a.isoList), nIsos: len(a.isoList),
 		textGen: a.projects.textGen, locale: i18n.Locale()}
 	m := &a.palMemo
@@ -230,18 +235,26 @@ func first[T any](s []T) *T {
 	return &s[0]
 }
 
-// paletteTakes are the takes whose script has q (Assets).
+// paletteTakes are the takes whose script has q (History).
 func (a *app) paletteTakes(q string) []paletteRow {
 	var out []paletteRow
-	lq := strings.ToLower(q)
-	for i := range a.takes {
-		tk := &a.takes[i]
-		if !containsFold(tk.Text, lq) {
+	match := a.scripts.matcher(q)
+	takes := a.takes
+	if a.paged() {
+		p := &a.takePages.palette
+		a.fetchTakes(p, takeFilter{query: q}, 0, core.TakeQuery{Search: q, Limit: paletteGroupMax})
+		if !p.loading && !p.failed {
+			takes = p.rows
+		}
+	}
+	for i := range takes {
+		tk := &takes[i]
+		if !match(tk.Text) {
 			continue
 		}
 		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("History"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
 			sub: takeModelName(tk), subAt: new(tk.CreatedAt), run: func() {
-				a.history.selected = tk.ID
+				a.history.selected, a.takePages.detail = tk.ID, *tk
 				a.navigate("/assets")
 			}})
 		if len(out) == paletteGroupMax {
@@ -285,7 +298,9 @@ func (a *app) palette() {
 	winSize := c.Size()
 	qSig := usePtr(a, &a.paletteQuery)
 	selSig := usePtr(a, &a.paletteSel)
-	modalDialogBase(usePtr(a, &a.paletteOpen), func(backdrop, panel ui.Element) {
+	openSig := usePtr(a, &a.paletteOpen)
+	watchClose(openSig, func() { a.takePages.palette.clear() })
+	modalDialogBase(openSig, func(backdrop, panel ui.Element) {
 		t := curTheme(c)
 		k := tok(t)
 		backdrop.Style(
@@ -346,6 +361,7 @@ func (a *app) palette() {
 				}).
 				OnShortcut(0, ui.KeyEscape, func() {
 					a.paletteOpen = false
+					a.takePages.palette.clear()
 					a.bump()
 				})
 			kbd("Esc")

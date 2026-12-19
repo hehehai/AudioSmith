@@ -125,8 +125,8 @@ func (a *app) openSampleCopy(key, ref string) {
 		a.background(func() {
 			e, err := lib.Export(context.Background(), id)
 			a.post(func() {
-				if err == nil && e.SourceID != "" && a.findTake(e.SourceID) != nil {
-					a.lastClipID = e.SourceID
+				if err == nil && e.SourceID != "" {
+					a.withTake(e.SourceID, func(t *core.Take) { a.lastClipID, a.takePages.latest = t.ID, *t })
 				}
 			})
 		})

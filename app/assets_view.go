@@ -5,6 +5,7 @@ package main
 // and Open folder), then the rows (assets.go), and a take's details pane.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -22,22 +23,60 @@ func (a *app) assetsShown(all []asset) []int {
 	h := &a.history
 	kind := assetKinds[min(max(h.kind, 0), len(assetKinds)-1)]
 	src := assetSources[min(max(h.source, 0), len(assetSources)-1)]
-	q := strings.ToLower(strings.TrimSpace(h.query))
+	query := strings.TrimSpace(h.query)
 	takeFilter := h.filter == 1 || h.model != ""
+	if kind == "" && src == "" && query == "" && !takeFilter {
+		out := make([]int, len(all))
+		for i := range all {
+			out[i] = i
+		}
+		return out
+	}
+	q := strings.ToLower(query)
+	match := a.scripts.matcher(q)
 	var out []int
 	for i := range all {
 		as := &all[i]
 		if kind != "" && as.kind != kind || src != "" && as.tool != src {
 			continue
 		}
-		if as.take != nil {
-			if !a.historyTakeOK(as.take) {
+		if t := as.take; t != nil {
+			if h.filter == 1 && !t.Starred || h.model != "" && takeModelName(t) != h.model {
+				continue
+			}
+			switch {
+			case query == "":
+			case h.searchFor == query:
+				if !h.results[t.ID] {
+					continue
+				}
+			case !match(t.Text):
 				continue
 			}
 		} else if takeFilter || q != "" && !strings.Contains(strings.ToLower(as.title+" "+as.sub), q) {
 			continue
 		}
 		out = append(out, i)
+	}
+	return out
+}
+
+// assetPageRows keeps non-take assets that belong between consecutive take page
+// boundaries. A timestamp tie puts takes before non-take assets.
+func (a *app) assetPageRows(all []asset, rows []int, total int) []int {
+	p := &a.takePages.assets
+	takes := a.assetTakes()
+	if len(takes) == 0 {
+		return rows
+	}
+	last := takes[len(takes)-1].CreatedAt.UnixMilli()
+	more := (p.index+1)*takePageSize < total
+	out := make([]int, 0, len(rows))
+	for _, i := range rows {
+		x := &all[i]
+		if x.take != nil || ((p.index == 0 || x.at.UnixMilli() <= p.previous.UnixMilli()) && (!more || x.at.UnixMilli() > last)) {
+			out = append(out, i)
+		}
 	}
 	return out
 }
@@ -50,12 +89,29 @@ func (a *app) historyPage() {
 	if h.details == nil {
 		h.details = map[string]bool{}
 	}
+	a.readTakeModels()
+	p := &a.takePages.assets
+	a.assetPage(p.index)
 	all := a.assets()
 	rows := a.assetsShown(all)
 	sel := a.findTake(h.selected)
-	count := i18n.N(len(all), "%d item", "%d items", len(all))
-	if len(rows) != len(all) {
-		count = i18n.N(len(rows), "%d found", "%d found", len(rows))
+	if sel == nil && h.selected != "" && a.paged() {
+		a.loadSelectedTake(h.selected)
+	}
+	found := len(rows)
+	total := a.assetTakeCount()
+	if total > takePageSize {
+		found += total - len(a.assetTakes())
+		rows = a.assetPageRows(all, rows, total)
+	}
+	filtered := h.model != "" || h.filter != 0 || h.kind != 0 || h.source != 0 || strings.TrimSpace(h.query) != ""
+	count := i18n.N(found, "%d item", "%d items", found)
+	if filtered {
+		count = i18n.N(found, "%d found", "%d found", found)
+	}
+	loading := p.loading || a.takePages.loading || (h.model != "" && a.paged() && a.takePages.models == nil)
+	if loading {
+		count = i18n.T("Loading…")
 	}
 	pageHeaderBar(pageHead{
 		title:  i18n.T("History"),
@@ -80,7 +136,15 @@ func (a *app) historyPage() {
 	})
 	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(bodyTop(t), gutterR(t), 0, gutterL(t))).Children(func() {
-			if len(all) == 0 {
+			if loading {
+				ui.Spinner().Label(i18n.T("Loading…"))
+				return
+			}
+			if p.failed {
+				ui.Button(i18n.T("Retry")).OnClick(func() { p.clear(); a.bump() })
+				return
+			}
+			if len(all) == 0 && !filtered {
 				ghostRows(5, assetsIcon, i18n.T("Nothing here yet"),
 					i18n.T("What you generate, render, export or isolate shows here, with the files you brought in."))
 				return
@@ -92,14 +156,22 @@ func (a *app) historyPage() {
 			}
 			ui.List(rows, func(idx int) any { return all[idx].key }, func(idx int, _ ui.ListRow) {
 				a.assetRow(all[idx], narrow)
-			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4))).Key("assets-list")
+			}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 0, px(t, sp4))).Key(fmt.Sprintf("assets-list-%d", p.index))
+			if total > takePageSize {
+				last := (total - 1) / takePageSize
+				ui.Row().Style(style.Gap(px(t, sp3)), style.Align(style.Center), style.Justify(style.Center), style.Padding(px(t, sp2))).Children(func() {
+					ui.Button(i18n.T("Back")).Disabled(p.index == 0).OnClick(func() { a.assetPage(p.index - 1); a.bump() })
+					caption(fmt.Sprintf("%d / %d", p.index+1, last+1))
+					ui.Button(i18n.T("Next")).Disabled(p.index == last).OnClick(func() { a.assetPage(p.index + 1); a.bump() })
+				})
+			}
 		})
 		var build func()
 		if sel != nil {
 			build = func() { a.takeDetails(sel) }
 		}
 		a.floating(floatPanel{key: "details", label: i18n.T("Take details"), w: px(t, 360), item: h.selected,
-			close: func() { h.selected = "" }}, sel != nil, build)
+			close: func() { h.selected = ""; a.takePages.stopDetailLoad() }}, sel != nil, build)
 	})
 	a.assetAsk()
 }
@@ -196,7 +268,7 @@ func (a *app) assetRow(as asset, narrow bool) {
 		}
 		spec.onClick = func() {
 			if as.take != nil {
-				h.selected = as.take.ID
+				h.selected, a.takePages.detail = as.take.ID, *as.take
 			} else {
 				a.playAsset(as)
 			}
@@ -247,7 +319,7 @@ func (a *app) assetMenu(m *ui.Menu, as asset) {
 	}
 	if as.take != nil {
 		m.Item(i18n.T("Details")).OnClick(func() {
-			h.selected = as.take.ID
+			h.selected, a.takePages.detail = as.take.ID, *as.take
 			a.bump()
 		})
 	}

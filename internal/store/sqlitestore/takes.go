@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/hehehai/AudioSmith/internal/core"
+	"github.com/hehehai/AudioSmith/internal/store"
 )
 
 // takeRepo stores takes: the recipe as JSON (the source of truth, in the
@@ -112,6 +113,18 @@ func takeWhere(q core.TakeQuery) (string, []any) {
 	if q.Model != "" {
 		where, args = append(where, `t.model = ?`), append(args, q.Model)
 	}
+	if q.Models != nil {
+		models, _ := json.Marshal(q.Models)
+		where, args = append(where, `t.model IN (SELECT value FROM json_each(?))`), append(args, string(models))
+	}
+	if q.MusicModels != nil {
+		ids, _ := json.Marshal(q.MusicModels)
+		where = append(where, `t.origin = ? AND COALESCE(json_extract(t.recipe, '$.music.modelId'), '') IN (SELECT value FROM json_each(?))`)
+		args = append(args, core.TakeMusic, string(ids))
+	}
+	if q.StudioOnly {
+		where = append(where, `t.project_id IS NULL AND t.origin IN ('', 'studio')`)
+	}
 	if q.VoiceID != "" {
 		where, args = append(where, `t.voice_id = ?`), append(args, q.VoiceID)
 	}
@@ -120,6 +133,9 @@ func takeWhere(q core.TakeQuery) (string, []any) {
 	}
 	if q.Origin != "" {
 		where, args = append(where, `t.origin = ?`), append(args, q.Origin)
+	}
+	if q.ExcludeOrigin != "" {
+		where, args = append(where, `t.origin != ?`), append(args, q.ExcludeOrigin)
 	}
 	if q.Starred {
 		where = append(where, `t.starred = 1`)
@@ -130,10 +146,41 @@ func takeWhere(q core.TakeQuery) (string, []any) {
 	return ` WHERE ` + strings.Join(where, ` AND `), args
 }
 
+// TakeMusicModel is a distinct (model repo, music.modelId) pair among music takes.
+type TakeMusicModel struct {
+	Model   string
+	ModelID string
+}
+
 // TakeCount counts matching takes across all pages without reading recipes.
 func (s *Store) TakeCount(ctx context.Context, q core.TakeQuery) (int, error) {
+	return s.takes.Count(ctx, q)
+}
+
+// TakeModels enumerates distinct take models without reading scripts or recipes.
+func (s *Store) TakeModels(ctx context.Context) ([]string, error) {
+	return s.takes.Models(ctx)
+}
+
+// TakeMusicModels enumerates distinct (model, music.modelId) pairs for music takes
+// using the origin index without scanning speech takes.
+func (s *Store) TakeMusicModels(ctx context.Context) ([]TakeMusicModel, error) {
+	rows, err := s.db.Query(ctx,
+		`SELECT DISTINCT model, COALESCE(json_extract(recipe, '$.music.modelId'), '') FROM takes WHERE origin = ?`,
+		core.TakeMusic)
+	if err != nil {
+		return nil, wrap("take music models", err)
+	}
+	out := make([]TakeMusicModel, 0, len(rows.Values))
+	for _, row := range rows.Values {
+		out = append(out, TakeMusicModel{Model: asString(row[0]), ModelID: asString(row[1])})
+	}
+	return out, nil
+}
+
+func (r *takeRepo) Count(ctx context.Context, q core.TakeQuery) (int, error) {
 	where, args := takeWhere(q)
-	rows, err := s.db.Query(ctx, `SELECT count(*) FROM takes t`+where, args...)
+	rows, err := r.db.Query(ctx, `SELECT count(*) FROM takes t`+where, args...)
 	if err != nil {
 		return 0, wrap("count takes", err)
 	}
@@ -143,9 +190,8 @@ func (s *Store) TakeCount(ctx context.Context, q core.TakeQuery) (int, error) {
 	return int(asInt(rows.Values[0][0])), nil
 }
 
-// TakeModels enumerates distinct take models without reading scripts or recipes.
-func (s *Store) TakeModels(ctx context.Context) ([]string, error) {
-	rows, err := s.db.Query(ctx, `SELECT DISTINCT model FROM takes`)
+func (r *takeRepo) Models(ctx context.Context) ([]string, error) {
+	rows, err := r.db.Query(ctx, `SELECT DISTINCT model FROM takes`)
 	if err != nil {
 		return nil, wrap("take models", err)
 	}
@@ -154,6 +200,21 @@ func (s *Store) TakeModels(ctx context.Context) ([]string, error) {
 		out = append(out, asString(row[0]))
 	}
 	return out, nil
+}
+
+func (r *takeRepo) Page(ctx context.Context, q core.TakeQuery) (store.TakePage, error) {
+	items, err := r.List(ctx, q)
+	if err != nil {
+		return store.TakePage{}, err
+	}
+	if q.Limit <= 0 || (q.Offset <= 0 && len(items) < q.Limit) {
+		return store.TakePage{Items: items, Total: len(items)}, nil
+	}
+	total, err := r.Count(ctx, q)
+	if err != nil {
+		return store.TakePage{}, err
+	}
+	return store.TakePage{Items: items, Total: total}, nil
 }
 
 func (r *takeRepo) List(ctx context.Context, q core.TakeQuery) ([]core.Take, error) {

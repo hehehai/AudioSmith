@@ -11,9 +11,6 @@ package main
 
 import (
 	"context"
-	"encoding/binary"
-	"hash/fnv"
-	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,6 +19,8 @@ import (
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
+	"github.com/hehehai/AudioSmith/internal/services"
+	"github.com/hehehai/AudioSmith/internal/store"
 )
 
 // assetKind is what an asset is (the type filter).
@@ -112,95 +111,63 @@ func (a *app) refreshAssetExports() {
 			h.exLoading = false
 			if err == nil {
 				h.exports, h.exLoaded = ex, true
+				h.otherRev++
 			}
 		})
 	})
 }
 
-// otherAssetsKey identifies the snapshot of inputs to otherAssets so
-// sorting and merging are skipped when nothing changed.
+// otherAssetsKey identifies the snapshot of inputs to otherAssets in O(1)
+// using version counters plus slice headers (no per-frame FNV scan).
 type otherAssetsKey struct {
-	locale                    string
-	takeRev                   uint64
-	nLF, nEx, nIso, nTr, nDub int
-	sig                       uint64
+	locale   string
+	otherRev uint64
+	takeRev  uint64
+	lf       *string
+	nLF      int
+	ex       *core.Export
+	nEx      int
+	iso      *services.Isolation
+	nIso     int
+	tr       *core.Transcript
+	nTr      int
+	dub      *store.DubRecord
+	nDub     int
+	dubTop   time.Time
+	dubTopID string
+	dubSrc   string
 }
 
 func (a *app) otherAssetsKey() otherAssetsKey {
-	hw := fnv.New64a()
-	var num [8]byte
-	addStr := func(s string) {
-		binary.LittleEndian.PutUint64(num[:], uint64(len(s)))
-		hw.Write(num[:])
-		hw.Write([]byte(s))
-	}
-	addInt := func(v int64) {
-		binary.LittleEndian.PutUint64(num[:], uint64(v))
-		hw.Write(num[:])
-	}
-	for _, id := range a.lfRecent {
-		addStr(id)
-		if r := a.lfRenders[id]; r != nil {
-			addStr(string(r.rec.State))
-			addStr(string(r.rec.Kind))
-			addStr(r.name)
-			addInt(r.rec.UpdatedAt.UnixNano())
-			addInt(int64(math.Float64bits(r.rec.AudioSeconds)))
-			if r.body.Output != nil {
-				addStr(r.body.Output.Book)
-			}
-		}
-	}
-	for _, e := range a.history.exports {
-		addStr(e.ID)
-		addStr(e.Kind)
-		addStr(e.SourceID)
-		addStr(e.ProjectID)
-		addStr(e.Title)
-		addStr(e.Path)
-		addInt(e.CreatedAt.UnixNano())
-	}
-	for _, x := range a.isoList {
-		addStr(x.ID)
-		addStr(x.Title)
-		addStr(x.Input)
-		addStr(x.Vocals)
-		addStr(x.Background)
-		addStr(x.Clean)
-		addInt(x.UpdatedAt.UnixNano())
-		addInt(x.CreatedAt.UnixNano())
-		addInt(int64(math.Float64bits(x.Duration)))
-	}
-	for _, tr := range a.trList {
-		addStr(tr.ID)
-		addStr(tr.Title)
-		addStr(tr.Audio)
-		addStr(tr.SourcePath)
-		addStr(trFirstWords(tr))
-		addInt(tr.CreatedAt.UnixNano())
-		addInt(int64(math.Float64bits(tr.Duration)))
-	}
-	for _, r := range a.dubList {
-		addStr(r.ID)
-		addStr(r.Source)
-		addInt(r.CreatedAt.UnixNano())
-		addInt(int64(math.Float64bits(r.Duration)))
+	var dubTop time.Time
+	var dubTopID, dubSrc string
+	if len(a.dubList) > 0 {
+		d := &a.dubList[0]
+		dubTop, dubTopID, dubSrc = d.UpdatedAt, d.ID, d.Source
 	}
 	return otherAssetsKey{
-		locale:  i18n.Locale(),
-		takeRev: a.history.takeRev,
-		nLF:     len(a.lfRecent),
-		nEx:     len(a.history.exports),
-		nIso:    len(a.isoList),
-		nTr:     len(a.trList),
-		nDub:    len(a.dubList),
-		sig:     hw.Sum64(),
+		locale:   i18n.Locale(),
+		otherRev: a.history.otherRev,
+		takeRev:  a.history.takeRev,
+		lf:       first(a.lfRecent),
+		nLF:      len(a.lfRecent),
+		ex:       first(a.history.exports),
+		nEx:      len(a.history.exports),
+		iso:      first(a.isoList),
+		nIso:     len(a.isoList),
+		tr:       first(a.trList),
+		nTr:      len(a.trList),
+		dub:      first(a.dubList),
+		nDub:     len(a.dubList),
+		dubTop:   dubTop,
+		dubTopID: dubTopID,
+		dubSrc:   dubSrc,
 	}
 }
 
 // assets are every asset, newest first, before the filters: the takes'
 // rows as takeAssets keeps them, then the rest (far fewer), merged and
-// cached until an input changes.
+// cached until a version counter or slice header changes.
 func (a *app) assets() []asset {
 	a.refreshAssetExports()
 	takes := a.takeAssets()
@@ -212,49 +179,50 @@ func (a *app) assets() []asset {
 		slices.SortStableFunc(rest, func(x, y asset) int { return y.at.Compare(x.at) })
 		h.otherKey, h.otherRows = key, rest
 	}
+	if len(rest) == 0 {
+		h.mergedTake, h.mergedKey, h.mergedRows = h.takeRev, key, takes
+		return takes
+	}
 	if h.mergedRows != nil && h.mergedTake == h.takeRev && h.mergedKey == key {
 		return h.mergedRows
 	}
 	// Merged as a stable sort of takes then rest would order them: the
 	// takes are newest first already (sortTakes), a take first on a tie.
 	out := make([]asset, 0, len(takes)+len(rest))
-	i, j := 0, 0
-	for i < len(takes) || j < len(rest) {
-		if j == len(rest) || i < len(takes) && !rest[j].at.After(takes[i].at) {
-			out = append(out, takes[i])
-			i++
+	for len(takes) > 0 && len(rest) > 0 {
+		if rest[0].at.After(takes[0].at) {
+			out = append(out, rest[0])
+			rest = rest[1:]
 		} else {
-			out = append(out, rest[j])
-			j++
+			out = append(out, takes[0])
+			takes = takes[1:]
 		}
 	}
+	out = append(out, takes...)
+	out = append(out, rest...)
 	h.mergedTake, h.mergedKey, h.mergedRows = h.takeRev, key, out
 	return out
 }
 
-// takeAssets are the takes as rows, kept while no take changed (perf
-// review 11-02 H3: a title was the whole script on one line, each frame,
-// 25 MB for 2 000 takes). A row holds its take by pointer: a new snapshot
-// (another array) makes them anew.
+// takeAssets are the takes of the current page as rows, cached in O(1) by
+// version counter and slice header; star changes read the take itself.
 func (a *app) takeAssets() []asset {
 	h := &a.history
-	sigOf := func(tk *core.Take) takeAssetSig {
-		return takeAssetSig{tk, tk.ID, tk.Text, tk.Model, tk.Voice, tk.File, tk.AudioSeconds, tk.CreatedAt}
+	takes := a.assetTakes()
+	if len(takes) == 0 {
+		if len(h.takeRows) > 0 {
+			h.takeRows = nil
+			h.takeRev++
+		}
+		return nil
 	}
-	same := h.takeLocale == i18n.Locale() && len(h.takeSig) == len(a.takes)
-	for i := 0; same && i < len(a.takes); i++ {
-		same = h.takeSig[i] == sigOf(&a.takes[i])
-	}
-	if same {
+	loc := i18n.Locale()
+	if len(h.takeRows) == len(takes) && h.takeRows[0].take == &takes[0] && h.takeLocale == loc && h.takeBuiltRev == h.takeRev {
 		return h.takeRows
 	}
-	sig := make([]takeAssetSig, len(a.takes))
-	for i := range a.takes {
-		sig[i] = sigOf(&a.takes[i])
-	}
-	out := make([]asset, 0, len(a.takes))
-	for i := range a.takes {
-		tk := &a.takes[i]
+	out := make([]asset, 0, len(takes))
+	for i := range takes {
+		tk := &takes[i]
 		sub := takeModelName(tk)
 		if tk.Origin == core.TakeMusic || tk.Music != nil {
 			if tk.Music != nil && tk.Music.Instrumental {
@@ -274,17 +242,11 @@ func (a *app) takeAssets() []asset {
 			path: a.takeStore.AudioPath(*tk), dur: tk.AudioSeconds, at: tk.CreatedAt, tool: "/studio", take: tk, text: tk.Text,
 			open: func() { a.reuse(tk) }, del: func() { a.deleteClip(tk) }})
 	}
-	h.takeSig, h.takeRows, h.takeLocale = sig, out, i18n.Locale()
-	h.takeRev++
+	if h.takeRev == h.mergedTake {
+		h.takeRev++
+	}
+	h.takeRows, h.takeLocale, h.takeBuiltRev = out, loc, h.takeRev
 	return out
-}
-
-// takeAssetSig is what a take's row is made of (takeAssets).
-type takeAssetSig struct {
-	p                         *core.Take
-	id, text, model, voice, f string
-	secs                      float64
-	at                        time.Time
 }
 
 // otherAssets are the renders, exports, stems and imported files.
@@ -304,8 +266,19 @@ func (a *app) otherAssets() []asset {
 			path: r.body.Output.Book, dur: rec.AudioSeconds, at: rec.UpdatedAt, tool: tool, render: rec.ID,
 			open: func() { a.openRenderAsset(rec) }, del: func() { a.deleteRenderAsset(rec.ID) }})
 	}
+	var sources map[string]*core.Take
+	if len(a.history.exports) > 0 {
+		takes := a.assetTakes()
+		sources = make(map[string]*core.Take, len(takes)+len(a.takes))
+		for i := range a.takes {
+			sources[a.takes[i].ID] = &a.takes[i]
+		}
+		for i := range takes {
+			sources[takes[i].ID] = &takes[i]
+		}
+	}
 	for _, e := range a.history.exports {
-		if as, ok := a.exportAsset(e); ok {
+		if as, ok := a.exportAsset(e, sources); ok {
 			out = append(out, as)
 		}
 	}
@@ -350,7 +323,7 @@ func (a *app) otherAssets() []asset {
 // exportAsset is an export record as an asset: its file, filed under
 // what it was exported from; false for what is not audio or video (a
 // voice, captions, a transcript's text).
-func (a *app) exportAsset(e core.Export) (asset, bool) {
+func (a *app) exportAsset(e core.Export, sources map[string]*core.Take) (asset, bool) {
 	kind, tool := assetSpeech, "/studio"
 	switch e.Kind {
 	case "take":
@@ -376,12 +349,17 @@ func (a *app) exportAsset(e core.Export) (asset, bool) {
 		src := e.SourceID
 		as.open = func() { a.openDub(src) }
 	case assetSpeech:
-		if tk := a.findTake(e.SourceID); tk != nil {
+		if tk := sources[e.SourceID]; tk != nil {
 			as.open, as.text = func() { a.reuse(tk) }, tk.Text
+		} else if sid := e.SourceID; sid != "" && a.paged() {
+			as.open = func() { a.withTake(sid, a.reuse) }
+			as.studio = func() { a.withTake(sid, func(t *core.Take) { a.homeToStudio(t.Text) }) }
 		}
 	case assetMusic:
-		if tk := a.findTake(e.SourceID); tk != nil {
+		if tk := sources[e.SourceID]; tk != nil {
 			as.open = func() { a.reuseMusic(tk) }
+		} else if sid := e.SourceID; sid != "" && a.paged() {
+			as.open = func() { a.withTake(sid, a.reuseMusic) }
 		}
 	default:
 		if e.ProjectID != "" {
@@ -430,6 +408,7 @@ func (a *app) deleteRenderAsset(id string) {
 			}
 			delete(a.lfRenders, id)
 			a.lfRecent = slices.DeleteFunc(a.lfRecent, func(x string) bool { return x == id })
+			a.history.otherRev++
 		})
 	})
 }

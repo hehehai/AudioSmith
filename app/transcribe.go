@@ -143,6 +143,7 @@ func (a *app) loadTranscripts() {
 			}
 			sortTranscripts(l)
 			a.trList, a.trLoaded = l, true
+			a.history.otherRev++
 		})
 	})
 }
@@ -182,12 +183,15 @@ func (a *app) transcriptChanged(ev core.TranscriptChanged) {
 		if a.router.Path() == "/transcripts/"+t.ID {
 			a.navigate("/transcripts")
 		}
+		a.history.otherRev++
 	case i >= 0:
 		a.trList[i] = briefTranscript(t)
+		a.history.otherRev++
 		a.paletteStale()
 	default:
 		a.trList = append(a.trList, briefTranscript(t))
 		sortTranscripts(a.trList)
+		a.history.otherRev++
 	}
 	if !ev.Deleted {
 		if j := slices.IndexFunc(a.trFound, func(x core.Transcript) bool { return x.ID == t.ID }); j >= 0 {

@@ -81,6 +81,7 @@ func (a *app) openIsolations(lib *library) {
 			}
 			sortIsolations(l)
 			a.isoList, a.isoLoaded = l, true
+			a.history.otherRev++
 		})
 	})
 }
@@ -139,12 +140,14 @@ func (a *app) isoChanged(ev services.IsolationChanged) {
 		if a.router.Path() == "/isolate/"+x.ID {
 			a.navigate("/isolate")
 		}
+		a.history.otherRev++
 	case i >= 0:
 		if a.isoList[i].UpdatedAt.After(x.UpdatedAt) {
 			return // an older save, after a newer one
 		}
 		was := a.isoList[i].State
 		a.isoList[i] = x
+		a.history.otherRev++
 		a.paletteStale()
 		if was != services.IsolateDone && x.State == services.IsolateDone {
 			a.notify(core.SeveritySuccess, i18n.T("Voices isolated"), x.Title, "/isolate/"+x.ID)
@@ -152,6 +155,7 @@ func (a *app) isoChanged(ev services.IsolationChanged) {
 	default:
 		a.isoList = append(a.isoList, x)
 		sortIsolations(a.isoList)
+		a.history.otherRev++
 	}
 }
 

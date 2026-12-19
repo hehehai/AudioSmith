@@ -26,8 +26,17 @@ const studioHistoryMax = 50
 // no project), newest first.
 func (a *app) studioTakes() []*core.Take {
 	var out []*core.Take
-	for i := range a.takes {
-		t := &a.takes[i]
+	takes := a.takes
+	if a.paged() {
+		limit := a.studioHistoryLimit()
+		p := &a.takePages.studio
+		a.fetchTakes(p, takeFilter{limit: limit}, 0, core.TakeQuery{StudioOnly: true, Limit: limit + 1})
+		if !p.loading && !p.failed {
+			takes = p.rows
+		}
+	}
+	for i := range takes {
+		t := &takes[i]
 		if (t.Origin == "" || t.Origin == core.TakeStudio) && t.ProjectID == "" {
 			out = append(out, t)
 		}
@@ -66,12 +75,24 @@ func (a *app) studioHistory() {
 		ghostRows(4, icons.History, i18n.T("No takes yet"), i18n.T("What you generate here shows up in this list, newest first."))
 		return
 	}
+	limit := a.studioHistoryLimit()
+	hasMore := len(takes) > limit
 	ui.Column().Key("studio-history").Children(func() {
-		for _, tk := range takes[:min(len(takes), studioHistoryMax)] {
+		for _, tk := range takes[:min(len(takes), limit)] {
 			a.studioHistoryRow(tk)
 		}
 	})
-	ui.Row().Children(func() {
+	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+		if hasMore {
+			more := ghostBase().Key("studio-history-more").Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("Show more"))
+			more.Children(func() {
+				ui.Text(i18n.T("Show more")).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			})
+			more.OnClick(func() {
+				a.takePages.studioLimit = limit + studioHistoryMax
+				a.bump()
+			})
+		}
 		b := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("All takes in History"))
 		b.Children(func() {
 			ui.Text(i18n.T("All takes in History")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))

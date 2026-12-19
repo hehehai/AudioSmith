@@ -136,11 +136,19 @@ func (a *app) musicLastTake() *core.Take {
 	return a.findTake(a.musicLastID)
 }
 
-// musicTakes returns all music takes from the take snapshot, newest first.
+// musicTakes returns music takes newest first, fetching an indexed page when paged.
 func (a *app) musicTakes() []*core.Take {
 	var out []*core.Take
-	for i := range a.takes {
-		tk := &a.takes[i]
+	takes := a.takes
+	if a.paged() {
+		p := &a.takePages.music
+		a.fetchTakes(p, takeFilter{origin: core.TakeMusic}, 0, core.TakeQuery{Origin: core.TakeMusic, Limit: studioHistoryMax})
+		if !p.loading && !p.failed {
+			takes = p.rows
+		}
+	}
+	for i := range takes {
+		tk := &takes[i]
 		if tk.Origin == core.TakeMusic || tk.Music != nil {
 			out = append(out, tk)
 		}
@@ -197,7 +205,7 @@ func (a *app) reuseMusic(tk *core.Take) {
 	if source != nil && source.Render != nil && (source.Music == nil || source.Music.Polish == nil) {
 		a.musicNormalize = source.Render.Master == "loudnorm-16"
 	}
-	a.musicLastID = tk.ID
+	a.musicLastID, a.takePages.musicLatest = tk.ID, *tk
 	a.navigate("/music")
 }
 

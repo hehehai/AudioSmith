@@ -108,12 +108,19 @@ func (a *app) alignerEntry() catalog.Entry {
 // alignTakes lists speech takes and vocal/aligned music takes, newest first.
 func (a *app) alignTakes() []*core.Take {
 	var out []*core.Take
+	seenSel := false
 	for i := range a.takes {
 		t := &a.takes[i]
 		isMusic := t.Origin == core.TakeMusic || t.Music != nil
 		if !isMusic || t.HasWords() || (t.Music != nil && !t.Music.Instrumental && strings.TrimSpace(t.Music.Lyrics) != "") || t.ID == a.alTakeID {
 			out = append(out, t)
+			if t.ID == a.alTakeID {
+				seenSel = true
+			}
 		}
+	}
+	if !seenSel && a.alTakeID != "" && a.takePages.align.ID == a.alTakeID {
+		out = append(out, &a.takePages.align)
 	}
 	return out
 }
@@ -136,9 +143,11 @@ func (a *app) selectAlignTake(t *core.Take) {
 	a.alErr, a.alNeed, a.alWordLimit = "", nil, alignWordPage
 	if t == nil {
 		a.alTakeID, a.alAudioPath, a.alResult, a.alResultTake, a.alResultKey = "", "", nil, "", ""
+		a.takePages.align = core.Take{}
 		return
 	}
 	a.alTakeID, a.alAudioPath = t.ID, a.takeStore.AudioPath(*t)
+	a.takePages.align = *t
 	a.alText, a.alLang = t.Text, alignLangFromTake(t)
 	if t.Music != nil && strings.TrimSpace(t.Music.Lyrics) != "" {
 		a.alText = services.StripMusicLyricsTags(t.Music.Lyrics)

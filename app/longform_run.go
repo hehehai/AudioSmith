@@ -53,6 +53,7 @@ func (a *app) putRender(r core.Render) *lfRender {
 	}
 	lr.body.Spec.Chapters, lr.body.Spec.Voices = nil, nil // the pages need the summary only
 	a.lfRenders[r.ID] = lr
+	a.history.otherRev++
 	return lr
 }
 
@@ -100,6 +101,7 @@ func (a *app) renderChanged(ev core.RenderChanged) {
 		delete(a.lfAuditions, ev.Render.ID)
 		a.sortRecent()
 		a.projects.dirty = true
+		a.history.otherRev++
 		return
 	}
 	old := a.lfRenders[ev.Render.ID]

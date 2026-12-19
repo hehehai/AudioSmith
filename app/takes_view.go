@@ -7,7 +7,6 @@ package main
 // takes that are not starred.
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -42,12 +41,12 @@ type historyView struct {
 	ask     asset // the asset Delete on its focused row asks about
 	askOpen bool  // that question shows
 
-	// The takes' rows kept (assets.go takeAssets): as of takeSig and
-	// takeLocale.
-	takeSig    []takeAssetSig
-	takeRows   []asset
-	takeLocale string
-	takeRev    uint64
+	// Versioned asset caches (assets.go): O(1) invalidation with no per-frame hashing.
+	takeRows     []asset
+	takeLocale   string
+	takeRev      uint64
+	takeBuiltRev uint64
+	otherRev     uint64
 
 	// Cached sorted otherAssets and merged assets list (assets.go).
 	otherKey   otherAssetsKey
@@ -55,54 +54,6 @@ type historyView struct {
 	mergedTake uint64
 	mergedKey  otherAssetsKey
 	mergedRows []asset
-}
-
-// searchTakes looks the query up in the library's full-text index in
-// the background; the list shows the results once they arrive.
-func (a *app) searchTakes() {
-	q := strings.TrimSpace(a.history.query)
-	if q == "" {
-		a.history.results, a.history.searchFor = nil, ""
-		return
-	}
-	svc := a.lib.svc.Takes
-	a.background(func() {
-		takes, err := svc.List(context.Background(), core.TakeQuery{Search: q})
-		a.post(func() {
-			if strings.TrimSpace(a.history.query) != q {
-				return // typed on meanwhile
-			}
-			if err != nil {
-				a.toastWarn(i18n.T("Could not search: %v", err))
-				return
-			}
-			res := map[string]bool{}
-			for _, t := range takes {
-				res[t.ID] = true
-			}
-			a.history.results, a.history.searchFor = res, q
-		})
-	})
-}
-
-// historyTakeOK reports whether the filters let take t through (the
-// star, the model, the script search). It copies no take: Assets asks
-// for each take each frame (perf review 11-02 H3).
-func (a *app) historyTakeOK(t *core.Take) bool {
-	h := &a.history
-	if h.filter == 1 && !t.Starred {
-		return false
-	}
-	if h.model != "" && takeModelName(t) != h.model {
-		return false
-	}
-	if q := strings.TrimSpace(h.query); q != "" {
-		if h.searchFor == q {
-			return h.results[t.ID]
-		}
-		return containsFold(t.Text, strings.ToLower(q)) // until the index answers
-	}
-	return true
 }
 
 // Music variants can share the same repository, including old HTTP takes.
@@ -122,12 +73,28 @@ func takeModelName(t *core.Take) string {
 func (a *app) historyModels() []string {
 	seen := make(map[string]struct{}, 8)
 	var out []string
-	for i := range a.takes {
-		n := takeModelName(&a.takes[i])
+	add := func(n string) {
+		if n == "" {
+			return
+		}
 		if _, ok := seen[n]; !ok {
 			seen[n] = struct{}{}
 			out = append(out, n)
 		}
+	}
+	musicRepos := make(map[string]bool, len(a.takePages.musicModels))
+	for _, mm := range a.takePages.musicModels {
+		musicRepos[mm.Model] = true
+		tk := core.Take{Model: mm.Model, Origin: core.TakeMusic, Music: &core.TakeMusicMeta{ModelID: mm.ModelID}}
+		add(takeModelName(&tk))
+	}
+	for _, repo := range a.takePages.models {
+		if !musicRepos[repo] {
+			add(modelName(repo))
+		}
+	}
+	for i := range a.takes {
+		add(takeModelName(&a.takes[i]))
 	}
 	slices.Sort(out)
 	return out
@@ -285,13 +252,8 @@ func (a *app) historySettings() {
 func (a *app) waveform(cl *core.Take) {
 	c := ui.Current()
 	t := curTheme(c)
-	peaks, ready := a.getPeaks(cl.ID)
-	if !ready {
-		// Computed (or read from the disk cache) in the background; a
-		// placeholder is drawn until then. Guarded: requested once.
-		a.requestPeaks(cl)
-		peaks, ready = a.getPeaks(cl.ID)
-	}
+	a.requestPeaks(cl)
+	peaks, ready := a.peaks[cl.ID]
 	w := ui.ButtonBase().Key("wave").Style(style.Grow(1), style.MinWidth(0), style.Height(px(t, 44))).Label(i18n.T("Waveform")).Tooltip(i18n.T("Click to seek"))
 	w.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerPress && ev.Button == 0 {
