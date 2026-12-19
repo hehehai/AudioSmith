@@ -61,22 +61,24 @@ func (a *app) tasksBell(rail bool) {
 		return bellSummary{n: len(a.actCards), unread: a.unreadNotices(), danger: danger}
 	})
 	openSig := usePtr(a, &a.noticesOpen)
-	b := ghostBase().Key("tasks-bell").Style(
-		s.Height(px(t, 28)),
-		s.MinWidth(px(t, 28)),
-		s.Padding(0, px(t, 6)),
+	b := ui.ButtonBase().Key("tasks-bell").Style(
+		s.Height(px(t, 32)),
+		s.MinWidth(px(t, 36)),
+		s.Radius(px(t, radiusControl)),
+		s.Padding(0, px(t, 8)),
 		s.Gap(px(t, 4)),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.TextColor(k.Text2),
-		s.Hover(s.TextColor(k.Text)),
+		s.Hover(s.Background(k.Hover), s.TextColor(k.Text)),
+		s.Pressed(s.Background(k.Pressed)),
 		s.Dynamic(func() s.Attr {
 			st := summary.Get()
 			open := openSig.Get()
 			var attrs []s.Attr
 			if open {
-				attrs = append(attrs, s.Background(k.Pressed))
+				attrs = append(attrs, s.Background(k.Pressed), s.Hover(s.Background(k.Pressed)))
 			}
 			if st.n > 0 || st.unread > 0 {
 				attrs = append(attrs, s.TextColor(k.Text))
@@ -93,7 +95,7 @@ func (a *app) tasksBell(rail bool) {
 		ui.Dynamic(func() {
 			st := summary.Get()
 			label := bellTooltip(st)
-			ui.Icon(bellIcon.Get(st.n > 0 || st.unread > 0)).Style(s.Width(px(t, 16)), s.Height(px(t, 16)))
+			ui.Icon(bellIcon.Get(st.n > 0 || st.unread > 0)).Style(s.Width(px(t, 18)), s.Height(px(t, 18)))
 			switch {
 			case st.n > 0 && rail:
 				face := k.Accent
@@ -108,7 +110,7 @@ func (a *app) tasksBell(rail bool) {
 				}
 				ui.Text(itoa(st.n)).Style(s.FontSize(px(t, fsMicro)), s.FontWeight(600), s.TextColor(k.OnInk), s.Padding(0, px(t, 5)), s.Radius(px(t, 8)), s.Background(face), s.SingleLine(true)).Label(label)
 			case st.unread > 0:
-				ui.Box().Style(s.Position(s.Absolute), s.Top(px(t, 4)), s.Right(px(t, 4)), s.Width(px(t, 7)), s.Height(px(t, 7)), s.Radius(px(t, 4)), s.Background(k.Accent))
+				ui.Box().Style(s.Position(s.Absolute), s.Top(px(t, 4)), s.Right(px(t, 5)), s.Width(px(t, 7)), s.Height(px(t, 7)), s.Radius(px(t, 4)), s.Background(k.Accent))
 			}
 		})
 	})

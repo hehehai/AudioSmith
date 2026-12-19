@@ -403,3 +403,31 @@ func TestLongformRenderSidebarSwitchStoriesAudiobookStress(t *testing.T) {
 		t.Fatalf("chapter tracker did not update live to 61%%: %q", tt.Texts())
 	}
 }
+
+// TestSidebarFooterButtonsMatchSize verifies that the sidebar footer icon
+// buttons (Settings, Developers, and Tasks bell when idle or showing an unread
+// dot) share identical width and height in both full sidebar and collapsed rail.
+func TestSidebarFooterButtonsMatchSize(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	a, _, tt := newTestApp(t)
+	a.notices = []core.Notification{{ID: "n1", Title: "Done", Read: false}}
+	a.bump()
+
+	check := func(mode string, w, h float32) {
+		t.Helper()
+		tt.Resize(w, h)
+		tt.Frame()
+		tt.Frame()
+		rSet, ok1 := tt.Find(i18n.T("Settings"))
+		rDev, ok2 := tt.Find(i18n.T("Developers"))
+		rBell, ok3 := tt.Find(i18n.T("Tasks and notifications"))
+		if !ok1 || !ok2 || !ok3 {
+			t.Fatalf("%s: missing footer button (set=%v dev=%v bell=%v)", mode, ok1, ok2, ok3)
+		}
+		if rSet.W != rDev.W || rSet.H != rDev.H || rBell.W != rSet.W || rBell.H != rSet.H {
+			t.Fatalf("%s: footer button sizes mismatch: settings=%+v developers=%+v bell=%+v", mode, rSet, rDev, rBell)
+		}
+	}
+	check("full", 1200, 800)
+	check("rail", 700, 800)
+}
