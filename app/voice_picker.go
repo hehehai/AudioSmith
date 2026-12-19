@@ -357,6 +357,9 @@ func (a *app) voiceRow(key string, op *voiceOption, chosen, highlighted bool, li
 				}
 			})
 		})
+		if chosen {
+			iconMark(icons.CheckCircle, k.AccentInk, i18n.T("Chosen"))
+		}
 		if op.preview.ok() {
 			playing := a.pl.Playing(op.preview.id)
 			ic := icons.Play
@@ -372,9 +375,6 @@ func (a *app) voiceRow(key string, op *voiceOption, chosen, highlighted bool, li
 				a.toggleVoicePreview(key, pv)
 				listRev.Set(listRev.Peek() + 1)
 			})
-		}
-		if chosen {
-			iconMark(icons.CheckCircle, k.AccentInk, i18n.T("Chosen"))
 		}
 	})
 	return btn
