@@ -219,6 +219,7 @@ func TestIntegrationsLiveStatusUI(t *testing.T) {
 	c1.Close()
 	c2.Close()
 	waitUntil(t, func() bool { return !a.apiMCP.AgentConnected() })
+	tt.Frame()
 	a.apiClients = []mcpsrv.Client{{ID: "workbuddy", Name: "wb-client 1.0", LastSeen: time.Now(), Calls: 3}}
 	a.refreshIntegStatus(true)
 	a.navigate("/developers/workbuddy")

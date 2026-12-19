@@ -113,6 +113,28 @@ func (a *app) requestRedraw() {
 	}
 }
 
+// postBackground runs fn on the main UI thread when called from an
+// asynchronous background goroutine (such as the HTTP/MCP server). Unlike
+// post, in a windowless ui.Tester with no custom postQueue it enqueues onto
+// the Tester's thread-safe Context.Post queue rather than running inline on
+// the background goroutine.
+func (a *app) postBackground(fn func()) {
+	run := func() { a.posted(fn) }
+	if a.win == nil {
+		if a.postQueue != nil {
+			a.postQueue(run)
+		} else if c := a.postCtx.Load(); c != nil {
+			c.Post(run)
+		} else {
+			run()
+		}
+	} else if c := a.postCtx.Load(); c != nil {
+		c.Post(run)
+	} else {
+		a.win.Update(run)
+	}
+}
+
 // post runs fn on the main thread; a windowless tester runs it inline.
 // Context.Post batches mutations without Window.Update's unconditional
 // frame request. Until the first view, only the window can reach the UI.

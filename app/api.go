@@ -100,12 +100,12 @@ func (a *app) startAPI(dataDir string) {
 	b := a.newAPIBackend(dataDir)
 	b.cleanTemp()
 	srv := api.New(api.Options{Backend: b, Sched: a.lib.sched, Bus: a.lib.bus, Version: a.version,
-		Seen:         func(time.Time) { a.requestRedraw() }, // Developers shows it (apiLastRequest)
-		ShareChanged: func() { a.post(a.refreshShare) },     // the PIN's lock (code review 11-03 M1)
+		Seen:         func(time.Time) { a.requestRedraw() },       // Developers shows it (apiLastRequest)
+		ShareChanged: func() { a.postBackground(a.refreshShare) }, // the PIN's lock (code review 11-03 M1)
 	})
 	m := mcpsrv.New(mcpsrv.Options{API: srv, Backend: b, Version: a.version})
-	m.OnAgentConnected(func(bool) { a.post(a.updateTray) })     // the menu bar icon's violet dot
-	m.OnClientsChanged(func() { a.post(a.onMCPStatusChanged) }) // Developers agent status
+	m.OnAgentConnected(func(bool) { a.postBackground(a.updateTray) })     // the menu bar icon's violet dot
+	m.OnClientsChanged(func() { a.postBackground(a.onMCPStatusChanged) }) // Developers agent status
 	srv.MountMCP(m.Handler())
 	a.apiSrv, a.apiMCP, a.apiBackend = srv, m, b
 	a.syncAPIForm()
