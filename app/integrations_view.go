@@ -32,22 +32,14 @@ func (a *app) apiStatusLine() {
 	})
 }
 
-// integrationDetail is Settings → Integrations → one of them
-// (/settings/integrations/{slug}): what it is, its setup prompt and skill
-// (agents), the setup's blocks.
-func (a *app) integrationDetail(slug, back string) {
+// integrationDetail is Developers → one integration (/developers/{slug}):
+// what it is, its setup prompt and skill (agents), and the setup's blocks.
+// The back breadcrumb ("Developers / <Name>") lives in developersPage's
+// fixed pageHeaderBar.
+func (a *app) integrationDetail(slug string) {
 	c := ui.Current()
 	t := curTheme(c)
 	in, ok := integrationBySlug(slug)
-	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-		ghostIconButton(icons.AltArrowLeft, i18n.T("All integrations")).Label(i18n.T("All integrations")).OnClick(func() {
-			defer a.bump()
-			a.navigate(back)
-		})
-		if ok {
-			ui.Text(in.Name).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-		}
-	})
 	ui.Column().Style(style.Gap(px(t, sp4))).Children(func() {
 		if !ok {
 			emptyState(icons.Magnifer, i18n.T("No matches"), "", nil)

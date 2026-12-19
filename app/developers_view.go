@@ -29,7 +29,24 @@ var developerTabs = []string{"/developers", "/developers/api", "/developers/tool
 func (a *app) developersPage(slug string) {
 	c := ui.Current()
 	t := c.Theme()
-	if slug == "" {
+	apiRef := func(bool) {
+		ghostIconButton(icons.Programming, i18n.T("API reference")).Label(i18n.T("API reference")).Disabled(a.apiPort == 0).OnClick(func() {
+			defer a.bump()
+			a.navigate("/api-reference")
+		})
+	}
+	if slug != "" {
+		title := slug
+		if in, ok := integrationBySlug(slug); ok {
+			title = in.Name
+		}
+		pageHeaderBar(pageHead{
+			title:  title,
+			parent: pageTitle("/developers"),
+			up:     "/developers",
+			tools:  apiRef,
+		})
+	} else {
 		// The sections as a segmented control in the header, after the
 		// title, as Voices' 发现 | 我的 (user, 10-31: not underlined tabs).
 		headerHost.inline = func() {
@@ -40,17 +57,12 @@ func (a *app) developersPage(slug string) {
 				a.navigate(developerTabs[a.devTab])
 			})
 		}
+		pageHeader(i18n.T("Developers"), func() { apiRef(false) })
 	}
-	pageHeader(i18n.T("Developers"), func() {
-		ghostIconButton(icons.Programming, i18n.T("API reference")).Label(i18n.T("API reference")).Disabled(a.apiPort == 0).OnClick(func() {
-			defer a.bump()
-			a.navigate("/api-reference")
-		})
-	})
 	scrollView(a, "dev-main").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(bodyTop(t), gutterR(t), px(t, sp6), gutterL(t)), s.Gap(px(t, sp4))).Children(func() {
 			if slug != "" {
-				a.integrationDetail(slug, "/developers")
+				a.integrationDetail(slug)
 				return
 			}
 			animatedTabContent("dev-body", a.devTab, func() {

@@ -417,6 +417,19 @@ func TestSettingsIntegrationsPointsToDevelopers(t *testing.T) {
 			t.Errorf("%s → %s, want %s", from, a.shownPath(), to)
 		}
 	}
+	// Integration detail puts the back breadcrumb in the fixed page header.
+	a.navigate("/developers/codex")
+	tt.Frame()
+	if !tt.HasText("Codex CLI") || tt.HasText("All integrations") {
+		t.Fatalf("detail texts: %q", tt.Texts())
+	}
+	if err := tt.Click("Back to Developers"); err != nil {
+		t.Fatalf("header back: %v", err)
+	}
+	tt.Frame()
+	if a.shownPath() != "/developers" {
+		t.Fatalf("after header back: %s, want /developers", a.shownPath())
+	}
 }
 
 // An isolation's rows show its file's name, not its path; Projects'
