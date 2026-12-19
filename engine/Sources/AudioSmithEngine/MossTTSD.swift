@@ -202,11 +202,7 @@ final class MossTTSDModel: @unchecked Sendable {
     private var references: [String: MossReference] = [:]
 
     static func isModel(_ dir: URL) -> Bool {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: dir.appendingPathComponent("codec.safetensors").path),
-              let data = try? Data(contentsOf: dir.appendingPathComponent("config.json")),
-              let c = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-        return c["model_type"] as? String == "moss_tts_delay" && c["n_vq"] as? Int == 16
+        DialogueModelKind.isMossTTSD(dir)
     }
 
     init(config: MossLMConfig, lm: MossTTSDLM, codec: MossCodec?, tokenizer: (any Tokenizers.Tokenizer)?) {

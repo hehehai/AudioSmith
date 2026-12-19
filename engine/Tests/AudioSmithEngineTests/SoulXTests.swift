@@ -125,4 +125,58 @@ final class SoulXTests: XCTestCase {
             XCTAssertEqual(a.next(flat, window: [], generated: [1]), b.next(flat, window: [], generated: [1]))
         }
     }
+
+    func testDialogueModelKindDetection() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("audiosmith-dialogue-kind-\(UUID().uuidString)")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        // SoulX-Podcast: config.json has model_type "qwen3" beside s3gen.safetensors + soulxpodcast_config.json.
+        let soulx = root.appendingPathComponent("soulx")
+        try fm.createDirectory(at: soulx, withIntermediateDirectories: true)
+        try Data(#"{"model_type":"qwen3"}"#.utf8).write(to: soulx.appendingPathComponent("config.json"))
+        try Data().write(to: soulx.appendingPathComponent("s3gen.safetensors"))
+        try Data("{}".utf8).write(to: soulx.appendingPathComponent("soulxpodcast_config.json"))
+        XCTAssertEqual(DialogueModelKind.detect(soulx), .soulX)
+        XCTAssertTrue(DialogueModelKind.isSoulX(soulx))
+        XCTAssertFalse(DialogueModelKind.isMossTTSD(soulx))
+
+        // Plain Qwen3 model folder without SoulX sidecars is not a dialogue model.
+        let qwen = root.appendingPathComponent("qwen3")
+        try fm.createDirectory(at: qwen, withIntermediateDirectories: true)
+        try Data(#"{"model_type":"qwen3"}"#.utf8).write(to: qwen.appendingPathComponent("config.json"))
+        XCTAssertNil(DialogueModelKind.detect(qwen))
+
+        // Partial SoulX folder missing soulxpodcast_config.json is not detected.
+        let partial = root.appendingPathComponent("soulx-partial")
+        try fm.createDirectory(at: partial, withIntermediateDirectories: true)
+        try Data().write(to: partial.appendingPathComponent("s3gen.safetensors"))
+        XCTAssertNil(DialogueModelKind.detect(partial))
+
+        // MOSS-TTSD: codec.safetensors + config.json with model_type "moss_tts_delay" and n_vq 16.
+        let moss = root.appendingPathComponent("moss")
+        try fm.createDirectory(at: moss, withIntermediateDirectories: true)
+        try Data(#"{"model_type":"moss_tts_delay","n_vq":16}"#.utf8).write(to: moss.appendingPathComponent("config.json"))
+        try Data().write(to: moss.appendingPathComponent("codec.safetensors"))
+        XCTAssertEqual(DialogueModelKind.detect(moss), .mossTTSD)
+        XCTAssertTrue(DialogueModelKind.isMossTTSD(moss))
+        XCTAssertFalse(DialogueModelKind.isSoulX(moss))
+
+        // Wrong n_vq or missing codec.safetensors does not match MOSS-TTSD.
+        let mossBad = root.appendingPathComponent("moss-bad")
+        try fm.createDirectory(at: mossBad, withIntermediateDirectories: true)
+        try Data(#"{"model_type":"moss_tts_delay","n_vq":8}"#.utf8).write(to: mossBad.appendingPathComponent("config.json"))
+        try Data().write(to: mossBad.appendingPathComponent("codec.safetensors"))
+        XCTAssertNil(DialogueModelKind.detect(mossBad))
+    }
+
+    func testSingleTurnContext() {
+        let refBlock = [10, 11, SoulXVocab.global(0), SoulXVocab.eos]
+        var ctx = SoulXContext(references: [refBlock])
+        XCTAssertEqual(ctx.promptContext, 1)
+        let turn = [20, 21, 22]
+        XCTAssertFalse(ctx.begin(text: turn))
+        XCTAssertEqual(ctx.inputs, refBlock + turn)
+    }
 }

@@ -217,4 +217,102 @@ extension Synthesizer {
         }
         return dir
     }
+
+    /// Recognises local SoulX-Podcast and MOSS-TTSD snapshots so models.load
+    /// and tts.synthesize route them to their dedicated loaders instead of
+    /// mlx-audio-swift's generic TTS.loadModel().
+    func dialogueTTSKind(_ model: String, path: String?, offline: Bool) throws -> DialogueModelKind? {
+        guard let dir = try modelDirectory(model, path: path, offline: offline) else { return nil }
+        return DialogueModelKind.detect(dir)
+    }
+
+    /// Single-turn tts.synthesize on SoulX-Podcast (1 speaker, 1 turn).
+    func synthesizeSoulX(_ p: SynthesizeParams, text: String, bits: Int, outURL: URL, job: String,
+                         offline: Bool, auxPaths: [String: String]?) async throws -> SynthesizeResult {
+        guard let refAudio = nonEmpty(p.refAudio), let refText = nonEmpty(p.refText) else {
+            throw EngineError.badRequest("SoulX-Podcast requires both ref_audio and ref_text")
+        }
+        let model = try await acquireDialogue(p.model, path: p.modelPath, job: job, offline: offline, auxPaths: auxPaths)
+        defer { store.release(p.model) }
+
+        let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
+        MLXRandom.seed(UInt64(bitPattern: seed))
+        var sampling = SoulXSampling()
+        if let t = p.temperature, t > 0 { sampling.temperature = Float(t) }
+        if let v = p.topP, v > 0, v <= 1 { sampling.topP = Float(v) }
+        if let m = p.maxTokens, m > 0 { sampling.maxTokens = min(m, 3000) }
+        var sampler = SoulXSampler(config: sampling, seed: UInt64(bitPattern: seed) &+ 0x5EED)
+        let steps = (p.steps ?? 0) > 0 ? p.steps! : 15
+
+        let progress = JobProgress(out: out, job: job)
+        progress.send("encoding", force: true)
+        let started = Date()
+        let ref = try await model.reference(refAudio)
+        let block = model.encode(SoulXPrompt.reference(speaker: 0, text: refText))
+            + ref.tokens.map { $0 + SoulXVocab.speechOffset } + [SoulXVocab.eos]
+        try Task.checkCancellation()
+
+        var context = SoulXContext(references: [block])
+        var cache = try model.model.newCache(parameters: nil)
+        var cached = 0
+        let turnTokens = model.encode(SoulXPrompt.turn(speaker: 0, text: text))
+        _ = context.begin(text: turnTokens)
+
+        progress.fraction = 0
+        progress.send("generating", force: true)
+        let lmStart = Date()
+        let generated = try model.generate(context, cache: cache, cached: &cached, sampler: &sampler) { n in
+            progress.fraction = min(Double(n) / 750, 0.9)
+            progress.audioSeconds = Double(n) / 25.0
+            progress.send("generating")
+        }
+        let lmSeconds = Date().timeIntervalSince(lmStart)
+        let codes = generated.compactMap(SoulXVocab.local).filter { $0 < SoulXVocab.speechCount }
+        progress.send("decoding", force: true)
+        let flowStart = Date()
+        let samples = model.render(codes, reference: ref, steps: steps)
+        out.logLine("info", String(format: "SoulX-Podcast synthesize: %d tokens in %.2f s (%.1f tok/s), flow+HiFT %.2f s",
+                                   generated.count, lmSeconds, Double(generated.count) / max(lmSeconds, 1e-6),
+                                   Date().timeIntervalSince(flowStart)), job: job)
+        if sampler.rasFallbacks > 0 {
+            out.logLine("info", "SoulX-Podcast: \(sampler.rasFallbacks) repetition fallbacks", job: job)
+        }
+        cache = []
+        try Task.checkCancellation()
+        guard !samples.isEmpty else { throw RPCError(Code.internal, "SoulX-Podcast produced no audio") }
+        return try finishSynthesize(p, samples: samples, sampleRate: SoulXModel.sampleRate, bits: bits,
+                                    outURL: outURL, started: started, seed: seed, job: job, progress: progress)
+    }
+
+    /// Finishes a single-turn synthesis: optional streaming chunks, WAV output,
+    /// cache cleanup and SynthesizeResult.
+    func finishSynthesize(_ p: SynthesizeParams, samples: [Float], sampleRate: Int, bits: Int, outURL: URL,
+                          started: Date, seed: Int64, job: String, progress: JobProgress) throws -> SynthesizeResult {
+        if p.stream == true {
+            var seq = 0
+            var i = 0
+            while i < samples.count {
+                let end = min(i + sampleRate, samples.count)
+                out.notify(Method.ttsChunk, ChunkParams(job: job, seq: seq, sampleRate: sampleRate, channels: 1,
+                                                        encoding: "pcm16le", data: pcm16(samples[i ..< end]), final: nil))
+                seq += 1
+                i = end
+            }
+            out.notify(Method.ttsChunk, ChunkParams(job: job, seq: seq, sampleRate: sampleRate, channels: 1,
+                                                    encoding: "pcm16le", data: Data(), final: true))
+        }
+        let seconds = Date().timeIntervalSince(started)
+        progress.fraction = 1
+        progress.send("writing", force: true)
+        do {
+            try writeWAV(samples, sampleRate: sampleRate, bits: bits, to: outURL)
+        } catch {
+            throw RPCError(Code.internal, "Could not write \(p.output.path): \(error.localizedDescription)")
+        }
+        MLX.Memory.clearCache()
+        let audioSeconds = Double(samples.count) / Double(sampleRate)
+        return SynthesizeResult(output: p.output.path, model: p.model, sampleRate: sampleRate, channels: 1,
+                                frames: Int64(samples.count), audioSeconds: audioSeconds, seconds: seconds,
+                                rtf: seconds > 0 ? audioSeconds / seconds : 0, seed: seed)
+    }
 }

@@ -113,6 +113,59 @@ extension Synthesizer {
                               audioSeconds: seconds, seconds: total, rtf: total > 0 ? seconds / total : 0, seed: seed)
     }
 
+    /// Single-turn tts.synthesize on MOSS-TTSD (1 speaker, 1 turn).
+    func synthesizeMossTTSD(_ p: SynthesizeParams, text: String, bits: Int, outURL: URL, job: String,
+                            offline: Bool) async throws -> SynthesizeResult {
+        guard let refAudio = nonEmpty(p.refAudio), let refText = nonEmpty(p.refText) else {
+            throw EngineError.badRequest("MOSS-TTSD requires both ref_audio and ref_text")
+        }
+        let model = try await acquireMoss(p.model, path: p.modelPath, job: job, offline: offline)
+        defer { store.release(p.model) }
+        guard model.codec != nil else { throw EngineError.loadFailed("MOSS-TTSD: no codec") }
+
+        let seed = p.seed ?? Int64.random(in: 0 ... Int64(Int32.max))
+        MLXRandom.seed(UInt64(bitPattern: seed))
+        var sampling = MossTTSDSampling()
+        if let t = p.temperature, t >= 0 { sampling.audioTemperature = Float(t) }
+        if let v = p.topP, v > 0, v <= 1 { sampling.audioTopP = Float(v) }
+
+        let progress = JobProgress(out: out, job: job)
+        progress.send("encoding", force: true)
+        let started = Date()
+        let ref = try await model.reference(refAudio)
+        try Task.checkCancellation()
+        let promptText = MossTTSDText.prompt(references: [refText], turns: [(speaker: 1, text: text)])
+        let rows = MossTTSDPrompt.rows(text: promptText, references: [ref.codes], prompt: ref.codes, encode: model.encode)
+
+        var units = 0.0
+        for s in text.unicodeScalars where s.properties.isIdeographic { units += 0.25 }
+        units += Double(text.split(whereSeparator: { $0.isWhitespace }).filter {
+            $0.unicodeScalars.contains { !$0.properties.isIdeographic && $0.properties.isAlphabetic }
+        }.count) * 0.4
+        let expected = max(units, 2) * MossTTSDModel.frameRate
+        sampling.maxTokens = min(p.maxTokens.flatMap { $0 > 0 ? $0 : nil } ?? Int((units * 2 + 10) * MossTTSDModel.frameRate), 2000)
+        var sampler = MossTTSDSampler(config: sampling, seed: UInt64(bitPattern: seed) &+ 0x5EED)
+
+        progress.fraction = 0
+        progress.send("generating", force: true)
+        let genStart = Date()
+        let generated = try model.generate(rows, sampler: &sampler) { k in
+            progress.fraction = min(Double(k) / expected, 0.95)
+            progress.audioSeconds = Double(k) / MossTTSDModel.frameRate
+            progress.send("generating")
+        }
+        let genSeconds = Date().timeIntervalSince(genStart)
+        let ended = generated.last?[0] == MossTTSDTokens.imEnd
+        out.logLine("info", String(format: "MOSS-TTSD synthesize: %d prompt rows, %d rows in %.1f s (%.1f rows/s)%@", rows.count, generated.count,
+                                   genSeconds, Double(generated.count) / max(genSeconds, 1e-6), ended ? "" : ", stopped at the limit"), job: job)
+        progress.send("decoding", force: true)
+        let (samples, _) = try model.speech(prompt: rows, generated: generated) { Task.isCancelled }
+        try Task.checkCancellation()
+        guard !samples.isEmpty else { throw RPCError(Code.internal, "MOSS-TTSD produced no audio") }
+        return try finishSynthesize(p, samples: samples, sampleRate: MossTTSDModel.sampleRate, bits: bits,
+                                    outURL: outURL, started: started, seed: seed, job: job, progress: progress)
+    }
+
     /// MOSS-TTSD, loaded (stage "loading") when it is not resident. Call
     /// store.release(model) when done.
     func acquireMoss(_ model: String, path: String?, job: String, offline: Bool) async throws -> MossTTSDModel {

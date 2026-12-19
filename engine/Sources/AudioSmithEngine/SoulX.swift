@@ -51,9 +51,7 @@ final class SoulXModel: @unchecked Sendable {
 
     /// A folder this loader reads.
     static func isModel(_ dir: URL) -> Bool {
-        let fm = FileManager.default
-        return fm.fileExists(atPath: dir.appendingPathComponent("s3gen.safetensors").path)
-            && fm.fileExists(atPath: dir.appendingPathComponent("soulxpodcast_config.json").path)
+        DialogueModelKind.isSoulX(dir)
     }
 
     init(model: Qwen3Model, tokenizer: any MLXLMCommon.Tokenizer, flow: CausalMaskedDiffWithXvec,

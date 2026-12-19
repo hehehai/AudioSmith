@@ -348,6 +348,7 @@
       ],
       "minMemoryGB": 16,
       "quantization": "8bit",
+      "needsReference": true,
       "hidden": true,
       "licence": {
         "id": "apache-2.0",
@@ -402,6 +403,7 @@
       ],
       "minMemoryGB": 24,
       "quantization": "8bit",
+      "needsReference": true,
       "hidden": true,
       "licence": {
         "id": "apache-2.0",

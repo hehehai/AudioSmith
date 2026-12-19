@@ -1,3 +1,4 @@
+import AudioSmithDialogue
 import AudioSmithProtocol
 import AudioSmithText
 import Foundation
@@ -28,6 +29,10 @@ final class Synthesizer: @unchecked Sendable {
     func acquire(_ model: String, path: String?, job: String, offline: Bool) async throws -> SpeechGenerationModel {
         if offline && (path ?? "").isEmpty, let missing = missingFromCache(model) {
             throw EngineError.notDownloaded(model: model, missing: missing)
+        }
+        if let kind = try dialogueTTSKind(model, path: path, offline: offline) {
+            let name = kind == .soulX ? "SoulX-Podcast" : "MOSS-TTSD"
+            throw EngineError.unsupported("\(name) uses its dedicated dialogue loader, not the generic TTS loader", capability: "dialogue")
         }
         let token = ProcessInfo.processInfo.environment["HF_TOKEN"]
         markAuxCopies()
@@ -61,7 +66,9 @@ final class Synthesizer: @unchecked Sendable {
     // MARK: Jobs
 
     func load(_ p: LoadParams, job: String, offline: Bool, auxPaths: [String: String]? = nil) async throws -> LoadResult {
-        if p.task == "dialogue" { return try await loadDialogue(p, job: job, offline: offline, auxPaths: auxPaths) }
+        if try p.task == "dialogue" || dialogueTTSKind(p.model, path: p.path, offline: offline) != nil {
+            return try await loadDialogue(p, job: job, offline: offline, auxPaths: auxPaths)
+        }
         let started = Date()
         let model = try await acquire(p.model, path: p.path, job: job, offline: offline)
         defer { store.release(p.model) }
@@ -109,11 +116,19 @@ final class Synthesizer: @unchecked Sendable {
         return caps
     }
 
-    func synthesize(_ p: SynthesizeParams, job: String, offline: Bool) async throws -> SynthesizeResult {
+    func synthesize(_ p: SynthesizeParams, job: String, offline: Bool, auxPaths: [String: String]? = nil) async throws -> SynthesizeResult {
         guard !p.model.isEmpty else { throw EngineError.badRequest("Missing model") }
         let text = p.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw EngineError.badRequest("Missing text") }
         let (outURL, bits) = try outputURL(p.output)
+        if let kind = try dialogueTTSKind(p.model, path: p.modelPath, offline: offline) {
+            switch kind {
+            case .soulX:
+                return try await synthesizeSoulX(p, text: text, bits: bits, outURL: outURL, job: job, offline: offline, auxPaths: auxPaths)
+            case .mossTTSD:
+                return try await synthesizeMossTTSD(p, text: text, bits: bits, outURL: outURL, job: job, offline: offline)
+            }
+        }
 
         let model = try await acquire(p.model, path: p.modelPath, job: job, offline: offline)
         defer { store.release(p.model) }
