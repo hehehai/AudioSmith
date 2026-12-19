@@ -123,7 +123,7 @@ func (a *app) trSpeakersToggle(busy bool) {
 	if a.trNarrow || a.trTight {
 		b = iconToggle(icons.UsersGroupRounded, on, label)
 	} else {
-		b = ghostBase().Style(style.Padding(t.Space(1.5), t.Space(2)), style.Gap(t.Space(1.5)), style.NoShrink(true)).Label(label).Checked(on)
+		b = ghostBase().Style(style.Height(controlH(t)), style.Padding(0, t.Space(2)), style.Gap(t.Space(1.5)), style.NoShrink(true)).Label(label).Checked(on)
 		if on {
 			b.Style(style.Background(k.Pressed))
 		}

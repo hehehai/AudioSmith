@@ -121,8 +121,15 @@ func (a *app) trRecordButtons(busy bool) {
 		defer a.bump()
 		a.trRecStart()
 	})
+	t := curTheme(c)
+	k := tok(t)
 	cur := max(slices.Index(ids, a.prefs.Transcribe.Device), 0)
-	dropText(labels[cur], false).Tooltip(i18n.T("Input device")).Label(i18n.T("Input device")).Style(style.MaxWidth(px(curTheme(c), 200))).Menu(func(m *ui.Menu) {
+	devBtn := ghostBase().Style(style.Height(controlH(t)), style.Padding(0, t.Space(2), 0, t.Space(2.5)), style.Gap(px(t, sp1)), style.Align(style.Center), style.MinWidth(0), style.Shrink(1), style.MaxWidth(px(t, 200))).Tooltip(i18n.T("Input device")).Label(i18n.T("Input device"))
+	devBtn.Children(func() {
+		ui.Text(labels[cur]).Style(style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		ui.Icon(icons.AltArrowDown.Linear).Style(style.Width(px(t, 12)), style.Height(px(t, 12)), style.TextColor(k.Text3))
+	})
+	devBtn.Menu(func(m *ui.Menu) {
 		for i, l := range labels {
 			m.Item(l).Checked(i == cur).OnClick(func() {
 				defer a.bump()

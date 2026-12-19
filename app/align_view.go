@@ -159,14 +159,14 @@ func (a *app) alignAudioSection(busy bool) {
 					s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line),
 					s.Radius(px(t, radiusControl)),
 					s.Padding(px(t, 2), px(t, 4), px(t, 2), px(t, sp3)),
-					s.MinHeight(px(t, 32)),
+					s.Height(headerControlH(t)),
 				).Children(func() {
 					ui.Icon(icons.Soundwave.Linear).Style(s.Width(px(t, 16)), s.Height(px(t, 16)), s.TextColor(k.Text2), s.NoShrink(true))
 					ui.Text(filepath.Base(a.alFile)).Style(
 						s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(k.Text), s.TextAlign(s.Start),
 					).Tooltip(a.alFile)
 					iconButton(icons.Close, i18n.T("Remove")).Key("align-clear-file").
-						Style(s.Width(px(t, 26)), s.Height(px(t, 26))).Disabled(busy).OnClick(func() {
+						Style(s.Width(px(t, 25)), s.Height(px(t, 25))).Disabled(busy).OnClick(func() {
 						defer a.bump()
 						a.clearAlignFile()
 					})
@@ -196,8 +196,8 @@ func (a *app) alignAudioSection(busy bool) {
 					s.Justify(s.Start), s.Align(s.Center), s.Gap(px(t, sp2)),
 					s.Background(k.Bg), s.BorderWidth(1), s.BorderColor(k.Line),
 					s.Radius(px(t, radiusControl)),
-					s.Padding(px(t, 6), px(t, sp3)),
-					s.MinHeight(px(t, 32)),
+					s.Height(controlH(t)),
+					s.Padding(0, px(t, sp3)),
 					s.Hover(s.Background(k.Hover)),
 					s.Pressed(s.Background(k.Pressed)),
 				)

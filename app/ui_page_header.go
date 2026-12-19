@@ -43,7 +43,12 @@ var headerNav struct {
 	app                 *app
 }
 
-func headerControlH(t *ui.Theme) float32 { return px(t, 31) }
+// controlH is the unified height of single-line interactive controls
+// (buttons, selects, toggles, inline voice pickers, segmented controls,
+// icon buttons, submit buttons) across every script and locale.
+func controlH(t *ui.Theme) float32 { return px(t, 31) }
+
+func headerControlH(t *ui.Theme) float32 { return controlH(t) }
 
 var inHeader bool
 
@@ -60,12 +65,7 @@ func headerFit(e ui.Element) ui.Element {
 
 var headerProbe func(e ui.Element)
 
-func iconSide(t *ui.Theme) float32 {
-	if inHeader {
-		return headerControlH(t)
-	}
-	return px(t, 28)
-}
+func iconSide(t *ui.Theme) float32 { return headerControlH(t) }
 
 func bodyTop(t *ui.Theme) float32 { return px(t, sp2) }
 

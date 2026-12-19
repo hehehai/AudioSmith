@@ -85,10 +85,11 @@ func (a *app) mineLangFilter() {
 		return
 	}
 	t := curTheme(c)
+	k := tok(t)
 	ui.Row().Key("voices-lang-row").Style(s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		label := i18n.T("%s: %s", i18n.T("Language"), langName(a.voiceLang))
-		dropText(label, true).Tooltip(label).Menu(a.mineLangMenu)
-		quietButton(icons.Restart, i18n.T("Reset")).OnClick(func() {
+		dropButton(icons.Global, label).Style(s.Background(k.Pressed)).Tooltip(label).Menu(a.mineLangMenu)
+		ghostIconButton(icons.Restart, i18n.T("Reset")).OnClick(func() {
 			defer a.bump()
 			a.voiceLang = ""
 		})

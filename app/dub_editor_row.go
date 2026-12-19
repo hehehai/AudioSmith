@@ -126,7 +126,7 @@ func (a *app) dubRowHead(i int, after *func()) {
 		if a.dubLang != "" {
 			busy := a.dubAudition.busy && a.dubAudition.seg == id
 			if busy {
-				ui.Box().Style(style.Width(px(t, 28)), style.Height(px(t, 28)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() { ui.Spinner().Label(i18n.T("Hear this line dubbed")) })
+				ui.Box().Style(style.Width(iconSide(t)), style.Height(iconSide(t)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() { ui.Spinner().Label(i18n.T("Hear this line dubbed")) })
 			} else {
 				iconButton(icons.HeadphonesRound, i18n.T("Hear this line dubbed")).Disabled(strings.TrimSpace(p.TextFor(s, a.dubLang)) == "").OnClick(func() {
 					a.dubAuditionLine(id)

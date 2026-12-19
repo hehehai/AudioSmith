@@ -369,7 +369,7 @@ func (a *app) auditionButton(p *lfPage, what, label string) {
 	st, r := a.auditionState(p, what)
 	switch st {
 	case "running":
-		ui.Box().Style(style.Width(px(t, 28)), style.Height(px(t, 28)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Box().Style(style.Width(iconSide(t)), style.Height(iconSide(t)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			ui.Spinner().Label(i18n.T("Rendering the preview…"))
 		})
 	case "done":

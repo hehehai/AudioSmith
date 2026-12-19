@@ -122,10 +122,10 @@ func (a *app) logsView(panel bool) {
 			_ = selSig.Get()
 			if n := picked.Count(); n > 0 {
 				ui.Text(i18n.N(n, "%d line selected", "%d lines selected", n)).Style(style.FontSize(px(t, fsMicro)), style.FontWeight(600), style.TextColor(k.AccentInk), style.SingleLine(true), style.NoShrink(true))
-				quietButton(icons.Copy, i18n.T("Copy")).Key("copy-sel").Tooltip(i18n.N(n, "Copy %d selected line", "Copy %d selected lines", n)).OnClick(func() {
+				ghostIconButton(icons.Copy, i18n.T("Copy")).Key("copy-sel").Tooltip(i18n.N(n, "Copy %d selected line", "Copy %d selected lines", n)).OnClick(func() {
 					a.copyLogLines(c, listsel.Items(picked, lines, entrySeq))
 				})
-				quietButton(icons.Close, i18n.T("Deselect")).Key("deselect").OnClick(func() {
+				ghostIconButton(icons.Close, i18n.T("Deselect")).Key("deselect").OnClick(func() {
 					picked.Clear()
 					a.logSel.notify()
 				})

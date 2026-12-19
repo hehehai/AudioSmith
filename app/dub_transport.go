@@ -187,7 +187,7 @@ func (a *app) dubTransportTools(m tlModel, level int) {
 func skipButton(key, text, label, tip string) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
-	b := ghostBase().Style(style.Height(px(t, 28)), style.Padding(0, px(t, 5)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(label).Tooltip(tip)
+	b := ghostBase().Style(style.Height(iconSide(t)), style.Padding(0, px(t, 5)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label(label).Tooltip(tip)
 	b.Children(func() {
 		col := tok(t).Text2
 		ui.Text(text).Style(style.Font(monoFont), style.FontSize(px(t, fsMicro)), style.TextColor(col), style.SingleLine(true))

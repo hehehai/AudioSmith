@@ -47,7 +47,7 @@ func primaryIconButton(ic icons.Icon, label string) ui.Element {
 		s.Pressed(s.Background(k.InkPressed)),
 		s.BorderWidth(1),
 		s.BorderColor(s.Transparent),
-	)
+	).Label(label)
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
 		ui.Text(label).Style(s.SingleLine(true))
@@ -79,7 +79,7 @@ func recordButton(label string) ui.Element {
 func secondaryIconButton(ic icons.Icon, label string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	b := uiButton("").Style(s.Radius(px(t, radiusControl)))
+	b := uiButton("").Style(s.Radius(px(t, radiusControl))).Label(label)
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)))
 		ui.Text(label).Style(s.SingleLine(true))
@@ -91,7 +91,7 @@ func secondaryIconButton(ic icons.Icon, label string) ui.Element {
 func ghostButton(label string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2.5)))
+	b := ghostBase().Style(s.Height(controlH(t)), s.Padding(0, t.Space(2.5))).Label(label)
 	b.Children(func() { ui.Text(label).Style(s.SingleLine(true)) })
 	return headerFit(b)
 }
@@ -107,7 +107,7 @@ func ghostIconButton(ic icons.Icon, label string) ui.Element {
 func ghostIconButtonSized(ic icons.Icon, label string, size float32) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2.5)), s.Gap(t.Space(1.5)))
+	b := ghostBase().Style(s.Height(controlH(t)), s.Padding(0, t.Space(2.5)), s.Gap(t.Space(1.5))).Label(label)
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(size), s.Height(size), s.TextColor(tok(t).Text2))
 		ui.Text(label).Style(s.SingleLine(true))
@@ -130,7 +130,7 @@ func dropButton(ic icons.Icon, label string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	k := tok(t)
-	b := ghostBase().Style(s.Padding(t.Space(1.5), t.Space(2)), s.Gap(t.Space(1.5)), s.MinWidth(0), s.Shrink(1)).Label(label)
+	b := ghostBase().Style(s.Height(controlH(t)), s.Padding(0, t.Space(2)), s.Gap(t.Space(1.5)), s.MinWidth(0), s.Shrink(1)).Label(label)
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)), s.TextColor(k.Text2))
 		ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
@@ -145,7 +145,7 @@ func dropText(label string, on bool) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	b := ghostBase().Style(s.Padding(px(t, 4), px(t, 6), px(t, 4), px(t, 10)), s.Gap(px(t, sp1)), s.Align(s.Center), s.MinWidth(0), s.Shrink(1)).Label(label)
+	b := ghostBase().Style(s.Height(px(t, 25)), s.Padding(0, px(t, 6), 0, px(t, 10)), s.Gap(px(t, sp1)), s.Align(s.Center), s.MinWidth(0), s.Shrink(1)).Label(label)
 	if on {
 		b.Style(s.Background(k.Pressed))
 	}
@@ -165,9 +165,9 @@ func dropText(label string, on bool) ui.Element {
 // when it appears.
 func quietButton(ic icons.Icon, label string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := curTheme(c)
 	k := tok(t)
-	b := ghostBase().Style(s.Padding(px(t, 4), px(t, 10), px(t, 4), px(t, 8)), s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Label(label)
+	b := ghostBase().Style(s.Height(px(t, 25)), s.Padding(0, px(t, 10), 0, px(t, 8)), s.Gap(px(t, sp1)), s.Align(s.Center), s.NoShrink(true)).Label(label)
 	b.Children(func() {
 		ui.Icon(ic.Linear).Style(s.Width(px(t, 12)), s.Height(px(t, 12)), s.TextColor(k.Text3))
 		ui.Text(label).Style(s.FontSize(px(t, fsCaption)), s.TextColor(k.Text2), s.SingleLine(true))
@@ -422,7 +422,8 @@ func headerSelect(label string, on bool) ui.Element {
 	t := c.Theme()
 	k := tok(t)
 	b := ui.ButtonBase().Style(
-		s.Padding(t.Space(1.5), t.Space(2), t.Space(1.5), t.Space(2.5)),
+		s.Height(controlH(t)),
+		s.Padding(0, t.Space(2), 0, t.Space(2.5)),
 		s.Gap(px(t, sp1)),
 		s.Align(s.Center),
 		s.Radius(t.Radius),

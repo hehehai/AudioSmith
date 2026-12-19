@@ -54,14 +54,14 @@ func (a *app) storyWriteToggle(p *lfPage) {
 	t := curTheme(c)
 	k := tok(t)
 	on := p.helpWrite
-	b := ghostBase().Style(style.Gap(px(t, 4)), style.Align(style.Center), style.Padding(px(t, 3), px(t, sp2)), style.Radius(px(t, 12)), style.BorderWidth(1), style.BorderColor(k.Line)).
+	b := ghostBase().Style(style.Height(controlH(t)), style.Gap(t.Space(1.5)), style.Align(style.Center), style.Padding(0, t.Space(2.5)), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line)).
 		Label(i18n.T("Help me write")).Tooltip(i18n.T("The writing help turns your description into a short script for two or three voices.")).Checked(on).Disabled(p.writing)
 	if on {
 		b.Style(style.Background(k.Selected), style.BorderWidth(1), style.BorderColor(k.Text3))
 	}
 	b.Children(func() {
-		ui.Icon(icons.MagicStick3.Linear).Style(style.Width(px(t, 13)), style.Height(px(t, 13)), style.TextColor(k.Text2))
-		ui.Text(i18n.T("Help me write")).Style(style.FontSize(px(t, fsCaption)), style.SingleLine(true))
+		ui.Icon(icons.MagicStick3.Linear).Style(style.Width(labelIcon(t)), style.Height(labelIcon(t)), style.TextColor(k.Text2))
+		ui.Text(i18n.T("Help me write")).Style(style.SingleLine(true))
 	})
 	b.OnClick(func() {
 		defer a.bump()

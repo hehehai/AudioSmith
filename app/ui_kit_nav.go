@@ -113,7 +113,7 @@ func submitButton(tip string, ready bool) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	d := px(t, 32)
+	d := headerControlH(t)
 	face, fg := k.G[3], k.Text3
 	b := ui.ButtonBase().Style(
 		s.Width(d),

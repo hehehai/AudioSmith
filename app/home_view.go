@@ -182,14 +182,14 @@ func (a *app) homeComposer() {
 			})
 			if a.homeSmartReady() {
 				on := hp.smart
-				b := ghostBase().Style(s.Gap(px(t, 4)), s.Align(s.Center), s.Padding(px(t, 3), px(t, sp2)), s.Radius(px(t, 12)), s.BorderWidth(1), s.BorderColor(k.Line)).
+				b := ghostBase().Style(s.Height(controlH(t)), s.Gap(t.Space(1.5)), s.Align(s.Center), s.Padding(0, t.Space(2.5)), s.Radius(px(t, radiusControl)), s.BorderWidth(1), s.BorderColor(k.Line)).
 					Label(i18n.T("Smart routing")).Tooltip(i18n.T("The writing help picks the tool for your text: Text to speech, Stories or Audiobook.")).Checked(on)
 				if on {
 					b.Style(s.Background(k.Pressed))
 				}
 				b.Children(func() {
-					ui.Icon(icons.Stars.Get(on)).Style(s.Width(px(t, 13)), s.Height(px(t, 13)), s.TextColor(k.Text2))
-					ui.Text(i18n.T("Smart routing")).Style(s.FontSize(px(t, fsCaption)), s.SingleLine(true))
+					ui.Icon(icons.Stars.Get(on)).Style(s.Width(labelIcon(t)), s.Height(labelIcon(t)), s.TextColor(k.Text2))
+					ui.Text(i18n.T("Smart routing")).Style(s.SingleLine(true))
 				})
 				b.OnClick(func() {
 					defer a.bump()

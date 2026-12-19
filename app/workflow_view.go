@@ -396,7 +396,7 @@ func (a *app) wfToolbar(left, right float32) {
 	ui.Row().Key("wf-toolbar").Style(style.Padding(bodyTop(t), right, px(t, sp2), left), style.Gap(px(t, sp1)), style.Align(style.Center)).Children(func() {
 		if n := rep.Errors(); n > 0 {
 			label := i18n.N(n, "%d problem", "%d problems", n)
-			b := ghostBase().Style(style.Padding(px(t, 4), px(t, 8)), style.Gap(px(t, sp1)), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Label(label)
+			b := ghostBase().Style(style.Height(iconSide(t)), style.Padding(0, px(t, 8)), style.Gap(px(t, sp1)), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Label(label)
 			b.Children(func() {
 				ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger))
 				ui.Text(label).Style(style.FontSize(px(t, fsCaption)), style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
@@ -425,7 +425,7 @@ func (a *app) wfToolbar(left, right float32) {
 			a.wfZoom(1 / 1.2)
 		})
 		zoom := itoa(int(a.wf.View.Zoom*100+0.5)) + "%"
-		zb := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("Actual size")).Tooltip(i18n.T("Actual size (⌘0)"))
+		zb := ghostBase().Style(style.Height(iconSide(t)), style.Padding(0, px(t, 6)), style.Align(style.Center)).Label(i18n.T("Actual size")).Tooltip(i18n.T("Actual size (⌘0)"))
 		zb.Children(func() {
 			ui.Text(zoom).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.SingleLine(true))
 		})

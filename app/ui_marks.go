@@ -79,8 +79,11 @@ func chip(label, count string, on bool) ui.Element {
 		name += " " + count
 	}
 	b := ui.ButtonBase().Style(
-		style.Padding(px(t, 4), px(t, 10)),
+		style.Height(px(t, 25)),
+		style.Padding(0, px(t, 10)),
 		style.Radius(px(t, radiusControl)),
+		style.BorderWidth(1),
+		style.BorderColor(style.Transparent),
 		style.Gap(px(t, 6)),
 		style.Align(style.Center),
 		style.NoShrink(true),

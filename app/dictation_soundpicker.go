@@ -205,7 +205,7 @@ func soundMenuButton(key, label, value string) ui.Element {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	b := ui.ButtonBase().Key(key).Style(style.Height(px(t, 28)), style.Padding(0, px(t, 8)), style.Gap(px(t, 4)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(t, radiusControl)), style.Background(k.Hover), style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)), style.NoShrink(true)).Label(label).Value(value).Tooltip(label + " " + value)
+	b := ui.ButtonBase().Key(key).Style(style.Height(headerControlH(t)), style.Padding(0, px(t, 8)), style.Gap(px(t, 4)), style.Align(style.Center), style.Justify(style.Center), style.Radius(px(t, radiusControl)), style.Background(k.Hover), style.Hover(style.Background(k.Pressed)), style.Pressed(style.Background(k.Pressed)), style.NoShrink(true)).Label(label).Value(value).Tooltip(label + " " + value)
 	return b
 }
 

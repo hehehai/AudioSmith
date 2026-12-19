@@ -222,13 +222,15 @@ func (a *app) voicePickerTrigger(key, label string, voice *core.Voice, warn, ope
 	c := ui.Current()
 	t := curTheme(c)
 	attrs := []s.Attr{
-		s.Padding(t.Space(1.5), t.Space(3.5)), s.Gap(t.Space(1.5)), s.Radius(t.Radius),
+		s.Gap(t.Space(1.5)), s.Radius(px(t, radiusControl)),
 		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.Align(s.Center), s.MinWidth(t.Space(35)),
 	}
 	if o.row {
-		attrs = append(attrs, s.Padding(px(t, 7), px(t, 10)), s.Gap(px(t, sp2)), s.Radius(px(t, radiusControl)))
+		attrs = append(attrs, s.Padding(px(t, 7), px(t, 10)), s.Gap(px(t, sp2)))
+	} else {
+		attrs = append(attrs, s.Height(controlH(t)), s.Padding(0, t.Space(3.5)))
 	}
 	if !o.locked {
 		attrs = append(attrs,
@@ -252,7 +254,7 @@ func (a *app) voicePickerTrigger(key, label string, voice *core.Voice, warn, ope
 			return
 		}
 		if voice != nil {
-			a.voiceOrb(voiceOrbOpts{ID: voice.ID, Name: voice.Name, Img: a.portrait(voice), Size: 18, Hover: hover})
+			a.voiceOrb(voiceOrbOpts{ID: voice.ID, Name: voice.Name, Img: a.portrait(voice), Size: baseFontSize * 1.15, Hover: hover})
 		}
 		txt := ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1))
 		if warn {
