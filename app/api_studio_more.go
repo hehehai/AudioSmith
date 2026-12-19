@@ -155,6 +155,9 @@ func (b *apiBackend) ExportTake(ctx context.Context, req api.TakeExport) (api.Ex
 	if alignFmt, ok := api.IsAlignExportFormat(req.Format); ok {
 		return b.exportTakeAlignment(ctx, t, req, alignFmt)
 	}
+	if err := checkTakeCompanions(t, req); err != nil {
+		return api.ExportJSON{}, err
+	}
 	src := b.lib.svc.Takes.AudioPath(t)
 	info, err := services.AnalyzeAudio(src)
 	if err != nil {

@@ -58,6 +58,9 @@ func annotate(t *sdk.Tool) {
 	switch t.Name {
 	case "probe_media", "detect_watermark", "direct_performance":
 		a.ReadOnlyHint = true
+	case "get_take_timestamps":
+		// Accepts save: true which writes files to disk, so not purely read-only.
+		a.ReadOnlyHint = false
 	default:
 		a.ReadOnlyHint = readOnlyTool(t.Name)
 	}
@@ -66,7 +69,7 @@ func annotate(t *sdk.Tool) {
 	// cloud model (translation, the writing help) goes online.
 	switch t.Name {
 	case "delete_item", "cancel_job", "export_audio", "export_dub", "export_longform", "export_transcript", "export_voice",
-		"update_longform", "edit_dub", "update_voice":
+		"update_longform", "edit_dub", "update_voice", "align_audio":
 		a.DestructiveHint = &yes
 	case "download_model", "create_dub", "run_dub", "batch_dub", "write_story", "check_line_fit":
 		a.OpenWorldHint = &yes

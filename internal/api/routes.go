@@ -35,8 +35,8 @@ func (s *Server) routes() {
 	s.handle("GET /v1/audio/voices", accessConsume, s.v1Voices)
 	s.handle("GET /v1/takes", accessAdmin, s.listTakes)
 	s.handle("GET /v1/takes/{id}", accessAdmin, s.getTake)
-	s.handle("GET /v1/takes/{id}/timestamps", accessConsume, s.takeTimestamps)
-	s.handle("POST /v1/takes/{id}/align", accessConsume, s.alignTake)
+	s.handle("GET /v1/takes/{id}/timestamps", accessAdmin, s.takeTimestamps)
+	s.handle("POST /v1/takes/{id}/align", accessAdmin, s.alignTake)
 	s.handle("POST /v1/takes/{id}/export", accessAdmin, s.httpExportTake)
 
 	// Native.
@@ -51,8 +51,8 @@ func (s *Server) routes() {
 	s.handle("GET /api/takes", accessAdmin, s.listTakes)
 	s.handle("GET /api/takes/{id}", accessAdmin, s.getTake)
 	s.handle("GET /api/takes/{id}/audio", accessConsume, s.takeAudio)
-	s.handle("GET /api/takes/{id}/timestamps", accessConsume, s.takeTimestamps)
-	s.handle("POST /api/takes/{id}/align", accessConsume, s.alignTake)
+	s.handle("GET /api/takes/{id}/timestamps", accessAdmin, s.takeTimestamps)
+	s.handle("POST /api/takes/{id}/align", accessAdmin, s.alignTake)
 	s.handle("DELETE /api/takes/{id}", accessAdmin, s.deleteTake)
 
 	s.handle("GET /api/transcripts", accessAdmin, s.listTranscripts)

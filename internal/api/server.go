@@ -62,6 +62,9 @@ type Server struct {
 	mu   sync.Mutex
 	loop *listener
 	lan  *listener
+
+	wsMu     sync.Mutex
+	wsActive map[*int]context.CancelFunc
 }
 
 // access is who may call a route.
@@ -212,8 +215,38 @@ func (s *Server) Stop(ctx context.Context) {
 	s.loop, s.lan = nil, nil
 	s.share.Store(nil)
 	s.mu.Unlock()
+	s.cancelAllWS()
 	lan.stop(ctx)
 	loop.stop(ctx)
+}
+
+// trackWS registers a WebSocket connection's cancel func so Stop/Close can
+// tear down hijacked connections immediately.
+func (s *Server) trackWS(cancel context.CancelFunc) func() {
+	tok := new(int)
+	s.wsMu.Lock()
+	if s.wsActive == nil {
+		s.wsActive = map[*int]context.CancelFunc{}
+	}
+	s.wsActive[tok] = cancel
+	s.wsMu.Unlock()
+	return func() {
+		s.wsMu.Lock()
+		delete(s.wsActive, tok)
+		s.wsMu.Unlock()
+	}
+}
+
+func (s *Server) cancelAllWS() {
+	s.wsMu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(s.wsActive))
+	for _, fn := range s.wsActive {
+		cancels = append(cancels, fn)
+	}
+	s.wsMu.Unlock()
+	for _, fn := range cancels {
+		fn()
+	}
 }
 
 // Close stops the server for good.

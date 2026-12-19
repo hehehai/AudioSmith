@@ -43,11 +43,21 @@ func (t *Tool) Probe(ctx context.Context, path string) (Probe, error) {
 	if t.FFprobe == "" {
 		return Probe{}, ErrNoProbe
 	}
-	out, err := output(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path)
+	if err := CheckMediaInput(path); err != nil {
+		return Probe{}, err
+	}
+	out, err := output(ctx, t.FFprobe, "-v", "error", "-protocol_whitelist", localProtocolWhitelist, "-print_format", "json", "-show_format", "-show_streams", path)
 	if err != nil {
 		return Probe{}, err
 	}
-	return parseProbe([]byte(out))
+	p, err := parseProbe([]byte(out))
+	if err != nil {
+		return Probe{}, err
+	}
+	if isUnsafeProbeFormat(p.Format) {
+		return Probe{}, fmt.Errorf("%w: unsupported container %q", ErrUnsafeInput, p.Format)
+	}
+	return p, nil
 }
 
 func parseProbe(data []byte) (Probe, error) {
@@ -126,6 +136,9 @@ type DecodeOptions struct {
 
 // DecodeAudio writes the audio of o.Input as WAV.
 func (t *Tool) DecodeAudio(ctx context.Context, o DecodeOptions, progress func(float64)) error {
+	if err := CheckMediaInput(o.Input); err != nil {
+		return err
+	}
 	var args []string
 	if o.Start > 0 {
 		args = append(args, "-ss", secs(o.Start))
@@ -133,7 +146,7 @@ func (t *Tool) DecodeAudio(ctx context.Context, o DecodeOptions, progress func(f
 	if o.Duration > 0 {
 		args = append(args, "-t", secs(o.Duration))
 	}
-	args = append(args, "-i", o.Input, "-map", fmt.Sprintf("0:a:%d", max(o.Track, 0)), "-vn", "-sn", "-dn")
+	args = append(args, "-protocol_whitelist", localProtocolWhitelist, "-i", o.Input, "-map", fmt.Sprintf("0:a:%d", max(o.Track, 0)), "-vn", "-sn", "-dn")
 	if o.SampleRate > 0 {
 		args = append(args, "-ar", strconv.Itoa(o.SampleRate))
 	}
@@ -452,6 +465,12 @@ func (t *Tool) Burn(ctx context.Context, o BurnOptions, progress func(float64)) 
 	var filter, cwd string
 	switch {
 	case t.HasFilter("subtitles") && o.Subtitles != "" && !forceDraw:
+		ext := strings.ToLower(filepath.Ext(o.Subtitles))
+		switch ext {
+		case ".srt", ".ass", ".ssa", ".vtt":
+		default:
+			return fmt.Errorf("ffmpeg: unsupported subtitle extension %q (allowed: .srt, .ass, .ssa, .vtt)", ext)
+		}
 		// libass reads the file by a name in the filtergraph, whose
 		// escaping rules differ from the shell's: a copy with a plain
 		// name in a folder of its own, which ffmpeg runs in.
@@ -464,7 +483,7 @@ func (t *Tool) Burn(ctx context.Context, o BurnOptions, progress func(float64)) 
 		if err != nil {
 			return err
 		}
-		name := "subs" + strings.ToLower(filepath.Ext(o.Subtitles))
+		name := "subs" + ext
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
 			return err
 		}

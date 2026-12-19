@@ -250,7 +250,8 @@ func TestMCPAlignAudioAndSecurity(t *testing.T) {
 	_, a, ts := serveAlign(t, f)
 	cs := connect(t, ts.URL, "claude-code", nil)
 
-	// Tool annotations: get_take_timestamps is read-only & idempotent
+	// Tool annotations: get_take_timestamps can write files (save: true) so it is not read-only;
+	// align_audio can overwrite take timestamps and write files so it is destructive.
 	tools, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -259,11 +260,11 @@ func TestMCPAlignAudioAndSecurity(t *testing.T) {
 	for _, tl := range tools.Tools {
 		by[tl.Name] = tl
 	}
-	if !by["get_take_timestamps"].Annotations.ReadOnlyHint || !by["get_take_timestamps"].Annotations.IdempotentHint {
-		t.Errorf("get_take_timestamps annotations: %+v", by["get_take_timestamps"].Annotations)
+	if by["get_take_timestamps"].Annotations.ReadOnlyHint || by["get_take_timestamps"].Annotations.IdempotentHint {
+		t.Errorf("get_take_timestamps annotations should not be read-only/idempotent: %+v", by["get_take_timestamps"].Annotations)
 	}
-	if by["align_audio"].Annotations.ReadOnlyHint {
-		t.Errorf("align_audio should not be read-only")
+	if a := by["align_audio"].Annotations; a.ReadOnlyHint || a.DestructiveHint == nil || !*a.DestructiveHint {
+		t.Errorf("align_audio should be non-readonly and destructive: %+v", a)
 	}
 
 	// 1. align_audio on a local file with format=lrc and save=true

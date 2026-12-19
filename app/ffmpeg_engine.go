@@ -168,6 +168,9 @@ func ffError(ferr, engineErr error) error {
 	if errors.Is(ferr, context.Canceled) || errors.Is(ferr, context.DeadlineExceeded) {
 		return ferr
 	}
+	if errors.Is(ferr, ffmpeg.ErrUnsafeInput) {
+		return &proto.Error{Code: proto.CodeUnsupportedMedia, Message: ferr.Error()}
+	}
 	return &proto.Error{Code: proto.CodeInternal, Message: ferr.Error()}
 }
 
@@ -221,6 +224,9 @@ func reporter(id, stage string, notify func(proto.Message)) func(float64) {
 // ---- the methods -------------------------------------------------------------
 
 func ffProbe(ctx context.Context, tool *ffmpeg.Tool, path string) (proto.ProbeResult, error) {
+	if err := ffmpeg.CheckMediaInput(path); err != nil {
+		return proto.ProbeResult{}, err
+	}
 	p, err := tool.Probe(ctx, path)
 	if err != nil {
 		return proto.ProbeResult{}, err
@@ -266,6 +272,9 @@ func containerName(path, names string) string {
 }
 
 func ffDecode(ctx context.Context, tool *ffmpeg.Tool, id string, p proto.DecodeParams, notify func(proto.Message)) (proto.DecodeResult, error) {
+	if err := ffmpeg.CheckMediaInput(p.Input); err != nil {
+		return proto.DecodeResult{}, err
+	}
 	start := time.Now()
 	src, err := tool.Probe(ctx, p.Input)
 	if err != nil {

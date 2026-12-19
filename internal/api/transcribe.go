@@ -137,6 +137,29 @@ func (s *Server) TranslateToEnglish(ctx context.Context, t core.Transcript) (cor
 	return out, nil
 }
 
+// allowedUploadExts lists safe audio/video extensions preserved on uploaded
+// temp files. Anything outside this allowlist falls back to ".bin" so ffmpeg
+// never triggers playlist/concat demuxers by extension (.m3u8, .pls, etc.).
+var allowedUploadExts = map[string]bool{
+	".wav": true, ".mp3": true, ".m4a": true, ".aac": true,
+	".flac": true, ".ogg": true, ".oga": true, ".opus": true,
+	".mp4": true, ".mov": true, ".mkv": true, ".mka": true,
+	".webm": true, ".aif": true, ".aiff": true, ".caf": true,
+	".wma": true, ".amr": true, ".m4b": true, ".m4v": true,
+	".avi": true, ".ts": true, ".3gp": true, ".3g2": true,
+	".ogv": true, ".spx": true, ".wv": true,
+}
+
+// SafeUploadExt returns a safe audio/video extension for an uploaded filename,
+// falling back to ".bin" for unknown or dangerous extensions.
+func SafeUploadExt(filename string) string {
+	ext := strings.ToLower(filepath.Ext(filename))
+	if !allowedUploadExts[ext] {
+		return ".bin"
+	}
+	return ext
+}
+
 // saveUpload copies a multipart file into the temporary folder and
 // returns its path (the caller removes it).
 func (s *Server) saveUpload(f multipart.File, h *multipart.FileHeader) (string, error) {
@@ -144,10 +167,7 @@ func (s *Server) saveUpload(f multipart.File, h *multipart.FileHeader) (string, 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	ext := strings.ToLower(filepath.Ext(h.Filename))
-	if len(ext) > 8 || strings.ContainsAny(ext, `/\`) {
-		ext = ""
-	}
+	ext := SafeUploadExt(h.Filename)
 	out, err := os.CreateTemp(dir, "upload-*"+ext)
 	if err != nil {
 		return "", err
@@ -169,18 +189,41 @@ func (s *Server) saveUpload(f multipart.File, h *multipart.FileHeader) (string, 
 }
 
 // formFile reads the multipart form's file field into a temporary file.
-func (s *Server) formFile(r *http.Request, field string) (path, name string, err error) {
-	r.Body = http.MaxBytesReader(nil, r.Body, MaxUpload+1<<20)
+// Any temporary files created by ParseMultipartForm are removed immediately
+// once the upload has been copied (preserving r.Form values), and the returned
+// cleanup function removes the copied upload file and defensively cleans
+// r.MultipartForm again.
+func (s *Server) formFile(w http.ResponseWriter, r *http.Request, field string) (path, name string, cleanup func(), err error) {
+	noop := func() {}
+	removeMultipart := func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, MaxUpload+1<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		return "", "", errInvalid(field, "Send the file as multipart/form-data (%v).", err)
+		removeMultipart()
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return "", "", noop, &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: "The file is over 1 GiB."}
+		}
+		return "", "", noop, errInvalid(field, "Send the file as multipart/form-data (%v).", err)
 	}
 	f, h, err := r.FormFile(field)
 	if err != nil {
-		return "", "", errInvalid(field, "The form has no %q file.", field)
+		removeMultipart()
+		return "", "", noop, errInvalid(field, "The form has no %q file.", field)
 	}
-	defer f.Close()
 	path, err = s.saveUpload(f, h)
-	return path, filepath.Base(h.Filename), err
+	f.Close()
+	removeMultipart()
+	if err != nil {
+		return "", "", noop, err
+	}
+	return path, filepath.Base(h.Filename), func() {
+		os.Remove(path)
+		removeMultipart()
+	}, nil
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }

@@ -6,7 +6,6 @@ package api
 import (
 	"io"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"unicode"
@@ -25,12 +24,22 @@ func (s *Server) v1Transcriptions(w http.ResponseWriter, r *http.Request) {
 func (s *Server) v1Translations(w http.ResponseWriter, r *http.Request) { s.v1Transcribe(w, r, true) }
 
 func (s *Server) v1Transcribe(w http.ResponseWriter, r *http.Request, translateIt bool) {
-	path, name, err := s.formFile(r, "file")
+	// Translations invoke Settings → Writing help (which may be a paid cloud LLM):
+	// refuse LAN clients with the PIN only, matching /api/tools/rate-fit rewrite.
+	if translateIt && r.Header.Get(HeaderVia) == ViaLAN {
+		writeError(w, &Error{
+			Status:  http.StatusForbidden,
+			Code:    CodeUnauthorized,
+			Message: "translations use the user's writing help: send the API key, or use /v1/audio/transcriptions.",
+		})
+		return
+	}
+	path, name, cleanup, err := s.formFile(w, r, "file")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	defer os.Remove(path)
+	defer cleanup()
 	if v := r.FormValue("stream"); v == "true" || v == "1" {
 		writeError(w, errInvalid("stream", "Streaming transcription is not supported: send stream=false."))
 		return

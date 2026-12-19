@@ -195,11 +195,13 @@ func (a *app) apiStopper() func() {
 	if srv == nil {
 		return nil
 	}
+	backend := a.apiBackend
 	portFile := a.apiPortFile()
 	return func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		srv.Close(ctx)
+		backend.Close()
 		os.Remove(portFile)
 	}
 }

@@ -180,12 +180,12 @@ func (s *Server) CloneVoice(ctx context.Context, p CloneParams) (core.Voice, err
 }
 
 func (s *Server) createVoice(w http.ResponseWriter, r *http.Request) {
-	path, _, err := s.formFile(r, "file")
+	path, _, cleanup, err := s.formFile(w, r, "file")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	defer os.Remove(path)
+	defer cleanup()
 	v, err := s.CloneVoice(r.Context(), CloneParams{Name: r.FormValue("name"), File: path, RefText: r.FormValue("ref_text"),
 		Language: r.FormValue("language"), Style: r.FormValue("style")})
 	if err != nil {

@@ -82,7 +82,7 @@ func (c *Client) plan(ctx context.Context, e catalog.Entry) (*plan, error) {
 			}
 			delete(want, s.Path)
 		}
-		if f.blob == "" || !safeRel(f.Path) {
+		if !isValidHash(f.blob) || (f.SHA256 != "" && !isValidHash(f.SHA256)) || !safeRel(f.Path) {
 			return nil, fmt.Errorf("%s: bad file entry %q", e.Repo, f.Path)
 		}
 		p.files = append(p.files, f)
@@ -148,10 +148,17 @@ func safeRel(p string) bool {
 
 // have is how many bytes of f are on disk already.
 func (c *Client) have(repo string, f remoteFile) int64 {
+	if !isValidHash(f.blob) {
+		return 0
+	}
 	blobs := filepath.Join(RepoDir(c.opts.CacheDir, repo), "blobs")
-	if st, err := os.Stat(filepath.Join(blobs, f.blob)); err == nil && st.Size() == f.Size {
+	blobPath := filepath.Join(blobs, f.blob)
+	if !withinDir(blobs, blobPath) {
+		return 0
+	}
+	if st, err := os.Stat(blobPath); err == nil && st.Size() == f.Size {
 		return f.Size
 	}
-	done, _ := partialDone(filepath.Join(blobs, f.blob), f.Size, c.chunks(f.Size))
+	done, _ := partialDone(blobPath, f.Size, c.chunks(f.Size))
 	return done
 }

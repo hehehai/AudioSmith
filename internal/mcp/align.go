@@ -8,6 +8,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -19,6 +20,10 @@ import (
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/services"
 )
+
+// maxInlineAlignWords caps inline word arrays returned in MCP JSON responses;
+// larger alignments are written to disk and referenced via File.
+const maxInlineAlignWords = 2000
 
 // AlignTools are the alignment tools of this file, in the order added.
 var AlignTools = []string{"align_audio", "get_take_timestamps"}
@@ -45,11 +50,12 @@ type alignOut struct {
 	Language  string         `json:"language,omitempty"`
 	Duration  float64        `json:"duration"`
 	WordCount int            `json:"word_count"`
-	Words     []core.Word    `json:"words"`
-	Segments  []core.Segment `json:"segments"`
+	Words     []core.Word    `json:"words,omitempty"`
+	Segments  []core.Segment `json:"segments,omitempty"`
 	Cached    bool           `json:"cached,omitempty"`
 	Formatted string         `json:"formatted,omitempty"`
 	File      string         `json:"file,omitempty"`
+	Note      string         `json:"note,omitempty"`
 }
 
 func (s *Server) alignAudio(ctx context.Context, req *sdk.CallToolRequest, in alignAudioIn) (*sdk.CallToolResult, any, error) {
@@ -115,14 +121,22 @@ func (s *Server) getTakeTimestamps(ctx context.Context, req *sdk.CallToolRequest
 	return result(out)
 }
 
+func stripSegmentWords(segs []core.Segment) []core.Segment {
+	if len(segs) == 0 {
+		return []core.Segment{}
+	}
+	out := make([]core.Segment, len(segs))
+	for i, sg := range segs {
+		sg.Words = nil
+		out[i] = sg
+	}
+	return out
+}
+
 func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bool, format string, save bool, fallback string) (alignOut, error) {
 	words := al.Words
 	if words == nil {
 		words = []core.Word{}
-	}
-	segs := al.Segments
-	if segs == nil {
-		segs = []core.Segment{}
 	}
 	out := alignOut{
 		TakeID:    takeID,
@@ -130,12 +144,12 @@ func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bo
 		Language:  al.Language,
 		Duration:  round3(al.Duration),
 		WordCount: len(words),
-		Words:     words,
-		Segments:  segs,
 		Cached:    cached,
 	}
-	title := clip(al.Text, 60)
-	if format != services.AlignFormatJSON || save {
+	autoSave := format == services.AlignFormatJSON && !save && len(words) > maxInlineAlignWords
+	needExport := format != services.AlignFormatJSON || save || autoSave
+	if needExport {
+		title := clip(al.Text, 60)
 		data, err := services.ExportAlignment(al, format, title)
 		if err != nil {
 			return alignOut{}, err
@@ -143,7 +157,7 @@ func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bo
 		if format != services.AlignFormatJSON {
 			out.Formatted = string(data)
 		}
-		if save {
+		if save || autoSave {
 			dst, err := s.o.API.OutputFile("", "", fallback, services.AlignExportExt(format))
 			if err != nil {
 				return alignOut{}, toolError(err)
@@ -152,8 +166,17 @@ func (s *Server) buildAlignOut(al services.AlignOutput, takeID string, cached bo
 				return alignOut{}, err
 			}
 			out.File = dst
+			if autoSave {
+				out.Note = fmt.Sprintf("Alignment has %d words (over %d inline limit): full timestamps JSON was written to file.", len(words), maxInlineAlignWords)
+			}
 		}
+		// When returning a formatted subtitle or saving JSON to disk, omit the
+		// redundant inline Words/Segments arrays to avoid multi-copy bloat.
+		return out, nil
 	}
+	// JSON inline mode: keep Words and strip duplicate nested Words inside Segments.
+	out.Words = words
+	out.Segments = stripSegmentWords(al.Segments)
 	return out, nil
 }
 

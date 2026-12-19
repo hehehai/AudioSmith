@@ -5,7 +5,6 @@ package api
 
 import (
 	"net/http"
-	"os"
 
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/watermark"
@@ -34,12 +33,12 @@ func (s *Server) watermarkDetect(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	path, _, err := s.formFile(r, "file")
+	path, _, cleanup, err := s.formFile(w, r, "file")
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	defer os.Remove(path)
+	defer cleanup()
 	rep, err := s.DetectWatermark(r.Context(), path)
 	writeResult(w, http.StatusOK, rep, err)
 }

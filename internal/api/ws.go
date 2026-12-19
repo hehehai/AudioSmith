@@ -52,10 +52,26 @@ const (
 // wsMaxMessage bounds a client message.
 const wsMaxMessage = 1 << 20
 
+// wsIdleTimeoutNanos stores the idle timeout (in ns) for /ws/tts connections.
+var wsIdleTimeoutNanos atomic.Int64
+
+func init() {
+	wsIdleTimeoutNanos.Store(int64(5 * time.Minute))
+}
+
+func getWSIdleTimeout() time.Duration {
+	return time.Duration(wsIdleTimeoutNanos.Load())
+}
+
+func setWSIdleTimeout(d time.Duration) time.Duration {
+	return time.Duration(wsIdleTimeoutNanos.Swap(int64(d)))
+}
+
 type wsConn struct {
 	conn net.Conn
 	br   *bufio.Reader
 	wmu  sync.Mutex
+	idle time.Duration
 }
 
 // wsUpgrade answers the opening handshake and takes the connection over.
@@ -86,8 +102,12 @@ func wsUpgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 		conn.Close()
 		return nil, err
 	}
+	idle := getWSIdleTimeout()
 	conn.SetDeadline(time.Time{})
-	return &wsConn{conn: conn, br: rw.Reader}, nil
+	if idle > 0 {
+		_ = conn.SetReadDeadline(time.Now().Add(idle))
+	}
+	return &wsConn{conn: conn, br: rw.Reader, idle: idle}, nil
 }
 
 func headerHas(h http.Header, name, token string) bool {
@@ -199,6 +219,9 @@ func (c *wsConn) write(op int, data []byte) error {
 		h = binary.BigEndian.AppendUint64(h, uint64(n))
 	}
 	c.conn.SetWriteDeadline(time.Now().Add(30 * time.Second))
+	if c.idle > 0 {
+		_ = c.conn.SetReadDeadline(time.Now().Add(c.idle))
+	}
 	if _, err := c.conn.Write(h); err != nil {
 		return err
 	}
@@ -235,25 +258,48 @@ func (s *Server) wsTTS(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	defer c.conn.Close()
+	ctx, cancel := context.WithCancel(r.Context())
+	unreg := s.trackWS(cancel)
+	defer unreg()
+
+	stopWatch := context.AfterFunc(ctx, func() {
+		_ = c.conn.Close()
+	})
+
 	client := r.Header.Get(HeaderClient)
 	msgs := make(chan []byte, 8)
 	readErr := make(chan error, 1)
+	readDone := make(chan struct{})
 	go func() {
+		defer close(readDone)
+		defer close(msgs)
 		for {
+			if c.idle > 0 {
+				_ = c.conn.SetReadDeadline(time.Now().Add(c.idle))
+			}
 			op, data, err := c.readMessage()
 			if err != nil {
-				readErr <- err
-				close(msgs)
+				select {
+				case readErr <- err:
+				default:
+				}
 				return
 			}
 			if op == wsText {
-				msgs <- data
+				select {
+				case msgs <- data:
+				case <-ctx.Done():
+					return
+				}
 			}
 		}
 	}()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	defer func() {
+		cancel()
+		stopWatch()
+		_ = c.conn.Close()
+		<-readDone
+	}()
 	for {
 		var data []byte
 		select {
@@ -263,6 +309,8 @@ func (s *Server) wsTTS(w http.ResponseWriter, r *http.Request) {
 			}
 			data = d
 		case <-readErr:
+			return
+		case <-ctx.Done():
 			return
 		}
 		var req wsRequest
