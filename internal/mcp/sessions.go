@@ -366,6 +366,44 @@ func (t *sessions) ActiveClients() []string {
 	return t.activeClientsLocked(t.now())
 }
 
+// sessionInitWriter records the SDK-issued Mcp-Session-Id and releases the
+// pending init reservation BEFORE response headers reach the client. That
+// guarantees finishNew happens-before the client can send notifications/
+// initialized or DELETE, preventing both double-counting and resurrecting an
+// already-closed session.
+type sessionInitWriter struct {
+	http.ResponseWriter
+	finish func(sid string)
+	done   bool
+}
+
+func (w *sessionInitWriter) commit() {
+	if w.done {
+		return
+	}
+	w.done = true
+	w.finish(w.Header().Get("Mcp-Session-Id"))
+}
+
+func (w *sessionInitWriter) WriteHeader(code int) {
+	w.commit()
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *sessionInitWriter) Write(p []byte) (int, error) {
+	w.commit()
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *sessionInitWriter) Flush() {
+	w.commit()
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *sessionInitWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // wrap tracks the requests of h by their session.
 func (t *sessions) wrap(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -382,10 +420,14 @@ func (t *sessions) wrap(h http.Handler) http.Handler {
 				_, _ = w.Write([]byte(`{"error":{"code":"too_many_sessions","message":"Too many concurrent MCP sessions."}}`))
 				return
 			}
-			var sid string
-			defer func() { t.finishNew(sid, stdio, client) }()
-			h.ServeHTTP(w, r) // initialize: the session opens with initialized
-			sid = w.Header().Get("Mcp-Session-Id")
+			sw := &sessionInitWriter{
+				ResponseWriter: w,
+				finish: func(sid string) {
+					t.finishNew(sid, stdio, client)
+				},
+			}
+			defer sw.commit()
+			h.ServeHTTP(sw, r) // initialize: the session opens with initialized
 			return
 		}
 		if !t.begin(id, stdio, client) {
