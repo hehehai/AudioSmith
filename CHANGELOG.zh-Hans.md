@@ -2,6 +2,14 @@
 
 本文件是 CHANGELOG.md 的简体中文版，版本段一一对应（发布时官网会核对）。
 
+## 0.5.3 — 2026-12-19
+
+### 新增
+- **音频-文字强制时间对齐工作台（`/align`）**：支持直接挑选已有生成记录（自动带入音频、语言与文字稿），或导入/拖放本地音视频文件（WAV、MP3、M4A、FLAC、OGG、OPUS、MP4、MOV）搭配文字稿，调用 **Qwen3 ForcedAligner 0.6B** 完成词级时间对齐，非 WAV 自动解码、超长音频自动分窗处理。
+- **可拖拽声波波形与逐词高亮预览**：对齐结果支持真实声波波形条点击与拖拽定位，播放时正文实时逐词高亮、点击任意词立即跳播，并可在「跟读」与「时间轴」视图间切换，一键导出或复制 **JSON（词级时间戳与句段）**、**SRT**、**VTT**、**ASS**、**LRC** 与 **Markdown**。
+- **语音合成一步生成时间戳与导出联动**：工作室「高级」区新增 **词级时间戳对齐** 勾选开关，生成完成后自动对齐并持久保存词级时间戳；Take 导出弹窗升级支持同时保存 `.srt`、`.vtt`、`.ass`、`.lrc`、词级 `.json` 与 `.txt`（自动按裁切后音频校准时间），并支持免重编码音频一键「仅导出时间戳/字幕」。
+- **本地 HTTP API、MCP（64 个工具）与 Agent Skill 全面支持**：新增 `POST /v1/audio/align`、`GET /v1/takes/{id}/timestamps`、`POST /v1/takes/{id}/align`、`POST /v1/audio/speech` 的 `align` / `word_timings` 参数与对齐响应头、`POST /v1/takes/{id}/export` 的 `also_save` 与纯字幕/时间戳导出；新增 MCP 工具 `align_audio` 与 `get_take_timestamps`，升级 `generate_speech`（支持 `align`、`subtitle_format`）与 `export_audio`，同步更新 OpenAPI 规范与四语 Agent Skill 文档。
+
 ## 0.5.2 — 2026-12-18
 
 ### 变更

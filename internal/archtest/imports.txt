@@ -164,6 +164,7 @@ services                 telephony
 services                 text
 services                 text/lexicon
 services                 text/markup
+services                 text/normalize
 services                 text/plan
 services                 translate
 services                 voicedesign

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3 — 2026-12-19
+
+### Added
+- **Audio–text forced time alignment workbench (`/align`)**: align any existing generated take (automatically pre-filling its audio, language and script) or any imported/dropped audio/video file (WAV, MP3, M4A, FLAC, OGG, OPUS, MP4, MOV) with a transcript using **Qwen3 ForcedAligner 0.6B**, with automatic decoding for non-WAV files and automatic windowing for long audio.
+- **Interactive scrubbable waveform & live word-highlight preview**: inspect aligned audio on a real waveform bar with click-and-drag scrubbing, synchronized live word highlighting during playback, click-any-word seek, a timeline segment view, and one-click export or copy in **JSON (word timestamps + segments)**, **SRT**, **VTT**, **ASS**, **LRC**, and **Markdown**.
+- **Word timestamps while generating speech & companion subtitle exports**: added a **Word-level timestamp alignment** option in Studio's Advanced panel so generated takes run forced alignment automatically and persist word timings (`Take.Render.Words`). Upgraded the Take **Export audio** dialog to save companion `.srt`, `.vtt`, `.ass`, `.lrc`, word-level `.json`, and `.txt` files (calibrated to trimmed audio) or export timestamps/subtitles alone without re-encoding audio.
+- **Full Local HTTP API, MCP (64 tools) & Agent Skill coverage**: added `POST /v1/audio/align` (multipart and JSON), `GET /v1/takes/{id}/timestamps`, `POST /v1/takes/{id}/align`, `align` / `word_timings` on `POST /v1/audio/speech` (with `X-AudioSmith-Aligned` / `X-AudioSmith-Word-Count` headers), `also_save` and subtitle-only formats on `POST /v1/takes/{id}/export`, new MCP tools `align_audio` and `get_take_timestamps`, upgraded `generate_speech` (`align`, `subtitle_format`) and `export_audio`, plus updated OpenAPI spec and 4-language Agent Skill docs.
+
 ## 0.5.2 — 2026-12-18
 
 ### Changed
