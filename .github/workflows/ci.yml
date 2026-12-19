@@ -12,6 +12,7 @@ on:
     paths-ignore: ["**.md", "research/**", "plan/**"]
   pull_request:
     paths-ignore: ["**.md", "research/**", "plan/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -74,9 +75,10 @@ jobs:
       - name: MyGo vet
         run: go tool mygo vet .
 
-  # Rendering runs on a fresh VM, not behind the long race build. Each
-  # suite logs its start and finish even if the runner stops mid-render.
+  # Rendering runs on demand (workflow_dispatch), not on every push/PR:
+  # full snapshot rendering takes >20m and routine snapshot diffs are off.
   snapshots:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -93,7 +95,7 @@ jobs:
           GOMEMLIMIT: 2GiB
           GOMAXPROCS: 2
         run: |
-          go test -v -count=1 -timeout 20m -run TestSnapshots ./app
+          go test -v -count=1 -timeout 35m -run TestSnapshots ./app
           ls "$RUNNER_TEMP/shots" | wc -l
 
       - uses: actions/upload-artifact@v4

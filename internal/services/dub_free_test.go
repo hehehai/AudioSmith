@@ -148,15 +148,29 @@ func TestDubRebuildAndBusy(t *testing.T) {
 		t.Errorf("after rebuild: audio %v run %+v freed %v", fileExists(e.dubs.Path(p.ID, dubAudio)), p.Run, p.Freed)
 	}
 	// A source gone: nothing that cannot be made again is freed.
+	srcBytes, err := os.ReadFile(e.src)
+	if err != nil {
+		t.Fatal(err)
+	}
 	os.Remove(e.src)
 	if _, err := e.dubs.FreeWork(ctx, p.ID); err != nil || !fileExists(e.dubs.Path(p.ID, dubAudio)) {
 		t.Errorf("freed without the source: %v", err)
 	}
+	// Restore the source so the busy run below reaches translation instead
+	// of failing immediately in extract and racing with FreeWork.
+	if err := os.WriteFile(e.src, srcBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	// A job going on: busy.
 	q := e.create(t, nil)
+	entered := make(chan struct{})
 	block := make(chan struct{})
 	defer close(block)
 	e.dubs.cfg.Translator = func(ctx context.Context, _ dub.Settings) (translate.Translator, error) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
 		select {
 		case <-block:
 		case <-ctx.Done():
@@ -165,6 +179,11 @@ func TestDubRebuildAndBusy(t *testing.T) {
 	}
 	if _, err := e.dubs.Run(ctx, q.ID, RunRequest{Through: dub.StageMix}); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("run did not reach translator")
 	}
 	if _, err := e.dubs.FreeWork(ctx, q.ID); !errors.Is(err, core.ErrBusy) {
 		t.Errorf("free during a run: %v", err)
