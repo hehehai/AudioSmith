@@ -62,18 +62,6 @@ public enum Method {
     // Code review 1103 F4/F5: the app's memory budget and holds (EngineConfigParams).
     public static let engineConfig = "engine.config"
 
-    /// Long-running, cancellable requests that count against concurrency.
-    public static func isJob(_ method: String) -> Bool {
-        switch method {
-        case modelsLoad, ttsSynthesize, ttsEncodeVoice, sttTranscribe, sttAlign, vadDetect, enhanceRun,
-             mediaDecode, mediaEncode, captureStart, separateRun, diarizeRun, mediaMux, mediaThumbnail, mediaTranscode,
-             llmGenerate, watermarkEmbed, watermarkDetect, ttsDialogue, musicGenerate:
-            return true
-        default:
-            return false
-        }
-    }
-
     /// The role whose worker serves method (engine.*, job.cancel: every role).
     public static func role(of method: String) -> Role {
         switch method {
@@ -244,10 +232,6 @@ public struct Incoming: Sendable {
     /// Decodes params as T; absent params decode from {}.
     public func decodeParams<T: Decodable>(_ type: T.Type) throws -> T {
         try JSONDecoder().decode(T.self, from: params ?? Data("{}".utf8))
-    }
-
-    public func decodeResult<T: Decodable>(_ type: T.Type) throws -> T {
-        try JSONDecoder().decode(T.self, from: result ?? Data("{}".utf8))
     }
 }
 

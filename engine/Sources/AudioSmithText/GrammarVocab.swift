@@ -34,14 +34,6 @@ public enum GrammarVocab {
         return out
     }
 
-    /// Whether bit i of an LSB-first bitmask of 32-bit words is set
-    /// (xgrammar's token mask).
-    public static func allows(_ mask: UnsafeBufferPointer<Int32>, _ i: Int) -> Bool {
-        let w = i >> 5
-        guard i >= 0, w < mask.count else { return false }
-        return (UInt32(bitPattern: mask[w]) >> UInt32(i & 31)) & 1 == 1
-    }
-
     /// The additive mask over a model's logits (0 allowed, -inf not) for
     /// xgrammar's bitmask over its first grammarVocab tokens; logits past
     /// those (padding) are not allowed. The stop tokens are allowed exactly

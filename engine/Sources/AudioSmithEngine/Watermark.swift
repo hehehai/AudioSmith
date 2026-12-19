@@ -1,6 +1,5 @@
 import AudioSmithProtocol
 import AudioSmithStream
-import AVFoundation
 import Foundation
 @preconcurrency import MLX
 
@@ -53,44 +52,6 @@ private func windows(_ count: Int, size: Int, overlap: Int) -> [(Int, Int)] {
         start = end - overlap
     }
     return out
-}
-
-/// Resamples mono samples with AVAudioConverter (best quality).
-func resampleMono(_ x: [Float], from: Int, to: Int) throws -> [Float] {
-    if from == to || x.isEmpty { return x }
-    guard let fin = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(from), channels: 1, interleaved: false),
-          let fout = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(to), channels: 1, interleaved: false),
-          let conv = AVAudioConverter(from: fin, to: fout),
-          let inBuf = AVAudioPCMBuffer(pcmFormat: fin, frameCapacity: AVAudioFrameCount(x.count)) else {
-        throw RPCError(Code.internal, "Cannot resample \(from) Hz to \(to) Hz")
-    }
-    conv.sampleRateConverterQuality = AVAudioQuality.max.rawValue
-    inBuf.frameLength = AVAudioFrameCount(x.count)
-    x.withUnsafeBufferPointer { inBuf.floatChannelData![0].update(from: $0.baseAddress!, count: x.count) }
-    let expected = Int((Double(x.count) * Double(to) / Double(from)).rounded())
-    var result: [Float] = []
-    result.reserveCapacity(expected + 1024)
-    var fed = false
-    while true {
-        guard let outBuf = AVAudioPCMBuffer(pcmFormat: fout, frameCapacity: 65536) else { break }
-        var error: NSError?
-        let status = conv.convert(to: outBuf, error: &error) { _, inputStatus in
-            if fed {
-                inputStatus.pointee = .endOfStream
-                return nil
-            }
-            fed = true
-            inputStatus.pointee = .haveData
-            return inBuf
-        }
-        if let error { throw RPCError(Code.internal, "Resampling failed: \(error.localizedDescription)") }
-        let n = Int(outBuf.frameLength)
-        if n > 0 { result.append(contentsOf: UnsafeBufferPointer(start: outBuf.floatChannelData![0], count: n)) }
-        if status == .endOfStream || status == .error || (n == 0 && fed) { break }
-    }
-    if result.count > expected { result.removeLast(result.count - expected) }
-    if result.count < expected { result.append(contentsOf: [Float](repeating: 0, count: expected - result.count)) }
-    return result
 }
 
 extension MediaWorker {

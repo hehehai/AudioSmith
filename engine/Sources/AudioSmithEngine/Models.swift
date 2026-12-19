@@ -19,18 +19,11 @@ import Foundation
 /// by the Server (gpu concurrency 1): MLX models must not run from two jobs
 /// at once.
 final class ModelStore: @unchecked Sendable {
-    struct Resident {
-        var model: Any
-        var task: String
-        var sampleRate: Int
-        var bytes: Int64
-        var lastUsed: Date
-        var inUse: Int
-    }
+    typealias Resident = ResidentTable.Entry
 
     private let out: Writer
     private let lock = NSLock()
-    private var resident: [String: Resident] = [:]
+    private var table = ResidentTable()
     private let maxResident: Int
     /// The level of the last memory-pressure event (MemoryWatch).
     private var pressureEvent = MemoryPressure.normal
@@ -50,31 +43,19 @@ final class ModelStore: @unchecked Sendable {
     }
 
     func loaded() -> [LoadedModel] {
-        lock.lock()
-        defer { lock.unlock() }
-        let now = Date()
-        return resident.sorted { $0.value.lastUsed > $1.value.lastUsed }.map { id, r in
-            LoadedModel(model: id, task: r.task, sampleRate: r.sampleRate, bytes: r.bytes,
-                        idleSeconds: r.inUse > 0 ? 0 : max(now.timeIntervalSince(r.lastUsed), 0.001))
-        }
+        lock.withLock { table.loaded() }
     }
 
-    /// Drops model (all when nil) and returns what was dropped. A model a
-    /// job is using stays alive until the job ends. With idleAtLeast
-    /// (seconds) only models no job uses and unused that long are dropped:
-    /// the app's supervisor decides from engine.stats, and a job may have
-    /// taken the model since. MLX's buffer cache is cleared after, so the
-    /// weights' memory goes back to the system.
+    /// Drops model (all when nil) and returns what was dropped. Models a job
+    /// is using stay resident: without a positive idleAtLeast they are marked
+    /// pendingUnload and dropped when release() brings inUse to 0, so active
+    /// jobs never vanish from models.loaded or trigger duplicate loads. With
+    /// idleAtLeast (seconds) only models no job uses and unused that long are
+    /// dropped: the app's supervisor decides from engine.stats, and a job may
+    /// have taken the model since. MLX's buffer cache is cleared after a drop,
+    /// so the weights' memory goes back to the system.
     func unload(_ model: String?, idleAtLeast: Double? = nil) -> [String] {
-        lock.lock()
-        let now = Date()
-        let ids = resident.filter { id, r in
-            guard model == nil || model == "" || id == model else { return false }
-            guard let idle = idleAtLeast, idle > 0 else { return true }
-            return r.inUse == 0 && now.timeIntervalSince(r.lastUsed) >= idle
-        }.keys.sorted()
-        for id in ids { resident[id] = nil }
-        lock.unlock()
+        let ids = lock.withLock { table.unload(model, idleAtLeast: idleAtLeast) }
         if !ids.isEmpty { MLX.Memory.clearCache() }
         return ids
     }
@@ -176,11 +157,7 @@ final class ModelStore: @unchecked Sendable {
         var dropped: [String] = []
         while Int64(MLX.Memory.activeMemory) + bytes > budget {
             let victim: String? = lock.withLock {
-                let idle = resident.filter { $0.value.inUse == 0 }
-                let pick = idle.filter { !isHeld($0.key) }.isEmpty ? idle : idle.filter { !isHeld($0.key) }
-                guard let lru = pick.min(by: { $0.value.lastUsed < $1.value.lastUsed })?.key else { return nil }
-                resident[lru] = nil
-                return lru
+                table.evictLRU { self.isHeld($0) }
             }
             guard let victim else { break }
             dropped.append(victim)
@@ -203,27 +180,17 @@ final class ModelStore: @unchecked Sendable {
     /// models the app holds stay (a live call's, a dictation's: code
     /// review 1103 F5). Returns the dropped models.
     func relieve(_ level: MemoryPressure) -> [String] {
-        lock.lock()
-        pressureEvent = level
-        guard level.unloadsIdle else {
-            lock.unlock()
-            return []
+        let (shouldClear, ids): (Bool, [String]) = lock.withLock {
+            pressureEvent = level
+            guard level.unloadsIdle else { return (false, []) }
+            return (true, table.relieve(level) { self.isHeld($0) })
         }
-        let ids = resident.filter { $0.value.inUse == 0 && (level == .critical || !isHeld($0.key)) }.keys.sorted()
-        for id in ids { resident[id] = nil }
-        lock.unlock()
-        MLX.Memory.clearCache()
+        if shouldClear { MLX.Memory.clearCache() }
         return ids
     }
 
     private func take(_ model: String) -> Resident? {
-        lock.withLock {
-            guard var r = resident[model] else { return nil }
-            r.inUse += 1
-            r.lastUsed = Date()
-            resident[model] = r
-            return r
-        }
+        lock.withLock { table.take(model) }
     }
 
     /// Models smaller than this do not count against maxResident (except
@@ -231,25 +198,17 @@ final class ModelStore: @unchecked Sendable {
     static let smallModelBytes: Int64 = 512 << 20
 
     private func insert(_ model: String, _ r: Resident) {
-        lock.withLock {
-            resident[model] = r
-            let counted = { (r: Resident) in self.maxResident <= 1 || r.bytes >= Self.smallModelBytes }
-            while resident.values.filter(counted).count > maxResident,
-                  let lru = resident.filter({ $0.value.inUse == 0 && counted($0.value) }).min(by: { $0.value.lastUsed < $1.value.lastUsed })?.key {
-                resident[lru] = nil
-                log("dropped \(lru): more than \(maxResident) models resident")
-            }
+        let evicted = lock.withLock {
+            table.insert(model, r, maxResident: maxResident, smallModelBytes: Self.smallModelBytes)
+        }
+        for lru in evicted {
+            log("dropped \(lru): more than \(maxResident) models resident")
         }
     }
 
     func release(_ model: String) {
-        lock.lock()
-        if var r = resident[model] {
-            r.inUse = max(r.inUse - 1, 0)
-            r.lastUsed = Date()
-            resident[model] = r
-        }
-        lock.unlock()
+        let unloaded = lock.withLock { table.release(model) }
+        if unloaded { MLX.Memory.clearCache() }
     }
 }
 
