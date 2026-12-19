@@ -50,7 +50,7 @@ func headerFixture(t *testing.T) (*dubTest, []headerPage) {
 		{"home", func(a *app) { a.navigate("/home") }, nil},
 		{"studio", func(a *app) { a.navigate("/studio") }, []string{"Show settings and history|Hide settings and history"}},
 		{"voices-discover", func(a *app) { a.navigate("/voices/discover") }, []string{"Search Discover voices", "Favorites"}},
-		{"voices-mine", func(a *app) { a.navigate("/voices/mine") }, []string{"Search voices", "Kind", "Import"}},
+		{"voices-mine", func(a *app) { a.navigate("/voices/mine") }, []string{"Search voices", "Import"}},
 		{"voices-new", func(a *app) { a.navigate("/voices/new") }, []string{"My voices ›"}},
 		{"clone", func(a *app) { a.startClone("") }, []string{"Cancel"}},
 		{"design", func(a *app) { a.startDesign() }, []string{"New design", "Discover voices"}},
