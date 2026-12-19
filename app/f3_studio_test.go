@@ -80,9 +80,12 @@ func TestStudioHistoryTab(t *testing.T) {
 	if !tt.HasText("Latest take") {
 		t.Errorf("no latest take: %q", tt.Texts())
 	}
-	if err := tt.Click("History"); err != nil {
-		t.Fatal(err)
+	// Click the Studio panel's History segment (not the sidebar's History nav).
+	panel, ok := tt.Find("Text to speech panel")
+	if !ok {
+		t.Fatalf("cannot find Text to speech panel: %q", tt.Texts())
 	}
+	tt.ClickAt(ui.Point{X: panel.X + 115, Y: panel.Y + 30})
 	tt.Frame()
 	if a.ttsUI.tab != studioTabHistory {
 		t.Fatalf("tab %d", a.ttsUI.tab)

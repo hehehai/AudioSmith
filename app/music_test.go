@@ -279,9 +279,11 @@ func TestMusicGenerateUpdatesHistoryAndAssets(t *testing.T) {
 	}
 
 	// Switch right drawer to History tab: generated take appears there.
-	if err := tt.Click("History"); err != nil {
-		t.Fatalf("click History tab: %v", err)
+	panel, ok := tt.Find("Music panel")
+	if !ok {
+		t.Fatalf("cannot find Music panel: %q", tt.Texts())
 	}
+	tt.ClickAt(ui.Point{X: panel.X + 115, Y: panel.Y + 30})
 	tt.Frame()
 	if !tt.HasText("Warm indie folk guitar with soft vocals") {
 		t.Fatalf("History tab missing generated track: %q", tt.Texts())

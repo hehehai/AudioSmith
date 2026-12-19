@@ -129,20 +129,17 @@ func TestTabsFirstClickWorksImmediately(t *testing.T) {
 		a, _, tt := newTestApp(t)
 		a.navigate("/studio")
 		tt.Frame()
-		if err := tt.Click("History"); err != nil {
-			t.Fatalf("click History: %v", err)
+		panel, ok := tt.Find("Text to speech panel")
+		if !ok {
+			t.Fatalf("cannot find Text to speech panel")
 		}
+		tt.ClickAt(ui.Point{X: panel.X + 115, Y: panel.Y + 30})
 		tt.Frame()
 		if a.ttsUI.tab != studioTabHistory {
 			t.Errorf("studio tab after 1st click = %d, want %d", a.ttsUI.tab, studioTabHistory)
 		}
-		// Click the "Settings" segment immediately left of "History" in studio-tabs
-		// (avoiding the sidebar's "Settings" nav button).
-		hr, ok := tt.Find("History")
-		if !ok {
-			t.Fatalf("cannot find History tab")
-		}
-		tt.ClickAt(ui.Point{X: hr.X - 30, Y: hr.Y + hr.H/2})
+		// Click the "Settings" segment in studio-tabs.
+		tt.ClickAt(ui.Point{X: panel.X + 45, Y: panel.Y + 30})
 		tt.Frame()
 		if a.ttsUI.tab != studioTabSettings {
 			t.Errorf("studio tab after clicking Settings segment = %d, want %d", a.ttsUI.tab, studioTabSettings)
@@ -155,9 +152,11 @@ func TestTabsFirstClickWorksImmediately(t *testing.T) {
 		a.navigate("/music")
 		tt.Frame()
 
-		if err := tt.Click("History"); err != nil {
-			t.Fatalf("click History: %v", err)
+		panel, ok := tt.Find("Music panel")
+		if !ok {
+			t.Fatalf("cannot find Music panel")
 		}
+		tt.ClickAt(ui.Point{X: panel.X + 115, Y: panel.Y + 30})
 		tt.Frame()
 		if a.musicPanelTab != musicTabHistory {
 			t.Errorf("musicPanelTab after 1st click = %d, want %d", a.musicPanelTab, musicTabHistory)
@@ -205,9 +204,11 @@ func TestTabsFirstClickWorksImmediately(t *testing.T) {
 		// Focus sidebar search input via Cmd+F (a.focusSearch), then click History tab.
 		a.focusSearch()
 		tt.Frame()
-		if err := tt.Click("History"); err != nil {
-			t.Fatalf("click History while search focused: %v", err)
+		panel, ok := tt.Find("Text to speech panel")
+		if !ok {
+			t.Fatalf("cannot find Text to speech panel")
 		}
+		tt.ClickAt(ui.Point{X: panel.X + 115, Y: panel.Y + 30})
 		tt.Frame()
 		if a.ttsUI.tab != studioTabHistory {
 			t.Errorf("first click on History while sidebar search focused was swallowed: tab=%d, want %d", a.ttsUI.tab, studioTabHistory)
