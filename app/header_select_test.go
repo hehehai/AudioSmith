@@ -12,7 +12,7 @@ func TestHeaderSelectsMatchSearch(t *testing.T) {
 	a, _, _ := newTestApp(t)
 	tt := ui.NewTester(a.view, 1300, 800)
 	for _, c := range []struct{ path, search, sel string }{
-		{"/assets", "Search assets", "Type"},
+		{"/assets", "Search history", "Type"},
 		{"/projects", "Search projects", "Type"},
 	} {
 		a.navigate(c.path)

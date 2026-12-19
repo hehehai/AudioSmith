@@ -228,10 +228,10 @@ func TestAssetsHeader(t *testing.T) {
 	t.Cleanup(func() { openPath = func(string) {} })
 	a.navigate("/assets")
 	tt.Frame()
-	if !tt.HasText("Assets") || !tt.HasText("2 items") {
+	if !tt.HasText("History") || !tt.HasText("2 items") {
 		t.Fatalf("header: %q", tt.Texts())
 	}
-	if err := tt.Click("Search assets"); err != nil {
+	if err := tt.Click("Search history"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("turtle")
@@ -296,7 +296,7 @@ func TestHeaderNarrow(t *testing.T) {
 	if headSearchOpen["history-search"] {
 		t.Error("the search field shows narrow before it is opened")
 	}
-	if err := tt.Click("Search assets"); err != nil { // the magnifier
+	if err := tt.Click("Search history"); err != nil { // the magnifier
 		t.Fatal(err)
 	}
 	tt.Frame()

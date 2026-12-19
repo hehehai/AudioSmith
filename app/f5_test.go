@@ -294,7 +294,7 @@ func TestPaletteSearchEverything(t *testing.T) {
 	for _, r := range a.paletteRows() {
 		groups[r.group] = true
 	}
-	for _, g := range []string{"Projects", "Assets", "Use the text"} {
+	for _, g := range []string{"Projects", "History", "Use the text"} {
 		if !groups[g] {
 			t.Errorf("no group %q: %v", g, groups)
 		}

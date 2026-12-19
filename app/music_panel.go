@@ -501,9 +501,9 @@ func (a *app) musicHistoryPanel() {
 		}
 	})
 	ui.Row().Children(func() {
-		b := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("All takes in Assets"))
+		b := ghostBase().Style(style.Padding(px(t, 4), px(t, 6))).Label(i18n.T("All takes in History"))
 		b.Children(func() {
-			ui.Text(i18n.T("All takes in Assets")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
+			ui.Text(i18n.T("All takes in History")+" ›").Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text2))
 		})
 		b.OnClick(func() {
 			defer a.bump()

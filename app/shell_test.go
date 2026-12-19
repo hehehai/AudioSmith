@@ -130,7 +130,7 @@ func TestNavigation(t *testing.T) {
 		t.Fatalf("close: %v %v", err, a.settingsOpen)
 	}
 	// The sidebar.
-	if err := tt.Click("Assets"); err != nil {
+	if err := tt.Click("History"); err != nil {
 		t.Fatal(err)
 	}
 	if a.currentPage() != "assets" {

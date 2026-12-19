@@ -635,8 +635,8 @@ func TestStudioAlignWordsAndHandoffs(t *testing.T) {
 	if !tt.HasText("Word-level timestamps were not generated; the audio was saved normally.") {
 		t.Fatalf("missing NoticeAlignSkipped message: %q", tt.Texts())
 	}
-	if !tt.HasText("Align timestamps") {
-		t.Fatalf("unaligned take should show Align timestamps: %q", tt.Texts())
+	if _, ok := tt.Find("Align timestamps"); !ok {
+		t.Fatalf("unaligned take should show Align timestamps icon button: %q", tt.Texts())
 	}
 	if err := tt.Click("Align timestamps"); err != nil {
 		t.Fatal(err)
@@ -650,8 +650,8 @@ func TestStudioAlignWordsAndHandoffs(t *testing.T) {
 	a.lastClipID = tkAligned.ID
 	a.navigate("/studio")
 	tt.Frame()
-	if !tt.HasText("Time preview") {
-		t.Fatalf("aligned take should show Time preview: %q", tt.Texts())
+	if _, ok := tt.Find("Time preview"); !ok {
+		t.Fatalf("aligned take should show Time preview icon button: %q", tt.Texts())
 	}
 	if err := tt.Click("Time preview"); err != nil {
 		t.Fatal(err)

@@ -12,7 +12,7 @@ import (
 func TestSidebarGroups(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	tt.Frame()
-	for _, title := range []string{"Tools", "Home", "Voices", "Projects", "Assets",
+	for _, title := range []string{"Tools", "Home", "Voices", "Projects", "History",
 		"Text to speech", "New voice", "Stories", "Audiobook", "Dub", "Speech to text", "Voice isolator", "Dictation", "More",
 		"Developers", "Settings", "Tasks and notifications", "Search everything"} {
 		if !tt.HasText(title) {

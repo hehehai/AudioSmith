@@ -58,9 +58,9 @@ func (a *app) historyPage() {
 		count = i18n.N(len(rows), "%d found", "%d found", len(rows))
 	}
 	pageHeaderBar(pageHead{
-		title:  i18n.T("Assets"),
+		title:  i18n.T("History"),
 		count:  count,
-		search: &headSearch{key: "history-search", value: &h.query, placeholder: i18n.T("Search assets"), label: i18n.T("Search assets"), changed: a.searchTakes},
+		search: &headSearch{key: "history-search", value: &h.query, placeholder: i18n.T("Search history"), label: i18n.T("Search history"), changed: a.searchTakes},
 		tools: func(narrow bool) {
 			if !narrow {
 				kind := assetKinds[h.kind]

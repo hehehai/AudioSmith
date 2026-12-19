@@ -239,7 +239,7 @@ func (a *app) paletteTakes(q string) []paletteRow {
 		if !containsFold(tk.Text, lq) {
 			continue
 		}
-		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("Assets"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
+		out = append(out, paletteRow{key: "t-" + tk.ID, group: i18n.T("History"), icon: studioIcon, title: oneLine(textHead(tk.Text, 400)),
 			sub: takeModelName(tk), subAt: new(tk.CreatedAt), run: func() {
 				a.history.selected = tk.ID
 				a.navigate("/assets")

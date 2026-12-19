@@ -39,7 +39,7 @@ var navGroups = []navGroup{
 		{"/home", "Home", homeIcon}, // home_view.go
 		{"/voices", "Voices", voicesIcon},
 		{"/projects", "Projects", projectsIcon},
-		{"/assets", "Assets", assetsIcon}, // the takes (takes_view.go)
+		{"/assets", "History", assetsIcon}, // the takes (takes_view.go)
 	}},
 	{"Tools", []navPage{
 		{"/studio", "Text to speech", studioIcon},
@@ -147,7 +147,7 @@ func pageTitle(path string) string {
 	case "/studio":
 		return i18n.T("Text to speech")
 	case "/assets":
-		return i18n.T("Assets")
+		return i18n.T("History")
 	case "/settings":
 		return i18n.T("Settings")
 	case "/tasks":
@@ -189,7 +189,7 @@ var (
 	homeIcon       = icons.Home2
 	studioIcon     = icons.Soundwave
 	historyIcon    = icons.History
-	assetsIcon     = icons.Archive
+	assetsIcon     = icons.History
 	isolateIcon    = icons.MusicNotes
 	musicIcon      = icons.Vinyl
 	developersIcon = icons.CodeSquare
@@ -233,7 +233,7 @@ func (a *app) pages() {
 			})
 		case r.Match("/assets"):
 			render(func() {
-				r.Title(i18n.T("Assets"))
+				r.Title(i18n.T("History"))
 				a.historyPage()
 			})
 		case r.Match("/tasks"):

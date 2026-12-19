@@ -55,7 +55,7 @@ func headerFixture(t *testing.T) (*dubTest, []headerPage) {
 		{"clone", func(a *app) { a.startClone("") }, []string{"Cancel"}},
 		{"design", func(a *app) { a.startDesign() }, []string{"New design", "Discover voices"}},
 		{"projects", func(a *app) { a.navigate("/projects") }, []string{"Search projects", "Type", "List (⌥1)", "Cards (⌥2)", "New"}},
-		{"assets", func(a *app) { a.navigate("/assets") }, []string{"Search assets", "Type", "Source", "Open folder"}},
+		{"assets", func(a *app) { a.navigate("/assets") }, []string{"Search history", "Type", "Source", "Open folder"}},
 		{"dub-list", func(a *app) { a.navigate("/dub") }, []string{"Search dubs", "Status", "Languages"}},
 		{"dub-editor", func(a *app) { a.openDub(a.dubList[0].ID) }, []string{"Show the step settings|Hide the step settings", "More actions"}},
 		{"transcripts", func(a *app) { a.navigate("/transcripts") }, []string{"Search transcripts", "Export all"}},
@@ -112,7 +112,7 @@ func TestHeaderControlsOneHeight(t *testing.T) {
 		a.navigate("/assets")
 		tt.Frame()
 		tt.Frame()
-		sr, _ := tt.Find("Search assets")
+		sr, _ := tt.Find("Search history")
 		want := sr.H
 		t.Logf("%s: search %.2f", cfg.name, want)
 		for _, p := range pages {

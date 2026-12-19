@@ -207,7 +207,7 @@ func TestShortcutOrder(t *testing.T) {
 			t.Errorf("⌘%d: %s, want %s", i+1, got, p)
 		}
 	}
-	for _, s := range []string{"Home", "Voices", "Projects", "Assets", "Text to speech", "New voice", "Stories", "Audiobook", "Dub",
+	for _, s := range []string{"Home", "Voices", "Projects", "History", "Text to speech", "New voice", "Stories", "Audiobook", "Dub",
 		"Speech to text", "Voice isolator", "Dictation", "More", "Developers", "Settings"} {
 		if !tt.HasText(s) {
 			t.Errorf("the window lacks %q", s)
