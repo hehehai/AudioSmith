@@ -413,9 +413,11 @@ func TestSidebarFooterButtonsMatchSize(t *testing.T) {
 	a.notices = []core.Notification{{ID: "n1", Title: "Done", Read: false}}
 	a.bump()
 
-	check := func(mode string, w, h float32) {
+	check := func(mode string, rail bool, wantW, wantH float32) {
 		t.Helper()
-		tt.Resize(w, h)
+		a.setRail(rail)
+		a.bump()
+		tt.Resize(1200, 800)
 		tt.Frame()
 		tt.Frame()
 		rSet, ok1 := tt.Find(i18n.T("Settings"))
@@ -424,10 +426,10 @@ func TestSidebarFooterButtonsMatchSize(t *testing.T) {
 		if !ok1 || !ok2 || !ok3 {
 			t.Fatalf("%s: missing footer button (set=%v dev=%v bell=%v)", mode, ok1, ok2, ok3)
 		}
-		if rSet.W != rDev.W || rSet.H != rDev.H || rBell.W != rSet.W || rBell.H != rSet.H {
-			t.Fatalf("%s: footer button sizes mismatch: settings=%+v developers=%+v bell=%+v", mode, rSet, rDev, rBell)
+		if rSet.W != wantW || rSet.H != wantH || rDev.W != wantW || rDev.H != wantH || rBell.W != wantW || rBell.H != wantH {
+			t.Fatalf("%s: footer button sizes mismatch (want %vx%v): settings=%+v developers=%+v bell=%+v", mode, wantW, wantH, rSet, rDev, rBell)
 		}
 	}
-	check("full", 1200, 800)
-	check("rail", 700, 800)
+	check("full", false, footBtnW, footBtnH)
+	check("rail", true, railBtnW, railBtnH)
 }

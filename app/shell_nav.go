@@ -384,55 +384,14 @@ func (a *app) railButton(key string, ic icons.Icon, label, tip string, selected 
 		})
 }
 
-// railButtonDyn is a persistent button of the rail or sidebar footer:
-// Bold on the pressed face while selected, a dot for a badge, reactive
-// without tearing down the button node on routine a.rev bumps.
+// railButtonDyn is a persistent button of the collapsed rail (36×32, 18px icon).
 func (a *app) railButtonDyn(key string, ic icons.Icon, label, tip string, selected func() bool, badge func() string, click func()) {
-	c := ui.Current()
-	t := curTheme(c)
-	k := tok(t)
-	selMemo := ui.NewMemo(func() bool {
-		if selected == nil {
-			return false
-		}
-		return selected()
-	})
-	badgeMemo := ui.NewMemo(func() string {
-		if badge == nil {
-			return ""
-		}
-		return badge()
-	})
-	b := ui.ButtonBase().Key(key).Style(
-		style.Width(px(t, 36)),
-		style.Height(px(t, 32)),
-		style.Radius(px(t, radiusControl)),
-		style.Align(style.Center),
-		style.Justify(style.Center),
-		style.Hover(style.Background(k.Hover)),
-		style.Dynamic(func() style.Attr {
-			if selMemo.Get() {
-				return style.Of(style.Background(k.Pressed), style.Hover(style.Background(k.Pressed)))
-			}
-			return style.Attr{}
-		}),
-	).Tooltip(tip).Label(label)
-	b.Children(func() {
-		ui.Dynamic(func() {
-			sel := selMemo.Get()
-			col := k.Text2
-			if sel {
-				col = k.Text
-			}
-			ui.Icon(ic.Get(sel)).Style(style.Width(px(t, 18)), style.Height(px(t, 18)), style.TextColor(col))
-		})
-		ui.Dynamic(func() {
-			if badgeMemo.Get() != "" {
-				ui.Box().Style(style.Position(style.Absolute), style.Top(px(t, 4)), style.Right(px(t, 5)), style.Width(px(t, 7)), style.Height(px(t, 7)), style.Radius(px(t, 4)), style.Background(k.Accent))
-			}
-		})
-	})
-	b.OnClick(click)
+	a.sideIconButtonDyn(key, ic, label, tip, false, selected, badge, click)
+}
+
+// footButtonDyn is a compact persistent button of the full sidebar footer (28×28, 15px icon).
+func (a *app) footButtonDyn(key string, ic icons.Icon, label, tip string, selected func() bool, badge func() string, click func()) {
+	a.sideIconButtonDyn(key, ic, label, tip, true, selected, badge, click)
 }
 
 // syncNav makes the sidebar follow the router (Back, deep links, ⌘1…),
@@ -552,7 +511,7 @@ func (a *app) sidebar() {
 			})
 		})
 		ui.Row().Key("nav-foot").Style(style.Gap(px(t, 4)), style.Align(style.Center), style.Padding(0, px(t, 10))).Role(ui.RoleGroup).Label(i18n.T("Developers and Settings")).Children(func() {
-			a.railButtonDyn("foot/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"),
+			a.footButtonDyn("foot/settings", icons.Settings, i18n.T("Settings"), tip(i18n.T("Settings"), "⌘,"),
 				func() bool { _ = a.rev.Get(); return a.settingsOpen },
 				nil,
 				func() { a.openPage("/settings") })
@@ -563,7 +522,7 @@ func (a *app) sidebar() {
 				if keys := pageKeys(path); keys != "" {
 					tTip = tip(title, keys)
 				}
-				a.railButtonDyn("foot"+path, p.icon, title, tTip,
+				a.footButtonDyn("foot"+path, p.icon, title, tTip,
 					func() bool { _ = a.rev.Get(); return !a.settingsOpen && a.nav == path },
 					func() string { _ = a.rev.Get(); return a.navBadge(path) },
 					func() { a.openPage(path) })
