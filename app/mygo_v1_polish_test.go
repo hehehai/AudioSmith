@@ -1,11 +1,13 @@
 package main
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
@@ -278,8 +280,8 @@ func TestTooltipDelayFadeRadiiAndReduceMotion(t *testing.T) {
 	if !th.TooltipRest {
 		t.Fatalf("TooltipRest = false, want true")
 	}
-	if th.TooltipFadeIn != 180*time.Millisecond || th.TooltipFadeOut != 120*time.Millisecond {
-		t.Fatalf("TooltipFadeIn/Out = %v/%v, want 180ms/120ms", th.TooltipFadeIn, th.TooltipFadeOut)
+	if th.TooltipFadeIn != 0 || th.TooltipFadeOut != 0 {
+		t.Fatalf("TooltipFadeIn/Out = %v/%v, want 0/0 (no translucent fade ghosts)", th.TooltipFadeIn, th.TooltipFadeOut)
 	}
 	if th.Radius != radiusControl || th.PopupRadius != radiusMenu || th.DialogRadius != radiusDialog || th.TooltipRadius != radiusTag {
 		t.Fatalf("unexpected theme radii: Radius=%v Popup=%v Dialog=%v Tooltip=%v",
@@ -318,5 +320,132 @@ func TestSliderPtrDoesNotBumpAndLocalPtrDoesNotLeak(t *testing.T) {
 	}
 	if got := len(a.ptrs); got != basePtrs {
 		t.Fatalf("a.ptrs leaked across bumps: before=%d after=%d", basePtrs, got)
+	}
+}
+
+func sampleTooltipExtremes(img *image.RGBA, r ui.Rect) (bg, fg s.Color, contrast float64) {
+	b := img.Bounds()
+	minX := max(b.Min.X, int(math.Floor(float64(r.X)))+2)
+	maxX := min(b.Max.X, int(math.Ceil(float64(r.X+r.W)))-2)
+	minY := max(b.Min.Y, int(math.Floor(float64(r.Y)))+2)
+	maxY := min(b.Max.Y, int(math.Ceil(float64(r.Y+r.H)))-2)
+	hist := make(map[s.Color]int)
+	var bgCol s.Color
+	bestCount := 0
+	for y := minY; y < maxY; y++ {
+		for x := minX; x < maxX; x++ {
+			c := img.RGBAAt(x, y)
+			sc := s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+			hist[sc]++
+			if hist[sc] > bestCount {
+				bestCount = hist[sc]
+				bgCol = sc
+			}
+		}
+	}
+	fgCol := bgCol
+	bestCR := 1.0
+	for sc := range hist {
+		if cr := wcagContrast(sc, bgCol); cr > bestCR {
+			bestCR = cr
+			fgCol = sc
+		}
+	}
+	return bgCol, fgCol, bestCR
+}
+
+func absDiff8(a, b uint8) uint8 {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
+// TestTooltipInstantOpaqueNoFadeGhostsAcrossThemes verifies that across all
+// 8 color themes (light and dark), tooltips appear immediately at full opacity
+// with >= 7:1 rendered contrast and vanish cleanly without translucent or
+// blank-text fade ghosts when moving rapidly across adjacent rows.
+func TestTooltipInstantOpaqueNoFadeGhostsAcrossThemes(t *testing.T) {
+	prevTheme := colorThemeID()
+	t.Cleanup(func() { setColorTheme(prevTheme) })
+
+	for _, p := range colorThemePresets {
+		for _, dark := range []bool{false, true} {
+			mode := "light"
+			if dark {
+				mode = "dark"
+			}
+			setColorTheme(p.ID)
+			var th ui.Theme
+			if dark {
+				th = *ui.DarkTheme()
+			} else {
+				th = *ui.LightTheme()
+			}
+			styleTheme(&th)
+
+			tt := ui.NewTester(func() {
+				c := ui.Current()
+				c.SetTheme(&th)
+				c.SetTooltipStyle(tooltipStyle())
+				k := tok(c.Theme())
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(k.Bg), s.Padding(30), s.Gap(8)).Children(func() {
+					ui.ButtonBase().Style(s.Width(220), s.Height(36), s.Background(k.Bg)).Label("row-1").Tooltip("Open the voice's details")
+					ui.ButtonBase().Style(s.Width(220), s.Height(36), s.Background(k.Bg)).Label("row-2").Tooltip("Second voice details")
+				})
+			}, 420, 220)
+
+			tt.Frame()
+			r1, ok1 := tt.Find("row-1")
+			r2, ok2 := tt.Find("row-2")
+			if !ok1 || !ok2 {
+				tt.Close()
+				t.Fatalf("%s/%s: rows not found", p.ID, mode)
+			}
+
+			// Hover row-1 until tooltip appears: must be 100% opaque immediately.
+			tt.MoveTo(ui.Point{X: r1.X + 40, Y: r1.Y + 18})
+			tt.Advance(tooltipDelay + 16*time.Millisecond)
+			if !tt.HasText("Open the voice's details") {
+				tt.Close()
+				t.Fatalf("%s/%s: tooltip did not show", p.ID, mode)
+			}
+			if tt.Animating() {
+				t.Errorf("%s/%s: tooltip still animating opacity on enter", p.ID, mode)
+			}
+			tr, ok := tt.Find("Open the voice's details")
+			if !ok {
+				tt.Close()
+				t.Fatalf("%s/%s: tooltip rect not found", p.ID, mode)
+			}
+			bg, fg, cr := sampleTooltipExtremes(tt.Image(), tr)
+			if absDiff8(bg.R, th.Inverse.R) > 3 || absDiff8(bg.G, th.Inverse.G) > 3 || absDiff8(bg.B, th.Inverse.B) > 3 {
+				t.Errorf("%s/%s: tooltip bg %v != Inverse %v (translucent fade ghost)", p.ID, mode, bg, th.Inverse)
+			}
+			if cr < 7.0 {
+				t.Errorf("%s/%s: tooltip rendered contrast %.2f < 7.0 (fg=%v bg=%v)", p.ID, mode, cr, fg, bg)
+			}
+
+			// Rapidly switch to row-2: old tooltip must be gone immediately (no double ghosts).
+			tt.MoveTo(ui.Point{X: r2.X + 40, Y: r2.Y + 18})
+			tt.Advance(32 * time.Millisecond)
+			if tt.HasText("Open the voice's details") {
+				t.Errorf("%s/%s: old tooltip lingered after moving to row-2", p.ID, mode)
+			}
+			if tt.Animating() {
+				t.Errorf("%s/%s: tooltip animating fade ghost across row switch", p.ID, mode)
+			}
+
+			// Move off both rows: no lingering tooltip or exit animation.
+			tt.MoveTo(ui.Point{X: 5, Y: 5})
+			tt.Advance(16 * time.Millisecond)
+			if tt.HasText("Open the voice's details") || tt.HasText("Second voice details") {
+				t.Errorf("%s/%s: tooltip lingered after pointer left rows", p.ID, mode)
+			}
+			if tt.Animating() {
+				t.Errorf("%s/%s: tooltip animating exit fade after pointer left", p.ID, mode)
+			}
+			tt.Close()
+		}
 	}
 }

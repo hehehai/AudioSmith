@@ -19,9 +19,12 @@ const (
 	motionSidebarDur = 190 * time.Millisecond
 	motionPageDur    = 150 * time.Millisecond
 
-	tooltipDelay   = 750 * time.Millisecond
-	tooltipFadeIn  = 180 * time.Millisecond
-	tooltipFadeOut = 120 * time.Millisecond
+	tooltipDelay = 750 * time.Millisecond
+	// Tooltips show and hide at full opacity (matching MyGo 1.0's default
+	// overlay behaviour) so rapid hover transitions across rows never pass
+	// through translucent pale-grey or blank-text intermediate fade frames.
+	tooltipFadeIn  = 0
+	tooltipFadeOut = 0
 
 	// modalBackdropBlur is the native backdrop blur sigma (DIPs) behind
 	// modal dialogs and sheets.
