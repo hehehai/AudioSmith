@@ -192,6 +192,18 @@ func TestColorThemePersistenceAndNormalization(t *testing.T) {
 	if got := legacy.Get().Appearance.ColorTheme; got != "" {
 		t.Fatalf("legacy ocean ColorTheme normalized to %q, want empty", got)
 	}
+	if err := legacy.Update(ctx, func(s *Settings) { s.General.Language = "zh-Hans" }); err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Appearance map[string]json.RawMessage `json:"appearance"`
+	}
+	if err := json.Unmarshal(docs.m[Key], &saved); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := saved.Appearance["color_theme"]; ok {
+		t.Fatalf("unrelated save retained legacy color_theme: %s", docs.m[Key])
+	}
 
 	// Setting a theme and resetting to Defaults() restores "".
 	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = "paper" }); err != nil {

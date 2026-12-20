@@ -16,6 +16,8 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+
+	famsettings "github.com/hehehai/actnowkit/settings"
 )
 
 // Version is the schema version Defaults writes. Bump it when a field's
@@ -131,8 +133,11 @@ type Updates struct {
 }
 
 // AutoCheckOn says whether updates are checked once a day (on unless the
-// user turned it off).
-func (u Updates) AutoCheckOn() bool { return u.AutoCheck == nil || *u.AutoCheck }
+// user turned it off). Keep the local JSON struct: the kit's AppUpdates
+// has an extra seenNotes field not stored by AudioSmith.
+func (u Updates) AutoCheckOn() bool {
+	return (famsettings.AppUpdates{AutoCheck: u.AutoCheck}).AutoCheckOn()
+}
 
 // General: language and app behaviour.
 type General struct {
@@ -155,7 +160,8 @@ func (g General) ShowMenuBar() bool { return !g.HideMenuBar }
 // ShowDock reports whether the Dock icon is shown (on by default).
 func (g General) ShowDock() bool { return !g.HideDock }
 
-// Appearance: theme and scale.
+// Appearance: theme and scale. Keep AudioSmith's color_theme key and
+// advanced sections instead of embedding the kit's AppAppearance.
 type Appearance struct {
 	Theme        string  `json:"theme"`                 // "system" | "light" | "dark"
 	ColorTheme   string  `json:"color_theme,omitempty"` // "" (AudioSmith default) or an id in ColorThemes
@@ -257,9 +263,10 @@ type Privacy struct {
 // behaviour (Kokoro first, autoplay on, system theme, English unless the
 // system language is supported).
 func Defaults() Settings {
+	appearance := famsettings.DefaultAppearance()
 	s := Settings{
 		Version:    Version,
-		Appearance: Appearance{Theme: "system", Scale: 1},
+		Appearance: Appearance{Theme: appearance.Theme, Scale: appearance.Scale},
 		Studio:     Studio{Autoplay: true},
 		Models:     Models{AutoUnload: DefaultAutoUnload},
 	}

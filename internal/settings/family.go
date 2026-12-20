@@ -7,6 +7,8 @@ package settings
 import (
 	"maps"
 	"time"
+
+	famsettings "github.com/hehehai/actnowkit/settings"
 )
 
 // Family: AudioSmith's own bookkeeping for the ActNow family. The shared
@@ -18,7 +20,8 @@ type Family struct {
 	// ("Use a different setting for this app"), by the family's key
 	// ("general.language", "network.proxy", "network.hfEndpoints",
 	// "models.root"). A key that is missing follows: new installs follow
-	// everything (spec §9.3), so only false is kept (normalize).
+	// everything (spec §9.3), so only false is kept (normalize). Unlike
+	// the kit's FamilyState, a nil map does not encode migration status.
 	Follow map[string]bool `json:"follow,omitempty"`
 	// SharedMigrated: the first-run merge of AudioSmith's settings with
 	// the family's (spec §9.4) is done.
@@ -41,8 +44,7 @@ type Family struct {
 
 // Follows reports whether the shared setting key follows the family's.
 func (f Family) Follows(key string) bool {
-	v, ok := f.Follow[key]
-	return !ok || v
+	return famsettings.Follow(f.Follow).Of(key)
 }
 
 // SetFollows sets key's follow flag (only false is kept).

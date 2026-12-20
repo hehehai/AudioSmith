@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	famsettings "github.com/hehehai/actnowkit/settings"
+	"github.com/hehehai/actnowkit/theme"
 )
 
 // Key is the document the settings are stored under (store.Documents).
@@ -21,17 +24,17 @@ type Documents interface {
 }
 
 // Scales are the UI scales Appearance offers (90, 100, 110 and 125 %).
-var Scales = []float64{0.9, 1, 1.1, 1.25}
+var Scales = slices.Clone(famsettings.DefaultScales)
 
 // Themes are the values of Appearance.Theme.
-var Themes = []string{"system", "light", "dark"}
+var Themes = slices.Clone(famsettings.ThemeModes)
 
 // ColorThemes are the values of Appearance.ColorTheme in Settings →
 // Appearance's 4×2 grid order: row 1 is the four light themes (""
 // AudioSmith's own neutral look, Snow Blue, Sakura Pink, Soft Ivory)
 // and row 2 is the four dark themes (Midnight Purple, Graphite Gold,
 // Pine Green, Sunset Orange).
-var ColorThemes = []string{"", "snow", "sakura", "paper", "midnight", "graphite", "pine", "sunset"}
+var ColorThemes = theme.PresetIDs()
 
 // Store implements Service over Documents.
 type Store struct {
@@ -147,20 +150,20 @@ func clone(s Settings) Settings {
 // normalize keeps values in their ranges.
 func normalize(s Settings) Settings {
 	s.Version = Version
+	// Exact IDs only: unlike the kit's whole-section normalizer, do not
+	// trim or case-fold a stored mode, or accept the removed ocean preset.
 	if !slices.Contains(Themes, s.Appearance.Theme) {
 		s.Appearance.Theme = "system"
 	}
 	if !slices.Contains(ColorThemes, s.Appearance.ColorTheme) {
 		s.Appearance.ColorTheme = ""
 	}
-	// Snap the scale to the nearest offered one.
-	best := 1.0
-	for _, v := range Scales {
-		if abs(v-s.Appearance.Scale) < abs(best-s.Appearance.Scale) {
-			best = v
-		}
+	// AudioSmith always considered 1.0, even if absent from Scales.
+	scales := Scales
+	if !slices.Contains(scales, 1.0) {
+		scales = append([]float64{1.0}, scales...)
 	}
-	s.Appearance.Scale = best
+	s.Appearance.Scale = famsettings.SnapScale(s.Appearance.Scale, scales)
 	s.Models.CacheDir = strings.TrimSpace(s.Models.CacheDir)
 	s.Models.Proxy = strings.TrimSpace(s.Models.Proxy)
 	var eps []string
@@ -178,13 +181,6 @@ func normalize(s Settings) Settings {
 	normalizeExport(&s)
 	normalizeFamily(&s)
 	return s
-}
-
-func abs(f float64) float64 {
-	if f < 0 {
-		return -f
-	}
-	return f
 }
 
 type memDocs struct {
