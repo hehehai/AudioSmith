@@ -45,9 +45,10 @@ type navState struct {
 // sidebarChromeKey rebuilds the sidebar skeleton only when locale,
 // appearance, or UI scale changes — never on routine a.rev bumps.
 type sidebarChromeKey struct {
-	locale string
-	dark   bool
-	scale  float32
+	locale     string
+	dark       bool
+	scale      float32
+	colorTheme string
 }
 
 // navSelKey rebuilds the ui.Sidebar items only when the active nav item
@@ -160,7 +161,7 @@ func (a *app) sidebarFrame(page func()) {
 	chromeKey := ui.NewMemo(func() sidebarChromeKey {
 		_ = a.rev.Get()
 		t := c.Theme()
-		return sidebarChromeKey{locale: i18n.Locale(), dark: t.Dark, scale: px(t, 1)}
+		return sidebarChromeKey{locale: i18n.Locale(), dark: t.Dark, scale: px(t, 1), colorTheme: colorThemeID()}
 	})
 	ui.Effect(func() {
 		_ = a.rev.Get()

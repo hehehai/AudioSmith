@@ -102,7 +102,12 @@ var settingsAliases = map[string]string{
 // the service (saved in the background, then announced with Changed).
 // fn must only set fields, as it runs on both.
 func (a *app) updateSettings(fn func(*settings.Settings)) {
+	prevColor := a.prefs.Appearance.ColorTheme
 	fn(&a.prefs)
+	if a.prefs.Appearance.ColorTheme != prevColor {
+		setColorTheme(a.prefs.Appearance.ColorTheme)
+		a.syncFeedbackPalette()
+	}
 	a.bump()
 	if a.fbWin != nil {
 		a.fbWin.Invalidate()
@@ -118,6 +123,13 @@ func (a *app) updateSettings(fn func(*settings.Settings)) {
 // settingsChanged applies saved settings to the app.
 func (a *app) settingsChanged(old, new settings.Settings) {
 	a.prefs = new
+	if old.Appearance.ColorTheme != new.Appearance.ColorTheme {
+		setColorTheme(new.Appearance.ColorTheme)
+		a.syncFeedbackPalette()
+		if a.fbWin != nil {
+			a.fbWin.Invalidate()
+		}
+	}
 	if old.General.Language != new.General.Language {
 		a.applyLocale()
 	}
@@ -222,6 +234,8 @@ func (a *app) applyLocale() {
 func (a *app) applyTheme(textScale float32) {
 	c := ui.Current()
 	ap := a.prefs.Appearance
+	setColorTheme(ap.ColorTheme)
+	a.syncFeedbackPalette()
 	themed := func(base *ui.Theme) *ui.Theme {
 		th := *base
 		if textScale > 0 {

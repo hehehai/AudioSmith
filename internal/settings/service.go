@@ -26,6 +26,10 @@ var Scales = []float64{0.9, 1, 1.1, 1.25}
 // Themes are the values of Appearance.Theme.
 var Themes = []string{"system", "light", "dark"}
 
+// ColorThemes are the values of Appearance.ColorTheme ("" is AudioSmith's
+// own neutral look, followed by the seven tinted themes).
+var ColorThemes = []string{"", "midnight", "snow", "sakura", "graphite", "pine", "sunset", "ocean"}
+
 // Store implements Service over Documents.
 type Store struct {
 	docs    Documents
@@ -142,6 +146,9 @@ func normalize(s Settings) Settings {
 	s.Version = Version
 	if !slices.Contains(Themes, s.Appearance.Theme) {
 		s.Appearance.Theme = "system"
+	}
+	if !slices.Contains(ColorThemes, s.Appearance.ColorTheme) {
+		s.Appearance.ColorTheme = ""
 	}
 	// Snap the scale to the nearest offered one.
 	best := 1.0

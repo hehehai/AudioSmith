@@ -328,7 +328,7 @@ func (a *app) view() {
 	a.watchMainRefresh(c)
 	textScale := ui.Untrack(c.Preferences).TextScale
 	a.applyTheme(textScale)
-	a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
+	a.lastTheme, a.lastColorTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.ColorTheme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
 		c.DisableAnimations()
 	}
@@ -356,8 +356,8 @@ func (a *app) view() {
 		if a.uiCtx != c {
 			return
 		}
-		if scale := c.Preferences().TextScale; scale != textScale || a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
-			a.lastTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
+		if scale := c.Preferences().TextScale; scale != textScale || a.prefs.Appearance.Theme != a.lastTheme || a.prefs.Appearance.ColorTheme != a.lastColorTheme || a.prefs.Appearance.Scale != a.lastScale || a.prefs.Appearance.ReduceMotion != a.lastRedMot {
+			a.lastTheme, a.lastColorTheme, a.lastScale, a.lastRedMot = a.prefs.Appearance.Theme, a.prefs.Appearance.ColorTheme, a.prefs.Appearance.Scale, a.prefs.Appearance.ReduceMotion
 			textScale = scale
 			a.applyTheme(scale)
 		}
@@ -394,6 +394,7 @@ func (a *app) view() {
 					ui.Dynamic(func() {
 						_ = a.rev.Get()
 						_ = a.logsRev.Get()
+						_ = c.Theme()
 						a.logsView(true)
 					})
 				})

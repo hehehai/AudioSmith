@@ -80,8 +80,9 @@ func (a *app) windowPresenceSettings() {
 func (a *app) appearanceSettings() {
 	a.revealAnchor("appearance")
 	settingGroup(i18n.T("Appearance"), func() {
-		settingRow("theme", i18n.T("Theme"), "", func() {
-			segmentedStyle(usePtr(a, &a.theme), i18n.T("System"), i18n.T("Light"), i18n.T("Dark")).Key("theme-seg").Label(i18n.T("Theme")).OnChange(func() {
+		a.colorThemeRow()
+		settingRow("theme", i18n.T("Light or dark"), "", func() {
+			segmentedStyle(usePtr(a, &a.theme), i18n.T("System"), i18n.T("Light"), i18n.T("Dark")).Key("theme-seg").Label(i18n.T("Light or dark")).OnChange(func() {
 				a.pullPtr(&a.theme)
 				defer a.bump()
 				theme := settings.Themes[a.theme]

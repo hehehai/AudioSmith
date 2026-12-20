@@ -131,3 +131,67 @@ func TestGeneralIconVisibilityDefaultsAndRoundTrip(t *testing.T) {
 		t.Fatalf("expected both visible after restore: %+v", restored.General)
 	}
 }
+
+func TestColorThemePersistenceAndNormalization(t *testing.T) {
+	ctx := context.Background()
+	if def := Defaults().Appearance.ColorTheme; def != "" {
+		t.Fatalf("default ColorTheme = %q, want empty", def)
+	}
+	if len(ColorThemes) != 8 {
+		t.Fatalf("len(ColorThemes) = %d, want 8", len(ColorThemes))
+	}
+
+	docs := &memDocs{}
+	st, err := Open(ctx, docs, nil)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	// Every valid color theme saves and survives reopening from storage.
+	for _, id := range ColorThemes {
+		if err := st.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = id }); err != nil {
+			t.Fatalf("update %q: %v", id, err)
+		}
+		if got := st.Get().Appearance.ColorTheme; got != id {
+			t.Fatalf("Get() ColorTheme = %q, want %q", got, id)
+		}
+		reopened, err := Open(ctx, docs, nil)
+		if err != nil {
+			t.Fatalf("reopen %q: %v", id, err)
+		}
+		if got := reopened.Get().Appearance.ColorTheme; got != id {
+			t.Fatalf("reopened ColorTheme = %q, want %q", got, id)
+		}
+	}
+
+	// Unknown values normalize safely back to "".
+	if err := st.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = "neon" }); err != nil {
+		t.Fatalf("update invalid: %v", err)
+	}
+	if got := st.Get().Appearance.ColorTheme; got != "" {
+		t.Fatalf("invalid ColorTheme normalized to %q, want empty", got)
+	}
+
+	// Dirty stored JSON with an unknown color_theme normalizes on Open.
+	docs.m[Key] = []byte(`{"version":2,"appearance":{"theme":"dark","color_theme":"unknown-theme","scale":1}}`)
+	loaded, err := Open(ctx, docs, nil)
+	if err != nil {
+		t.Fatalf("open dirty: %v", err)
+	}
+	if got := loaded.Get().Appearance.ColorTheme; got != "" {
+		t.Fatalf("dirty ColorTheme normalized to %q, want empty", got)
+	}
+
+	// Setting a theme and resetting to Defaults() restores "".
+	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = "ocean" }); err != nil {
+		t.Fatalf("set ocean: %v", err)
+	}
+	if got := loaded.Get().Appearance.ColorTheme; got != "ocean" {
+		t.Fatalf("set ocean got %q", got)
+	}
+	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance = Defaults().Appearance }); err != nil {
+		t.Fatalf("reset appearance: %v", err)
+	}
+	if got := loaded.Get().Appearance.ColorTheme; got != "" {
+		t.Fatalf("reset ColorTheme = %q, want empty", got)
+	}
+}

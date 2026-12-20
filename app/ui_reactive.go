@@ -42,6 +42,7 @@ type uiSync struct {
 	revealAnchors    map[string]ui.Element
 	onPageBuild      func()
 	lastTheme        string
+	lastColorTheme   string
 	lastScale        float64
 	lastRedMot       bool
 }

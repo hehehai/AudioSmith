@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/actnowkit/family"
 	"github.com/hehehai/actnowkit/feedback"
 	fbui "github.com/hehehai/actnowkit/feedbackui"
@@ -30,9 +31,11 @@ var openExternal = func(u string) { go mygo.Shell.OpenExternal(u) }
 // feedbackState is the feedback's state (main thread, but for the
 // snapshot and the reports, which other goroutines read).
 type feedbackState struct {
-	fbMgr  *feedback.Manager
-	fbWin  *fbui.Window
-	fbStop func() // stops Resume (feedback.go)
+	fbMgr   *feedback.Manager
+	fbWin   *fbui.Window
+	fbLight *fbui.Palette
+	fbDark  *fbui.Palette
+	fbStop  func() // stops Resume (feedback.go)
 	// fbOptions are the window's options before fbUse fills in
 	// AudioSmith's (tests set Headless).
 	fbOptions fbui.Options
@@ -86,7 +89,9 @@ func (a *app) fbUse(m *feedback.Manager) {
 		o.StepName = feedbackStepName
 	}
 	if o.Theme.Light == nil && o.Theme.Dark == nil && !o.Theme.FromMyGo {
-		o.Theme.Light, o.Theme.Dark = feedbackPalette(false), feedbackPalette(true)
+		setColorTheme(a.prefs.Appearance.ColorTheme)
+		a.fbLight, a.fbDark = feedbackPalette(false), feedbackPalette(true)
+		o.Theme.Light, o.Theme.Dark = a.fbLight, a.fbDark
 		o.Theme.Radius = radiusControl
 	}
 	if o.Texts == nil {
@@ -113,11 +118,10 @@ func noEllipsis(t family.Text) family.Text {
 	return family.Text{EN: strings.TrimSuffix(t.EN, "…"), ZH: strings.TrimSuffix(t.ZH, "…")}
 }
 
-// feedbackPalette is the window in AudioSmith's tokens (ui_tokens.go): the
-// same greys and teal as the window's defaults, AudioSmith's red-orange
-// for errors.
+// feedbackPalette builds the feedback window's palette from AudioSmith's
+// active colour theme tokens (ui_tokens.go).
 func feedbackPalette(dark bool) *fbui.Palette {
-	k := makeTokens(dark)
+	k := tok(&ui.Theme{Dark: dark})
 	p := fbui.LightPalette()
 	if dark {
 		p = fbui.DarkPalette()
@@ -126,10 +130,25 @@ func feedbackPalette(dark bool) *fbui.Palette {
 	p.Background, p.Raised, p.Track, p.Separator = g[0], g[1], g[2], g[3]
 	p.Border, p.BorderStrong, p.Placeholder, p.TextMuted = g[4], g[5], g[6], g[7]
 	p.TextSecondary, p.Text = g[8], g[9]
-	p.Accent, p.Danger = k.Accent, k.Danger
+	p.SegmentOn = g[0]
+	if dark {
+		p.SegmentOn = g[4]
+	}
+	p.Accent, p.AccentText, p.Danger = k.Accent, k.OnAccent, k.Danger
 	p.DangerBG = g[0].Mix(k.Danger, 0.1)
 	p.PrimaryFill, p.PrimaryText = k.Ink, k.OnInk
 	return p
+}
+
+// syncFeedbackPalette updates the feedback window's light and dark palettes
+// in place so an open feedback window follows colour-theme changes at once.
+func (a *app) syncFeedbackPalette() {
+	if a.fbLight != nil {
+		*a.fbLight = *feedbackPalette(false)
+	}
+	if a.fbDark != nil {
+		*a.fbDark = *feedbackPalette(true)
+	}
 }
 
 // fbDarkMode is Settings → Appearance's theme (nil: the system's).

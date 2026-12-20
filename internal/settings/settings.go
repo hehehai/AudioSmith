@@ -157,9 +157,10 @@ func (g General) ShowDock() bool { return !g.HideDock }
 
 // Appearance: theme and scale.
 type Appearance struct {
-	Theme        string  `json:"theme"`        // "system" | "light" | "dark"
-	Scale        float64 `json:"scale"`        // UI scale, 0.9–1.25 (1 = 100 %)
-	ReduceMotion bool    `json:"reduceMotion"` // in addition to the system setting
+	Theme        string  `json:"theme"`                 // "system" | "light" | "dark"
+	ColorTheme   string  `json:"color_theme,omitempty"` // "" (AudioSmith default) or an id in ColorThemes
+	Scale        float64 `json:"scale"`                 // UI scale, 0.9–1.25 (1 = 100 %)
+	ReduceMotion bool    `json:"reduceMotion"`          // in addition to the system setting
 	// M7a (setup.go): the sidebar as icons only, its width in DIPs at 100 %
 	// (0 = the default) and the sidebar sections the user closed. (0.3
 	// dropped M7a's accent palette: a stored "palette" is ignored, and

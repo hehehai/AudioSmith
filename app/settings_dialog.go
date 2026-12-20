@@ -231,6 +231,7 @@ func (a *app) settingsDialog() {
 							return
 						}
 						_ = a.rev.Get()
+						_ = c.Theme()
 						a.settingsNavItems()
 					})
 				})

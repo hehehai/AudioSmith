@@ -8,6 +8,9 @@ package main
 // rest with tok(t).
 
 import (
+	"sync"
+	"sync/atomic"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -94,8 +97,8 @@ type tokens struct {
 	Ink, InkHover, InkPressed, OnInk s.Color
 	// Accent: state only (selection, progress, focus, links, playing);
 	// AccentInk is the accent as text on the background (markup, counts),
-	// darker in the light theme for contrast.
-	Accent, AccentSoft, AccentInk s.Color
+	// darker in the light theme for contrast; OnAccent is text drawn on Accent.
+	Accent, AccentSoft, AccentInk, OnAccent s.Color
 	// Record: recording and destructive actions (red-orange).
 	Record, RecordSoft s.Color
 	// Semantic colours, for small dots and text only.
@@ -103,19 +106,36 @@ type tokens struct {
 }
 
 func makeTokens(dark bool) *tokens {
-	g := lightGreys
-	ac := accents[accentName]
-	accent := s.Hex(ac.light)
-	k := &tokens{G: g}
-	if dark {
-		g = darkGreys
-		accent = s.Hex(ac.dark)
-		k = &tokens{G: g,
-			InkHover: s.Hex("#dcdcdc"), InkPressed: s.Hex("#c4c4c4"),
-			Record: s.Hex("#ff6b47"), Success: s.Hex("#3ccb7f"), Warning: s.Hex("#f2a53a"),
-		}
+	p := currentTokenPair()
+	return makeTokensFor(p.colorTheme, p.accent, dark)
+}
+
+func makeTokensFor(colorTheme, accentChoice string, dark bool) *tokens {
+	preset := colorThemeNamed(colorTheme)
+	n := themeNeutrals(preset.ID, dark)
+	g := n.G
+	var accent s.Color
+	if v, ok := preset.variant(dark); ok {
+		accent = s.Hex(v.Accent)
 	} else {
-		k.InkHover, k.InkPressed = s.Hex("#2e2e2e"), s.Hex("#454545")
+		ac, ok := accents[accentChoice]
+		if !ok {
+			ac = accents["teal"]
+		}
+		if dark {
+			accent = s.Hex(ac.dark)
+		} else {
+			accent = s.Hex(ac.light)
+		}
+	}
+	k := &tokens{
+		G:          g,
+		InkHover:   n.InkHover,
+		InkPressed: n.InkPressed,
+	}
+	if dark {
+		k.Record, k.Success, k.Warning = s.Hex("#ff6b47"), s.Hex("#3ccb7f"), s.Hex("#f2a53a")
+	} else {
 		k.Record, k.Success, k.Warning = s.Hex("#eb5230"), s.Hex("#1f9d55"), s.Hex("#c27803")
 	}
 	k.Bg, k.Sidebar, k.Subtle = g[0], g[1], g[1]
@@ -126,7 +146,7 @@ func makeTokens(dark bool) *tokens {
 		ink = s.Hex("#ffffff")
 		k.ActHover, k.ActPressed, k.BadgeFill = ink.Alpha(0.1), ink.Alpha(0.16), ink.Alpha(0.06)
 	}
-	k.Text, k.Text2, k.Text3 = g[9], g[7], g[6]
+	k.Text, k.Text2, k.Text3 = g[9], n.Text2, n.Text3
 	k.Ink, k.OnInk = g[9], g[0]
 	k.Accent = accent
 	k.AccentSoft = accent.Alpha(0.12)
@@ -135,32 +155,115 @@ func makeTokens(dark bool) *tokens {
 	if !dark {
 		k.AccentInk = accent.Mix(s.Hex("#000000"), 0.18)
 	}
+	if preset.ID != "" {
+		k.AccentInk = ensureReadableAccentInk(k.AccentInk, k.Bg, dark)
+		k.OnAccent = onAccentColor(accent)
+	} else {
+		k.OnAccent = s.Hex("#ffffff")
+		if dark && accentChoice == "teal" {
+			k.OnAccent = s.Hex("#06201c") // dark text on the light teal
+		}
+	}
 	k.RecordSoft = k.Record.Alpha(0.12)
 	k.Danger = k.Record
 	return k
 }
 
-// The tokens of each appearance, for accentName.
-var lightTokens, darkTokens = makeTokens(false), makeTokens(true)
+// tokenPair bundles the active colour theme, brand accent and computed
+// light/dark tokens so tok and styleTheme read consistent state without races.
+type tokenPair struct {
+	colorTheme string
+	accent     string
+	light      *tokens
+	dark       *tokens
+}
+
+var (
+	themeMu   sync.Mutex
+	themeLook atomic.Pointer[tokenPair]
+)
+
+// The tokens of each appearance, kept in sync for single-threaded tests
+// that inspect them directly; UI code reads them via tok(t).
+var lightTokens, darkTokens *tokens
+
+func init() {
+	pair := buildTokenPair("", accentName)
+	themeLook.Store(pair)
+	lightTokens, darkTokens = pair.light, pair.dark
+}
+
+func buildTokenPair(colorTheme, accent string) *tokenPair {
+	id := colorThemeNamed(colorTheme).ID
+	if _, ok := accents[accent]; !ok {
+		accent = "teal"
+	}
+	return &tokenPair{
+		colorTheme: id,
+		accent:     accent,
+		light:      makeTokensFor(id, accent, false),
+		dark:       makeTokensFor(id, accent, true),
+	}
+}
+
+func currentTokenPair() *tokenPair {
+	if p := themeLook.Load(); p != nil {
+		return p
+	}
+	return buildTokenPair("", accentName)
+}
+
+// colorThemeID returns the active colour theme id ("" for AudioSmith default).
+func colorThemeID() string { return currentTokenPair().colorTheme }
+
+// setColorTheme activates colour theme id (unknown ids fall back to "")
+// and atomically swaps light/dark tokens.
+func setColorTheme(id string) {
+	id = colorThemeNamed(id).ID
+	if p := themeLook.Load(); p != nil && p.colorTheme == id {
+		return
+	}
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	cur := currentTokenPair()
+	if cur.colorTheme == id {
+		return
+	}
+	pair := buildTokenPair(id, cur.accent)
+	themeLook.Store(pair)
+	lightTokens, darkTokens = pair.light, pair.dark
+}
 
 // setAccent makes name (a key of accents) the brand accent: the design
-// review's comparison shots use it.
+// review's comparison shots use it (effective when colorTheme is "").
 func setAccent(name string) {
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	if _, ok := accents[name]; !ok {
+		name = "teal"
+	}
 	accentName = name
-	lightTokens, darkTokens = makeTokens(false), makeTokens(true)
+	pair := buildTokenPair(currentTokenPair().colorTheme, name)
+	themeLook.Store(pair)
+	lightTokens, darkTokens = pair.light, pair.dark
 }
 
 // tok returns the tokens of t's appearance.
 func tok(t *ui.Theme) *tokens {
+	p := currentTokenPair()
 	if t.Dark {
-		return darkTokens
+		return p.dark
 	}
-	return lightTokens
+	return p.light
 }
 
 // styleTheme puts the tokens into th, MyGo's theme.
 func styleTheme(th *ui.Theme) {
-	k := tok(th)
+	p := currentTokenPair()
+	k := p.light
+	if th.Dark {
+		k = p.dark
+	}
 	th.Background = k.Bg
 	th.Surface = k.G[2]
 	th.SurfaceHover = k.G[3]
@@ -177,10 +280,7 @@ func styleTheme(th *ui.Theme) {
 		th.AccentHover = k.Accent.Mix(s.Hex("#ffffff"), 0.15)
 		th.AccentPressed = k.Accent.Mix(s.Hex("#000000"), 0.15)
 	}
-	th.AccentText = s.Hex("#ffffff")
-	if th.Dark && accentName == "teal" {
-		th.AccentText = s.Hex("#06201c") // dark text on the light teal
-	}
+	th.AccentText = k.OnAccent
 	th.Danger, th.Warning, th.Success = k.Danger, k.Warning, k.Success
 	th.Selection = k.Accent.Alpha(0.22)
 	th.Focus = k.Accent.Alpha(0.5)

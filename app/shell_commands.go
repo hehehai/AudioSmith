@@ -92,6 +92,16 @@ func (a *app) commands() []command {
 			a.updateSettings(func(s *settings.Settings) { s.Appearance.Theme = th.id })
 		})
 	}
+	for _, p := range colorThemePresets {
+		preset := p
+		cmdID := "color-theme/default"
+		if preset.ID != "" {
+			cmdID = "color-theme/" + preset.ID
+		}
+		add(cmdID, look, i18n.T("Color theme: %s", preset.Name()), "Color theme: "+preset.enName, "", a.prefs.Appearance.ColorTheme != preset.ID, func() {
+			a.chooseColorTheme(preset)
+		})
+	}
 	lang := i18n.T("Language")
 	for _, tag := range append([]string{""}, i18n.Supported()...) {
 		title := i18n.T("Follow the system language")
