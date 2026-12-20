@@ -3,7 +3,7 @@ package main
 // Design tokens (0.3 redesign, research/ui-design-spec.md): a neutral grey
 // scale, near-black ink for the one primary action of a view, one accent
 // for state (selection, progress, focus, links, what plays), and a
-// red-orange for recording and destructive actions. applyTheme puts them
+// red-orange for recording and destructive actions. styleTheme puts them
 // into MyGo's Theme, so that MyGo's widgets follow them; views read the
 // rest with tok(t).
 
@@ -13,68 +13,69 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/hehehai/actnowkit/theme"
 )
 
 // Unified corner radius scale, DIPs at 100 % (scale them with px).
 const (
-	radiusTag     = 8  // small tags, badges, chips, compact icon buttons
-	radiusControl = 10 // buttons, inputs, textareas, selects, segmented controls, list rows
-	radiusMenu    = 12 // menus, popovers, toasts
-	radiusCard    = 14 // standard and panel cards
+	radiusTag     = theme.RadiusTag     // small tags, badges, chips, compact icon buttons
+	radiusControl = theme.RadiusControl // buttons, inputs, textareas, selects, segmented controls, list rows
+	radiusMenu    = theme.RadiusMenu    // menus, popovers, toasts
+	radiusCard    = theme.RadiusCard    // standard and panel cards
 )
 
 // Type scale, DIPs at 100 % (px(t, fsBody)).
 const (
-	fsTitle   = 20 // page titles
-	fsSection = 15 // section headings, dialog titles
-	fsBody    = 13 // text
-	fsCaption = 12 // secondary lines, captions
-	fsMicro   = 11 // badges, keyboard hints
+	fsTitle   = theme.FsTitle   // page titles
+	fsSection = theme.FsSection // section headings, dialog titles
+	fsBody    = theme.FsBody    // text
+	fsCaption = theme.FsCaption // secondary lines, captions
+	fsMicro   = theme.FsMicro   // badges, keyboard hints
 )
 
 // Spacing steps, DIPs at 100 %: 4, 8, 12, 16, 20, 24, 32.
 const (
-	sp1 = 4
-	sp2 = 8
-	sp3 = 12
-	sp4 = 16
-	sp5 = 20
-	sp6 = 24
-	sp8 = 32
+	sp1 = theme.Sp1
+	sp2 = theme.Sp2
+	sp3 = theme.Sp3
+	sp4 = theme.Sp4
+	sp5 = theme.Sp5
+	sp6 = theme.Sp6
+	sp8 = theme.Sp8
 )
 
 // greys are the neutral scale, from the background (0) to the text (9).
 type greys [10]s.Color
 
-var (
-	lightGreys = greys{
-		s.Hex("#ffffff"), s.Hex("#f7f7f7"), s.Hex("#f2f2f2"), s.Hex("#ebebeb"), s.Hex("#e0e0e0"),
-		s.Hex("#c7c7c7"), s.Hex("#a3a3a3"), s.Hex("#6e6e6e"), s.Hex("#454545"), s.Hex("#111111"),
-	}
-	darkGreys = greys{
-		s.Hex("#151515"), s.Hex("#1c1c1c"), s.Hex("#232323"), s.Hex("#2b2b2b"), s.Hex("#353535"),
-		s.Hex("#4a4a4a"), s.Hex("#6b6b6b"), s.Hex("#a3a3a3"), s.Hex("#d0d0d0"), s.Hex("#f2f2f2"),
-	}
-)
+func styleColor(c theme.Color) s.Color { return s.RGBA(c.R, c.G, c.B, float32(c.A)/255) }
 
-// accentSet is an accent in the light and the dark theme.
-type accentSet struct{ light, dark string }
-
-// accents are the brand accent candidates; the design review (2026-10-14)
-// chose teal. accentName is the one in use.
-var accents = map[string]accentSet{
-	"blue":   {"#2f6bf0", "#4f86f7"},
-	"indigo": {"#5752e0", "#7d79f2"},
-	"teal":   {"#0d9384", "#2bb3a3"},
+func styleGreys(colors theme.Greys) (g greys) {
+	for i, c := range colors {
+		g[i] = styleColor(c)
+	}
+	return g
 }
 
-// accentName is the brand accent (a key of accents); setAccent changes
-// it.
-var accentName = "teal"
+var (
+	lightGreys = styleGreys(theme.LightGreys)
+	darkGreys  = styleGreys(theme.DarkGreys)
+)
+
+// normalizeBrandAccent keeps the three exact IDs used in AudioSmith's
+// design-review snapshots. Accent names never override a tinted theme.
+func normalizeBrandAccent(name string) string {
+	switch name {
+	case "blue", "indigo":
+		return name
+	default:
+		return theme.DefaultAccentID
+	}
+}
 
 // tokens are the colours of one appearance.
 type tokens struct {
-	G greys
+	shared theme.Tokens
+	G      greys
 	// Surfaces.
 	Bg      s.Color // pages, dialogs
 	Sidebar s.Color // the sidebar, the status bar
@@ -112,63 +113,64 @@ func makeTokens(dark bool) *tokens {
 }
 
 func makeTokensFor(colorTheme, accentChoice string, dark bool) *tokens {
-	preset := colorThemeNamed(colorTheme)
-	n := themeNeutrals(preset.ID, dark)
-	g := n.G
-	var accent s.Color
-	if v, ok := preset.variant(dark); ok {
-		accent = s.Hex(v.Accent)
-	} else {
-		ac, ok := accents[accentChoice]
-		if !ok {
-			ac = accents["teal"]
+	k := makeThemeTokens(colorTheme, accentChoice, dark)
+	return &tokens{
+		shared: k,
+		G:      styleGreys(k.G),
+		Bg:     styleColor(k.Bg), Sidebar: styleColor(k.Sidebar), Subtle: styleColor(k.Subtle),
+		Hover: styleColor(k.Hover), Pressed: styleColor(k.Pressed), Line: styleColor(k.Line),
+		ActHover: styleColor(k.ActHover), ActPressed: styleColor(k.ActPressed), BadgeFill: styleColor(k.BadgeFill),
+		Selected: styleColor(k.Selected), SelectedHover: styleColor(k.SelectedHover),
+		Text: styleColor(k.Text), Text2: styleColor(k.Text2), Text3: styleColor(k.Text3),
+		Ink: styleColor(k.Ink), InkHover: styleColor(k.InkHover), InkPressed: styleColor(k.InkPressed), OnInk: styleColor(k.OnInk),
+		Accent: styleColor(k.Accent), AccentFill: styleColor(k.AccentFill), AccentSoft: styleColor(k.AccentSoft),
+		AccentInk: styleColor(k.AccentInk), OnAccent: styleColor(k.OnAccent),
+		Record: styleColor(k.Record), RecordSoft: styleColor(k.RecordSoft),
+		Success: styleColor(k.Success), Warning: styleColor(k.Warning), Danger: styleColor(k.Danger),
+	}
+}
+
+// makeThemeTokens preserves AudioSmith's existing roles at the shared-token
+// boundary. In particular, the untinted palette predates the family's
+// contrast adjustments for light secondary text and accent fills.
+func makeThemeTokens(colorTheme, accentChoice string, dark bool) theme.Tokens {
+	id := colorThemeNamed(colorTheme).ID
+	if id == theme.IDDefault {
+		k := theme.TokensForWithOptions(id, normalizeBrandAccent(accentChoice), dark, theme.Options{
+			LightText2: theme.LightGreys[7], LightText3: theme.LightGreys[6],
+		})
+		if accentChoice == "indigo" {
+			// The shared indigo preset has different hex values.
+			k.Accent = theme.MustHex("#5752e0")
+			if dark {
+				k.Accent = theme.MustHex("#7d79f2")
+			}
+			k.AccentSoft = k.Accent.Alpha(0.12)
+			k.Selected, k.SelectedHover = k.Accent.Alpha(0.20), k.Accent.Alpha(0.28)
 		}
-		if dark {
-			accent = s.Hex(ac.dark)
-		} else {
-			accent = s.Hex(ac.light)
+		k.AccentFill, k.AccentInk, k.OnAccent = k.Accent, k.Accent, theme.White
+		if !dark {
+			k.AccentInk = k.Accent.Mix(theme.Black, 0.18)
+		} else if accentChoice == theme.DefaultAccentID {
+			k.OnAccent = theme.MustHex("#06201c")
 		}
+		return k
 	}
-	k := &tokens{
-		G:          g,
-		InkHover:   n.InkHover,
-		InkPressed: n.InkPressed,
+
+	k := theme.TokensFor(id, "", dark)
+	// AudioSmith chooses the lettering on the unadjusted accent and only
+	// then adjusts the fill. The family instead tries a darker fill with
+	// white text first, which changes e.g. Snow Blue in dark appearance.
+	k.OnAccent = theme.White
+	cw := theme.Contrast(theme.White, k.Accent)
+	if cw < wcagAA && cw < theme.Contrast(theme.OnAccentDark, k.Accent) {
+		k.OnAccent = theme.OnAccentDark
 	}
-	if dark {
-		k.Record, k.Success, k.Warning = s.Hex("#ff6b47"), s.Hex("#3ccb7f"), s.Hex("#f2a53a")
-	} else {
-		k.Record, k.Success, k.Warning = s.Hex("#eb5230"), s.Hex("#1f9d55"), s.Hex("#c27803")
+	toward := theme.Black
+	if k.OnAccent == theme.OnAccentDark {
+		toward = theme.White
 	}
-	k.Bg, k.Sidebar, k.Subtle = g[0], g[1], g[1]
-	k.Hover, k.Pressed, k.Line = g[2], g[3], g[3]
-	ink := s.Hex("#000000")
-	k.ActHover, k.ActPressed, k.BadgeFill = ink.Alpha(0.075), ink.Alpha(0.13), ink.Alpha(0.045)
-	if dark {
-		ink = s.Hex("#ffffff")
-		k.ActHover, k.ActPressed, k.BadgeFill = ink.Alpha(0.1), ink.Alpha(0.16), ink.Alpha(0.06)
-	}
-	k.Text, k.Text2, k.Text3 = g[9], n.Text2, n.Text3
-	k.Ink, k.OnInk = g[9], g[0]
-	k.Accent = accent
-	k.AccentSoft = accent.Alpha(0.12)
-	k.Selected, k.SelectedHover = accent.Alpha(0.2), accent.Alpha(0.28)
-	k.AccentInk = accent
-	if !dark {
-		k.AccentInk = accent.Mix(s.Hex("#000000"), 0.18)
-	}
-	if preset.ID != "" {
-		k.AccentInk = ensureReadableAccentInk(k.AccentInk, k.Bg, dark)
-		k.OnAccent = onAccentColor(accent)
-		k.AccentFill = fillForOnAccent(accent, k.OnAccent)
-	} else {
-		k.AccentFill = accent
-		k.OnAccent = s.Hex("#ffffff")
-		if dark && accentChoice == "teal" {
-			k.OnAccent = s.Hex("#06201c") // dark text on the light teal
-		}
-	}
-	k.RecordSoft = k.Record.Alpha(0.12)
-	k.Danger = k.Record
+	k.AccentFill = theme.ReadableMix(k.Accent, toward, wcagAA, k.OnAccent)
 	return k
 }
 
@@ -191,16 +193,14 @@ var (
 var lightTokens, darkTokens *tokens
 
 func init() {
-	pair := buildTokenPair("", accentName)
+	pair := buildTokenPair("", theme.DefaultAccentID)
 	themeLook.Store(pair)
 	lightTokens, darkTokens = pair.light, pair.dark
 }
 
 func buildTokenPair(colorTheme, accent string) *tokenPair {
 	id := colorThemeNamed(colorTheme).ID
-	if _, ok := accents[accent]; !ok {
-		accent = "teal"
-	}
+	accent = normalizeBrandAccent(accent)
 	return &tokenPair{
 		colorTheme: id,
 		accent:     accent,
@@ -213,7 +213,7 @@ func currentTokenPair() *tokenPair {
 	if p := themeLook.Load(); p != nil {
 		return p
 	}
-	return buildTokenPair("", accentName)
+	return buildTokenPair("", theme.DefaultAccentID)
 }
 
 // colorThemeID returns the active colour theme id ("" for AudioSmith default).
@@ -237,15 +237,12 @@ func setColorTheme(id string) {
 	lightTokens, darkTokens = pair.light, pair.dark
 }
 
-// setAccent makes name (a key of accents) the brand accent: the design
+// setAccent makes name the brand accent: the design
 // review's comparison shots use it (effective when colorTheme is "").
 func setAccent(name string) {
 	themeMu.Lock()
 	defer themeMu.Unlock()
-	if _, ok := accents[name]; !ok {
-		name = "teal"
-	}
-	accentName = name
+	name = normalizeBrandAccent(name)
 	pair := buildTokenPair(currentTokenPair().colorTheme, name)
 	themeLook.Store(pair)
 	lightTokens, darkTokens = pair.light, pair.dark
