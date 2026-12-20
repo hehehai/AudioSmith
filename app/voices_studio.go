@@ -12,6 +12,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/services"
 	vd "github.com/hehehai/AudioSmith/internal/voicedesign"
+	"github.com/hehehai/actnowkit/uikit/widgets"
 )
 
 // --- models -------------------------------------------------------------
@@ -278,14 +279,7 @@ func clonesOwnTake(e catalog.Entry, v *core.Voice) bool {
 	return (e.Family == "voxcpm2" || e.Family == "irodori_tts") && e.Has(catalog.CapClone) && voiceHasReference(v)
 }
 
-func firstOf(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
-}
+func firstOf(xs ...string) string { return widgets.FirstOf(xs...) }
 
 // useVoiceInStudio makes v the Studio's voice and opens the Studio,
 // switching to a model that can speak with it when the Studio's can't.

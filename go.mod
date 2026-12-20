@@ -9,6 +9,7 @@ require (
 	github.com/egoist/mygo v1.0.0-beta.9
 	github.com/hehehai/actnowkit v0.26.0
 	github.com/hehehai/actnowkit/feedbackui v0.25.0
+	github.com/hehehai/actnowkit/uikit v0.1.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/image v0.47.0
 	golang.org/x/text v0.43.0

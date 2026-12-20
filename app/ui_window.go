@@ -8,25 +8,26 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/icons"
+	"github.com/hehehai/actnowkit/uikit/form"
+	"github.com/hehehai/actnowkit/uikit/widgets"
 )
 
 // Sizes of the window layout, DIPs at 100 %.
 const (
-	fsPageTitle     = 16
-	radiusDialog    = 18
-	settingControlW = 220
+	fsPageTitle  = 16
+	radiusDialog = 18
 )
 
-// settingW is settingControlW at the theme's scale.
-func settingW(t *ui.Theme) float32 { return px(t, settingControlW) }
+// settingW is the standard form control width at the theme's scale.
+func settingW(t *ui.Theme) float32 { return px(t, form.SettingControlW) }
 
 // tip is a tooltip with the keys that do the same after it: "Search
 // (⌘F)"; keys "" leaves text as it is. Every icon-only button has one.
 func tip(text, keys string) string {
-	if keys == "" {
-		return text
+	if text == "" && keys != "" {
+		return " (" + keys + ")"
 	}
-	return text + " (" + keys + ")"
+	return widgets.Tip(text, keys)
 }
 
 // tooltipBelow is Element.Tooltip shown under e: for the controls in the

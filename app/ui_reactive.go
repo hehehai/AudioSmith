@@ -5,12 +5,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/hehehai/actnowkit/uikit"
+	"github.com/hehehai/actnowkit/uikit/rx"
 )
 
 // curTheme reads the current theme without registering a reactive
 // dependency inside a view body (top-level Dynamic scopes already track
 // c.Theme()).
-func curTheme(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
+func curTheme(c *ui.Context) *ui.Theme { return uikit.Theme(c) }
 
 // savedTextSel records a text input's caret/selection and text length
 // right before a ui.Dynamic rebuild so the newly mounted widget restores
@@ -55,24 +57,12 @@ type ptrBinding struct {
 }
 
 func (a *app) initUI() {
-	if a.rev == nil {
-		a.rev = ui.NewSignal(0)
-	}
-	if a.refresh.native == nil {
-		a.refresh.native = ui.NewSignal(mainAway(0))
-	}
-	if a.toastRev == nil {
-		a.toastRev = ui.NewSignal(0)
-	}
-	if a.logsRev == nil {
-		a.logsRev = ui.NewSignal(0)
-	}
-	if a.live == nil {
-		a.live = ui.NewSignal(0) // live.go
-	}
-	if a.textInputFocused == nil {
-		a.textInputFocused = ui.NewSignal(false)
-	}
+	rx.EnsureSignal(&a.rev, 0)
+	rx.EnsureSignal(&a.refresh.native, mainAway(0))
+	rx.EnsureSignal(&a.toastRev, 0)
+	rx.EnsureSignal(&a.logsRev, 0)
+	rx.EnsureSignal(&a.live, 0)
+	rx.EnsureSignal(&a.textInputFocused, false)
 	if a.ptrs == nil {
 		a.ptrs = make(map[any]ptrBinding)
 	}
@@ -199,7 +189,7 @@ func (a *app) bump() {
 	}
 	a.saveCarets()
 	a.syncPtrs()
-	a.rev.Set(a.rev.Peek() + 1)
+	rx.Bump(a.rev)
 }
 
 func (a *app) bumpLater() {
@@ -286,12 +276,7 @@ func readPtr[T comparable](a *app, p *T) *ui.Signal[T] {
 // view refresh when user interaction changes *p.
 func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 	sig := readPtr(a, p)
-	first := true
-	ui.Watch(sig.Get, func(v, _ T) {
-		if first {
-			first = false
-			return
-		}
+	rx.WatchChange(sig, func(v T) {
 		if a != nil && a.syncing {
 			return
 		}
@@ -318,12 +303,7 @@ func usePtr[T comparable](a *app, p *T) *ui.Signal[T] {
 // label reading sig.Get().
 func sliderPtr(a *app, p *float64) *ui.Signal[float64] {
 	sig := readPtr(a, p)
-	first := true
-	ui.Watch(sig.Get, func(v, _ float64) {
-		if first {
-			first = false
-			return
-		}
+	rx.WatchChange(sig, func(v float64) {
 		if a != nil && a.syncing {
 			return
 		}
@@ -442,9 +422,7 @@ func (a *app) syncOpenSignal(want func() bool, onClose func()) *ui.Signal[bool] 
 		_ = a.rev.Get()
 		return want()
 	}, func(w, _ bool) {
-		if sig.Peek() != w {
-			sig.Set(w)
-		}
+		rx.SyncSig(sig, w)
 	})
 	if onClose != nil {
 		watchClose(sig, func() {

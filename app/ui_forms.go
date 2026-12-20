@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/icons"
+	"github.com/hehehai/actnowkit/uikit/rx"
 )
 
 // segmentedStyle returns a styled segmented control with a sliding active
@@ -53,11 +54,8 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 		v = math.Max(lo, math.Min(hi, v))
 		p := math.Pow(10, float64(decimals))
 		v = math.Round(v*p) / p
-		if v != value.Peek() {
-			value.Set(v)
-			if o.OnChange != nil {
-				o.OnChange(v)
-			}
+		if rx.SyncSig(value, v) && o.OnChange != nil {
+			o.OnChange(v)
 		}
 	}
 	text := ui.NewSignal(format(value.Peek()))
@@ -95,9 +93,7 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, o numOpts) ui.
 			}
 			return format(v)
 		}, func(s, _ string) {
-			if text.Peek() != s {
-				text.Set(s)
-			}
+			rx.SyncSig(text, s)
 		})
 		ui.Row().Key("steps").Style(style.Align(style.Stretch), style.Radius(px(t, radiusControl)), style.BorderWidth(1), style.BorderColor(k.Line), style.NoShrink(true)).Children(func() {
 			step1 := func(key string, ic icons.Icon, label string, delta float64, atLimit func() bool) {

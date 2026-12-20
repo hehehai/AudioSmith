@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/settings"
+	"github.com/hehehai/actnowkit/uikit"
 )
 
 // themeCardCols is the fixed column count per row (8 presets → 4×2 grid).
@@ -30,10 +31,6 @@ var themeCardLaid func(id string, card ui.Element)
 // themeNodeLaid, when set in tests, observes inner card nodes (card,
 // frame, skeleton, title) for zero-shift geometry regression tests.
 var themeNodeLaid func(key string, el ui.Element)
-
-// innerRadius returns the concentric radius of an inset box padded by pad
-// inside an outer radius, clamped to at least 4 DIPs.
-func innerRadius(outer, pad float32) float32 { return max(outer-pad, 4) }
 
 // colorThemeRow renders the Theme heading, description and 4×2 card grid
 // inside Settings → General → Appearance.
@@ -241,7 +238,7 @@ func themeSkeleton(t *ui.Theme, sw themeSwatch) ui.Element {
 		style.Height(p(76)),
 		style.Overflow(style.Clip),
 		style.Align(style.Stretch),
-		style.Radius(p(innerRadius(radiusCard, 6))),
+		style.Radius(p(uikit.Inner(radiusCard, 6))),
 		style.BorderWidth(1),
 		style.BorderColor(sw.Line),
 		style.Background(sw.Bg),
