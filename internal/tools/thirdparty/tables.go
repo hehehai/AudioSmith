@@ -18,6 +18,7 @@ var goLicences = map[string]string{
 	"github.com/google/jsonschema-go":         "MIT",
 	"github.com/hehehai/actnowkit":            "Apache-2.0",
 	"github.com/hehehai/actnowkit/feedbackui": "Apache-2.0",
+	"github.com/hehehai/actnowkit/uikit":      "Apache-2.0",
 	"github.com/jfreymuth/oggvorbis":          "MIT",
 	"github.com/jfreymuth/vorbis":             "MIT",
 	"github.com/modelcontextprotocol/go-sdk":  "Apache-2.0 AND MIT",
