@@ -14,7 +14,7 @@
 // @iconify-json/hugeicons (MIT, by Hugeicons).
 package icons
 
-//go:generate go run ./gen
+//go:generate go run github.com/hehehai/actnowkit/cmd/actnow-icons --app AudioSmith --names names.txt --out solar_gen.go --pkg icons
 
 import "github.com/egoist/mygo/ui"
 
