@@ -122,21 +122,13 @@ func noEllipsis(t family.Text) family.Text {
 // active colour theme tokens (ui_tokens.go).
 func feedbackPalette(dark bool) *fbui.Palette {
 	k := tok(&ui.Theme{Dark: dark})
-	p := fbui.LightPalette()
-	if dark {
-		p = fbui.DarkPalette()
-	}
-	g := k.G
-	p.Background, p.Raised, p.Track, p.Separator = g[0], g[1], g[2], g[3]
-	p.Border, p.BorderStrong, p.Placeholder, p.TextMuted = g[4], g[5], g[6], g[7]
-	p.TextSecondary, p.Text = g[8], g[9]
-	p.SegmentOn = g[0]
-	if dark {
-		p.SegmentOn = g[4]
-	}
-	p.Accent, p.AccentText, p.Danger = k.Accent, k.OnAccent, k.Danger
-	p.DangerBG = g[0].Mix(k.Danger, 0.1)
-	p.PrimaryFill, p.PrimaryText = k.Ink, k.OnInk
+	p := fbui.PaletteFromTokens(&k.shared)
+	// Feedback uses the neutral stops (not Text3/Text2) and the raw accent
+	// (not AccentFill). Its report card mixes at exactly 10%, without first
+	// quantizing that weight to an 8-bit alpha as the shared bridge does.
+	p.Placeholder, p.TextMuted = k.G[6], k.G[7]
+	p.Accent = k.Accent
+	p.DangerBG = k.Bg.Mix(k.Danger, 0.10)
 	return p
 }
 
