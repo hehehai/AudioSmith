@@ -26,9 +26,12 @@ var Scales = []float64{0.9, 1, 1.1, 1.25}
 // Themes are the values of Appearance.Theme.
 var Themes = []string{"system", "light", "dark"}
 
-// ColorThemes are the values of Appearance.ColorTheme ("" is AudioSmith's
-// own neutral look, followed by the seven tinted themes).
-var ColorThemes = []string{"", "midnight", "snow", "sakura", "graphite", "pine", "sunset", "ocean"}
+// ColorThemes are the values of Appearance.ColorTheme in Settings →
+// Appearance's 4×2 grid order: row 1 is the four light themes (""
+// AudioSmith's own neutral look, Snow Blue, Sakura Pink, Soft Ivory)
+// and row 2 is the four dark themes (Midnight Purple, Graphite Gold,
+// Pine Green, Sunset Orange).
+var ColorThemes = []string{"", "snow", "sakura", "paper", "midnight", "graphite", "pine", "sunset"}
 
 // Store implements Service over Documents.
 type Store struct {

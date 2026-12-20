@@ -32,36 +32,40 @@ type colorThemePreset struct {
 	light, dark themeVariant
 }
 
-// colorThemePresets lists the 8 colour themes in Settings → Appearance
-// 4×2 grid order.
+// colorThemePresets lists the 8 colour themes in Settings → Appearance's
+// 4×2 grid order: row 1 is the four light themes (AudioSmith, Snow Blue,
+// Sakura Pink, Soft Ivory) and row 2 is the four dark themes (Midnight
+// Purple, Graphite Gold, Pine Green, Sunset Orange).
 var colorThemePresets = []colorThemePreset{
+	// Row 1: 4 light themes (Dark: false).
 	{ID: "", enName: "AudioSmith"},
-	{"midnight", "Midnight Purple", true, themeVariant{292, 0.022, 0.020, "#5b45e0"}, themeVariant{292, 0.010, 0.012, "#7c6cff"}},
 	{"snow", "Snow Blue", false, themeVariant{262, 0.020, 0.022, "#2563eb"}, themeVariant{262, 0.024, 0.016, "#5b8cff"}},
 	{"sakura", "Sakura Pink", false, themeVariant{358, 0.022, 0.020, "#b03a6a"}, themeVariant{352, 0.022, 0.014, "#f2709f"}},
+	{"paper", "Soft Ivory", false, themeVariant{75, 0.007, 0.010, "#b85d3b"}, themeVariant{60, 0.012, 0.010, "#e58c6a"}},
+	// Row 2: 4 dark themes (Dark: true).
+	{"midnight", "Midnight Purple", true, themeVariant{292, 0.022, 0.020, "#5b45e0"}, themeVariant{292, 0.010, 0.012, "#7c6cff"}},
 	{"graphite", "Graphite Gold", true, themeVariant{275, 0.008, 0.008, "#9a6400"}, themeVariant{275, 0.009, 0.008, "#f0b849"}},
 	{"pine", "Pine Green", true, themeVariant{168, 0.024, 0.022, "#0f7a55"}, themeVariant{175, 0.026, 0.016, "#46d79e"}},
 	{"sunset", "Sunset Orange", true, themeVariant{50, 0.022, 0.020, "#c2510f"}, themeVariant{28, 0.024, 0.016, "#ff8a4c"}},
-	{"ocean", "Ocean Mist", false, themeVariant{218, 0.022, 0.020, "#0369a1"}, themeVariant{215, 0.024, 0.016, "#38bdf8"}},
 }
 
 // Name returns the theme's localized display name.
 func (p colorThemePreset) Name() string {
 	switch p.ID {
-	case "midnight":
-		return i18n.T("Midnight Purple")
 	case "snow":
 		return i18n.T("Snow Blue")
 	case "sakura":
 		return i18n.T("Sakura Pink")
+	case "paper":
+		return i18n.T("Soft Ivory")
+	case "midnight":
+		return i18n.T("Midnight Purple")
 	case "graphite":
 		return i18n.T("Graphite Gold")
 	case "pine":
 		return i18n.T("Pine Green")
 	case "sunset":
 		return i18n.T("Sunset Orange")
-	case "ocean":
-		return i18n.T("Ocean Mist")
 	}
 	return i18n.X("theme", "AudioSmith")
 }
@@ -304,6 +308,26 @@ func onAccentColor(bg s.Color) s.Color {
 		return white
 	}
 	return onAccentDark
+}
+
+// fillForOnAccent returns bg when fg already reaches WCAG AA (4.5:1) over it,
+// or nudges bg as little darker/lighter as needed for filled controls carrying
+// fg (matching Act's AccentFill, e.g. Soft Ivory light #b85d3b at 4.4997:1).
+func fillForOnAccent(bg, fg s.Color) s.Color {
+	if wcagContrast(fg, bg) >= wcagAA {
+		return bg
+	}
+	target := s.Hex("#000000")
+	if relLuminance(fg) < 0.5 {
+		target = s.Hex("#ffffff")
+	}
+	for i := 1; i <= 100; i++ {
+		cand := bg.Mix(target, float32(i)/100)
+		if wcagContrast(fg, cand) >= wcagAA {
+			return cand
+		}
+	}
+	return target
 }
 
 // ensureReadableAccentInk nudges fg darker (light mode) or lighter (dark mode)

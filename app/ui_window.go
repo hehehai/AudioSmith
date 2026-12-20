@@ -45,8 +45,10 @@ func tooltipBelow(e ui.Element, tipText string) ui.Element {
 			style.Radius(px(t, radiusTag)),
 			style.Background(style.Palette.Inverse),
 			style.TextColor(style.Palette.InverseText),
+			style.BorderWidth(1),
+			style.BorderColor(tooltipBorder),
 			style.FontSize(t.FontSize-1),
-			style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: style.RGBA(0, 0, 0, 0.2)}),
+			style.Shadow(tooltipShadow),
 		)
 		box.Children(func() { ui.Text(tipText) })
 	})

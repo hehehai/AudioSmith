@@ -35,6 +35,7 @@ type settingsForm struct {
 	showDock        bool
 	closeToTray     bool
 	theme           int
+	followSystem    bool
 	scale           int
 	reduceMotion    bool
 	source          string // label
@@ -103,7 +104,12 @@ var settingsAliases = map[string]string{
 // fn must only set fields, as it runs on both.
 func (a *app) updateSettings(fn func(*settings.Settings)) {
 	prevColor := a.prefs.Appearance.ColorTheme
+	prevTheme := a.prefs.Appearance.Theme
 	fn(&a.prefs)
+	if a.prefs.Appearance.Theme != prevTheme {
+		a.theme = max(0, slices.Index(settings.Themes, a.prefs.Appearance.Theme))
+		a.followSystem = a.prefs.Appearance.Theme == "system"
+	}
 	if a.prefs.Appearance.ColorTheme != prevColor {
 		setColorTheme(a.prefs.Appearance.ColorTheme)
 		a.syncFeedbackPalette()
@@ -256,6 +262,7 @@ func (a *app) applyTheme(textScale float32) {
 	default:
 		c.SetThemes(themed(ui.LightTheme()), themed(ui.DarkTheme()))
 	}
+	c.SetTooltipStyle(tooltipStyle())
 	a.applyRouterMotion()
 	if (a.win == nil && !a.testMotion) || a.prefs.Appearance.ReduceMotion {
 		c.DisableAnimations()
@@ -304,6 +311,7 @@ func (a *app) loadSettingsForm() {
 	f.showDock = s.General.ShowDock()
 	f.closeToTray = s.General.CloseToTray
 	f.theme = max(0, slices.Index(settings.Themes, s.Appearance.Theme))
+	f.followSystem = s.Appearance.Theme == "system"
 	f.scale = max(0, slices.Index(settings.Scales, s.Appearance.Scale))
 	f.reduceMotion = s.Appearance.ReduceMotion
 	src := sourceOptions()

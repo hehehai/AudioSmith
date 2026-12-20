@@ -86,9 +86,11 @@ func (a *app) appearanceSettings() {
 				a.pullPtr(&a.theme)
 				defer a.bump()
 				theme := settings.Themes[a.theme]
+				a.followSystem = theme == "system"
 				a.updateSettings(func(s *settings.Settings) { s.Appearance.Theme = theme })
 			})
 		})
+		a.followSystemRow()
 		settingRow("scale", i18n.T("Interface size"), i18n.T("Scales text and spacing."), func() {
 			segmentedStyle(usePtr(a, &a.scale), scaleLabels...).Key("scale-seg").Label(i18n.T("Interface size")).OnChange(func() {
 				a.pullPtr(&a.scale)

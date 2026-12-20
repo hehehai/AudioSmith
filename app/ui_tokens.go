@@ -96,9 +96,10 @@ type tokens struct {
 	// Ink: the primary button (near-black, near-white in the dark).
 	Ink, InkHover, InkPressed, OnInk s.Color
 	// Accent: state only (selection, progress, focus, links, playing);
-	// AccentInk is the accent as text on the background (markup, counts),
-	// darker in the light theme for contrast; OnAccent is text drawn on Accent.
-	Accent, AccentSoft, AccentInk, OnAccent s.Color
+	// AccentFill is the fill for controls carrying OnAccent text when Accent
+	// itself falls slightly below 4.5:1; AccentInk is the accent as text on
+	// the background (markup, counts), darker in the light theme for contrast.
+	Accent, AccentFill, AccentSoft, AccentInk, OnAccent s.Color
 	// Record: recording and destructive actions (red-orange).
 	Record, RecordSoft s.Color
 	// Semantic colours, for small dots and text only.
@@ -158,7 +159,9 @@ func makeTokensFor(colorTheme, accentChoice string, dark bool) *tokens {
 	if preset.ID != "" {
 		k.AccentInk = ensureReadableAccentInk(k.AccentInk, k.Bg, dark)
 		k.OnAccent = onAccentColor(accent)
+		k.AccentFill = fillForOnAccent(accent, k.OnAccent)
 	} else {
+		k.AccentFill = accent
 		k.OnAccent = s.Hex("#ffffff")
 		if dark && accentChoice == "teal" {
 			k.OnAccent = s.Hex("#06201c") // dark text on the light teal
@@ -274,6 +277,9 @@ func styleTheme(th *ui.Theme) {
 	}
 	th.Text, th.TextMuted = k.Text, k.Text2
 	th.Accent = k.Accent
+	if k.AccentFill.IsSet() && k.AccentFill != k.Accent {
+		th.SetAccentFill(k.AccentFill)
+	}
 	th.AccentHover = k.Accent.Mix(s.Hex("#000000"), 0.12)
 	th.AccentPressed = k.Accent.Mix(s.Hex("#000000"), 0.24)
 	if th.Dark {
@@ -286,7 +292,7 @@ func styleTheme(th *ui.Theme) {
 	th.Focus = k.Accent.Alpha(0.5)
 	th.Inverse, th.InverseText = k.G[9], k.G[0]
 	if th.Dark {
-		th.Inverse, th.InverseText = k.G[3], k.G[9]
+		th.Inverse, th.InverseText = k.G[4], k.G[9]
 	}
 	th.Scrollbar = k.Text.Alpha(0.22)
 	th.Radius = radiusControl
@@ -298,4 +304,23 @@ func styleTheme(th *ui.Theme) {
 	th.TooltipRest = true
 	th.TooltipFadeIn = tooltipFadeIn
 	th.TooltipFadeOut = tooltipFadeOut
+}
+
+// tooltipBorder is a subtle luminous hairline rim on dark tooltips so they
+// stand apart cleanly from dark sidebars, hovered cards and selected rows,
+// staying unobtrusive on light themes' dark-ink tooltips.
+var tooltipBorder = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(255, 255, 255, 0.16))
+
+// tooltipShadow is the drop shadow shared by tooltips across light and dark.
+var tooltipShadow = s.BoxShadow{Y: 3, Blur: 10, Color: s.RGBA(0, 0, 0, 0.26)}
+
+// tooltipStyle returns the window-level style override for MyGo's
+// Element.Tooltip (Context.SetTooltipStyle): crisp hairline border and shadow
+// so tooltips stay high-contrast across all 8 light and dark themes.
+func tooltipStyle() s.Attr {
+	return s.Of(
+		s.BorderWidth(1),
+		s.BorderColor(tooltipBorder),
+		s.Shadow(tooltipShadow),
+	)
 }

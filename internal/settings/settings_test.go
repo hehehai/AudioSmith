@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -137,8 +138,9 @@ func TestColorThemePersistenceAndNormalization(t *testing.T) {
 	if def := Defaults().Appearance.ColorTheme; def != "" {
 		t.Fatalf("default ColorTheme = %q, want empty", def)
 	}
-	if len(ColorThemes) != 8 {
-		t.Fatalf("len(ColorThemes) = %d, want 8", len(ColorThemes))
+	wantThemes := []string{"", "snow", "sakura", "paper", "midnight", "graphite", "pine", "sunset"}
+	if !slices.Equal(ColorThemes, wantThemes) {
+		t.Fatalf("ColorThemes = %v, want %v", ColorThemes, wantThemes)
 	}
 
 	docs := &memDocs{}
@@ -181,12 +183,22 @@ func TestColorThemePersistenceAndNormalization(t *testing.T) {
 		t.Fatalf("dirty ColorTheme normalized to %q, want empty", got)
 	}
 
-	// Setting a theme and resetting to Defaults() restores "".
-	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = "ocean" }); err != nil {
-		t.Fatalf("set ocean: %v", err)
+	// Legacy removed theme "ocean" normalizes cleanly back to "".
+	docs.m[Key] = []byte(`{"version":2,"appearance":{"theme":"light","color_theme":"ocean","scale":1}}`)
+	legacy, err := Open(ctx, docs, nil)
+	if err != nil {
+		t.Fatalf("open legacy ocean: %v", err)
 	}
-	if got := loaded.Get().Appearance.ColorTheme; got != "ocean" {
-		t.Fatalf("set ocean got %q", got)
+	if got := legacy.Get().Appearance.ColorTheme; got != "" {
+		t.Fatalf("legacy ocean ColorTheme normalized to %q, want empty", got)
+	}
+
+	// Setting a theme and resetting to Defaults() restores "".
+	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance.ColorTheme = "paper" }); err != nil {
+		t.Fatalf("set paper: %v", err)
+	}
+	if got := loaded.Get().Appearance.ColorTheme; got != "paper" {
+		t.Fatalf("set paper got %q", got)
 	}
 	if err := loaded.Update(ctx, func(s *Settings) { s.Appearance = Defaults().Appearance }); err != nil {
 		t.Fatalf("reset appearance: %v", err)
