@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.4 — 2026-12-20
+
+### Added
+- **Eight OKLCH colour themes (4 light + 4 dark)**: **Settings → General → Appearance** now offers a 4×2 grid of miniature window preview cards — **AudioSmith** (default), **Snow Blue**, **Sakura Pink**, **Soft Ivory**, **Midnight Purple**, **Graphite Gold**, **Pine Green**, and **Sunset Orange** — each with light and dark variants, OKLCH neutral tinting, WCAG AA contrast calibration, a **Light or dark** + **Follow the system's appearance** switch, and `⌘K` command-palette shortcuts.
+- **Opt-in word-level timestamps across all creation tools**: extended forced time alignment to **Stories**, **Audiobook**, **Music**, and **Dubbing**, storing word timings with rendered projects and powering synchronized read-along and subtitle exports.
+- **Expanded AI coding assistant integrations & live status**: added one-click setup for **WorkBuddy**, **DSH (DeepSeek Harness)**, **QwenWork**, and **Gemini CLI** on the Developers page with live connected-client and Skill status; added unified multilingual non-verbal tag (`dialogue_tags`) normalization with model-aware fallback, `skill_revision` / `update_available` awareness in `check_health`, and streamlined 4-language Agent Skills.
+
+### Changed
+- **Major responsiveness, memory & database performance upgrades**: added SQLite `takes.origin`, `takes_prunable`, and `dubs.cover_path` indexes/projections; moved **History**, **Studio**, **Music**, and `⌘K` to cancelable on-demand pagination with versioned cache invalidation; virtualized the **Tasks** page and notification bell popover; batched model status scanning into a single UI publish; and optimized waveform peak aggregation, chunked preview audio streaming, long-form read-along highlighting, streaming loudness normalization, engine idle sleep, and Swift resident-model/PCM zero-copy hot paths.
+- **UI polish & consistency**: renamed the sidebar **Assets** item to **History**, unified inline control/composer/toolbar/filter row heights across all pages, made the expanded sidebar footer icon buttons compact (`28×28`), moved the voice picker checkmark left of preview play, switched take-player alignment to an icon button, and anchored integration detail back breadcrumbs in the page header.
+
+### Fixed
+- **Fixed SoulX-Podcast & MOSS-TTSD single-turn model loading (#31)**: routed dialogue models directly to their dedicated loaders/synthesizers with reference validation, and improved SoulX-Podcast realism with longer context, paralinguistic passthrough, and natural podcast pacing.
+- **Security, concurrency & engine stability hardening**: tightened FFmpeg/ffprobe input protocol and argument checks, Hugging Face SHA/path containment, forced-alignment & MCP LAN PIN isolation, MCP per-source session quotas with LRU eviction, `/ws/tts` concurrency caps, and external connector redirect/timeout/WAV validation; serialized Music and Dubbing word alignment on `LaneGPU`; fixed `Calls` concurrency and nil-snapshot panics, malformed URL error checks, automatic background keep-alive while local API or tasks are active, extended MCP session keep-alive, Swift `ModelStore.unload` active-use protection, and clean Swift engine shutdown.
+- **UI bug fixes**: eliminated translucent/blank tooltip fade ghosts when moving rapidly across list rows, fixed notification bell popover opacity/clipping and sidebar click loss during long-form renders, resolved Japanese wide-font header/badge overflow, stabilized playback button updates, and removed alignment highlight layout shift.
+
 ## 0.5.3 — 2026-12-19
 
 ### Added
