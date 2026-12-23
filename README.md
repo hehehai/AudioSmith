@@ -25,7 +25,7 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 
 [Features](#features) · [Install](#install) · [Models](#models) · [Privacy](#privacy) · [Build from source](#build-from-source) · [Licence](#licence-and-credits)
 
-> **AudioSmith is in beta** ([Releases](https://github.com/hehehai/AudioSmith/releases), [changelog](https://actnow.dev/audiosmith/changelog)). Releases are signed with a Developer ID, notarized by Apple and update themselves. Expect rough edges; see [Known limits](#known-limits) and [the changelog](https://actnow.dev/audiosmith/changelog).
+> **AudioSmith is out of beta**: 0.5.0 was the first stable release, on 16 December 2026. [The changelog](https://actnow.dev/audiosmith/changelog) has the current version and what changed. Releases are signed with a Developer ID, notarized by Apple and update themselves. See [Known limits](#known-limits) for what it does not do yet.
 
 ## Features
 
@@ -54,7 +54,7 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 |---|---|
 | <img src="docs/images/discover.webp" alt="Voices, Discover: chosen voices with filters and previews"> | <img src="docs/images/voices.webp" alt="Voices, Mine: saved, designed and cloned voices"> |
 
-- **Discover** 45 chosen voices, mostly Chinese, English and Japanese: designed voices whose reference ships with the app, ready to speak at once, and the best built-in speakers. Filter by language, gender, age and use; ▶ plays one in its row, and its details offer Try a line, Use in Text to speech, Use as a story character, Narrate an audiobook and Save to My voices.
+- **Discover** 93 chosen voices, mostly Chinese, English, Japanese, Korean, Spanish, French and German: designed voices whose reference ships with the app, ready to speak at once, and the best built-in speakers. Filter by language, gender, age and use; ▶ plays one in its row, and its details offer Try a line, Use in Text to speech, Use as a story character, Narrate an audiobook and Save to My voices.
 - **Mine** lists your voices (cloned, designed, saved); rename, duplicate, export or delete them, with Undo.
 
 <img src="docs/images/newvoice.webp" alt="New voice: Quick clone or Design a voice" width="100%">
@@ -137,7 +137,7 @@ AudioSmith turns text into speech, clones and designs voices, gives a story a ca
 <img src="docs/images/developers.webp" alt="Developers: Connect your agent, with a prompt for a coding agent" width="100%">
 
 - **Developers → Connect your agent:** choose Coding agent, MCP or cURL and copy the snippet — a prompt your coding agent follows to connect AudioSmith and install its skill, the MCP server's configuration, or a first request — then watch "Waiting for the first request…" turn into the time of the last one. Setups for Claude Code, Codex, Cursor, n8n and others are listed under it.
-- **MCP server** over HTTP (`/mcp`) and stdio (`AudioSmith --mcp-stdio`), with 58 tools: agents can do what the app does, except dictation, phone calls, the microphone, accepting licences and changing settings. Tested with ChatGPT (Codex) and WorkBuddy.
+- **MCP server** over HTTP (`/mcp`) and stdio (`AudioSmith --mcp-stdio`), with more than 60 tools: agents can do what the app does, except dictation, phone calls, the microphone, accepting licences and changing settings. Tested with ChatGPT (Codex) and WorkBuddy.
 - **Agents ask before they delete or download:** the agent says what goes or how big the download is and waits for your yes. Cloning needs consent and works only from this Mac (or with the API key).
 - **OpenAI-compatible API** on `http://127.0.0.1:3901/v1`: speech, transcriptions, translations, models and voices. Point any OpenAI SDK at it. **AudioSmith's own API** (`/api`) drives every page; jobs report progress over SSE, and `/ws/tts` streams speech.
 
@@ -157,7 +157,7 @@ The full reference is [docs/local-api.md](docs/local-api.md), and `/docs` in the
 - **Tools** (Developers → Tools): compare voices A/B, speak a recording again in another voice, fit text to a duration, probe a file, check a watermark.
 - **Invisible watermark:** generated audio carries an AudioSeal mark, on by default (Settings → Privacy), and Tools can detect it.
 - **Calls:** an AI phone agent on your own Twilio account. It always says it is an AI, and uses only designed or consented voices. Off until you set it up.
-- **The app:** each page has its own header with its tools; ⌘1–8 open Home, Text to speech, Voices, Projects, Dub, Speech to text, Stories and Audiobook, ⌘[ and ⌘] go back and forward. The bell beside Settings lists tasks and notifications; one job queue resumes after a restart. Light and dark themes; English, 简体中文 and 日本語 (follows macOS, or pick one in Settings → General).
+- **The app:** each page has its own header with its tools; ⌘1–8 open Home, Text to speech, Voices, Projects, Dub, Speech to text, Stories and Audiobook, ⌘[ and ⌘] go back and forward. The bell beside Settings lists tasks and notifications; one job queue resumes after a restart. Eight colour themes, each light and dark; English, 简体中文, 日本語 and Español (follows macOS, or pick one in Settings → General).
 - **Memory:** models you have not used for 30 minutes are unloaded (Settings → Models & network → Memory) and load again when needed.
 
 ## Install
@@ -168,7 +168,7 @@ The full reference is [docs/local-api.md](docs/local-api.md), and `/docs` in the
 - Disk: 1.3–17 GB for models, depending on the pack; the dialogue models add 2.4 GB and 10.9 GB.
 
 **Steps**
-1. Download the DMG from [GitHub Releases](https://github.com/hehehai/AudioSmith/releases) (no account needed) or from [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith), AudioSmith's page on our website (a free account). Or [build it from source](#build-from-source). The current version is a beta; [the changelog](https://actnow.dev/audiosmith/changelog) lists every version.
+1. Download the DMG from [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith), which always has the current version (no account needed), or from [GitHub Releases](https://github.com/hehehai/AudioSmith/releases). Or [build it from source](#build-from-source). [The changelog](https://actnow.dev/audiosmith/changelog) lists every version.
 2. Drag **AudioSmith** to Applications and open it. Releases are signed and notarized, so Gatekeeper lets them open; macOS only asks once to confirm an app from the internet.
 3. The setup wizard checks your Mac (macOS, chip, memory, disk, network), suggests a model pack, and asks about privacy and dictation. You can skip the pack and download models later in Settings → Models & network.
 
@@ -181,7 +181,7 @@ The full reference is [docs/local-api.md](docs/local-api.md), and `/docs` in the
 
 **Updates.** Once a day AudioSmith checks actnow.dev for a new version (no account needed). A new one shows as "Update available" at the foot of the sidebar, with its notes; it installs when you say so. Updates are signed and checked before they install, and usually download only what changed. **AudioSmith → Check for Updates…** checks at once; **Settings → About → Software updates** has the other choices.
 
-**Beta updates.** Settings → About → Software updates → **Receive beta updates**. It is on in a beta (such as 0.5.0-beta.1) and off in a release until you choose. Turning it off never goes back to an older version: a beta stays until a newer release is out.
+**Beta updates.** Settings → About → Software updates → **Receive beta updates**. It is on in a beta and off in a stable release until you choose. Turning it off never goes back to an older version: a beta stays until a newer release is out.
 
 **Downloads** come from the official sites or their mirrors, whichever is faster, through the system proxy: models from huggingface.co or hf-mirror.com, ffmpeg and yt-dlp from github.com or mirror.actnow.dev (ActNow's mirror), each checked before use. In mainland China, pick **Mirrors only** under **Settings → Models & network → Download from** if downloads stall.
 
@@ -259,12 +259,11 @@ go tool mygo build              # build/darwin-arm64/AudioSmith.app and a DMG
 
 ## Known limits
 
-- **Beta.** 0.5.0 is not final yet; expect changes between betas.
 - **ffmpeg is optional and not bundled.** Without it AudioSmith reads and writes WAV, AIFF, M4A, MOV and MP4, and reads MP3. With it (Homebrew's, or one you choose) it also exports MP3, Opus and FLAC, reads WebM and MKV, and burns subtitles into videos.
 - **Dictation** types the text when you stop, not word by word. The first dictation after a long pause can take about a second longer while its model loads.
 - **Dialogue models** are evaluated for Chinese and English only; other languages are read line by line. Dub's conversations use *Dialogue · Light* only, and *Dialogue · One take* needs 24 GB of memory.
 - **Links that need a sign-in** (such as X or Douyin) need a cookies.txt export from your browser.
-- **The interface** is in English, Simplified Chinese and Japanese.
+- **The interface** is in English, Simplified Chinese, Japanese and Spanish.
 - **The watermark** does not survive time-stretching beyond about ±5 %, so dubs are marked after fitting.
 - **Calls** need your own Twilio account and a public tunnel.
 - Builds you make yourself are ad-hoc signed: they don't update themselves, macOS forgets their Accessibility permission after each rebuild, and dictation plays the system sounds (the ActNow sound library ships only with releases).
