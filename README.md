@@ -168,7 +168,7 @@ The full reference is [docs/local-api.md](docs/local-api.md), and `/docs` in the
 - Disk: 1.3–17 GB for models, depending on the pack; the dialogue models add 2.4 GB and 10.9 GB.
 
 **Steps**
-1. Download the DMG from [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith), which always has the current version (no account needed), or from [GitHub Releases](https://github.com/hehehai/AudioSmith/releases). Or [build it from source](#build-from-source). [The changelog](https://actnow.dev/audiosmith/changelog) lists every version.
+1. Download the DMG from [GitHub Releases](https://github.com/hehehai/AudioSmith/releases) (no account needed), or from [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith), our website (a free account). Or [build it from source](#build-from-source). [The changelog](https://actnow.dev/audiosmith/changelog) lists every version.
 2. Drag **AudioSmith** to Applications and open it. Releases are signed and notarized, so Gatekeeper lets them open; macOS only asks once to confirm an app from the internet.
 3. The setup wizard checks your Mac (macOS, chip, memory, disk, network), suggests a model pack, and asks about privacy and dictation. You can skip the pack and download models later in Settings → Models & network.
 

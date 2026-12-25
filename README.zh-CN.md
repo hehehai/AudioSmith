@@ -168,7 +168,7 @@ curl http://127.0.0.1:3901/v1/audio/speech \
 - 磁盘：模型需要 1.3–17 GB，取决于模型包；两个对话模型另需 2.4 GB 和 10.9 GB。
 
 **步骤**
-1. 从官网 [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith) 下载 DMG，这里始终是当前版本（不用注册）；也可以从 [GitHub Releases](https://github.com/hehehai/AudioSmith/releases) 下载，或者[从源码构建](#从源码构建)。[更新日志](https://actnow.dev/audiosmith/changelog)列出了所有版本。
+1. 从 [GitHub Releases](https://github.com/hehehai/AudioSmith/releases) 下载 DMG（不用注册），或者从官网 [actnow.dev/download/audiosmith](https://actnow.dev/download/audiosmith) 下载（需要一个免费账号）；也可以[从源码构建](#从源码构建)。[更新日志](https://actnow.dev/audiosmith/changelog)列出了所有版本。
 2. 把 **AudioSmith** 拖进“应用程序”并打开。正式版本经过签名和公证，Gatekeeper 会放行；macOS 只会询问一次是否打开从网上下载的应用。
 3. 设置向导会检查这台 Mac（系统、芯片、内存、磁盘、网络），推荐一个模型包，并询问隐私和听写设置。也可以跳过模型包，之后在“设置 → 模型与网络”里下载。
 
