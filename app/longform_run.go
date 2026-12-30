@@ -185,12 +185,13 @@ func (a *app) lfBlocker(p *lfPage) string {
 		}
 		return i18n.T("Another book is rendering: “%s”.", r.rec.Title)
 	}
+	needsMLX := needsMLXEngine(entryFor(p.doc.Model))
 	switch {
 	case p.importing:
 		return i18n.T("Importing… Generate unlocks when it finishes.")
-	case a.engState == engineStarting:
+	case needsMLX && a.engState == engineStarting:
 		return i18n.T("The engine is starting…")
-	case a.engState == engineFailed:
+	case needsMLX && a.engState == engineFailed:
 		return i18n.T("The engine is not running. Restart it on the Engine page.")
 	}
 	if p.doc.Model == "" {

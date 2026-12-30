@@ -209,7 +209,7 @@ func (a *app) quickSwitchDialog() {
 		})
 	}, func() {
 		eng := a.engineSummary()
-		uiButton(i18n.T("Preload")).Key("switch-preload").Disabled(eng.Busy || eng.State != engineReady).OnClick(func() {
+		uiButton(i18n.T("Preload")).Key("switch-preload").Disabled(eng.Busy || eng.State != engineReady || !needsMLXEngine(a.preset())).OnClick(func() {
 			defer a.bump()
 			a.preload()
 		})

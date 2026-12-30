@@ -31,8 +31,9 @@ import (
 // scriptThemeKey identifies the cached editor.Theme so scriptView does not
 // allocate a fresh *editor.Theme pointer on every page rebuild.
 type scriptThemeKey struct {
-	dark  bool
-	color string
+	dark   bool
+	color  string
+	accent string
 }
 
 // scriptEditor is the editor's state and what is derived from its text.
@@ -48,7 +49,6 @@ type scriptEditor struct {
 	// editor.View or rebuilding the Studio page on every keystroke.
 	rev   *ui.Signal[uint64]
 	empty *ui.Signal[bool]
-	view  ui.Element
 
 	themeKey    scriptThemeKey
 	themeCache  *editor.Theme
@@ -57,6 +57,9 @@ type scriptEditor struct {
 	label       string
 	diagCount   int
 	saveTimer   *time.Timer
+	saveGen     uint64
+	statsTimer  *time.Timer
+	statsGen    uint64
 
 	// stats of the text, recomputed when it changes.
 	statsFor string
@@ -266,54 +269,115 @@ func (a *app) syncScriptEmpty() {
 	}
 }
 
+const (
+	studioStatsDeferBytes = 20 * 1024
+	studioStatsDelay      = 200 * time.Millisecond
+	studioAutosaveDelay   = 250 * time.Millisecond
+)
+
+// studioDeferAlways enables debounced Studio timers without a window (for tests).
+var studioDeferAlways bool
+
+func (a *app) isQuitting() bool {
+	return a.dictTray.quitting || !a.quitStart.IsZero()
+}
+
 // notifyScriptEdited updates the lightweight reactive regions that follow the
 // script (empty-state chips, character stats, readiness, Generate button) and
 // schedules a debounced draft save, without rebuilding studioPage or
 // remounting editor.View.
 func (a *app) notifyScriptEdited() {
 	a.syncScriptEmpty()
-	rev := a.scriptRevSig()
-	rev.Set(rev.Peek() + 1)
+	if len(a.text) > studioStatsDeferBytes && (a.win != nil || studioDeferAlways) {
+		a.scheduleScriptStats()
+	} else {
+		a.bumpScriptStats()
+	}
 	a.scheduleAutosaveStudio()
 }
 
+func (a *app) bumpScriptStats() {
+	s := &a.script
+	s.statsGen++
+	if s.statsTimer != nil {
+		s.statsTimer.Stop()
+		s.statsTimer = nil
+	}
+	rev := a.scriptRevSig()
+	rev.Set(rev.Peek() + 1)
+}
+
+func (a *app) scheduleScriptStats() {
+	s := &a.script
+	if s.statsTimer != nil {
+		s.statsTimer.Stop()
+	}
+	s.statsGen++
+	gen := s.statsGen
+	s.statsTimer = time.AfterFunc(studioStatsDelay, func() {
+		a.postBackground(func() {
+			a.noRefresh = true
+			if gen != a.script.statsGen || a.isQuitting() {
+				return
+			}
+			rev := a.scriptRevSig()
+			rev.Set(rev.Peek() + 1)
+		})
+	})
+}
+
 func (a *app) scheduleAutosaveStudio() {
-	if a.win == nil {
+	if a.win == nil && !studioDeferAlways {
 		a.autosaveStudio()
 		return
 	}
 	s := &a.script
-	if s.saveTimer == nil {
-		s.saveTimer = time.AfterFunc(250*time.Millisecond, func() {
-			a.postBackground(func() {
-				a.noRefresh = true
-				a.autosaveStudio()
-			})
-		})
-		return
+	if s.saveTimer != nil {
+		s.saveTimer.Stop()
 	}
-	s.saveTimer.Reset(250 * time.Millisecond)
+	s.saveGen++
+	gen := s.saveGen
+	s.saveTimer = time.AfterFunc(studioAutosaveDelay, func() {
+		a.postBackground(func() {
+			a.noRefresh = true
+			if gen != a.script.saveGen || a.isQuitting() {
+				return
+			}
+			a.autosaveStudio()
+		})
+	})
 }
 
 func (a *app) flushStudioDraft() {
-	if a.script.saveTimer != nil {
-		a.script.saveTimer.Stop()
-		a.script.saveTimer = nil
+	s := &a.script
+	s.saveGen++
+	if s.saveTimer != nil {
+		s.saveTimer.Stop()
+		s.saveTimer = nil
 	}
-	a.syncScript()
-	a.autosaveStudio()
+	s.statsGen++
+	if s.statsTimer != nil {
+		s.statsTimer.Stop()
+		s.statsTimer = nil
+	}
+	if s.st != nil {
+		a.syncScript()
+	}
+	if a.lib != nil && a.lib.svc != nil && a.lib.svc.Drafts != nil {
+		a.autosaveStudio()
+	}
 }
 
 // syncScriptFromEditor catches buffer edits that bypassed editor.afterInput()
 // (such as macOS Edit-menu Command("paste"/"cut"/"undo"/"redo")), forcing an
 // immediate relayout and reactive UI sync.
 func (a *app) syncScriptFromEditor() {
-	if a.script.view != (ui.Element{}) {
-		a.script.view.Relayout()
-	}
-	if a.script.st != nil && a.script.st.Buffer.Version() != a.script.version {
-		a.syncScript()
-		a.notifyScriptEdited()
+	if a.script.st != nil {
+		a.script.st.Refresh()
+		if a.script.st.Buffer.Version() != a.script.version {
+			a.syncScript()
+			a.notifyScriptEdited()
+		}
 	}
 }
 
@@ -336,7 +400,8 @@ func (a *app) scriptView() {
 		}
 	}
 	wantFont := editor.Font{Family: "system-ui", Size: px(t, 15)}
-	wantThemeKey := scriptThemeKey{dark: t.Dark, color: colorThemeID()}
+	pair := currentTokenPair()
+	wantThemeKey := scriptThemeKey{dark: t.Dark, color: pair.colorTheme, accent: pair.accent}
 	wantPlaceholder := i18n.T("Type or paste the text to speak…")
 	wantLabel := i18n.T("Script")
 	changed := false
@@ -369,7 +434,7 @@ func (a *app) scriptView() {
 	// No box (0.5 F3): the script is the page, as ElevenLabs' is.
 	box := ui.Column().Key("script-box").Style(style.Grow(1), style.MinHeight(px(t, 120)), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), 0))
 	box.Children(func() {
-		s.view = editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
+		editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
 	})
 	firstVer := true
 	ui.Watch(st.Version, func(_, _ uint64) {

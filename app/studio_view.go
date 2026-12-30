@@ -236,6 +236,8 @@ func formatDuration(seconds float64) string {
 // on an M-series Mac, for the slow-generation warning.
 func typicalRTF(family string) float64 {
 	switch family {
+	case "neutts_mini":
+		return 25
 	case "kokoro":
 		return 20
 	case "omnivoice":
@@ -302,9 +304,9 @@ func (a *app) readinessLine(st scriptStats) {
 func (a *app) readiness(st scriptStats) (msg string, warn bool) {
 	p := a.preset()
 	switch {
-	case a.engState == engineStarting:
+	case needsMLXEngine(p) && a.engState == engineStarting:
 		return i18n.T("The engine is starting…"), false
-	case a.engState == engineFailed:
+	case needsMLXEngine(p) && a.engState == engineFailed:
 		return i18n.T("The engine is not running. Restart it on the Engine page."), true
 	case p.Repo == "":
 		return i18n.T("Type the Hugging Face repo of the model to use."), true

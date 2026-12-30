@@ -367,7 +367,10 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 		return nil, &jobs.Error{Code: CodeRenderFailed, Message: err.Error()}
 	}
 
-	st := &renderState{r: r, job: job, p: &p, report: report, chunkOut: chunkOut, total: 0}
+	st := &renderState{
+		r: r, job: job, p: &p, report: report, chunkOut: chunkOut, total: 0,
+		wantWords: opts.Align && info.Family == "neutts_mini",
+	}
 	for _, c := range chunks {
 		st.total += c.chars
 	}
@@ -432,6 +435,7 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 				break
 			}
 			os.Remove(c.path) // unreadable: made again next time
+			os.Remove(chunkWordsPath(c.path))
 			return nil, &jobs.Error{Code: CodeRenderFailed, Message: fmt.Sprintf("chunk %d of %d: %v", ci, n, err), Retryable: true}
 		}
 		if len(res.Words) > 0 {

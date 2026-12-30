@@ -283,9 +283,15 @@ func (a *app) modelChanged() {
 	}
 }
 
+// needsMLXEngine reports whether model e runs on the Swift MLX GPU engine.
+// External engines and NeuTTS Mini run outside it and do not wait on it.
+func needsMLXEngine(e catalog.Entry) bool {
+	return !e.IsExternal() && e.Family != "neutts_mini"
+}
+
 func (a *app) canGenerate() bool {
 	p := a.preset()
-	engineOK := a.engState == engineReady || p.Family == "neutts_mini"
+	engineOK := a.engState == engineReady || !needsMLXEngine(p)
 	return engineOK && a.job == nil &&
 		strings.TrimSpace(a.text) != "" && p.Repo != "" && !a.studioMissingReference()
 }

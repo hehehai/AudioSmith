@@ -75,16 +75,34 @@ func (r *renderer) pruneCache() {
 	}
 	var files []file
 	var total int64
+	wavs := map[string]struct{}{}
+	var wordSidecars []string
 	filepath.WalkDir(r.chunkDir(), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".wav") {
+		if err != nil || d.IsDir() {
 			return nil
 		}
+		if strings.HasSuffix(path, ".words.json") {
+			wordSidecars = append(wordSidecars, path)
+			return nil
+		}
+		if !strings.HasSuffix(path, ".wav") {
+			return nil
+		}
+		wavs[path] = struct{}{}
 		if fi, err := d.Info(); err == nil {
 			files = append(files, file{path, fi.Size(), fi.ModTime()})
 			total += fi.Size()
 		}
 		return nil
 	})
+	for _, sidecar := range wordSidecars {
+		wavPath := strings.TrimSuffix(sidecar, ".words.json")
+		if _, ok := wavs[wavPath]; !ok {
+			if _, err := os.Stat(wavPath); os.IsNotExist(err) {
+				_ = os.Remove(sidecar)
+			}
+		}
+	}
 	if total <= limit {
 		return
 	}

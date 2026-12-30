@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/ui/editor"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/hub"
@@ -166,5 +168,152 @@ func TestNeuttsPresetAutoLanguageAndLocaleVoice(t *testing.T) {
 		if a.voice != tc.wantVoice {
 			t.Errorf("locale %s: voice = %q, want %q", tc.locale, a.voice, tc.wantVoice)
 		}
+	}
+}
+
+func TestNeuttsReadinessAndLongformWithoutMLXEngine(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	i18n.SetLocale("en")
+
+	a, _, tt := newTestApp(t)
+	nt := entry(t, "neutts-mini-1")
+	a.selectModel(nt)
+	a.text = "Hello world"
+	m := a.model(nt)
+	m.known = true
+	m.local.State = hub.Missing
+
+	for _, state := range []engineState{engineStarting, engineFailed} {
+		a.engState = state
+		a.bump()
+		tt.Frame()
+		msg, warn := a.readiness(a.scriptStats())
+		if !warn || !strings.Contains(msg, "not downloaded yet") {
+			t.Fatalf("state=%v: readiness = (%q, %v), want not-downloaded warning", state, msg, warn)
+		}
+		if !tt.HasText("Download") {
+			t.Fatalf("state=%v: Download button was shadowed in Studio readiness line: %q", state, tt.Texts())
+		}
+	}
+
+	// Once downloaded, readiness is clear even if MLX engine failed.
+	m.local.State = hub.Downloaded
+	a.engState = engineFailed
+	a.bump()
+	tt.Frame()
+	if msg, warn := a.readiness(a.scriptStats()); msg != "" || warn {
+		t.Fatalf("downloaded neutts with engineFailed: readiness = (%q, %v), want empty", msg, warn)
+	}
+	if !a.canGenerate() {
+		t.Fatal("downloaded neutts should be able to generate with engineFailed")
+	}
+
+	// Longform lfBlocker must not report MLX engine failure for NeuTTS Mini 1.
+	a.navigate("/audiobook")
+	p := a.lfBook
+	p.doc.Model = nt.Repo
+	a.setManuscript(p, "# Chapter One\n\nHello from NeuTTS.")
+	a.bump()
+	tt.Frame()
+	if blocker := a.lfBlocker(p); strings.Contains(blocker, "engine") {
+		t.Fatalf("lfBlocker should not block neutts_mini on MLX state, got %q", blocker)
+	}
+	// Switching back to an MLX model does block when engineFailed.
+	p.doc.Model = entry(t, "kokoro-82m-bf16").Repo
+	if blocker := a.lfBlocker(p); !strings.Contains(blocker, "not running") {
+		t.Fatalf("lfBlocker should block MLX model when engineFailed, got %q", blocker)
+	}
+}
+
+func TestNeuttsPreloadSkippedAndDisabledInQuickSwitch(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	i18n.SetLocale("en")
+
+	a, eng, tt := newTestApp(t)
+	a.engState = engineReady
+	a.selectModel(entry(t, "neutts-mini-1"))
+
+	// Direct preload() skips neutts_mini.
+	a.preload()
+	if a.job != nil || len(eng.sent) != 0 {
+		t.Fatalf("preload() should skip neutts_mini: job=%+v sent=%+v", a.job, eng.sent)
+	}
+
+	// ⌘E quick switch dialog disables Preload for neutts_mini.
+	a.switchOpen = true
+	a.bump()
+	tt.Frame()
+	_ = tt.Click("Preload")
+	tt.Frame()
+	if a.job != nil || len(eng.sent) != 0 {
+		t.Fatalf("⌘E Preload should be disabled for neutts_mini: job=%+v sent=%+v", a.job, eng.sent)
+	}
+
+	// Switching to an MLX model enables Preload in ⌘E.
+	a.selectModel(entry(t, "kokoro-82m-bf16"))
+	a.bump()
+	tt.Frame()
+	if err := tt.Click("Preload"); err != nil {
+		t.Fatalf("clicking Preload for MLX model failed: %v", err)
+	}
+	tt.Frame()
+	if a.job == nil || len(eng.sent) != 1 || eng.sent[0].Spec.Kind != proto.MethodModelsLoad {
+		t.Fatalf("MLX model Preload did not submit models.load: job=%+v sent=%+v", a.job, eng.sent)
+	}
+}
+
+func TestStudioFlushForQuitSavesDebouncedDraft(t *testing.T) {
+	studioDeferAlways = true
+	t.Cleanup(func() { studioDeferAlways = false })
+
+	a, _, tt := newTestApp(t)
+	q := make(chan func(), 64)
+	a.postQueue = func(fn func()) { q <- fn }
+	drain := func() {
+		for {
+			select {
+			case fn := <-q:
+				fn()
+			default:
+				return
+			}
+		}
+	}
+
+	a.text = "initial"
+	a.bump()
+	tt.Frame()
+
+	// Edit in buffer -> schedules debounced autosave (not yet written).
+	a.script.st.Buffer.Edit(editor.Edit{Start: len("initial"), End: len("initial"), Text: " unsaved edit"})
+	tt.Frame()
+	if a.script.saveTimer == nil {
+		t.Fatal("expected debounced saveTimer to be armed")
+	}
+
+	// Flush on quit writes the latest Studio draft immediately and invalidates pending timer.
+	a.flushForQuit()
+	var d studioDraft
+	if ok, err := a.lib.svc.Drafts.Load(context.Background(), studioDraftKey, &d); err != nil || !ok {
+		t.Fatalf("Load studio draft after flushForQuit: ok=%v err=%v", ok, err)
+	}
+	if d.Text != "initial unsaved edit" {
+		t.Fatalf("flushed Studio draft text = %q, want %q", d.Text, "initial unsaved edit")
+	}
+
+	// Stale timer callback (or post-quit callback) must not overwrite the flushed draft.
+	a.text = "stale-after-quit"
+	a.quitStart = time.Now()
+	time.Sleep(studioAutosaveDelay + 50*time.Millisecond)
+	drain()
+	if err := a.lib.svc.Drafts.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var after studioDraft
+	if ok, err := a.lib.svc.Drafts.Load(context.Background(), studioDraftKey, &after); err != nil || !ok {
+		t.Fatalf("Load studio draft after stale timer: ok=%v err=%v", ok, err)
+	}
+	if after.Text != "initial unsaved edit" {
+		t.Fatalf("stale timer overwrote flushed draft: got %q", after.Text)
 	}
 }

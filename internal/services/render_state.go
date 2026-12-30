@@ -151,6 +151,10 @@ type renderState struct {
 	// engine's edge silence is kept.
 	gaps     *edit.GapPolicy
 	keepEdge bool
+
+	// wantWords requires a cached chunk to carry usable native word timings
+	// (.words.json); if missing or corrupt, the chunk is re-synthesised.
+	wantWords bool
 }
 
 func (st *renderState) seconds() float64 {
@@ -173,11 +177,15 @@ func (st *renderState) cleanup() {
 func (st *renderState) synthesize(ctx context.Context, i, n int, c renderChunk) (proto.SynthesizeResult, bool, error) {
 	var res proto.SynthesizeResult
 	if fi, err := os.Stat(c.path); err == nil && fi.Size() > 44 {
-		now := time.Now()
-		os.Chtimes(c.path, now, now) // most recently used
-		res.Words = loadChunkWords(c.path)
-		st.done += c.chars
-		return res, true, nil
+		words := loadChunkWords(c.path)
+		if !st.wantWords || len(words) > 0 {
+			now := time.Now()
+			os.Chtimes(c.path, now, now) // most recently used
+			res.Words = words
+			st.done += c.chars
+			return res, true, nil
+		}
+		_ = os.Remove(chunkWordsPath(c.path))
 	}
 	synth := st.r.synth
 	var ex jobs.Executor
@@ -322,15 +330,10 @@ func (st *renderState) silence(seconds float64) error {
 	return err
 }
 
-// appendChunk reads a chunk's audio, trims its edges and joins it. It
-// returns where the chunk landed (seconds) and how much of it is sound.
-func (st *renderState) appendChunk(path string, b plan.Break) (start, end, voiced float64, err error) {
-	start, end, voiced, _, err = st.appendChunkTimed(path, b)
-	return start, end, voiced, err
-}
-
-// appendChunkTimed is appendChunk plus the leading silence trimmed off the
-// chunk's start (seconds), used to shift native per-chunk word timings.
+// appendChunkTimed reads a chunk's audio, trims its edges and joins it. It
+// returns where the chunk landed (seconds), how much of it is sound, and the
+// leading silence trimmed off the chunk's start (seconds), used to shift native
+// per-chunk word timings.
 func (st *renderState) appendChunkTimed(path string, b plan.Break) (start, end, voiced, leadSec float64, err error) {
 	buf, trimmed, lead, err := st.loadChunk(path)
 	if err != nil {
@@ -347,7 +350,7 @@ func chunkWordsPath(wavPath string) string { return wavPath + ".words.json" }
 
 func saveChunkWords(wavPath string, words []proto.Word) {
 	if data, err := json.Marshal(words); err == nil {
-		_ = os.WriteFile(chunkWordsPath(wavPath), data, 0o644)
+		_ = core.WriteFileAtomic(chunkWordsPath(wavPath), data, 0o644)
 	}
 }
 

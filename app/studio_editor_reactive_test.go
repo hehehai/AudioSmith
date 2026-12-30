@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -115,5 +116,109 @@ func TestStudioEditorReactiveSyncWithoutPageRebuild(t *testing.T) {
 	}
 	if pageBuilds != 0 {
 		t.Fatalf("expected 0 full studioPage rebuilds after clearing editor, got %d", pageBuilds)
+	}
+}
+
+func TestAudiobookEditorInputCommandSync(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	i18n.SetLocale("en")
+
+	a, _, tt := newTestApp(t)
+	a.navigate("/audiobook")
+	p := a.lfBook
+	a.setManuscript(p, "# Chapter One\n\nOpening line.")
+	a.bump()
+	tt.Frame()
+	tt.Frame()
+
+	if p.ed.OnInput == nil {
+		t.Fatal("expected Audiobook manuscript editor OnInput hook to be installed")
+	}
+
+	// Simulate macOS Edit-menu Command("paste") path via OnInput(InputCommand)
+	// followed by a buffer insert that bypasses editor.afterInput.
+	_ = p.ed.OnInput(editor.InputEvent{Kind: editor.InputCommand, Text: "paste"})
+	p.ed.Insert(" Pasted paragraph.")
+	tt.Frame()
+	tt.Frame()
+
+	if !strings.Contains(p.doc.Script, "Pasted paragraph.") {
+		t.Fatalf("Audiobook manuscript not synced after InputCommand paste: %q", p.doc.Script)
+	}
+	if p.edVersion != p.ed.Buffer.Version() {
+		t.Fatalf("p.edVersion = %d, want %d", p.edVersion, p.ed.Buffer.Version())
+	}
+
+	// Navigate away and back, then trigger InputCommand again to ensure no stale ui.Element is held.
+	a.navigate("/studio")
+	tt.Frame()
+	a.navigate("/audiobook")
+	tt.Frame()
+	_ = p.ed.OnInput(editor.InputEvent{Kind: editor.InputCommand, Text: "paste"})
+	p.ed.Insert(" Second paste.")
+	tt.Frame()
+	tt.Frame()
+
+	if !strings.Contains(p.doc.Script, "Second paste.") {
+		t.Fatalf("Audiobook manuscript not synced after returning to page: %q", p.doc.Script)
+	}
+}
+
+func TestStudioEditorLargeScriptStatsDebounce(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	i18n.SetLocale("en")
+
+	studioDeferAlways = true
+	t.Cleanup(func() { studioDeferAlways = false })
+
+	a, _, tt := newTestApp(t)
+	q := make(chan func(), 64)
+	a.postQueue = func(fn func()) { q <- fn }
+	drain := func() {
+		for {
+			select {
+			case fn := <-q:
+				fn()
+			default:
+				return
+			}
+		}
+	}
+
+	a.selectModel(entry(t, "neutts-mini-1"))
+	a.text = ""
+	a.bump()
+	tt.Frame()
+	tt.Frame()
+	drain()
+	tt.Frame()
+
+	pageBuilds := 0
+	a.onPageBuild = func() { pageBuilds++ }
+
+	large := strings.Repeat("Hello world from AudioSmith. ", 900) // >25 KB
+	a.script.st.Buffer.Edit(editor.Edit{Start: 0, End: 0, Text: large})
+	tt.Frame()
+
+	// Empty-state signal updates immediately even though stats are debounced.
+	if a.scriptEmptySig().Peek() {
+		t.Fatal("expected empty-state signal to become false immediately for >20KB paste")
+	}
+	if a.script.statsTimer == nil {
+		t.Fatal("expected debounced statsTimer for >20KB Studio script")
+	}
+	if a.script.statsFor == large {
+		t.Fatal("expected scriptStats to be debounced rather than computed immediately")
+	}
+
+	time.Sleep(studioStatsDelay + 50*time.Millisecond)
+	drain()
+	tt.Frame()
+
+	if a.script.statsFor != large {
+		t.Fatalf("expected scriptStats to recompute after debounce delay")
+	}
+	if pageBuilds != 0 {
+		t.Fatalf("expected 0 studioPage rebuilds during debounced stats update, got %d", pageBuilds)
 	}
 }

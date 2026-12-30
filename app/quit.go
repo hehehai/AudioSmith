@@ -63,7 +63,8 @@ func timed(name string, fn func()) func() {
 // flushForQuit writes the pending drafts and the dub editor's queued
 // saves, before anything waits on jobs. Main thread.
 func (a *app) flushForQuit() {
-	a.flushLongform() // longform_compile.go: hands a pending draft to Drafts, flushed below
+	a.flushStudioDraft() // studio_editor.go: hands a pending Studio draft to Drafts, flushed below
+	a.flushLongform()    // longform_compile.go: hands a pending draft to Drafts, flushed below
 	steps := []func(){a.drainVoiceDeletes()}
 	if a.lib != nil && a.lib.svc != nil && a.lib.svc.Drafts != nil {
 		drafts := a.lib.svc.Drafts

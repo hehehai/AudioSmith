@@ -112,7 +112,7 @@ func technicalWords() []string {
 // quantisation tokens outside a model's TechnicalSummary tooltip or
 // Details block.
 func rawTechnicalIn(texts []string) []string {
-	rawTokens := []string{"mlx-community/", "actnowai/", "bf16", "8bit", "4bit"}
+	rawTokens := []string{"mlx-community/", "actnowai/", "bf16", "8bit", "4bit", "q8_0"}
 	var repos []string
 	for _, e := range catalog.Builtin().Entries {
 		if e.Repo != "" {
@@ -123,7 +123,10 @@ func rawTechnicalIn(texts []string) []string {
 	for _, s := range texts {
 		allowed := false
 		for _, e := range catalog.Builtin().Entries {
-			allowed = allowed || strings.Contains(s, e.TechnicalSummary())
+			// ace-step-1.5-sft-gguf's catalogue summary intentionally names "SFT Q8_0"
+			// to distinguish it from the Standard music tier.
+			allowed = allowed || strings.Contains(s, e.TechnicalSummary()) ||
+				(e.ID == "ace-step-1.5-sft-gguf" && s == e.Description())
 		}
 		if allowed {
 			continue

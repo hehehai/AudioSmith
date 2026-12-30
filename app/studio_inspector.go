@@ -280,7 +280,7 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 	formRow("normalize-row", i18n.T("Read numbers as words"), i18n.T("Numbers, times, dates, money and abbreviations, before the model reads them."), func() {
 		ui.Switch(usePtr(a, &a.normalize), "").Key("normalize").Label(i18n.T("Read numbers as words"))
 	})
-	formRow("even-out-row", i18n.T("Even out volume"), i18n.T("Masters the take to broadcast loudness (−18 LUFS)."), func() {
+	formRow("even-out-row", i18n.T("Even out volume"), i18n.T("Levels the take to −18 LUFS without EQ or compression."), func() {
 		ui.Switch(usePtr(a, &a.evenOut), "").Key("even-out").Label(i18n.T("Even out volume"))
 	})
 	formRow("align-words-row", i18n.T("Word-level timestamps"), i18n.T("Automatically align every word after generating audio, for read-along preview and subtitle/timestamp export."), func() {
