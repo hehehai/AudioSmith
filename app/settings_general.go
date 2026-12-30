@@ -172,7 +172,14 @@ func (a *app) licenceSettings() {
 					who += " / " + ext.DisplayName()
 				}
 			}
-			settingRowNote("acc-"+acc.Licence+"-"+acc.Model, licenceName(acc.Licence), i18n.T("Accepted for %s on %s", who, i18n.Date(acc.AcceptedAt)), func() {
+			note := i18n.T("Accepted for %s on %s", who, i18n.Date(acc.AcceptedAt))
+			if acc.Licence == "neutts-open-1.1" {
+				note += " · " + i18n.T("Free under $1M/yr revenue")
+			}
+			settingRowNote("acc-"+acc.Licence+"-"+acc.Model, licenceName(acc.Licence), note, func() {
+				if u := modelLicenceURL(acc.Licence); u != "" {
+					ui.Link(i18n.T("Read the licence"), u)
+				}
 				uiButton(i18n.T("Withdraw")).Key("revoke").OnClick(func() {
 					defer a.bump()
 					a.revokeLicence(acc)
@@ -190,6 +197,16 @@ func licenceName(id string) string {
 		}
 	}
 	return id
+}
+
+// modelLicenceURL returns the licence URL for id from the catalogue, or "".
+func modelLicenceURL(id string) string {
+	for _, e := range catalog.Builtin().Entries {
+		if e.Licence.ID == id && e.Licence.URL != "" {
+			return e.Licence.URL
+		}
+	}
+	return ""
 }
 
 func (a *app) engineSettings() {

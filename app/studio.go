@@ -284,8 +284,10 @@ func (a *app) modelChanged() {
 }
 
 func (a *app) canGenerate() bool {
-	return a.engState == engineReady && a.job == nil &&
-		strings.TrimSpace(a.text) != "" && a.preset().Repo != "" && !a.studioMissingReference()
+	p := a.preset()
+	engineOK := a.engState == engineReady || p.Family == "neutts_mini"
+	return engineOK && a.job == nil &&
+		strings.TrimSpace(a.text) != "" && p.Repo != "" && !a.studioMissingReference()
 }
 
 // studioMissingReference is true when the Studio's model only clones

@@ -10,7 +10,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 	"slices"
 	"time"
@@ -18,7 +17,6 @@ import (
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/i18n"
-	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/voicevox"
 )
@@ -106,25 +104,6 @@ func (l *library) characterEngineReady(ctx context.Context) error {
 		return errCharactersOffline{}
 	}
 	return nil
-}
-
-// externalRouter runs the tts.synthesize calls of the connector's model
-// on the outside engines and the others on the app's engine (eng; nil:
-// not connected).
-func externalRouter(eng, outside jobs.Executor) jobs.Executor {
-	return jobs.ExecutorFunc(func(ctx context.Context, job jobs.Job, report func(jobs.Progress), chunk func(json.RawMessage)) (json.RawMessage, error) {
-		var head struct {
-			Model string `json:"model"`
-		}
-		json.Unmarshal(job.Params, &head)
-		if head.Model != "" && entryFor(head.Model).IsExternal() {
-			return outside.Run(ctx, job, report, chunk)
-		}
-		if eng == nil {
-			return nil, &jobs.Error{Code: "engine_unavailable", Message: "The engine is not connected.", Retryable: true}
-		}
-		return eng.Run(ctx, job, report, chunk)
-	})
 }
 
 // openCharacters redraws the window when the manager learns something.

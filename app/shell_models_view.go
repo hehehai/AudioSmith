@@ -333,6 +333,8 @@ func (a *app) modelLicenceMeta(e catalog.Entry) {
 		color := style.Palette.Success
 		if e.Family == "acemusic" {
 			use, color = i18n.T("Community licence"), k.Text2
+		} else if lic.ID == "neutts-open-1.1" {
+			use, color = i18n.T("Free under $1M/yr revenue"), style.Palette.Success
 		} else if !lic.Commercial {
 			use, color = i18n.T("non-commercial use only"), style.Palette.Warning
 		}
@@ -357,7 +359,9 @@ func (a *app) modelDetails(e catalog.Entry) {
 	c := ui.Current()
 	t := curTheme(c)
 	lic := e.Licence.Name
-	if !e.Licence.Commercial {
+	if e.Licence.ID == "neutts-open-1.1" {
+		lic += " · " + i18n.T("free for personal, research & commercial use under $1M/yr")
+	} else if !e.Licence.Commercial {
 		lic += " · " + i18n.T("non-commercial use only")
 	}
 	rows := [][2]string{

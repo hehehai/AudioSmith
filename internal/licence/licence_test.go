@@ -117,6 +117,25 @@ func TestMusicLicenceGate(t *testing.T) {
 	}
 }
 
+func TestNeuTTSLicenceGate(t *testing.T) {
+	ctx := context.Background()
+	g := New(&memRepo{}, nil, nil)
+	err := g.Check(ctx, "neutts-mini-1")
+	var req *core.LicenceRequiredError
+	if !errors.As(err, &req) {
+		t.Fatalf("neutts-mini-1 should require acceptance, got %v", err)
+	}
+	if req.Licence != "neutts-open-1.1" || req.Model != "actnowai/NeuTTS-Mini-1" {
+		t.Fatalf("unexpected licence error: %+v", req)
+	}
+	if err := g.Accept(ctx, core.LicenceAcceptance{Licence: req.Licence, Model: req.Model}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Check(ctx, "neutts-mini-1"); err != nil {
+		t.Fatalf("after acceptance: %v", err)
+	}
+}
+
 // memRepo is a Repo in memory.
 type memRepo struct {
 	mu   sync.Mutex

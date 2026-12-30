@@ -111,6 +111,10 @@ func (a *app) quitSteps() {
 	if h := a.eng; h != nil {
 		steps = append(steps, timed("engines", h.Stop)) // done in OnWillQuit already, unless the quit skipped it
 	}
+	if a.lib != nil && a.lib.neutts != nil {
+		nm := a.lib.neutts
+		steps = append(steps, timed("neutts", func() { _ = nm.Close() }))
+	}
 	if !runBounded(quitStepLimit, steps...) {
 		log.Printf("quit: closing took over %s; going on", quitStepLimit)
 	}

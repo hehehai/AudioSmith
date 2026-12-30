@@ -286,7 +286,7 @@ func (a *app) studioAdvanced(p catalog.Entry) {
 	formRow("align-words-row", i18n.T("Word-level timestamps"), i18n.T("Automatically align every word after generating audio, for read-along preview and subtitle/timestamp export."), func() {
 		ui.Switch(usePtr(a, &a.alignWords), "").Key("align-words").Label(i18n.T("Word-level timestamps"))
 	})
-	if a.alignWords {
+	if a.alignWords && p.Family != "neutts_mini" {
 		if e, ok := catalog.Builtin().ByID(catalog.DefaultAlign); ok {
 			if ready, known := a.modelOnDisk(e); known && !ready {
 				m := a.model(e)

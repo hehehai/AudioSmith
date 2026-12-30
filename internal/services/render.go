@@ -130,6 +130,8 @@ func (RenderProgress) Topic() string { return "render.progress" }
 // catalogue, which they do not import).
 type ModelInfo struct {
 	Traits
+	// ID is the catalogue entry id ("neutts-mini-1"); "" for custom models.
+	ID string
 	// Label is the model's name in the UI (the catalogue's label).
 	Label    string
 	Revision string
@@ -376,6 +378,8 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 	ci := 0
 	cached := 0
 	var takeChunks []core.TakeChunk
+	var nativeWords []core.Word
+	allNativeWords := true
 	single := n == 1 && len(pl.Segments) == 1
 	var rawSingle string // the one chunk's file, when post-processing failed
 	var rawRes proto.SynthesizeResult
@@ -409,18 +413,28 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 		if seed != nil && tc.Seed == 0 {
 			tc.Seed = *seed
 		}
-		start, end, voiced, err := st.appendChunk(c.path, c.seg.Break)
+		start, end, voiced, leadSec, err := st.appendChunkTimed(c.path, c.seg.Break)
 		if err != nil {
 			if single && !errors.Is(err, context.Canceled) {
 				// The one file the engine wrote cannot be read: keep it as
 				// it is rather than fail the take.
 				rawSingle, rawRes = c.path, res
+				if len(res.Words) > 0 {
+					nativeWords = shiftNativeWords(res.Words, 0, res.AudioSeconds, 0)
+				} else {
+					allNativeWords = false
+				}
 				warnings = append(warnings, core.TakeNotice{Code: NoticePostSkipped, Severity: "info", Params: map[string]string{"error": err.Error()}})
 				takeChunks = append(takeChunks, tc)
 				break
 			}
 			os.Remove(c.path) // unreadable: made again next time
 			return nil, &jobs.Error{Code: CodeRenderFailed, Message: fmt.Sprintf("chunk %d of %d: %v", ci, n, err), Retryable: true}
+		}
+		if len(res.Words) > 0 {
+			nativeWords = append(nativeWords, shiftNativeWords(res.Words, start, end, leadSec)...)
+		} else {
+			allNativeWords = false
 		}
 		tc.Start, tc.End = start, end
 		takeChunks = append(takeChunks, tc)
@@ -464,16 +478,23 @@ func (r *renderer) renderOnce(ctx context.Context, job jobs.Job, pp *RenderParam
 	}
 	var alignedWords []core.Word
 	var alignedBy string
-	if p.Take.Render != nil && p.Take.Render.Align && p.Aligner != "" {
-		wds, warn, err := r.alignRendered(ctx, job, &p, takeChunks, out.seconds(), report)
-		if err != nil {
-			return nil, err
-		}
-		if warn != nil {
-			warnings = append(warnings, *warn)
-		} else {
-			alignedWords = wds
-			alignedBy = p.Aligner
+	if p.Take.Render != nil && p.Take.Render.Align {
+		if allNativeWords && len(nativeWords) > 0 {
+			// Synthesizer emitted native word timings (e.g. NeuTTS Mini 1):
+			// persist them directly and skip the 0.6B ForcedAligner pass.
+			alignedWords = nativeWords
+			alignedBy = nativeAlignerLabel(info, t.Model)
+		} else if p.Aligner != "" {
+			wds, warn, err := r.alignRendered(ctx, job, &p, takeChunks, out.seconds(), report)
+			if err != nil {
+				return nil, err
+			}
+			if warn != nil {
+				warnings = append(warnings, *warn)
+			} else {
+				alignedWords = wds
+				alignedBy = p.Aligner
+			}
 		}
 	}
 

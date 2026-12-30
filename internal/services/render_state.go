@@ -14,8 +14,10 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/dsp"
 	"github.com/hehehai/AudioSmith/internal/dsp/edit"
 	"github.com/hehehai/AudioSmith/internal/dsp/loudness"
@@ -173,6 +175,7 @@ func (st *renderState) synthesize(ctx context.Context, i, n int, c renderChunk) 
 	if fi, err := os.Stat(c.path); err == nil && fi.Size() > 44 {
 		now := time.Now()
 		os.Chtimes(c.path, now, now) // most recently used
+		res.Words = loadChunkWords(c.path)
 		st.done += c.chars
 		return res, true, nil
 	}
@@ -228,6 +231,9 @@ func (st *renderState) synthesize(ctx context.Context, i, n int, c renderChunk) 
 		return res, false, err
 	}
 	json.Unmarshal(raw, &res)
+	if len(res.Words) > 0 {
+		saveChunkWords(c.path, res.Words)
+	}
 	st.done += c.chars
 	return res, false, nil
 }
@@ -319,12 +325,81 @@ func (st *renderState) silence(seconds float64) error {
 // appendChunk reads a chunk's audio, trims its edges and joins it. It
 // returns where the chunk landed (seconds) and how much of it is sound.
 func (st *renderState) appendChunk(path string, b plan.Break) (start, end, voiced float64, err error) {
-	buf, trimmed, _, err := st.loadChunk(path)
+	start, end, voiced, _, err = st.appendChunkTimed(path, b)
+	return start, end, voiced, err
+}
+
+// appendChunkTimed is appendChunk plus the leading silence trimmed off the
+// chunk's start (seconds), used to shift native per-chunk word timings.
+func (st *renderState) appendChunkTimed(path string, b plan.Break) (start, end, voiced, leadSec float64, err error) {
+	buf, trimmed, lead, err := st.loadChunk(path)
 	if err != nil {
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, err
 	}
 	start, end, err = st.appendLoaded(buf, trimmed, b)
-	return start, end, trimmed.Seconds(), err
+	if !st.keepEdge && st.rate > 0 {
+		leadSec = float64(lead) / float64(st.rate)
+	}
+	return start, end, trimmed.Seconds(), leadSec, err
+}
+
+func chunkWordsPath(wavPath string) string { return wavPath + ".words.json" }
+
+func saveChunkWords(wavPath string, words []proto.Word) {
+	if data, err := json.Marshal(words); err == nil {
+		_ = os.WriteFile(chunkWordsPath(wavPath), data, 0o644)
+	}
+}
+
+func loadChunkWords(wavPath string) []proto.Word {
+	data, err := os.ReadFile(chunkWordsPath(wavPath))
+	if err != nil {
+		return nil
+	}
+	var words []proto.Word
+	if json.Unmarshal(data, &words) != nil || len(words) == 0 {
+		return nil
+	}
+	return words
+}
+
+// shiftNativeWords converts a synthesizer's chunk-relative word timings into
+// timeline-relative core.Word entries anchored at [start, end].
+func shiftNativeWords(words []proto.Word, start, end, leadSec float64) []core.Word {
+	out := make([]core.Word, 0, len(words))
+	for _, w := range words {
+		if strings.TrimSpace(w.Text) == "" {
+			continue
+		}
+		ws := start + w.Start - leadSec
+		we := start + w.End - leadSec
+		if ws < start {
+			ws = start
+		}
+		if end > start {
+			if ws > end {
+				ws = end
+			}
+			if we > end {
+				we = end
+			}
+		}
+		if we < ws {
+			we = ws
+		}
+		out = append(out, core.Word{Text: w.Text, Start: ws, End: we})
+	}
+	return out
+}
+
+func nativeAlignerLabel(info ModelInfo, model string) string {
+	if info.ID != "" {
+		return info.ID
+	}
+	if info.Family == "neutts_mini" {
+		return "neutts-mini-1"
+	}
+	return model
 }
 
 // loadChunk reads a chunk's audio in the joined stream's format (which

@@ -119,6 +119,8 @@ func TraitsFor(family string, caps []string) Traits {
 		// Until the catalogue lists OmniVoice's tags (CapNonVerbal).
 		t.NonVerbal, t.Steps = true, true
 		t.MaxChars, t.MaxCharsCJK = 600, 250
+	case "neutts_mini":
+		t.MaxChars, t.MaxCharsCJK = 600, 200
 	}
 	return t
 }

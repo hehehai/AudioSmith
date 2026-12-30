@@ -303,6 +303,10 @@ type SynthesizeResult struct {
 	Seconds      float64 `json:"seconds"` // generation time, excluding model load
 	RTF          float64 `json:"rtf"`     // audioSeconds / seconds
 	Seed         *int64  `json:"seed,omitempty"`
+	// Words carries native word-level timestamps when the synthesizer emits
+	// them directly (e.g. NeuTTS Mini 1), allowing the render pipeline to
+	// skip a separate forced-alignment pass.
+	Words []Word `json:"words,omitempty"`
 }
 
 // CancelParams names the job (the id of its request) to cancel.

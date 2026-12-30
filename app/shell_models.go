@@ -407,6 +407,10 @@ func (a *app) licenceModalBody(openSig, agreeSig *ui.Signal[bool]) {
 			if e.Family == "acemusic" {
 				ui.Text(i18n.T("Review Section 5 and the Acceptable Use Policy. Credit ACE Music with a link to acemusic.ai when sharing.")).Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
 			}
+			if lic.ID == "neutts-open-1.1" {
+				ui.Text(i18n.T("Free for research, personal, and commercial use below $1,000,000 annual revenue. Commercial use at or above $1,000,000 annual revenue requires a separate commercial licence from Neuphonic.")).
+					Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))
+			}
 			if !lic.Commercial {
 				ui.Text(i18n.T("You may use the model, and what you make with it, for non-commercial purposes only. AudioSmith runs it only after you accept.")).
 					Style(s.FontSize(px(t, fsCaption)), s.TextColor(tok(t).Text2))

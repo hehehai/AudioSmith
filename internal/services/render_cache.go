@@ -94,6 +94,7 @@ func (r *renderer) pruneCache() {
 			break
 		}
 		if os.Remove(f.path) == nil {
+			_ = os.Remove(chunkWordsPath(f.path))
 			total -= f.size
 		}
 	}

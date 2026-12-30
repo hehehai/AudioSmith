@@ -20,7 +20,7 @@ func TestModelPicker(t *testing.T) {
 	a.bump()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
-	for _, want := range []string{"Recommended", "Fast English voices", "The fastest, most natural built-in English voices; light on memory.", "Built-in voices", "Speed ●●● · Quality ●●●", "English clone", "Show all models (8)"} {
+	for _, want := range []string{"Recommended", "Fast English voices", "The fastest, most natural built-in English voices; light on memory.", "Built-in voices", "Speed ●●● · Quality ●●●", "English clone", "Show all models (9)"} {
 		if !strings.Contains(texts, want) {
 			t.Errorf("picker lacks %q: %s", want, texts)
 		}
@@ -28,10 +28,10 @@ func TestModelPicker(t *testing.T) {
 	if strings.Contains(texts, "Marvis TTS 250M") {
 		t.Error("the others show before Show all models")
 	}
-	tt.Click("Show all models (8)")
+	tt.Click("Show all models (9)")
 	tt.Frame()
 	texts = strings.Join(tt.Texts(), "|")
-	for _, l := range []string{"Standard voices", "Multilingual all-rounder", "Non-commercial", "Custom Hugging Face repo"} {
+	for _, l := range []string{"Standard voices", "Multilingual all-rounder", "Non-commercial", "Fast multilingual · Mini", "Custom Hugging Face repo"} {
 		if !strings.Contains(texts, l) {
 			t.Errorf("all models lack %q", l)
 		}

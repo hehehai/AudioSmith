@@ -22,6 +22,7 @@ import (
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/licence"
 	"github.com/hehehai/AudioSmith/internal/music"
+	"github.com/hehehai/AudioSmith/internal/neutts"
 	"github.com/hehehai/AudioSmith/internal/services"
 	"github.com/hehehai/AudioSmith/internal/settings"
 	"github.com/hehehai/AudioSmith/internal/store/sqlitestore"
@@ -66,6 +67,8 @@ type library struct {
 
 	vv        *voicevox.Manager      // VOICEVOX / AivisSpeech (voicevox_app.go, thread #171)
 	vvChanged atomic.Pointer[func()] // redraws when vv learns something
+
+	neutts *neutts.Manager // NeuTTS Mini 1 standalone helper (internal/neutts)
 }
 
 // libraryOptions adjust openLibrary for tests.
@@ -77,6 +80,10 @@ type libraryOptions struct {
 	Async func(func())
 	// MusicRunner replaces the music runner in tests; nil = default runners.
 	MusicRunner func(services.MusicModelInfo) music.Runner
+	// Resources is the app's Resources directory (Contents/Resources or repo resources/).
+	Resources string
+	// Neutts overrides the NeuTTS helper manager in tests; nil creates the default one.
+	Neutts *neutts.Manager
 }
 
 // openLibrary opens the store in dataDir (migrating it, and importing the
@@ -109,6 +116,16 @@ func openLibrary(dataDir, cacheDir string, opts ...libraryOptions) (*library, er
 		peakSlots: make(chan struct{}, 2),
 	}
 	l.vv = l.newCharacterEngines(cacheDir)
+	if o.Neutts != nil {
+		l.neutts = o.Neutts
+	} else {
+		l.neutts = neutts.New(neutts.Options{
+			Resources: o.Resources,
+			CacheDir:  filepath.Join(dataDir, "neutts-voices"),
+			ModelPath: l.modelSnapshot,
+			Logf:      log.Printf,
+		})
+	}
 	l.settings, err = settings.Open(ctx, st.Documents(), func(ev settings.Changed) { bus.Publish(ev) })
 	if err != nil {
 		log.Printf("settings: %v", err) // the defaults, until the next change saves them
@@ -184,7 +201,7 @@ func capNames(e catalog.Entry) []string {
 func modelInfo(repo string) services.ModelInfo {
 	e := entryFor(repo)
 	caps := capNames(e)
-	info := services.ModelInfo{Traits: services.TraitsFor(e.Family, caps).WithCatalog(e.MaxChars, e.NonVerbal), Revision: e.Revision,
+	info := services.ModelInfo{Traits: services.TraitsFor(e.Family, caps).WithCatalog(e.MaxChars, e.NonVerbal), ID: e.ID, Revision: e.Revision,
 		Languages: map[string]string{}, VoiceLanguages: map[string]string{}}
 	info.NeedsReference = e.NeedsReference
 	if e.ID != "custom" {
@@ -323,6 +340,11 @@ func (l *library) close() {
 	}, quitStepLimit+time.Second) {
 		log.Printf("library: closing the services took over %s; going on", quitStepLimit)
 	}
+	if l.neutts != nil {
+		if err := l.neutts.Close(); err != nil {
+			log.Printf("library: neutts: %v", err)
+		}
+	}
 	if err := l.store.Close(); err != nil {
 		log.Printf("library: %v", err)
 	}
@@ -332,12 +354,12 @@ func (l *library) close() {
 // closes it when the app quits. Without its database the app cannot keep
 // takes: when it cannot be opened (a database from a newer AudioSmith, a
 // missing SQLite library) main shows why and quits (showFatal).
-func openTakeStore(dataDir string) (*library, error) {
+func openTakeStore(dataDir, resources string) (*library, error) {
 	cacheDir, err := mygo.App.Path(mygo.PathCache)
 	if err != nil {
 		cacheDir = filepath.Join(dataDir, "cache")
 	}
-	lib, err := openLibrary(dataDir, cacheDir)
+	lib, err := openLibrary(dataDir, cacheDir, libraryOptions{Resources: resources})
 	if err != nil {
 		return nil, fmt.Errorf("opening the library in %s: %w", dataDir, err)
 	}

@@ -389,6 +389,12 @@ func (s *Takes) complete(j jobs.Job, id string, t core.Take, known bool) error {
 	if res.Output != "" {
 		t.File = filepath.Base(res.Output)
 	}
+	if len(res.Words) > 0 && t.Render != nil && t.Render.Align {
+		r := *t.Render
+		r.Words = shiftNativeWords(res.Words, 0, res.AudioSeconds, 0)
+		r.Aligner = nativeAlignerLabel(s.model(t.Model), t.Model)
+		t.Render = &r
+	}
 	if err := s.store.Put(ctx, t); err != nil {
 		return err
 	}

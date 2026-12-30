@@ -57,9 +57,9 @@ func TestBuiltin(t *testing.T) {
 	// 7 since the curation (#41–#46), VoxCPM2 (thread #165) and the
 	// optional VibeVoice Realtime (#166; VibeVoice 1.5B is a dialogue
 	// model, hidden as SoulX's), the optional Irodori-TTS MF (Japanese, #170),
-	// and the optional Irodori-TTS PDD (#259).
-	if got := c.ForTask(TaskTTS); len(got) != 11 {
-		t.Errorf("%d speech models offered, want 11", len(got))
+	// the optional Irodori-TTS PDD (#259), and the optional NeuTTS Mini 1 (#307).
+	if got := c.ForTask(TaskTTS); len(got) != 12 {
+		t.Errorf("%d speech models offered, want 12", len(got))
 	}
 	if k, _ := c.ByLabel("Kokoro 82M"); len(k.Voices) != 25 || k.VoiceIDs()[0] != "af_heart" || len(k.Aux) != 2 {
 		t.Errorf("kokoro voices %d aux %v", len(k.Voices), k.Aux)
@@ -148,6 +148,49 @@ func TestVoxCPM2(t *testing.T) {
 			for _, voice := range []bool{false, true} {
 				if d, ok := c.DefaultModel(w, l, voice); ok && d.ID == e.ID {
 					t.Errorf("default for %s/%s", w, l)
+				}
+			}
+		}
+	}
+}
+
+func TestNeuTTSMini1(t *testing.T) {
+	c := Builtin()
+	e, ok := c.ByID("neutts-mini-1")
+	if !ok {
+		t.Fatal("neutts-mini-1 missing from catalog")
+	}
+	if e.Hidden || e.Family != "neutts_mini" || e.Repo != "actnowai/NeuTTS-Mini-1" ||
+		e.Revision != "b3ba44f1768711d45ecf5f41dcffe26b0da966f4" ||
+		e.SampleRate != 24000 || e.MaxChars != 600 || e.RTF != 25 || e.MinMemoryGB != 1 ||
+		e.Quantization != "q8_0" || e.Size != 360025083 {
+		t.Fatalf("unexpected entry: %+v", e)
+	}
+	if e.Licence.ID != "neutts-open-1.1" || !e.Licence.Commercial || !e.Licence.RequiresAcceptance || !e.Licence.Verified {
+		t.Fatalf("unexpected licence: %+v", e.Licence)
+	}
+	for _, cp := range []Capability{CapClone, CapLanguage, CapStream, CapSeed} {
+		if !e.Has(cp) {
+			t.Errorf("missing capability %s", cp)
+		}
+	}
+	wantLangs := []string{"en", "zh", "ja", "ko", "fr", "de", "es", "pt", "it"}
+	if !slices.Equal(e.LanguageOptions(), wantLangs) {
+		t.Errorf("languages = %v, want %v", e.LanguageOptions(), wantLangs)
+	}
+	wantVoices := []string{
+		"arthur", "nora", "lin", "wei", "jun", "haruka", "ren", "minji", "junho",
+		"camille", "louis", "elise", "jonas", "lena", "javier", "valeria", "giulia", "luca", "rafael", "sofia",
+	}
+	if !slices.Equal(e.VoiceIDs(), wantVoices) {
+		t.Errorf("voices = %v, want %v", e.VoiceIDs(), wantVoices)
+	}
+	// Optional model: must not replace any workflow's default recommendation.
+	for _, w := range []Workflow{WorkflowStudio, WorkflowStory, WorkflowAudiobook, WorkflowDub, WorkflowDesign} {
+		for _, l := range []string{"zh", "en", "ja", "es"} {
+			for _, voice := range []bool{false, true} {
+				if d, ok := c.DefaultModel(w, l, voice); ok && d.ID == e.ID {
+					t.Errorf("neutts-mini-1 unexpectedly default for %s/%s", w, l)
 				}
 			}
 		}

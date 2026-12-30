@@ -133,6 +133,10 @@ music                    catalog
 music                    core
 music                    dsp/wav
 
+neutts                   core
+neutts                   engine/proto
+neutts                   jobs
+
 notify                   core
 
 oplog                    core

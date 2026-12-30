@@ -7,9 +7,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/hehehai/AudioSmith/internal/catalog"
 	"github.com/hehehai/AudioSmith/internal/hub"
+	"github.com/hehehai/AudioSmith/internal/i18n"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 )
 
@@ -53,10 +55,50 @@ func (l *library) synthExecutor() jobs.Executor {
 	if fn != nil {
 		eng = fn()
 	}
-	if l.vv == nil {
+	var outside, local jobs.Executor
+	if l.vv != nil {
+		outside = l.vv.Executor()
+	}
+	if l.neutts != nil {
+		local = l.neutts.Executor()
+	}
+	if outside == nil && local == nil {
 		return eng
 	}
-	return externalRouter(eng, l.vv.Executor()) // voicevox_app.go
+	return synthRouter(eng, outside, local)
+}
+
+// synthRouter dispatches tts.synthesize jobs to the NeuTTS Mini helper when
+// the model family is neutts_mini (requiring neither the Swift MLX engine nor
+// GPU memory), to external character engines (VOICEVOX / AivisSpeech) when
+// IsExternal, and otherwise to the app's MLX engine.
+func synthRouter(eng, outside, local jobs.Executor) jobs.Executor {
+	return jobs.ExecutorFunc(func(ctx context.Context, job jobs.Job, report func(jobs.Progress), chunk func(json.RawMessage)) (json.RawMessage, error) {
+		var head struct {
+			Model string `json:"model"`
+		}
+		json.Unmarshal(job.Params, &head)
+		if head.Model != "" {
+			e := entryFor(head.Model)
+			if e.Family == "neutts_mini" && local != nil {
+				return local.Run(ctx, job, report, chunk)
+			}
+			if e.IsExternal() && outside != nil {
+				return outside.Run(ctx, job, report, chunk)
+			}
+		}
+		if eng == nil {
+			return nil, &jobs.Error{Code: "engine_unavailable", Message: "The engine is not connected.", Retryable: true}
+		}
+		return eng.Run(ctx, job, report, chunk)
+	})
+}
+
+// errNeuttsUnavailable indicates the NeuTTS Mini helper binary is missing.
+type errNeuttsUnavailable struct{}
+
+func (errNeuttsUnavailable) Error() string {
+	return i18n.T("The lightweight multilingual speech runtime is not bundled in this build. Reinstall AudioSmith or build the NeuTTS helper.")
 }
 
 // auxSnapshots are the snapshot directories of the auxiliary repos of a
@@ -66,11 +108,20 @@ func (l *library) auxSnapshots(ctx context.Context, repo string) map[string]stri
 }
 
 // modelReady is services.Config.Ready: the model is downloaded, or its
-// outside engine answers (voicevox_app.go).
+// outside engine answers (voicevox_app.go). For neutts_mini it also verifies
+// the standalone audiosmith-neutts helper binary is available.
 func (l *library) modelReady(ctx context.Context, repo string) error {
-	if entryFor(repo).IsExternal() {
+	e := entryFor(repo)
+	if e.IsExternal() {
 		return l.characterEngineReady(ctx)
 	}
-	_, err := l.modelSnapshot(ctx, repo)
-	return err
+	if _, err := l.modelSnapshot(ctx, repo); err != nil {
+		return err
+	}
+	if e.Family == "neutts_mini" {
+		if l.neutts == nil || !l.neutts.Available() {
+			return errNeuttsUnavailable{}
+		}
+	}
+	return nil
 }
