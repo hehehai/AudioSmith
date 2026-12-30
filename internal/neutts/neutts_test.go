@@ -136,7 +136,8 @@ func TestHelperProcess(t *testing.T) {
 					AudioSeconds: 1.0,
 					Seconds:      0.04,
 					RTF:          25.0,
-					Compute:      2,
+					Compute:      "neural_engine",
+					CutShort:     false,
 					Words: []wireWord{
 						{Text: "你好", Start: 0.0, End: 0.35},
 						{Text: "世界", Start: 0.35, End: 0.85},
@@ -617,5 +618,21 @@ func TestFindPriorityAndDataDir(t *testing.T) {
 	}
 	if !Available(resDir) {
 		t.Error("expected Available == true")
+	}
+}
+
+func TestWireSynthesizeResultMatchesHelperJSON(t *testing.T) {
+	// Exact payload shape emitted by neutts-helper/main.cpp handle_synthesize.
+	raw := `{"id":"2","result":{"output":"/tmp/out.wav","sampleRate":24000,"channels":1,"frames":72000,"audioSeconds":3.0,"seconds":0.12,"rtf":0.04,"compute":"neural_engine","cutShort":false,"words":[{"text":"你好","start":0.0,"end":0.42}]}}`
+	var msg wireMessage
+	if err := json.Unmarshal([]byte(raw), &msg); err != nil {
+		t.Fatalf("unmarshal wireMessage: %v", err)
+	}
+	var res wireSynthesizeResult
+	if err := json.Unmarshal(msg.Result, &res); err != nil {
+		t.Fatalf("unmarshal wireSynthesizeResult: %v", err)
+	}
+	if res.Compute != "neural_engine" || res.CutShort || res.Frames != 72000 || len(res.Words) != 1 || res.Words[0].Text != "你好" {
+		t.Fatalf("unexpected decoded result: %+v", res)
 	}
 }

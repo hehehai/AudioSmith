@@ -60,7 +60,8 @@ type wireSynthesizeResult struct {
 	AudioSeconds float64    `json:"audioSeconds"`
 	Seconds      float64    `json:"seconds"`
 	RTF          float64    `json:"rtf"`
-	Compute      int        `json:"compute,omitempty"`
+	Compute      string     `json:"compute,omitempty"`
+	CutShort     bool       `json:"cutShort,omitempty"`
 	Words        []wireWord `json:"words,omitempty"`
 }
 
