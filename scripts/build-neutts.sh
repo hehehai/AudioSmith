@@ -23,6 +23,11 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Never pass signing/notarization, updater or upload variables to the build.
 clean=(env -i PATH="$PATH" HOME="$tmp" CI="${CI:-}")
+for proxy_var in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
+  if [[ -n ${!proxy_var:-} ]]; then
+    clean+=("${proxy_var}=${!proxy_var}")
+  fi
+done
 
 NEUTTS_COMMIT="dfd1c3c88297c190f69ca6b7f7b3431373a211fa"
 NEUTTS_SHA256="d8c2c17e17c9654a75598278c92441dec6032494f749dca22ce5856e055ca622"
@@ -84,7 +89,7 @@ echo "build-neutts: configuring zero-telemetry audiosmith-neutts (Release, macOS
   -DNEUTTS_SHARED=OFF \
   -DNEUTTS_TESTS=OFF \
   -DNEUTTS_OFFICIAL_BUILD=OFF \
-  "${extra_cmake[@]}"
+  ${extra_cmake[@]+"${extra_cmake[@]}"}
 
 echo "build-neutts: compiling audiosmith-neutts (-j $jobs)..."
 "${clean[@]}" cmake --build "$tmp/build" --config Release --target audiosmith-neutts -j "$jobs"
