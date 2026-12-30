@@ -181,7 +181,25 @@ func (a *app) manuscriptView(p *lfPage, locked bool) {
 			})
 		}
 		a.manuscriptDeco(p) // audiobook_dialogue_editor.go
-		editor.View(st).Key("ms").Style(style.Grow(1), style.MinHeight(0))
+		var view ui.Element
+		st.OnInput = func(ev editor.InputEvent) bool {
+			if ev.Kind == editor.InputCommand {
+				if ctx := a.uiCtx; ctx != nil {
+					ctx.Post(func() {
+						if view != (ui.Element{}) {
+							view.Relayout()
+						}
+						if p.ed != nil && p.ed.Buffer.Version() != p.edVersion {
+							a.syncManuscript(p)
+							a.autosaveLf(p)
+							a.bumpLater()
+						}
+					})
+				}
+			}
+			return false
+		}
+		view = editor.View(st).Key("ms").Style(style.Grow(1), style.MinHeight(0))
 		first := true
 		ui.Watch(st.Version, func(_, _ uint64) {
 			if first {

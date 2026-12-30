@@ -73,9 +73,9 @@ func (a *app) scriptColumn(panelShown bool) {
 		sc.Children(func() {
 			ui.Column().Style(style.MinHeight(func() float32 { return fillSig.Get() }), style.Padding(0, right, px(t, sp3), gutterL(t)), style.Gap(px(t, sp4))).Children(func() {
 				a.scriptView()
-				if strings.TrimSpace(a.text) == "" {
+				ui.Show(a.scriptEmptySig(), func() {
 					a.exampleChips()
-				}
+				})
 			})
 		})
 		c.Post(func() {
@@ -84,7 +84,6 @@ func (a *app) scriptColumn(panelShown bool) {
 				fillSig.Set(h)
 			}
 		})
-		st := a.scriptStats()
 		ui.Column().Key("script-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
 			if cl := a.lastClip(); cl != nil {
 				a.takePanel(cl, true, true)
@@ -94,8 +93,12 @@ func (a *app) scriptColumn(panelShown bool) {
 			} else if a.jobError != "" {
 				a.jobProblem()
 			}
-			a.readinessLine(st)
-			a.generateBar(st, panelShown)
+			ui.Dynamic(func() {
+				_ = a.scriptRevSig().Get()
+				st := a.scriptStats()
+				a.readinessLine(st)
+				a.generateBar(st, panelShown)
+			})
 		})
 	})
 }

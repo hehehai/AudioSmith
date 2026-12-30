@@ -28,6 +28,13 @@ import (
 	"github.com/hehehai/AudioSmith/internal/text/plan"
 )
 
+// scriptThemeKey identifies the cached editor.Theme so scriptView does not
+// allocate a fresh *editor.Theme pointer on every page rebuild.
+type scriptThemeKey struct {
+	dark  bool
+	color string
+}
+
 // scriptEditor is the editor's state and what is derived from its text.
 type scriptEditor struct {
 	st *editor.State
@@ -35,6 +42,21 @@ type scriptEditor struct {
 	synced string
 	// version is the buffer version synced was read at.
 	version uint64
+
+	// rev and empty drive lightweight reactive updates for the footer
+	// stats / Generate button and empty-state chips without remounting
+	// editor.View or rebuilding the Studio page on every keystroke.
+	rev   *ui.Signal[uint64]
+	empty *ui.Signal[bool]
+	view  ui.Element
+
+	themeKey    scriptThemeKey
+	themeCache  *editor.Theme
+	fontKey     editor.Font
+	placeholder string
+	label       string
+	diagCount   int
+	saveTimer   *time.Timer
 
 	// stats of the text, recomputed when it changes.
 	statsFor string
@@ -212,10 +234,87 @@ func (a *app) scriptStats() scriptStats {
 		}
 		ds = append(ds, editor.Diagnostic{Start: d.Span.Start, End: d.Span.End, Severity: sev, Message: diagText(d), Source: "AudioSmith"})
 	}
-	if s.st.Buffer.String() == a.text {
-		s.st.SetDiagnostics(s.st.Buffer.Version(), ds)
+	if s.st.Buffer.Version() == s.version && (len(ds) > 0 || s.diagCount > 0) {
+		s.st.SetDiagnostics(s.version, ds)
+		s.diagCount = len(ds)
 	}
 	return s.stats
+}
+
+func (a *app) scriptRevSig() *ui.Signal[uint64] {
+	if a.script.rev == nil {
+		a.script.rev = ui.NewSignal[uint64](0)
+	}
+	return a.script.rev
+}
+
+func (a *app) scriptEmptySig() *ui.Signal[bool] {
+	if a.script.empty == nil {
+		a.script.empty = ui.NewSignal(strings.TrimSpace(a.text) == "")
+	}
+	return a.script.empty
+}
+
+func (a *app) syncScriptEmpty() {
+	empty := strings.TrimSpace(a.text) == ""
+	if empty {
+		a.ttsUI.use = "" // an example's use lasts as long as its text
+	}
+	sig := a.scriptEmptySig()
+	if sig.Peek() != empty {
+		sig.Set(empty)
+	}
+}
+
+// notifyScriptEdited updates the lightweight reactive regions that follow the
+// script (empty-state chips, character stats, readiness, Generate button) and
+// schedules a debounced draft save, without rebuilding studioPage or
+// remounting editor.View.
+func (a *app) notifyScriptEdited() {
+	a.syncScriptEmpty()
+	rev := a.scriptRevSig()
+	rev.Set(rev.Peek() + 1)
+	a.scheduleAutosaveStudio()
+}
+
+func (a *app) scheduleAutosaveStudio() {
+	if a.win == nil {
+		a.autosaveStudio()
+		return
+	}
+	s := &a.script
+	if s.saveTimer == nil {
+		s.saveTimer = time.AfterFunc(250*time.Millisecond, func() {
+			a.postBackground(func() {
+				a.noRefresh = true
+				a.autosaveStudio()
+			})
+		})
+		return
+	}
+	s.saveTimer.Reset(250 * time.Millisecond)
+}
+
+func (a *app) flushStudioDraft() {
+	if a.script.saveTimer != nil {
+		a.script.saveTimer.Stop()
+		a.script.saveTimer = nil
+	}
+	a.syncScript()
+	a.autosaveStudio()
+}
+
+// syncScriptFromEditor catches buffer edits that bypassed editor.afterInput()
+// (such as macOS Edit-menu Command("paste"/"cut"/"undo"/"redo")), forcing an
+// immediate relayout and reactive UI sync.
+func (a *app) syncScriptFromEditor() {
+	if a.script.view != (ui.Element{}) {
+		a.script.view.Relayout()
+	}
+	if a.script.st != nil && a.script.st.Buffer.Version() != a.script.version {
+		a.syncScript()
+		a.notifyScriptEdited()
+	}
 }
 
 // scriptView builds the editor.
@@ -223,18 +322,55 @@ func (a *app) scriptView() {
 	c := ui.Current()
 	t := curTheme(c)
 	a.syncScript()
-	st := a.script.st
-	st.Font = editor.Font{Family: "system-ui", Size: px(t, 15)}
-	st.Theme = scriptTheme(t)
-	st.Placeholder = i18n.T("Type or paste the text to speak…")
-	st.Refresh()
-	st.Label = i18n.T("Script")
+	a.syncScriptEmpty()
+	s := &a.script
+	st := s.st
+	if st.OnInput == nil {
+		st.OnInput = func(ev editor.InputEvent) bool {
+			if ev.Kind == editor.InputCommand {
+				if ctx := a.uiCtx; ctx != nil {
+					ctx.Post(a.syncScriptFromEditor)
+				}
+			}
+			return false
+		}
+	}
+	wantFont := editor.Font{Family: "system-ui", Size: px(t, 15)}
+	wantThemeKey := scriptThemeKey{dark: t.Dark, color: colorThemeID()}
+	wantPlaceholder := i18n.T("Type or paste the text to speak…")
+	wantLabel := i18n.T("Script")
+	changed := false
+	if s.themeCache == nil || s.themeKey != wantThemeKey {
+		s.themeCache = scriptTheme(t)
+		s.themeKey = wantThemeKey
+	}
+	if st.Theme != s.themeCache {
+		st.Theme = s.themeCache
+		changed = true
+	}
+	if s.fontKey != wantFont || st.Font != wantFont {
+		st.Font = wantFont
+		s.fontKey = wantFont
+		changed = true
+	}
+	if s.placeholder != wantPlaceholder || st.Placeholder != wantPlaceholder {
+		st.Placeholder = wantPlaceholder
+		s.placeholder = wantPlaceholder
+		changed = true
+	}
+	if s.label != wantLabel || st.Label != wantLabel {
+		st.Label = wantLabel
+		s.label = wantLabel
+		changed = true
+	}
+	if changed {
+		st.Refresh()
+	}
 	// No box (0.5 F3): the script is the page, as ElevenLabs' is.
 	box := ui.Column().Key("script-box").Style(style.Grow(1), style.MinHeight(px(t, 120)), style.Background(editor.DefaultTheme(t).Background), style.Padding(px(t, sp2), 0))
 	box.Children(func() {
-		editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
+		s.view = editor.View(st).Key("script").Style(style.Grow(1), style.MinHeight(0))
 	})
-	a.syncScript()
 	firstVer := true
 	ui.Watch(st.Version, func(_, _ uint64) {
 		if firstVer {
@@ -242,7 +378,7 @@ func (a *app) scriptView() {
 			return
 		}
 		a.syncScript()
-		a.autosaveStudio()
+		a.notifyScriptEdited()
 	})
 }
 
@@ -251,7 +387,7 @@ func (a *app) scriptView() {
 func (a *app) insertScript(s string) {
 	a.syncScript()
 	a.script.st.Insert(s)
-	a.syncScript()
+	a.syncScriptFromEditor()
 }
 
 // wrapSelection wraps the selection in open … close, or inserts both
@@ -323,7 +459,7 @@ func (a *app) textBeforeCaret() string {
 // undoScript takes back the last edit of the script (an import).
 func (a *app) undoScript() {
 	a.script.st.Buffer.Undo()
-	a.syncScript()
+	a.syncScriptFromEditor()
 }
 
 // importError explains why a document could not be imported.

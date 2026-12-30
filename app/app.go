@@ -244,6 +244,7 @@ func (a *app) toastWarn(msg string) {
 func (a *app) quit() {
 	a.stopPeaks()
 	a.stopTakeQueries()
+	a.flushStudioDraft()
 	a.flushLongform() // longform_compile.go: a large document's pending draft
 	a.pl.Stop()
 	a.closeDictation() // M2: dictation.go

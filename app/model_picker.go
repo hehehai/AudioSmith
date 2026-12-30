@@ -432,7 +432,7 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 			if !usable {
 				col = k.Text3
 			}
-			ui.Row().Style(s.Wrap(true), s.GapX(px(t, 6)), s.GapY(px(t, 2)), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Gap(px(t, 6)), s.Align(s.Center)).Children(func() {
 				ui.Text(name).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 				pickerTags(e)
 			})
