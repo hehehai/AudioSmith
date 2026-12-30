@@ -1,6 +1,7 @@
 // Minimal strict JSON parser and serializer (C++17 stdlib only, zero external deps).
 #pragma once
 
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -44,7 +45,9 @@ struct Value {
         if (!v || v->type != Num) return def;
         if (v->is_u64) return v->u64;
         if (v->is_i64 && v->i64 >= 0) return static_cast<uint64_t>(v->i64);
-        return (std::isfinite(v->num) && v->num >= 0.0) ? static_cast<uint64_t>(v->num) : def;
+        return (std::isfinite(v->num) && v->num >= 0.0 && v->num < 18446744073709551616.0)
+                   ? static_cast<uint64_t>(v->num)
+                   : def;
     }
 };
 
@@ -160,19 +163,27 @@ struct Parser {
         }
         std::string tok(start, p);
         out.type = Value::Num;
+        errno = 0;
         out.num = std::strtod(tok.c_str(), nullptr);
+        if (errno == ERANGE && !std::isfinite(out.num)) return fail("number out of range");
         if (!flt) {
             char * ep = nullptr;
             if (!neg) {
-                out.u64 = std::strtoull(tok.c_str(), &ep, 10);
-                out.is_u64 = (ep && *ep == '\0');
-                if (out.is_u64 && out.u64 <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
-                    out.i64 = static_cast<int64_t>(out.u64);
-                    out.is_i64 = true;
+                errno = 0;
+                unsigned long long parsed = std::strtoull(tok.c_str(), &ep, 10);
+                out.is_u64 = (errno != ERANGE && ep && *ep == '\0');
+                if (out.is_u64) {
+                    out.u64 = static_cast<uint64_t>(parsed);
+                    if (out.u64 <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
+                        out.i64 = static_cast<int64_t>(out.u64);
+                        out.is_i64 = true;
+                    }
                 }
             } else {
-                out.i64 = std::strtoll(tok.c_str(), &ep, 10);
-                out.is_i64 = (ep && *ep == '\0');
+                errno = 0;
+                long long parsed = std::strtoll(tok.c_str(), &ep, 10);
+                out.is_i64 = (errno != ERANGE && ep && *ep == '\0');
+                if (out.is_i64) out.i64 = static_cast<int64_t>(parsed);
             }
         }
         return true;

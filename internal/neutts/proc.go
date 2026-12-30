@@ -29,10 +29,12 @@ type helperProc struct {
 	stdin io.WriteCloser
 	lines chan readLine
 	done  chan struct{}
+	stop  chan struct{}
 	hello HelloResult
 
 	stderrMu  sync.Mutex
-	stderrBuf bytes.Buffer
+	stderrBuf []byte
+	stopOnce  sync.Once
 	killOnce  sync.Once
 }
 
@@ -49,8 +51,15 @@ func (e *helperProtoError) Error() string {
 }
 
 func mapWireError(e *helperProtoError) error {
-	code := e.code
-	if code == "" {
+	var code string
+	switch e.code {
+	case "invalid_arg", "voice_error", proto.CodeBadRequest:
+		code = proto.CodeBadRequest
+	case "unsupported_language":
+		code = proto.CodeUnsupported
+	case "model_error":
+		code = proto.CodeModelLoadFailed
+	default:
 		code = proto.CodeInternal
 	}
 	return &jobs.Error{
@@ -76,10 +85,14 @@ func (m *Manager) startProcess(bin string) (*helperProc, error) {
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		_ = stdin.Close()
+		_ = stdout.Close()
 		return nil, err
 	}
 
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
+		_ = stderr.Close()
 		return nil, err
 	}
 
@@ -88,9 +101,14 @@ func (m *Manager) startProcess(bin string) (*helperProc, error) {
 		stdin: stdin,
 		lines: make(chan readLine, 64),
 		done:  make(chan struct{}),
+		stop:  make(chan struct{}),
 	}
 
+	var wg sync.WaitGroup
+	wg.Add(2)
+
 	go func() {
+		defer wg.Done()
 		defer close(p.lines)
 		rd := bufio.NewReaderSize(stdout, 64*1024)
 		for {
@@ -98,11 +116,18 @@ func (m *Manager) startProcess(bin string) (*helperProc, error) {
 			trimmed := bytes.TrimSpace(line)
 			if len(trimmed) > 0 {
 				cp := append([]byte(nil), trimmed...)
-				p.lines <- readLine{data: cp}
+				select {
+				case p.lines <- readLine{data: cp}:
+				case <-p.stop:
+					return
+				}
 			}
 			if err != nil {
 				if !errors.Is(err, io.EOF) {
-					p.lines <- readLine{err: err}
+					select {
+					case p.lines <- readLine{err: err}:
+					case <-p.stop:
+					}
 				}
 				return
 			}
@@ -110,6 +135,7 @@ func (m *Manager) startProcess(bin string) (*helperProc, error) {
 	}()
 
 	go func() {
+		defer wg.Done()
 		rd := bufio.NewReaderSize(stderr, 8*1024)
 		for {
 			line, err := rd.ReadString('\n')
@@ -126,6 +152,7 @@ func (m *Manager) startProcess(bin string) (*helperProc, error) {
 	}()
 
 	go func() {
+		wg.Wait()
 		_ = cmd.Wait()
 		close(p.done)
 	}()
@@ -190,6 +217,9 @@ func (m *Manager) exchangeLocked(ctx context.Context, p *helperProc, method stri
 				}
 				continue
 			}
+			if msg.ID == "" && msg.Error != nil {
+				return nil, &helperProtoError{code: msg.Error.Code, message: msg.Error.Message}
+			}
 			if msg.ID != id {
 				continue
 			}
@@ -244,7 +274,14 @@ func (m *Manager) shutdownProc(p *helperProc) {
 	}
 }
 
+func (p *helperProc) stopReaders() {
+	p.stopOnce.Do(func() {
+		close(p.stop)
+	})
+}
+
 func (p *helperProc) kill() {
+	p.stopReaders()
 	p.killOnce.Do(func() {
 		_ = p.stdin.Close()
 		if p.cmd.Process != nil {
@@ -257,15 +294,21 @@ func (p *helperProc) appendStderr(s string) {
 	p.stderrMu.Lock()
 	defer p.stderrMu.Unlock()
 	const maxStderr = 4096
-	if p.stderrBuf.Len() >= maxStderr {
+	if len(s) >= maxStderr {
+		p.stderrBuf = append(p.stderrBuf[:0], s[len(s)-maxStderr:]...)
 		return
 	}
-	p.stderrBuf.WriteString(s)
+	p.stderrBuf = append(p.stderrBuf, s...)
+	if len(p.stderrBuf) > maxStderr {
+		excess := len(p.stderrBuf) - maxStderr
+		copy(p.stderrBuf, p.stderrBuf[excess:])
+		p.stderrBuf = p.stderrBuf[:maxStderr]
+	}
 }
 
 func (p *helperProc) stderrHint() string {
 	p.stderrMu.Lock()
-	s := strings.TrimSpace(p.stderrBuf.String())
+	s := strings.TrimSpace(string(p.stderrBuf))
 	p.stderrMu.Unlock()
 	if s == "" {
 		return ""

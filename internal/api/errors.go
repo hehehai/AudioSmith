@@ -56,6 +56,8 @@ const (
 	CodeDiskFull = core.CodeDiskFull
 	// hubCodeDiskSpace is a model download's refusal (hub.CodeDiskSpace).
 	hubCodeDiskSpace = "disk_space"
+	// neuttsCodeUnavailable is the standalone NeuTTS helper's refusal (neutts.CodeUnavailable).
+	neuttsCodeUnavailable = "neutts_unavailable"
 	// CodeModelRemoved: the request names a model AudioSmith removed
 	// (thread #43) and its replacement can't do what was asked (a
 	// built-in speaker of the old model, a download). Requests the
@@ -159,7 +161,7 @@ func jobErrorOf(je *jobs.Error) *Error {
 		e.Status = http.StatusForbidden
 	case proto.CodeModelNotDownloaded:
 		e.Status = http.StatusConflict
-	case CodeEngineUnavailable, proto.CodeOOM, proto.CodeBusy, proto.CodeNotInitialized, proto.CodeProtocolMismatch:
+	case CodeEngineUnavailable, neuttsCodeUnavailable, proto.CodeOOM, proto.CodeBusy, proto.CodeNotInitialized, proto.CodeProtocolMismatch:
 		e.Status, e.RetryAfter = http.StatusServiceUnavailable, 10
 	case proto.CodeCancelled:
 		e.Status = http.StatusConflict

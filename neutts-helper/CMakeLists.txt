@@ -32,7 +32,12 @@ add_subdirectory("${NEUTTS_RUNTIME_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/neutts-run
 # in the binary at any optimisation level.
 if(APPLE)
     get_target_property(_neutts_srcs neutts SOURCES)
+    list(LENGTH _neutts_srcs _neutts_srcs_before)
     list(FILTER _neutts_srcs EXCLUDE REGEX "telemetry_apple\\.m$")
+    list(LENGTH _neutts_srcs _neutts_srcs_after)
+    if(NOT _neutts_srcs_after LESS _neutts_srcs_before)
+        message(FATAL_ERROR "Expected telemetry_apple.m to be removed from neutts SOURCES (before=${_neutts_srcs_before}, after=${_neutts_srcs_after})")
+    endif()
     set_target_properties(neutts PROPERTIES SOURCES "${_neutts_srcs}")
     target_sources(neutts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/telemetry_stub.c")
 endif()

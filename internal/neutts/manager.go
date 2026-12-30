@@ -60,10 +60,13 @@ type Manager struct {
 	o      Options
 	reqSeq atomic.Uint64
 
-	opMu sync.Mutex // serializes start/call/unload/idle-shutdown
+	opSem     chan struct{} // capacity 1: serializes start/call/unload/idle-shutdown
+	closeCh   chan struct{} // closed once on Close()
+	closeOnce sync.Once
 
 	procMu    sync.Mutex
 	proc      *helperProc
+	starting  *helperProc
 	closed    bool
 	idleTimer *time.Timer
 	idleGen   uint64
@@ -78,7 +81,53 @@ func New(o Options) *Manager {
 	if o.HelloTimeout <= 0 {
 		o.HelloTimeout = DefaultHelloTimeout
 	}
-	return &Manager{o: o}
+	return &Manager{
+		o:       o,
+		opSem:   make(chan struct{}, 1),
+		closeCh: make(chan struct{}),
+	}
+}
+
+func (m *Manager) acquireOp(ctx context.Context) error {
+	select {
+	case <-m.closeCh:
+		return &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
+	default:
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case m.opSem <- struct{}{}:
+		select {
+		case <-m.closeCh:
+			<-m.opSem
+			return &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
+		default:
+		}
+		if err := ctx.Err(); err != nil {
+			<-m.opSem
+			return err
+		}
+		return nil
+	case <-m.closeCh:
+		return &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (m *Manager) tryAcquireOp() bool {
+	select {
+	case m.opSem <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (m *Manager) releaseOp() {
+	<-m.opSem
 }
 
 // BinPath returns the resolved audiosmith-neutts executable path, or "".
@@ -129,14 +178,21 @@ func (m *Manager) HelloInfo() (HelloResult, bool) {
 	if p == nil {
 		return HelloResult{}, false
 	}
-	return p.hello, true
+	select {
+	case <-p.done:
+		return HelloResult{}, false
+	default:
+		return p.hello, true
+	}
 }
 
 // Unload asks a running helper to release its loaded model weights.
 // It is a no-op if no helper is running.
 func (m *Manager) Unload(ctx context.Context) error {
-	m.opMu.Lock()
-	defer m.opMu.Unlock()
+	if err := m.acquireOp(ctx); err != nil {
+		return err
+	}
+	defer m.releaseOp()
 
 	p := m.currentProc()
 	if p == nil {
@@ -155,35 +211,56 @@ func (m *Manager) Unload(ctx context.Context) error {
 // Close shuts down any running helper process and prevents further restarts.
 // Safe to call multiple times.
 func (m *Manager) Close() error {
+	m.closeOnce.Do(func() {
+		close(m.closeCh)
+	})
+
 	m.procMu.Lock()
 	m.closed = true
 	m.stopIdleTimerLocked()
 	p := m.proc
+	st := m.starting
 	m.procMu.Unlock()
 
-	if m.opMu.TryLock() {
-		defer m.opMu.Unlock()
+	if m.tryAcquireOp() {
+		defer m.releaseOp()
 		m.procMu.Lock()
 		p = m.proc
 		m.proc = nil
+		st = m.starting
+		m.starting = nil
 		m.procMu.Unlock()
+		if st != nil && st != p {
+			st.kill()
+			<-st.done
+		}
 		if p != nil {
 			m.shutdownProc(p)
 		}
 		return nil
 	}
 
-	// An operation is currently in flight: kill the helper to unblock it,
-	// then acquire opMu so Close waits until cleanup finishes.
+	// An operation is currently in flight (RPC or startup hello handshake):
+	// kill any active/starting helper to unblock it immediately, then acquire
+	// opSem so Close waits until cleanup finishes.
 	if p != nil {
 		p.kill()
 	}
-	m.opMu.Lock()
-	defer m.opMu.Unlock()
+	if st != nil {
+		st.kill()
+	}
+	m.opSem <- struct{}{}
+	defer m.releaseOp()
 	m.procMu.Lock()
 	p = m.proc
 	m.proc = nil
+	st = m.starting
+	m.starting = nil
 	m.procMu.Unlock()
+	if st != nil && st != p {
+		st.kill()
+		<-st.done
+	}
 	if p != nil {
 		m.shutdownProc(p)
 	}
@@ -193,16 +270,10 @@ func (m *Manager) Close() error {
 // call ensures the helper is running, executes one JSON-lines RPC, and
 // re-arms the idle reclamation timer on completion.
 func (m *Manager) call(ctx context.Context, method string, params any, onChunk func(wireMessage)) (json.RawMessage, error) {
-	if err := ctx.Err(); err != nil {
+	if err := m.acquireOp(ctx); err != nil {
 		return nil, err
 	}
-
-	m.opMu.Lock()
-	defer m.opMu.Unlock()
-
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
+	defer m.releaseOp()
 
 	m.procMu.Lock()
 	closed := m.closed
@@ -276,12 +347,44 @@ func (m *Manager) ensureProcLocked(ctx context.Context) (*helperProc, error) {
 		}
 	}
 
+	m.procMu.Lock()
+	if m.closed {
+		m.procMu.Unlock()
+		p.kill()
+		<-p.done
+		return nil, &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
+	}
+	m.starting = p
+	m.procMu.Unlock()
+	defer func() {
+		m.procMu.Lock()
+		if m.starting == p {
+			m.starting = nil
+		}
+		m.procMu.Unlock()
+	}()
+
 	helloCtx, cancel := context.WithTimeout(ctx, m.o.HelloTimeout)
 	defer cancel()
+	stopWatch := make(chan struct{})
+	defer close(stopWatch)
+	go func() {
+		select {
+		case <-m.closeCh:
+			cancel()
+		case <-stopWatch:
+		}
+	}()
+
 	raw, err := m.exchangeLocked(helloCtx, p, methodHello, nil, nil)
 	if err != nil {
 		p.kill()
 		<-p.done
+		select {
+		case <-m.closeCh:
+			return nil, &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
+		default:
+		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -320,6 +423,7 @@ func (m *Manager) ensureProcLocked(ctx context.Context) (*helperProc, error) {
 		<-p.done
 		return nil, &jobs.Error{Code: CodeUnavailable, Message: "NeuTTS manager is closed"}
 	}
+	m.starting = nil
 	m.proc = p
 	m.procMu.Unlock()
 	return p, nil
@@ -356,10 +460,10 @@ func (m *Manager) armIdleTimer() {
 }
 
 func (m *Manager) onIdle(gen uint64) {
-	if !m.opMu.TryLock() {
+	if !m.tryAcquireOp() {
 		return // busy with another call; it will re-arm on completion
 	}
-	defer m.opMu.Unlock()
+	defer m.releaseOp()
 
 	m.procMu.Lock()
 	if m.closed || m.idleGen != gen || m.proc == nil {

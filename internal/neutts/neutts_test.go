@@ -349,6 +349,9 @@ func TestVoiceCloningParams(t *testing.T) {
 	m, rec := fakeHelperManager(t, "", nil)
 	dir := t.TempDir()
 	refAudio := filepath.Join(dir, "ref.wav")
+	if err := os.WriteFile(refAudio, []byte("RIFF\x24\x00\x00\x00WAVEfmt "), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	outPath := filepath.Join(dir, "clone.wav")
 	seed := int64(7)
 
@@ -368,7 +371,7 @@ func TestVoiceCloningParams(t *testing.T) {
 
 	recs := readRecords(t, rec)
 	pMap := recs[len(recs)-1]["params"].(map[string]any)
-	if pMap["refAudio"] != refAudio || pMap["refText"] != "Reference transcript here." {
+	if pMap["refAudio"] != refAudio || pMap["refText"] != "Reference transcript here." || pMap["refLanguage"] != "en" {
 		t.Fatalf("ref params not forwarded: %+v", pMap)
 	}
 	if v, _ := pMap["voice"].(string); v != "" {
@@ -632,8 +635,9 @@ func TestFindPriorityAndDataDir(t *testing.T) {
 }
 
 func TestWireSynthesizeResultMatchesHelperJSON(t *testing.T) {
-	// Exact payload shape emitted by neutts-helper/main.cpp handle_synthesize.
-	raw := `{"id":"2","result":{"output":"/tmp/out.wav","sampleRate":24000,"channels":1,"frames":72000,"audioSeconds":3.0,"seconds":0.12,"rtf":0.04,"compute":"neural_engine","cutShort":false,"words":[{"text":"你好","start":0.0,"end":0.42}]}}`
+	// Exact payload shape emitted by neutts-helper/main.cpp handle_synthesize
+	// (RTF = audioSeconds / seconds = 3.0 / 0.12 = 25.0, consistent with the rest of AudioSmith).
+	raw := `{"id":"2","result":{"output":"/tmp/out.wav","sampleRate":24000,"channels":1,"frames":72000,"audioSeconds":3.0,"seconds":0.12,"rtf":25.0,"compute":"neural_engine","cutShort":false,"words":[{"text":"你好","start":0.0,"end":0.42}]}}`
 	var msg wireMessage
 	if err := json.Unmarshal([]byte(raw), &msg); err != nil {
 		t.Fatalf("unmarshal wireMessage: %v", err)
@@ -642,7 +646,7 @@ func TestWireSynthesizeResultMatchesHelperJSON(t *testing.T) {
 	if err := json.Unmarshal(msg.Result, &res); err != nil {
 		t.Fatalf("unmarshal wireSynthesizeResult: %v", err)
 	}
-	if res.Compute != "neural_engine" || res.CutShort || res.Frames != 72000 || len(res.Words) != 1 || res.Words[0].Text != "你好" {
+	if res.Compute != "neural_engine" || res.CutShort || res.Frames != 72000 || res.RTF != 25.0 || len(res.Words) != 1 || res.Words[0].Text != "你好" {
 		t.Fatalf("unexpected decoded result: %+v", res)
 	}
 }
@@ -650,28 +654,33 @@ func TestWireSynthesizeResultMatchesHelperJSON(t *testing.T) {
 func TestResolveLanguage(t *testing.T) {
 	cases := []struct {
 		raw, text, voice, want string
+		wantOK                 bool
 	}{
-		// Explicit language always wins.
-		{"en", "欢迎使用 AudioSmith。", "lin", "en"},
-		{"zh-Hans", "Hello world", "arthur", "zh"},
-		{"Spanish", "Hello world", "arthur", "es"},
+		// Explicit supported language always wins.
+		{"en", "欢迎使用 AudioSmith。", "lin", "en", true},
+		{"zh-Hans", "Hello world", "arthur", "zh", true},
+		{"Spanish", "Hello world", "arthur", "es", true},
+		// Explicit unsupported language fails instead of silently falling back to "en".
+		{"ru", "Привет мир", "arthur", "ru", false},
+		{"klingon", "Hello", "arthur", "klingon", false},
 		// Auto-detect from script (including mixed Chinese + English).
-		{"", "欢迎使用 AudioSmith。这段声音在你的 Mac 上生成，没有任何数据离开它。", "arthur", "zh"},
-		{"auto", "欢迎使用 AudioSmith。", "lin", "zh"},
-		{"", "こんにちは、AudioSmithです。", "arthur", "ja"},
-		{"", "안녕하세요, AudioSmith입니다.", "arthur", "ko"},
+		{"", "欢迎使用 AudioSmith。这段声音在你的 Mac 上生成，没有任何数据离开它。", "arthur", "zh", true},
+		{"auto", "欢迎使用 AudioSmith。", "lin", "zh", true},
+		{"", "こんにちは、AudioSmithです。", "arthur", "ja", true},
+		{"", "안녕하세요, AudioSmith입니다.", "arthur", "ko", true},
 		// Pure Latin text: English for CJK/English voices, voice's native language for European Latin voices.
-		{"", "Welcome to AudioSmith on your Mac.", "arthur", "en"},
-		{"", "Welcome to AudioSmith on your Mac.", "lin", "en"},
-		{"", "Bonjour, bienvenue sur AudioSmith.", "camille", "fr"},
-		{"", "Hallo und willkommen.", "jonas", "de"},
-		{"", "Hola, bienvenido.", "javier", "es"},
-		{"", "Ciao a tutti.", "giulia", "it"},
-		{"", "Olá, bem-vindo.", "rafael", "pt"},
+		{"", "Welcome to AudioSmith on your Mac.", "arthur", "en", true},
+		{"", "Welcome to AudioSmith on your Mac.", "lin", "en", true},
+		{"", "Bonjour, bienvenue sur AudioSmith.", "camille", "fr", true},
+		{"", "Hallo und willkommen.", "jonas", "de", true},
+		{"", "Hola, bienvenido.", "javier", "es", true},
+		{"", "Ciao a tutti.", "giulia", "it", true},
+		{"", "Olá, bem-vindo.", "rafael", "pt", true},
 	}
 	for _, tc := range cases {
-		if got := ResolveLanguage(tc.raw, tc.text, tc.voice); got != tc.want {
-			t.Errorf("ResolveLanguage(%q, %q, %q) = %q, want %q", tc.raw, tc.text, tc.voice, got, tc.want)
+		got, ok := ResolveLanguage(tc.raw, tc.text, tc.voice)
+		if got != tc.want || ok != tc.wantOK {
+			t.Errorf("ResolveLanguage(%q, %q, %q) = (%q, %v), want (%q, %v)", tc.raw, tc.text, tc.voice, got, ok, tc.want, tc.wantOK)
 		}
 	}
 }

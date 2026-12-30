@@ -57,6 +57,15 @@ env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" CI="${CI:-}" \
   MUSIC_ARTIFACTS="${MUSIC_ARTIFACTS:-}" FLASH_ARTIFACTS="${FLASH_ARTIFACTS:-}" \
   MUSIC_ENGINE_JOBS="${MUSIC_ENGINE_JOBS:-6}" scripts/build-music-resources.sh
 
+neutts_env=(env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" CI="${CI:-}"
+  NEUTTS_ARTIFACTS="${NEUTTS_ARTIFACTS:-}" NEUTTS_JOBS="${NEUTTS_JOBS:-6}")
+for env_var in DEVELOPER_DIR HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy; do
+  if [[ -n ${!env_var:-} ]]; then
+    neutts_env+=("${env_var}=${!env_var}")
+  fi
+done
+"${neutts_env[@]}" scripts/build-neutts.sh
+
 if $dry; then
   unset MACOS_SIGNING_IDENTITY NOTARY_PROFILE MYGO_UPDATER_PRIVATE_KEY MYGO_UPDATER_PUBLIC_KEY
 else

@@ -16,8 +16,10 @@ import (
 
 // extraComponents is the rest of what the app carries: the native
 // libraries of MyGo's plugins (SQLite), RapiDoc and the libraries in its
-// bundle, the Solar icons, the two Hugeicons, the voice previews and the dictation sounds of
-// official builds, in that order (each group sorted). Each is listed when the package that embeds it is linked.
+// bundle, the Solar icons, the two Hugeicons, the voice previews, the
+// dictation sounds of official builds, and the standalone audiosmith-neutts
+// helper, in that order (each group sorted). Each is listed when the package
+// that embeds or invokes it is linked.
 func extraComponents(root string, linked map[string]bool) ([]component, error) {
 	var out []component
 	add := func(cs []component, err error) error {
@@ -32,6 +34,7 @@ func extraComponents(root string, linked map[string]bool) ([]component, error) {
 		func() ([]component, error) { return voicePreviews(root, linked) },
 		func() ([]component, error) { return galleryVoices(root) },
 		func() ([]component, error) { return familySounds(root, linked) },
+		func() ([]component, error) { return neuttsHelper(root, linked) },
 	} {
 		if err := add(step()); err != nil {
 			return nil, err
@@ -451,5 +454,40 @@ func familySounds(root string, linked map[string]bool) ([]component, error) {
 		name: "React Bits Sound Lab", version: "sounds exported 2026-10-20", url: "https://reactbits.dev/tools/sound-lab", spdx: "MIT WITH Commons-Clause",
 		notes: []string{"The sounds of dictation in official builds (Contents/Resources/sounds), from the ActNow family's private sound library: used inside the app, not redistributed on their own, and not in AudioSmith's source or under its licence. A build from source plays system sounds."},
 		texts: []text{{name: "LICENSE.md", body: body}},
+	}}, nil
+}
+
+// neuttsHelper is the standalone, zero-telemetry audiosmith-neutts helper
+// executable built from Neuphonic Limited's NeuTTS Mini 1 runtime by
+// scripts/build-neutts.sh, listed when internal/neutts is linked.
+func neuttsHelper(root string, linked map[string]bool) ([]component, error) {
+	if !linked[mainModule+"/internal/neutts"] {
+		return nil, nil
+	}
+	script, err := readFile(root, "scripts/build-neutts.sh")
+	if err != nil {
+		return nil, err
+	}
+	m := regexp.MustCompile(`NEUTTS_COMMIT="([0-9a-f]+)"`).FindStringSubmatch(script)
+	if m == nil {
+		return nil, fmt.Errorf("scripts/build-neutts.sh: no NEUTTS_COMMIT")
+	}
+	rev := m[1]
+	if len(rev) > 12 {
+		rev = rev[:12]
+	}
+	body, err := readFile(root, "third_party/licenses/texts/NeuTTS-Open-License-1.1.txt")
+	if err != nil {
+		return nil, err
+	}
+	return []component{{
+		name:    "audiosmith-neutts (NeuTTS runtime)",
+		version: "revision " + rev,
+		url:     "https://github.com/neuphonic/neutts",
+		spdx:    "LicenseRef-NeuTTS-Open-License-1.1",
+		notes: []string{
+			"Standalone zero-telemetry helper executable bundled in official macOS builds (Contents/Resources/neutts/audiosmith-neutts, built by scripts/build-neutts.sh from neuphonic/neutts @ " + m[1] + " with telemetry permanently disabled at compile time and Apple's telemetry uploader excluded). Invoked strictly as an independent process over stdin/stdout JSON lines, never linked into AudioSmith's AGPL-3.0 Go binary or Swift audiosmith-engine (see NOTICE for the AGPL-3.0 section 7 additional permission). Embedded third-party components of the helper keep their own licences in Contents/Resources/neutts/THIRD_PARTY_NOTICES.md.",
+		},
+		texts: []text{{name: "NeuTTS-Open-License-1.1.txt", body: body}},
 	}}, nil
 }

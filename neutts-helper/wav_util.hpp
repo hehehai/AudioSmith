@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -105,16 +106,27 @@ inline bool read_wav_mono(const std::string & path, std::vector<float> & out, in
     return false;
 }
 
-// Atomically writes mono 16-bit PCM WAV via sibling .tmp file + rename.
+// Atomically writes mono 16-bit PCM WAV via sibling mkstemp (0600, O_CREAT|O_EXCL) + rename.
 inline bool write_wav_pcm16_atomic(const std::string & path, const float * pcm, size_t n,
                                    uint32_t sample_rate, std::string & err) {
+    if (n > 0 && pcm == nullptr) { err = "null PCM buffer"; return false; }
     if (n > (std::numeric_limits<uint32_t>::max() - 44u) / 2u) { err = "audio too large for WAV"; return false; }
     std::error_code ec;
     std::filesystem::path parent = std::filesystem::path(path).parent_path();
     if (!parent.empty()) std::filesystem::create_directories(parent, ec);
-    std::string tmp = path + ".tmp." + std::to_string(static_cast<long long>(::getpid()));
-    std::FILE * f = std::fopen(tmp.c_str(), "wb");
-    if (!f) { err = "cannot open output WAV: " + path; return false; }
+    std::string tmpl = path + ".tmp.XXXXXX";
+    std::vector<char> tmpl_buf(tmpl.begin(), tmpl.end());
+    tmpl_buf.push_back('\0');
+    int fd = ::mkstemp(tmpl_buf.data());
+    if (fd < 0) { err = "cannot create temporary output WAV: " + path; return false; }
+    std::string tmp(tmpl_buf.data());
+    std::FILE * f = ::fdopen(fd, "wb");
+    if (!f) {
+        ::close(fd);
+        std::remove(tmp.c_str());
+        err = "cannot open output WAV: " + path;
+        return false;
+    }
     const uint32_t data_bytes = static_cast<uint32_t>(n * 2);
     uint8_t hdr[44];
     std::memcpy(hdr, "RIFF", 4);

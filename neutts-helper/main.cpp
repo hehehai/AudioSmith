@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -28,6 +31,69 @@ namespace {
 
 constexpr size_t kMaxVoices = 8;
 constexpr size_t kChunkSamples = 1920;  // 80 ms @ 24 kHz
+constexpr size_t kMaxLineBytes = 16u * 1024u * 1024u;
+
+std::string safe_last_error() {
+    const char * msg = neutts_last_error();
+    return (msg && *msg) ? std::string(msg) : std::string("unknown error");
+}
+
+std::string stat_sig(const struct stat & st) {
+#if defined(__APPLE__)
+    const long long sec = static_cast<long long>(st.st_mtimespec.tv_sec);
+    const long long nsec = static_cast<long long>(st.st_mtimespec.tv_nsec);
+#else
+    const long long sec = static_cast<long long>(st.st_mtim.tv_sec);
+    const long long nsec = static_cast<long long>(st.st_mtim.tv_nsec);
+#endif
+    return std::to_string(static_cast<long long>(st.st_size)) + '\0' +
+           std::to_string(sec) + '\0' + std::to_string(nsec);
+}
+
+bool is_safe_voice_name(const std::string & s) {
+    if (s.empty()) return false;
+    if (s.find('/') != std::string::npos || s.find('\\') != std::string::npos) return false;
+    if (s.find("..") != std::string::npos) return false;
+    return true;
+}
+
+bool read_line_limited(std::istream & in, std::string & out, size_t max_bytes, bool & too_long) {
+    out.clear();
+    too_long = false;
+    char buf[65536];
+    bool got_any = false;
+    for (;;) {
+        in.getline(buf, sizeof(buf));
+        const std::streamsize n = in.gcount();
+        if (n > 0) got_any = true;
+        if (in.fail() && !in.eof()) {
+            in.clear();
+            const size_t chunk = static_cast<size_t>(n);
+            if (!too_long) {
+                if (out.size() + chunk > max_bytes) {
+                    too_long = true;
+                    out.clear();
+                } else {
+                    out.append(buf, chunk);
+                }
+            }
+            continue;
+        }
+        if (n > 0) {
+            // When getline stops at '\n' (not EOF), gcount() includes '\n' while buf stops before it.
+            const size_t chunk = in.eof() ? static_cast<size_t>(n) : static_cast<size_t>(n - 1);
+            if (!too_long) {
+                if (out.size() + chunk > max_bytes) {
+                    too_long = true;
+                    out.clear();
+                } else {
+                    out.append(buf, chunk);
+                }
+            }
+        }
+        return got_any;
+    }
+}
 
 void emit_line(const std::string & line) {
     std::fwrite(line.data(), 1, line.size(), stdout);
@@ -154,7 +220,7 @@ struct Engine {
         opt.neural_engine = NEUTTS_NEURAL_ENGINE_BACKGROUND;
         opt.telemetry = 0;  // Explicit runtime telemetry disable.
         if (neutts_model_open(bp.string().c_str(), dp.string().c_str(), &opt, &model) != NEUTTS_OK) {
-            err = std::string("neutts_model_open failed: ") + neutts_last_error();
+            err = "neutts_model_open failed: " + safe_last_error();
             model = nullptr;
             return false;
         }
@@ -214,7 +280,7 @@ struct Engine {
         }
         neutts_voice * v = nullptr;
         if (neutts_voice_open(model, mtv.c_str(), transcript.c_str(), lang.c_str(), &v) != NEUTTS_OK) {
-            err = std::string("neutts_voice_open failed: ") + neutts_last_error();
+            err = "neutts_voice_open failed: " + safe_last_error();
             return nullptr;
         }
         if (voices.size() >= kMaxVoices) {
@@ -232,39 +298,70 @@ struct Engine {
             if (ref_text.empty()) { err = "refText is required when refAudio is provided"; return nullptr; }
             fs::path enc = fs::path(model_dir) / "neutts-voice-encoder-q8_0.gguf";
             std::error_code ec;
-            if (!fs::is_regular_file(enc, ec)) { err = "missing voice encoder: " + enc.string(); return nullptr; }
+            struct stat enc_st {};
+            if (::stat(enc.string().c_str(), &enc_st) != 0 || !S_ISREG(enc_st.st_mode)) {
+                err = "missing voice encoder: " + enc.string();
+                return nullptr;
+            }
             struct stat st {};
             if (::stat(ref_audio.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) {
                 err = "reference audio not found: " + ref_audio;
                 return nullptr;
             }
             const std::string vlang = args.str_or("refLanguage").empty() ? lang : args.str_or("refLanguage");
+            if (vlang != lang && !neutts_supports_language(model, vlang.c_str())) {
+                err = "unsupported reference language: " + vlang;
+                return nullptr;
+            }
             std::string sig = ref_audio + '\0' + ref_text + '\0' + vlang + '\0' +
-                              std::to_string(static_cast<long long>(st.st_size)) + '\0' +
-                              std::to_string(static_cast<long long>(st.st_mtime));
+                              stat_sig(st) + '\0' + enc.string() + '\0' + stat_sig(enc_st);
             fs::path cdir = args.str_or("cacheDir").empty() ? fs::temp_directory_path(ec) : fs::path(args.str_or("cacheDir"));
             if (!cdir.empty()) fs::create_directories(cdir, ec);
             fs::path mtv = cdir / ("audiosmith-neutts-" + hash128_hex(sig) + ".mtv");
-            if (!fs::is_regular_file(mtv, ec) || fs::file_size(mtv, ec) == 0) {
+            auto build_mtv = [&]() -> bool {
                 std::vector<float> clip;
                 int rate = 0;
-                if (!wav_util::read_wav_mono(ref_audio, clip, rate, err)) return nullptr;
-                fs::path tmp = mtv.string() + ".tmp." + std::to_string(static_cast<long long>(::getpid()));
+                if (!wav_util::read_wav_mono(ref_audio, clip, rate, err)) return false;
+                std::string tmpl = mtv.string() + ".tmp.XXXXXX";
+                std::vector<char> tmpl_buf(tmpl.begin(), tmpl.end());
+                tmpl_buf.push_back('\0');
+                int fd = ::mkstemp(tmpl_buf.data());
+                if (fd < 0) {
+                    err = "cannot create temporary voice cache file: " + mtv.string();
+                    return false;
+                }
+                ::close(fd);
+                std::string tmp(tmpl_buf.data());
                 uint32_t warn = 0;
                 if (neutts_voice_create_ex(model, enc.string().c_str(), clip.data(), clip.size(), rate,
-                                           ref_text.c_str(), vlang.c_str(), tmp.string().c_str(), &warn) != NEUTTS_OK) {
-                    std::remove(tmp.string().c_str());
-                    err = std::string("neutts_voice_create_ex failed: ") + neutts_last_error();
-                    return nullptr;
+                                           ref_text.c_str(), vlang.c_str(), tmp.c_str(), &warn) != NEUTTS_OK) {
+                    std::remove(tmp.c_str());
+                    err = "neutts_voice_create_ex failed: " + safe_last_error();
+                    return false;
                 }
                 if (warn != 0) std::fprintf(stderr, "audiosmith-neutts: clone warnings=0x%x\n", warn);
-                if (std::rename(tmp.string().c_str(), mtv.string().c_str()) != 0) {
-                    std::remove(tmp.string().c_str());
+                if (std::rename(tmp.c_str(), mtv.string().c_str()) != 0) {
+                    std::remove(tmp.c_str());
                     err = "failed to finalize cloned voice: " + mtv.string();
-                    return nullptr;
+                    return false;
                 }
+                return true;
+            };
+            const bool cache_hit = fs::is_regular_file(mtv, ec) && fs::file_size(mtv, ec) > 0;
+            if (!cache_hit) {
+                if (!build_mtv()) return nullptr;
             }
-            return open_voice_cached(mtv.string(), ref_text, vlang, err);
+            neutts_voice * v = open_voice_cached(mtv.string(), ref_text, vlang, err);
+            if (!v && cache_hit) {
+                std::remove(mtv.string().c_str());
+                err.clear();
+                if (!build_mtv()) return nullptr;
+                v = open_voice_cached(mtv.string(), ref_text, vlang, err);
+            }
+            if (v) {
+                ::utimensat(AT_FDCWD, mtv.string().c_str(), nullptr, 0);
+            }
+            return v;
         }
 
         if (!load_catalog(err)) return nullptr;
@@ -273,18 +370,24 @@ struct Engine {
         auto it = catalog.find(name);
         if (it == catalog.end()) it = catalog.find(lower_ascii(name));
         if (it == catalog.end()) { err = "unknown built-in voice: " + name; return nullptr; }
-        std::string resolved = it->first;
+        const auto orig_it = it;
+        const std::string orig_name = it->first;
+        std::string resolved = orig_name;
         for (int hops = 0; hops < 8 && !it->second.replaced_by.empty(); ++hops) {
             auto next = catalog.find(it->second.replaced_by);
             if (next == catalog.end()) break;
             resolved = next->first;
             it = next;
         }
+        if (!is_safe_voice_name(resolved) || !is_safe_voice_name(orig_name)) {
+            err = "invalid built-in voice name: " + name;
+            return nullptr;
+        }
         fs::path mtv = fs::path(model_dir) / "voices" / (resolved + ".mtv");
         std::error_code ec;
-        if (!fs::is_regular_file(mtv, ec) && resolved != name) {
-            fs::path fb = fs::path(model_dir) / "voices" / (name + ".mtv");
-            if (fs::is_regular_file(fb, ec)) { mtv = fb; it = catalog.find(name); }
+        if (!fs::is_regular_file(mtv, ec) && resolved != orig_name) {
+            fs::path fb = fs::path(model_dir) / "voices" / (orig_name + ".mtv");
+            if (fs::is_regular_file(fb, ec)) { mtv = fb; it = orig_it; }
         }
         if (!fs::is_regular_file(mtv, ec)) { err = "missing voice file: " + mtv.string(); return nullptr; }
         return open_voice_cached(mtv.string(), it->second.transcript,
@@ -314,13 +417,25 @@ struct SynthCtx {
     std::string id_json;
     bool stream = false;
     std::vector<uint8_t> pcm_buf;
+    size_t pcm_pos = 0;
     std::vector<std::pair<size_t, size_t>> sources;
     std::vector<RawWord> raw_words;
 
+    size_t buffered_bytes() const { return pcm_buf.size() - pcm_pos; }
+
     void flush_chunk(size_t bytes) {
         emit_line("{\"event\":\"chunk\",\"id\":" + id_json + ",\"pcm16le\":\"" +
-                  wav_util::base64_encode(pcm_buf.data(), bytes) + "\",\"sampleRate\":24000,\"channels\":1}");
-        pcm_buf.erase(pcm_buf.begin(), pcm_buf.begin() + static_cast<std::ptrdiff_t>(bytes));
+                  wav_util::base64_encode(pcm_buf.data() + pcm_pos, bytes) + "\",\"sampleRate\":24000,\"channels\":1}");
+        pcm_pos += bytes;
+        if (pcm_pos == pcm_buf.size()) {
+            pcm_buf.clear();
+            pcm_pos = 0;
+        } else if (pcm_pos >= 65536) {
+            const size_t rem = pcm_buf.size() - pcm_pos;
+            std::memmove(pcm_buf.data(), pcm_buf.data() + pcm_pos, rem);
+            pcm_buf.resize(rem);
+            pcm_pos = 0;
+        }
     }
 };
 
@@ -332,7 +447,7 @@ int on_audio_cb(const float * samples, size_t n, void * user) {
     for (size_t i = 0; i < n; ++i) {
         wav_util::put_le(&ctx->pcm_buf[base + i * 2], static_cast<uint16_t>(wav_util::float_to_pcm16(samples[i])), 2);
     }
-    while (ctx->pcm_buf.size() >= kChunkSamples * 2) ctx->flush_chunk(kChunkSamples * 2);
+    while (ctx->buffered_bytes() >= kChunkSamples * 2) ctx->flush_chunk(kChunkSamples * 2);
     return 1;
 }
 
@@ -421,7 +536,7 @@ void handle_synthesize(Engine & eng, const Json * id, const Json & args) {
     neutts_voice * voice = eng.resolve_voice(args, lang, err);
     if (!voice) { emit_error(id, "voice_error", err); return; }
 
-    SynthCtx ctx{json_lite::format_id(id), stream, {}, {}, {}};
+    SynthCtx ctx{json_lite::format_id(id), stream, {}, 0, {}, {}};
     neutts_stream_options sopt = neutts_stream_options_default();
     sopt.sentences = 1;
     neutts_audio * audio = nullptr;
@@ -430,10 +545,10 @@ void handle_synthesize(Engine & eng, const Json * id, const Json & args) {
                                     want_words ? on_sources_cb : nullptr, want_words ? on_word_cb : nullptr,
                                     &ctx, &audio) != NEUTTS_OK) {
         if (audio) neutts_audio_free(audio);
-        emit_error(id, "synth_error", std::string("synthesis failed: ") + neutts_last_error());
+        emit_error(id, "synth_error", "synthesis failed: " + safe_last_error());
         return;
     }
-    if (stream && !ctx.pcm_buf.empty()) ctx.flush_chunk(ctx.pcm_buf.size());
+    if (stream && ctx.buffered_bytes() > 0) ctx.flush_chunk(ctx.buffered_bytes());
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 
     size_t frames = 0;
@@ -451,7 +566,7 @@ void handle_synthesize(Engine & eng, const Json * id, const Json & args) {
                       ",\"sampleRate\":24000,\"channels\":1,\"frames\":" + std::to_string(frames) +
                       ",\"audioSeconds\":" + json_lite::format_num(audio_sec) +
                       ",\"seconds\":" + json_lite::format_num(elapsed) +
-                      ",\"rtf\":" + json_lite::format_num(audio_sec > 0.0 ? elapsed / audio_sec : 0.0) +
+                      ",\"rtf\":" + json_lite::format_num(elapsed > 0.0 ? audio_sec / elapsed : 0.0) +
                       ",\"compute\":" + json_lite::quote(compute) +
                       ",\"cutShort\":" + (cut_short ? "true" : "false") + ",\"words\":[";
     for (size_t i = 0; i < words.size(); ++i) {
@@ -474,7 +589,12 @@ int main(int argc, char ** argv) {
     eng.default_data_dir = (fs::path(exe_dir(argc > 0 ? argv[0] : nullptr)) / "neutts-data").string();
 
     std::string line;
-    while (std::getline(std::cin, line)) {
+    bool too_long = false;
+    while (read_line_limited(std::cin, line, kMaxLineBytes, too_long)) {
+        if (too_long) {
+            emit_error(nullptr, "invalid_arg", "request line exceeds 16 MiB limit");
+            continue;
+        }
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.find_first_not_of(" \t") == std::string::npos) continue;
         Json req;

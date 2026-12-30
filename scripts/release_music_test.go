@@ -91,7 +91,11 @@ case "$1" in
 esac
 if [[ ! -e signed || ( -e mixed && "$2" == *.so ) ]]; then echo Signature=adhoc; exit 0; fi
 echo 'Authority=Developer ID Application: Test (TEAM)'
-echo TeamIdentifier=TEAM
+if [[ -e badneutts_team && "${2##*/}" == audiosmith-neutts ]]; then
+  echo TeamIdentifier=OTHER
+else
+  echo TeamIdentifier=TEAM
+fi
 echo 'flags=0x10000(runtime)'
 if [[ ! -e missingstamp || "$2" != *.dylib ]]; then echo Timestamp=now; fi
 `,
@@ -104,6 +108,18 @@ if [[ ! -e missingstamp || "$2" != *.dylib ]]; then echo Timestamp=now; fi
 		"flash-runtime/packages/example-1.0.dist-info/METADATA"} {
 		files[resources+name] = "#!/bin/sh\nexit 99\n" // verifier must never launch these
 		files["resources/darwin-arm64/"+name] = "staged"
+	}
+	for _, name := range []string{
+		"neutts/audiosmith-neutts",
+		"neutts/neutts-data/base/acronyms.txt",
+		"neutts/neutts-data/zh_g2p.bin",
+		"neutts/neutts-data/japanese/sys.dic",
+		"neutts/LICENSE",
+		"neutts/THIRD_PARTY_NOTICES.md",
+		"neutts/licenses/upstream.txt",
+		"neutts/MODIFICATIONS.txt",
+	} {
+		files[resources+name] = "#!/bin/sh\nexit 99\n"
 	}
 	root := fakeRoot(t, []string{"verify-release.sh", "verify-music-resources.py"}, files)
 	verify := func(wantErr string, args ...string) {
@@ -134,6 +150,48 @@ if [[ ! -e missingstamp || "$2" != *.dylib ]]; then echo Timestamp=now; fi
 		verify(failure, "--music")
 		remove(name)
 	}
+
+	// NeuTTS gates: TeamIdentifier mismatch (--release), telemetry string (anti-SIGPIPE),
+	// unexpected symlink, missing Japanese dictionary, and missing binary (--music).
+	flag("badneutts_team")
+	verify("TeamIdentifier (OTHER) does not match app (TEAM)", "--release")
+	remove("badneutts_team")
+
+	neuttsBin := filepath.Join(root, resources+"neutts/audiosmith-neutts")
+	origBin, err := os.ReadFile(neuttsBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Embed a forbidden telemetry string followed by 512 KiB of printable text so
+	// any SIGPIPE-vulnerable `strings | grep -q` pipeline would falsely pass.
+	poison := append([]byte("https://abc.supabase.co/rest/v1\n"), []byte(strings.Repeat("padding-line-0123456789\n", 24000))...)
+	if err := os.WriteFile(neuttsBin, poison, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	verify("forbidden telemetry strings", "--music")
+	if err := os.WriteFile(neuttsBin, origBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	badLink := filepath.Join(root, resources+"neutts/evil-link")
+	if err := os.Symlink(neuttsBin, badLink); err != nil {
+		t.Fatal(err)
+	}
+	verify("unexpected symlink", "--music")
+	remove(resources + "neutts/evil-link")
+
+	remove(resources + "neutts/neutts-data/japanese/sys.dic")
+	verify("Japanese dictionary", "--music")
+	if err := os.WriteFile(filepath.Join(root, resources+"neutts/neutts-data/japanese/sys.dic"), []byte("dic"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	remove(resources + "neutts/audiosmith-neutts")
+	verify("no Contents/Resources/neutts/audiosmith-neutts", "--music")
+	if err := os.WriteFile(neuttsBin, origBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
 	remove(resources + "flash-runtime/packages/mlx/lib/mlx.metallib")
 	verify("mlx.metallib", "--music")
 	verify("mlx.metallib", "--release")

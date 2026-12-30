@@ -23,9 +23,9 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Never pass signing/notarization, updater or upload variables to the build.
 clean=(env -i PATH="$PATH" HOME="$tmp" CI="${CI:-}")
-for proxy_var in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
-  if [[ -n ${!proxy_var:-} ]]; then
-    clean+=("${proxy_var}=${!proxy_var}")
+for env_var in DEVELOPER_DIR HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy; do
+  if [[ -n ${!env_var:-} ]]; then
+    clean+=("${env_var}=${!env_var}")
   fi
 done
 
@@ -143,7 +143,8 @@ while IFS= read -r dep; do
   fi
 done < <(otool -L "$pkg/audiosmith-neutts" | tail -n +2)
 
-if LC_ALL=C strings "$pkg/audiosmith-neutts" | grep -Eqi 'supabase\.co|neutts-telemetry'; then
+matches="$(LC_ALL=C strings "$pkg/audiosmith-neutts" | grep -Ei 'supabase\.co|neutts-telemetry' || true)"
+if [[ -n "$matches" ]]; then
   echo "build-neutts: FAIL: forbidden telemetry string found in audiosmith-neutts" >&2
   exit 1
 fi
@@ -190,7 +191,9 @@ for req in \
   [[ -s "$req" && ! -L "$req" ]] || { echo "build-neutts: missing or empty $req" >&2; exit 1; }
 done
 [[ -d "$pkg/licenses" && ! -L "$pkg/licenses" ]] || { echo "build-neutts: missing licenses/" >&2; exit 1; }
-if find "$pkg" -type l | grep -q .; then
+[[ -d "$pkg/neutts-data/japanese" && ! -L "$pkg/neutts-data/japanese" ]] || { echo "build-neutts: missing neutts-data/japanese/" >&2; exit 1; }
+[[ -n "$(find "$pkg/neutts-data/japanese" -type f -size +0c -print -quit)" ]] || { echo "build-neutts: missing Japanese dictionary files in neutts-data/japanese/" >&2; exit 1; }
+if [[ -n "$(find "$pkg" -type l -print -quit)" ]]; then
   echo "build-neutts: unexpected symlink in staged neutts package" >&2
   exit 1
 fi

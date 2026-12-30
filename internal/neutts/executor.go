@@ -6,14 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/engine/proto"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 )
+
+const maxVoiceCacheBytes int64 = 128 << 20 // 128 MiB LRU cap for cloned .mtv caches
 
 // Executor returns a jobs.Executor that handles tts.synthesize requests for
 // NeuTTS Mini 1 through the managed audiosmith-neutts daemon.
@@ -83,25 +89,48 @@ func (m *Manager) Synthesize(
 	voice := strings.TrimSpace(p.Voice)
 	refAudio := strings.TrimSpace(p.RefAudio)
 	refText := strings.TrimSpace(p.RefText)
+	var refLang string
 	if refAudio != "" {
 		// When cloning from a reference clip, omit preset voice id so the
 		// helper uses refAudio/refText cleanly.
 		voice = ""
+		if refText != "" {
+			if rl, ok := ResolveLanguage("", refText, ""); ok && rl != "" {
+				refLang = rl
+			}
+		}
+		wavPath, cleanup, err := ensureRefWAV(ctx, refAudio)
+		if err != nil {
+			return res, err
+		}
+		if cleanup != nil {
+			defer cleanup()
+		}
+		refAudio = wavPath
+	}
+
+	lang, ok := ResolveLanguage(p.Language, p.Text, voice)
+	if !ok {
+		return res, &jobs.Error{
+			Code:    proto.CodeUnsupported,
+			Message: fmt.Sprintf("NeuTTS Mini 1 does not support language %q", lang),
+		}
 	}
 
 	req := synthesizeParams{
-		ModelDir: modelDir,
-		DataDir:  m.DataDir(),
-		Voice:    voice,
-		RefAudio: refAudio,
-		RefText:  refText,
-		Language: ResolveLanguage(p.Language, p.Text, voice),
-		Text:     p.Text,
-		Seed:     seed,
-		Output:   p.Output.Path,
-		Stream:   p.Stream,
-		Words:    true,
-		CacheDir: cacheDir,
+		ModelDir:    modelDir,
+		DataDir:     m.DataDir(),
+		Voice:       voice,
+		RefAudio:    refAudio,
+		RefText:     refText,
+		RefLanguage: refLang,
+		Language:    lang,
+		Text:        p.Text,
+		Seed:        seed,
+		Output:      p.Output.Path,
+		Stream:      p.Stream && chunk != nil,
+		Words:       true,
+		CacheDir:    cacheDir,
 	}
 
 	if report != nil {
@@ -149,10 +178,16 @@ func (m *Manager) Synthesize(
 	if err != nil {
 		return res, err
 	}
+	if refAudio != "" && cacheDir != "" {
+		pruneVoiceCache(cacheDir, maxVoiceCacheBytes)
+	}
 
 	var wres wireSynthesizeResult
 	if err := json.Unmarshal(raw, &wres); err != nil {
 		return res, &jobs.Error{Code: proto.CodeInternal, Message: "neutts result: " + err.Error()}
+	}
+	if wres.CutShort && m.o.Logf != nil {
+		m.o.Logf("neutts: synthesis for job %s hit 30s sentence limit and was cut short", jobID)
 	}
 
 	if streamed && chunk != nil {
@@ -220,4 +255,124 @@ func (m *Manager) Synthesize(
 		report(jobs.Progress{Stage: "generating", Fraction: 1, AudioSeconds: res.AudioSeconds})
 	}
 	return res, nil
+}
+
+func isRIFFWave(path string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	var hdr [12]byte
+	n, err := io.ReadFull(f, hdr[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return false, err
+	}
+	return n == 12 && string(hdr[0:4]) == "RIFF" && string(hdr[8:12]) == "WAVE", nil
+}
+
+func ensureRefWAV(ctx context.Context, refAudio string) (string, func(), error) {
+	isWAV, err := isRIFFWave(refAudio)
+	if err != nil {
+		return "", nil, &jobs.Error{
+			Code:    proto.CodeBadRequest,
+			Message: fmt.Sprintf("cannot read reference audio: %v", err),
+		}
+	}
+	if isWAV {
+		return refAudio, nil, nil
+	}
+	f, err := os.CreateTemp("", "audiosmith-neutts-ref-*.wav")
+	if err != nil {
+		return "", nil, &jobs.Error{Code: proto.CodeInternal, Message: fmt.Sprintf("create temp WAV: %v", err)}
+	}
+	tmp := f.Name()
+	_ = f.Close()
+	cleanup := func() { _ = os.Remove(tmp) }
+
+	var errs []string
+	if afconvert, err := exec.LookPath("afconvert"); err == nil {
+		cmd := exec.CommandContext(ctx, afconvert, "-f", "WAVE", "-d", "LEI16@24000", "-c", "1", refAudio, tmp)
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			if ok, rerr := isRIFFWave(tmp); rerr == nil && ok {
+				return tmp, cleanup, nil
+			}
+			err = errors.New("afconvert produced invalid WAV")
+		}
+		errs = append(errs, fmt.Sprintf("afconvert: %v (%s)", err, strings.TrimSpace(string(out))))
+	}
+	if ffmpeg, err := exec.LookPath("ffmpeg"); err == nil {
+		cmd := exec.CommandContext(ctx, ffmpeg, "-y", "-v", "error", "-i", refAudio, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", tmp)
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			if ok, rerr := isRIFFWave(tmp); rerr == nil && ok {
+				return tmp, cleanup, nil
+			}
+			err = errors.New("ffmpeg produced invalid WAV")
+		}
+		errs = append(errs, fmt.Sprintf("ffmpeg: %v (%s)", err, strings.TrimSpace(string(out))))
+	}
+	cleanup()
+	if ctx.Err() != nil {
+		return "", nil, ctx.Err()
+	}
+	detail := "neither afconvert nor ffmpeg is available"
+	if len(errs) > 0 {
+		detail = strings.Join(errs, "; ")
+	}
+	return "", nil, &jobs.Error{
+		Code:    proto.CodeBadRequest,
+		Message: fmt.Sprintf("failed to convert reference audio to WAV: %s", detail),
+	}
+}
+
+type cachedMTV struct {
+	path    string
+	size    int64
+	modTime time.Time
+}
+
+func pruneVoiceCache(dir string, maxBytes int64) {
+	if maxBytes <= 0 {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var files []cachedMTV
+	var total int64
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".mtv") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		files = append(files, cachedMTV{
+			path:    filepath.Join(dir, e.Name()),
+			size:    info.Size(),
+			modTime: info.ModTime(),
+		})
+		total += info.Size()
+	}
+	if total <= maxBytes || len(files) <= 1 {
+		return
+	}
+	slices.SortFunc(files, func(a, b cachedMTV) int {
+		if a.modTime.Before(b.modTime) {
+			return -1
+		}
+		if a.modTime.After(b.modTime) {
+			return 1
+		}
+		return strings.Compare(a.path, b.path)
+	})
+	for i := 0; i < len(files)-1 && total > maxBytes; i++ {
+		if os.Remove(files[i].path) == nil {
+			total -= files[i].size
+		}
+	}
 }

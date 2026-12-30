@@ -61,19 +61,23 @@ func Find(resources string) string {
 			filepath.Join(resources, plat, "neutts", BinName),
 		)
 	}
+	inBundle := false
 	if exe, err := os.Executable(); err == nil && exe != "" {
 		// macOS app bundle: <App>.app/Contents/MacOS/<exe> -> ../Resources/neutts/
+		inBundle = isBundleExecutable(exe)
 		exeDir := filepath.Dir(exe)
 		candidates = append(candidates,
 			filepath.Join(exeDir, "..", "Resources", "neutts", BinName),
 			filepath.Join(exeDir, "neutts", BinName),
 		)
 	}
-	// Development checkouts run from the repository root or ./app.
-	candidates = append(candidates,
-		filepath.Join("resources", plat, "neutts", BinName),
-		filepath.Join("..", "resources", plat, "neutts", BinName),
-	)
+	if !inBundle {
+		// Development checkouts run from the repository root or ./app.
+		candidates = append(candidates,
+			filepath.Join("resources", plat, "neutts", BinName),
+			filepath.Join("..", "resources", plat, "neutts", BinName),
+		)
+	}
 	for _, p := range candidates {
 		if abs := existingFile(p); abs != "" {
 			return abs
@@ -99,9 +103,17 @@ func FindDataDir(binPath string) string {
 	return dir
 }
 
+func isBundleExecutable(exe string) bool {
+	if exe == "" {
+		return false
+	}
+	dir := filepath.ToSlash(filepath.Dir(exe))
+	return strings.HasSuffix(dir, ".app/Contents/MacOS") || strings.Contains(dir, ".app/Contents/MacOS/")
+}
+
 func existingFile(p string) string {
 	st, err := os.Stat(p)
-	if err != nil || st.IsDir() {
+	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
 		return ""
 	}
 	if abs, err := filepath.Abs(p); err == nil {

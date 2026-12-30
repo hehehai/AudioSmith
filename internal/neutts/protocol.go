@@ -23,18 +23,19 @@ type request struct {
 
 // synthesizeParams is the params payload of a "synthesize" request.
 type synthesizeParams struct {
-	ModelDir string `json:"modelDir"`
-	DataDir  string `json:"dataDir,omitempty"`
-	Voice    string `json:"voice,omitempty"`
-	RefAudio string `json:"refAudio,omitempty"`
-	RefText  string `json:"refText,omitempty"`
-	Language string `json:"language,omitempty"`
-	Text     string `json:"text"`
-	Seed     int64  `json:"seed"`
-	Output   string `json:"output"`
-	Stream   bool   `json:"stream"`
-	Words    bool   `json:"words"`
-	CacheDir string `json:"cacheDir,omitempty"`
+	ModelDir    string `json:"modelDir"`
+	DataDir     string `json:"dataDir,omitempty"`
+	Voice       string `json:"voice,omitempty"`
+	RefAudio    string `json:"refAudio,omitempty"`
+	RefText     string `json:"refText,omitempty"`
+	RefLanguage string `json:"refLanguage,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Text        string `json:"text"`
+	Seed        int64  `json:"seed"`
+	Output      string `json:"output"`
+	Stream      bool   `json:"stream"`
+	Words       bool   `json:"words"`
+	CacheDir    string `json:"cacheDir,omitempty"`
 }
 
 // HelloResult is returned by the "hello" handshake.
@@ -175,13 +176,19 @@ var latinVoiceLanguages = map[string]string{
 }
 
 // ResolveLanguage picks the ISO 639-1 language code to send to
-// audiosmith-neutts. An explicit supported language is always respected;
-// otherwise ("", "auto", or unknown) the script is inferred from text
-// (Japanese kana → "ja", Korean hangul → "ko", Han → "zh", Latin text →
+// audiosmith-neutts. An explicit supported language is always respected and
+// returns (code, true). An explicit non-empty language other than "auto" that
+// is not supported by NeuTTS Mini 1 returns (trimmed, false) instead of
+// silently falling back to English. Empty or "auto" infers the script from
+// text (Japanese kana → "ja", Korean hangul → "ko", Han → "zh", Latin text →
 // non-English Latin built-in voice language if selected, else "en").
-func ResolveLanguage(raw, text, voice string) string {
-	if l := NormalizeLanguage(raw); l != "" {
-		return l
+func ResolveLanguage(raw, text, voice string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed != "" && !strings.EqualFold(trimmed, "auto") {
+		if l := NormalizeLanguage(trimmed); l != "" {
+			return l, true
+		}
+		return trimmed, false
 	}
 	var han, kana, hangul, latin int
 	for _, r := range text {
@@ -198,14 +205,14 @@ func ResolveLanguage(raw, text, voice string) string {
 	}
 	switch {
 	case kana > 0 && kana*5 >= han:
-		return "ja"
+		return "ja", true
 	case hangul > 0 && hangul >= han:
-		return "ko"
+		return "ko", true
 	case han > 0 && (han >= 2 || han*2 >= latin):
-		return "zh"
+		return "zh", true
 	}
 	if l, ok := latinVoiceLanguages[strings.ToLower(strings.TrimSpace(voice))]; ok {
-		return l
+		return l, true
 	}
-	return "en"
+	return "en", true
 }

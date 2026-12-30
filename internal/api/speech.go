@@ -144,6 +144,10 @@ func (s *Server) prepare(ctx context.Context, p SpeechParams) (SpeakRequest, []s
 				"%s needs ref_text (the reference clip's transcript) alongside ref_audio, or a saved voice that has one.", e.Label)
 		}
 	}
+	if strings.TrimSpace(p.RefAudio) != "" && e.Family == "neutts_mini" && strings.TrimSpace(p.RefText) == "" {
+		return SpeakRequest{}, nil, "", nil, errInvalid("ref_text",
+			"%s needs ref_text (the reference clip's transcript) alongside ref_audio.", e.Label)
+	}
 	req := SpeakRequest{Text: text, Model: e, Voice: vc.Saved, Speaker: vc.Speaker, Gender: vc.Gender,
 		Instructions: strings.TrimSpace(p.Instructions), Language: strings.TrimSpace(p.Language),
 		RefAudio: p.RefAudio, RefText: p.RefText,
@@ -223,12 +227,14 @@ func ignoredParams(e catalog.Entry, r SpeakRequest) []string {
 
 // StartSpeech queues a speech request. Follow it with Wait.
 func (s *Server) StartSpeech(ctx context.Context, p SpeechParams) (*Speech, error) {
-	if err := s.engineGate(); err != nil {
-		return nil, err
-	}
 	req, ignored, name, rep, err := s.prepare(ctx, p)
 	if err != nil {
 		return nil, err
+	}
+	if !req.Model.IsExternal() && req.Model.Family != "neutts_mini" {
+		if err := s.engineGate(); err != nil {
+			return nil, err
+		}
 	}
 	req.ID = core.NewID(time.Now())
 	x := s.w.owner("take:" + req.ID)
