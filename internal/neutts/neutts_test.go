@@ -386,6 +386,16 @@ func TestContextCancelAndAutoRestart(t *testing.T) {
 	m, rec := fakeHelperManager(t, "hang_once", nil)
 	dir := t.TempDir()
 
+	// Warm up the first helper process so the 150 ms cancellation timeout below
+	// cancels an in-flight synthesize call rather than process startup on slow hosts.
+	if _, err := runExec(t, context.Background(), m.Executor(), proto.SynthesizeParams{
+		Model:  "actnowai/NeuTTS-Mini-1",
+		Text:   "Warmup",
+		Output: proto.Output{Path: filepath.Join(dir, "warm.wav")},
+	}, nil); err != nil {
+		t.Fatalf("warmup synthesis failed: %v", err)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	defer cancel()
 	_, err := runExec(t, ctx, m.Executor(), proto.SynthesizeParams{
@@ -634,5 +644,34 @@ func TestWireSynthesizeResultMatchesHelperJSON(t *testing.T) {
 	}
 	if res.Compute != "neural_engine" || res.CutShort || res.Frames != 72000 || len(res.Words) != 1 || res.Words[0].Text != "你好" {
 		t.Fatalf("unexpected decoded result: %+v", res)
+	}
+}
+
+func TestResolveLanguage(t *testing.T) {
+	cases := []struct {
+		raw, text, voice, want string
+	}{
+		// Explicit language always wins.
+		{"en", "欢迎使用 AudioSmith。", "lin", "en"},
+		{"zh-Hans", "Hello world", "arthur", "zh"},
+		{"Spanish", "Hello world", "arthur", "es"},
+		// Auto-detect from script (including mixed Chinese + English).
+		{"", "欢迎使用 AudioSmith。这段声音在你的 Mac 上生成，没有任何数据离开它。", "arthur", "zh"},
+		{"auto", "欢迎使用 AudioSmith。", "lin", "zh"},
+		{"", "こんにちは、AudioSmithです。", "arthur", "ja"},
+		{"", "안녕하세요, AudioSmith입니다.", "arthur", "ko"},
+		// Pure Latin text: English for CJK/English voices, voice's native language for European Latin voices.
+		{"", "Welcome to AudioSmith on your Mac.", "arthur", "en"},
+		{"", "Welcome to AudioSmith on your Mac.", "lin", "en"},
+		{"", "Bonjour, bienvenue sur AudioSmith.", "camille", "fr"},
+		{"", "Hallo und willkommen.", "jonas", "de"},
+		{"", "Hola, bienvenido.", "javier", "es"},
+		{"", "Ciao a tutti.", "giulia", "it"},
+		{"", "Olá, bem-vindo.", "rafael", "pt"},
+	}
+	for _, tc := range cases {
+		if got := ResolveLanguage(tc.raw, tc.text, tc.voice); got != tc.want {
+			t.Errorf("ResolveLanguage(%q, %q, %q) = %q, want %q", tc.raw, tc.text, tc.voice, got, tc.want)
+		}
 	}
 }

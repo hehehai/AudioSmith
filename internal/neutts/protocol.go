@@ -3,6 +3,7 @@ package neutts
 import (
 	"encoding/json"
 	"strings"
+	"unicode"
 )
 
 // Helper JSON-lines protocol methods (aligned with neutts-helper).
@@ -155,4 +156,56 @@ func NormalizeLanguage(raw string) string {
 		}
 	}
 	return ""
+}
+
+// latinVoiceLanguages maps NeuTTS Mini 1's built-in non-English Latin-script
+// voices to their native ISO 639-1 language code for auto-detection fallback.
+var latinVoiceLanguages = map[string]string{
+	"camille": "fr",
+	"louis":   "fr",
+	"elise":   "fr",
+	"jonas":   "de",
+	"lena":    "de",
+	"javier":  "es",
+	"valeria": "es",
+	"giulia":  "it",
+	"luca":    "it",
+	"rafael":  "pt",
+	"sofia":   "pt",
+}
+
+// ResolveLanguage picks the ISO 639-1 language code to send to
+// audiosmith-neutts. An explicit supported language is always respected;
+// otherwise ("", "auto", or unknown) the script is inferred from text
+// (Japanese kana → "ja", Korean hangul → "ko", Han → "zh", Latin text →
+// non-English Latin built-in voice language if selected, else "en").
+func ResolveLanguage(raw, text, voice string) string {
+	if l := NormalizeLanguage(raw); l != "" {
+		return l
+	}
+	var han, kana, hangul, latin int
+	for _, r := range text {
+		switch {
+		case unicode.In(r, unicode.Hiragana, unicode.Katakana):
+			kana++
+		case unicode.Is(unicode.Hangul, r):
+			hangul++
+		case unicode.Is(unicode.Han, r):
+			han++
+		case unicode.Is(unicode.Latin, r):
+			latin++
+		}
+	}
+	switch {
+	case kana > 0 && kana*5 >= han:
+		return "ja"
+	case hangul > 0 && hangul >= han:
+		return "ko"
+	case han > 0 && (han >= 2 || han*2 >= latin):
+		return "zh"
+	}
+	if l, ok := latinVoiceLanguages[strings.ToLower(strings.TrimSpace(voice))]; ok {
+		return l
+	}
+	return "en"
 }

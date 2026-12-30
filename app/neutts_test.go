@@ -144,3 +144,27 @@ func TestStudioCanGenerateNeuttsWithoutMLXEngine(t *testing.T) {
 		t.Fatal("neutts-mini-1 should be allowed to generate without Swift MLX engineReady")
 	}
 }
+
+func TestNeuttsPresetAutoLanguageAndLocaleVoice(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocale("en") })
+	cases := []struct {
+		locale    string
+		wantVoice string
+	}{
+		{"zh-Hans", "lin"},
+		{"ja", "haruka"},
+		{"es", "javier"},
+		{"en", "arthur"},
+	}
+	for _, tc := range cases {
+		a, _, _ := newTestApp(t)
+		i18n.SetLocale(tc.locale)
+		a.selectModel(entry(t, "neutts-mini-1"))
+		if a.language != "" {
+			t.Errorf("locale %s: language = %q, want empty (auto-detect)", tc.locale, a.language)
+		}
+		if a.voice != tc.wantVoice {
+			t.Errorf("locale %s: voice = %q, want %q", tc.locale, a.voice, tc.wantVoice)
+		}
+	}
+}

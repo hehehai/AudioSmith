@@ -436,9 +436,6 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 				ui.Text(name).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 				pickerTags(e)
 			})
-			if short := modelShortLabel(e); short != "" && (facts == "" || !strings.Contains(facts, short)) {
-				ui.Text(short).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-			}
 			line, lineCol := about, k.Text2
 			if note != "" {
 				line = note
@@ -451,10 +448,30 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 			if line != "" {
 				ui.Text(line).Style(s.FontSize(px(t, fsMicro)), s.TextColor(lineCol), s.MaxLines(2), s.Ellipsis("…"), s.MinWidth(0))
 			}
-			if facts != "" {
-				ui.Text(facts).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
-			} else if p, ok := catalog.PresetFor(e.ID); ok && usable && note == "" {
-				ui.Text(i18n.T("Speed %s · Quality %s", ratingDots(p.Speed), ratingDots(p.Quality))).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true))
+			short := modelShortLabel(e)
+			var meta string
+			switch {
+			case facts != "":
+				meta = facts
+				if short != "" && !strings.Contains(facts, short) {
+					meta = short + " · " + facts
+				}
+			default:
+				var speed string
+				if p, ok := catalog.PresetFor(e.ID); ok && usable && note == "" {
+					speed = i18n.T("Speed %s · Quality %s", ratingDots(p.Speed), ratingDots(p.Quality))
+				}
+				switch {
+				case short != "" && speed != "":
+					meta = short + " · " + speed
+				case short != "":
+					meta = short
+				default:
+					meta = speed
+				}
+			}
+			if meta != "" {
+				ui.Text(meta).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			}
 		})
 		switch {

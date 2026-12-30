@@ -478,6 +478,47 @@
       },
       "notes": "Thread #259: optional, Japanese only, never a default. DeNA AI's double-distilled Irodori-TTS v4.1 Small (4-step PDD + w768-48k distilled DACVAE decoder, MLX 8-bit). mac-mini M4 16 GB: 10.68-10.91x real time designed (vs MF-8bit 4.31-4.55x), 7.26x cloned (vs MF-8bit 3.52x); MLX peak 3.08 GB (vs 4.42 GB), 1.21 GB resident (vs 1.47 GB)."
     },
+    "neutts-mini-1": {
+      "recommend": [],
+      "rank": {},
+      "languages": [
+        "en",
+        "zh",
+        "ja",
+        "ko",
+        "fr",
+        "de",
+        "es",
+        "pt",
+        "it"
+      ],
+      "licenceGate": "neutts-open-1.1",
+      "speed": 3,
+      "quality": 2,
+      "defaults": {
+        "temperature": null,
+        "topP": null,
+        "voice": {
+          "zh": "lin",
+          "ja": "haruka",
+          "ko": "minji",
+          "fr": "camille",
+          "de": "jonas",
+          "es": "javier",
+          "pt": "rafael",
+          "it": "giulia",
+          "en": "arthur"
+        },
+        "language": "auto",
+        "steps": null,
+        "guidance": null,
+        "speed": 1.0
+      },
+      "dub": {
+        "timing": "smart"
+      },
+      "notes": "Optional 37M multilingual TTS via standalone zero-telemetry audiosmith-neutts helper (CPU + Apple Neural Engine, native word timings, 20 built-in voices + 5-8s cloning)."
+    },
     "qwen3-tts-1.7b-voicedesign-4bit": {
       "recommend": [
         "design"

@@ -95,7 +95,7 @@ func (m *Manager) Synthesize(
 		Voice:    voice,
 		RefAudio: refAudio,
 		RefText:  refText,
-		Language: NormalizeLanguage(p.Language),
+		Language: ResolveLanguage(p.Language, p.Text, voice),
 		Text:     p.Text,
 		Seed:     seed,
 		Output:   p.Output.Path,
