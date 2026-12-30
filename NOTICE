@@ -35,6 +35,35 @@ family's private sound library (scripts/sync-sounds.sh) into
 Contents/Resources/sounds, and a build from this source plays system
 sounds instead.
 
+NeuTTS Mini 1 standalone helper (audiosmith-neutts)
+  AudioSmith's official macOS builds bundle a separate standalone helper
+  executable, audiosmith-neutts (in Contents/Resources/neutts/, alongside
+  neutts-data/ and its own LICENSE, THIRD_PARTY_NOTICES.md, licenses/ and
+  MODIFICATIONS.txt), built from Neuphonic Limited's NeuTTS Mini 1 runtime
+  (https://github.com/neuphonic/neutts) by scripts/build-neutts.sh. It is
+  never linked into AudioSmith's AGPL-3.0 Go application or Swift
+  audiosmith-engine; AudioSmith invokes it strictly as an independent
+  process over standard stdin/stdout JSON lines. It remains licensed under
+  the NeuTTS Open License v1.1 (third_party/licenses/texts/NeuTTS-Open-License-1.1.txt,
+  which includes a commercial-use revenue threshold in Section 5), and its
+  embedded third-party components keep their own licences as listed in its
+  THIRD_PARTY_NOTICES.md. In AudioSmith's official builds, all telemetry in
+  the NeuTTS runtime is permanently disabled at compile time
+  (-DNEUTTS_TELEMETRY_DEFAULT=-1 -DNEUTTS_TELEMETRY_URL="", with Apple's
+  telemetry uploader excluded).
+
+  Additional Permission under GNU AGPL version 3 section 7:
+  As a special exception, the copyright holders of AudioSmith give you
+  permission to bundle, distribute alongside AudioSmith, and invoke the
+  separate standalone helper executable audiosmith-neutts (built from the
+  NeuTTS runtime under the NeuTTS Open License v1.1) via standard
+  inter-process stdin/stdout communication, without linking it into
+  AudioSmith. You must obey the GNU AGPL version 3 in all respects for all
+  of the code used other than audiosmith-neutts and the NeuTTS runtime. If
+  you modify this program, you may extend this exception to your version of
+  the program, but you are not obligated to do so; if you do not wish to
+  do so, delete this exception statement from your version.
+
 This product includes third-party material:
 
 Solar icon set

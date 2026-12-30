@@ -55,6 +55,45 @@ if $music; then
   env -i PATH="$PATH" python3 -I -S -B "$ROOT/scripts/verify-music-resources.py" "$APP"
 fi
 
+NEUTTS_DIR="$APP/Contents/Resources/neutts"
+NEUTTS_BIN="$NEUTTS_DIR/audiosmith-neutts"
+if $release || [[ -e "$NEUTTS_BIN" || -d "$NEUTTS_DIR" ]]; then
+  [[ -x "$NEUTTS_BIN" ]] || fail "no Contents/Resources/neutts/audiosmith-neutts in the app (run scripts/build-neutts.sh first)"
+  lipo "$NEUTTS_BIN" -verify_arch arm64 || fail "audiosmith-neutts is not arm64"
+  codesign --verify --strict "$NEUTTS_BIN" || fail "audiosmith-neutts failed codesign --verify"
+  ninfo="$(codesign -dvv "$NEUTTS_BIN" 2>&1)"
+  nname="${NEUTTS_BIN#$OUT/}"
+  if grep -q "^Signature=adhoc" <<< "$ninfo"; then
+    if $release || { $music && [[ ${MACOS_SIGNING_IDENTITY:--} != - ]]; }; then
+      fail "$nname is signed ad hoc"
+    fi
+    echo "$nname: ad hoc"
+  else
+    grep -q "Authority=Developer ID Application" <<< "$ninfo" || fail "$nname is not signed with a Developer ID"
+    grep -Eq "flags=.*runtime" <<< "$ninfo" || fail "$nname lacks the hardened runtime"
+    grep -q "^Timestamp=" <<< "$ninfo" || fail "$nname has no secure timestamp"
+    echo "$nname: $(grep -m1 "^Authority=" <<< "$ninfo" | cut -d= -f2), hardened runtime"
+  fi
+  while IFS= read -r dep; do
+    dep="${dep#"${dep%%[![:space:]]*}"}"
+    dep="${dep%% *}"
+    [[ -z "$dep" ]] && continue
+    if [[ "$dep" != /usr/lib/* && "$dep" != /System/Library/* ]]; then
+      fail "$nname links non-system library $dep"
+    fi
+  done < <(otool -L "$NEUTTS_BIN" | tail -n +2)
+  [[ -d "$NEUTTS_DIR/neutts-data" && -s "$NEUTTS_DIR/neutts-data/base/acronyms.txt" && -s "$NEUTTS_DIR/neutts-data/zh_g2p.bin" ]] || \
+    fail "missing or incomplete Contents/Resources/neutts/neutts-data/"
+  [[ -s "$NEUTTS_DIR/LICENSE" ]] || fail "missing Contents/Resources/neutts/LICENSE"
+  [[ -s "$NEUTTS_DIR/THIRD_PARTY_NOTICES.md" ]] || fail "missing Contents/Resources/neutts/THIRD_PARTY_NOTICES.md"
+  [[ -d "$NEUTTS_DIR/licenses" ]] || fail "missing Contents/Resources/neutts/licenses/"
+  [[ -s "$NEUTTS_DIR/MODIFICATIONS.txt" ]] || fail "missing Contents/Resources/neutts/MODIFICATIONS.txt"
+  if LC_ALL=C strings "$NEUTTS_BIN" | grep -Eqi 'supabase\.co|neutts-telemetry'; then
+    fail "$nname contains forbidden telemetry strings"
+  fi
+  echo "$nname: zero telemetry, neutts-data and notices present"
+fi
+
 if $release; then
   spctl --assess --type execute --verbose=2 "$APP" 2>&1 | tail -2
   spctl --assess --type execute "$APP" || fail "Gatekeeper rejects the app"

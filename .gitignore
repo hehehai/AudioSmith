@@ -12,6 +12,7 @@ mygo_windows_*.syso
 /resources/darwin-arm64/engine/
 /resources/darwin-arm64/music/
 /resources/darwin-arm64/flash-runtime/
+/resources/darwin-arm64/neutts/
 /AudioSmith
 /app/app
 /*.test

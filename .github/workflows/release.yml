@@ -179,6 +179,12 @@ jobs:
       - name: Build music resources
         run: scripts/build-music-resources.sh
 
+      # Compile and smoke-test the standalone, zero-telemetry NeuTTS helper
+      # before importing any signing identity. MyGo signs nested code when it
+      # seals the app.
+      - name: Build NeuTTS helper
+        run: scripts/build-neutts.sh
+
       - name: Fetch the family's cue sounds
         # React Bits Sound Lab's audio, from the ActNow family's private
         # library (never in this repository): with ACTNOW_SOUNDS_TOKEN (a
