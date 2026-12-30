@@ -97,35 +97,46 @@ func (st *renderState) finish(ctx context.Context, opts core.TakeRender) (finalA
 		if err != nil {
 			return finalAudio{}, err
 		}
-		pre := 0.0
-		if preset.Compressor != nil && !math.IsInf(integrated, 0) {
-			pre = master.Reference - integrated
-		}
-		pr, err := master.NewProcessor(preset, st.rate, st.channels, pre)
-		if err != nil {
-			return finalAudio{}, err
-		}
-		// Pass 2: filters and compressor, metered with true peak.
-		mid := filepath.Join(st.r.tmpDir(), st.job.ID+"-mastered.wav")
-		st.files = append(st.files, mid)
-		w, err := wav.Create(mid, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.Float32}, wav.Options{Large: true})
-		if err != nil {
-			return finalAudio{}, err
-		}
 		m := loudness.NewMeter(st.rate, st.channels, loudness.Options{})
-		err = eachBlock(ctx, src, func(s []float32) error {
-			pr.Process(s)
-			m.Write(s)
-			return w.Write(s)
-		})
-		if err != nil {
-			w.Abort()
-			return finalAudio{}, err
+		if preset.HasTone() {
+			pre := 0.0
+			if preset.Compressor != nil && !math.IsInf(integrated, 0) {
+				pre = master.Reference - integrated
+			}
+			pr, err := master.NewProcessor(preset, st.rate, st.channels, pre)
+			if err != nil {
+				return finalAudio{}, err
+			}
+			// Pass 2: filters and compressor, metered with true peak.
+			mid := filepath.Join(st.r.tmpDir(), st.job.ID+"-mastered.wav")
+			st.files = append(st.files, mid)
+			w, err := wav.Create(mid, wav.Format{Rate: st.rate, Channels: st.channels, Encoding: wav.Float32}, wav.Options{Large: true})
+			if err != nil {
+				return finalAudio{}, err
+			}
+			err = eachBlock(ctx, src, func(s []float32) error {
+				pr.Process(s)
+				m.Write(s)
+				return w.Write(s)
+			})
+			if err != nil {
+				w.Abort()
+				return finalAudio{}, err
+			}
+			if err := w.Close(); err != nil {
+				return finalAudio{}, err
+			}
+			src = mid
+		} else if preset.Loudness != 0 {
+			// Pure loudness leveling: meter true peak directly without writing
+			// an intermediate mastered WAV.
+			if err := eachBlock(ctx, src, func(s []float32) error {
+				m.Write(s)
+				return nil
+			}); err != nil {
+				return finalAudio{}, err
+			}
 		}
-		if err := w.Close(); err != nil {
-			return finalAudio{}, err
-		}
-		src = mid
 		if preset.Loudness != 0 {
 			target := loudness.Target{ID: preset.ID, Integrated: preset.Loudness, MinIntegrated: preset.Loudness - 1,
 				MaxIntegrated: preset.Loudness + 1, TruePeak: preset.TruePeak}

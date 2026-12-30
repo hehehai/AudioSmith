@@ -101,11 +101,19 @@ func response(t *testing.T, p Preset, rate int, f float64) float64 {
 func TestTone(t *testing.T) {
 	const r = 48000
 	for _, p := range Presets[1:] {
+		if !p.HasTone() {
+			continue
+		}
 		if g := response(t, p, r, 25); g > -5 {
 			t.Errorf("%s: 25 Hz rumble only %.1f dB down", p.ID, g)
 		}
 		if g := response(t, p, r, 1000); math.Abs(g) > 1.5 {
 			t.Errorf("%s: 1 kHz moved %.1f dB", p.ID, g)
+		}
+	}
+	for _, hz := range []float64{25, 180, 1000, 3000, 10000} {
+		if g := response(t, Level, r, hz); math.Abs(g) > 0.05 {
+			t.Errorf("level: %.0f Hz response = %.3f dB, want flat 0 dB", hz, g)
 		}
 	}
 	tilt := func(p Preset) float64 { return response(t, p, r, 10000) - response(t, p, r, 180) }
@@ -114,6 +122,36 @@ func TestTone(t *testing.T) {
 	}
 	if c := response(t, Cinematic, r, 100) - response(t, Cinematic, r, 1000); c < 1.5 {
 		t.Errorf("cinematic low end +%.1f dB", c)
+	}
+}
+
+func TestLevelPreservesDynamics(t *testing.T) {
+	var parts []dsp.Buffer
+	for i := range 6 {
+		lvl := -26.0
+		if i%2 == 1 {
+			lvl = -14
+		}
+		parts = append(parts, dsptest.Syllables(24000, 20, 150, 0.18, 0.25, 0, lvl))
+	}
+	in := dsptest.Concat(parts...)
+	mBefore := loudness.NewMeter(24000, 1, loudness.Options{SkipTruePeak: true})
+	mBefore.Write(in.Samples)
+	before, _, _ := mBefore.Range()
+
+	out, lr, err := applyBuf(in, Level, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mAfter := loudness.NewMeter(24000, 1, loudness.Options{})
+	mAfter.Write(out.Samples)
+	after, _, _ := mAfter.Range()
+	st := mAfter.Stats()
+	if math.Abs(st.Integrated-Level.Loudness) > 0.2 || st.TruePeak > Level.TruePeak+0.05 {
+		t.Fatalf("level loudness: I=%.2f TP=%.2f report=%+v", st.Integrated, st.TruePeak, lr)
+	}
+	if math.Abs(after-before) > 0.5 {
+		t.Errorf("level altered dynamics: LRA %.2f -> %.2f LU", before, after)
 	}
 }
 

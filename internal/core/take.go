@@ -130,7 +130,7 @@ type MusicPolish struct {
 type TakeRender struct {
 	// Recipe.
 	Bits        int    `json:"bits,omitempty"`        // 16 (0 = 16), 24 or 32 (float)
-	Master      string `json:"master,omitempty"`      // mastering preset ("broadcast" = Even out volume); "" = none
+	Master      string `json:"master,omitempty"`      // mastering preset ("level" = Even out volume; legacy "broadcast"); "" = none
 	NoNormalize bool   `json:"noNormalize,omitempty"` // numbers, dates… left as written
 	SeedPinned  bool   `json:"seedPinned,omitempty"`  // Seed was chosen by the user
 	Align       bool   `json:"align,omitempty"`       // run forced alignment after rendering for word timestamps

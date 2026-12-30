@@ -72,8 +72,11 @@ const (
 	NoticeAlignSkipped = "render.align_skipped" // forced alignment skipped or failed (params: reason)
 )
 
-// MasterDefault is the mastering preset of "Even out volume".
-const MasterDefault = "broadcast"
+// MasterDefault is the mastering preset of "Even out volume": transparent
+// loudness leveling (−18 LUFS / −1 dBTP) with no EQ coloration or dynamic
+// compression so neural TTS voices stay natural and free of boosted vocoder
+// grain.
+const MasterDefault = "level"
 
 // RenderParams are a take.render job's params.
 type RenderParams struct {

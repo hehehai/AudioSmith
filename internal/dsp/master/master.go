@@ -5,6 +5,7 @@
 //
 //	id         high-pass  EQ                                      compressor (thr/ratio/knee, att/rel)  loudness / ceiling
 //	raw        —          —                                       —                                     — (untouched)
+//	level      —          —                                       —                                     −18 LUFS / −1 dBTP (transparent)
 //	broadcast  80 Hz      +1.5 dB peak 3 kHz Q1                   −20 dB 3:1 k6, 5/120 ms               −18 LUFS / −1 dBTP
 //	podcast    90 Hz      −1.5 dB peak 250 Hz, +2 dB peak 4 kHz   −22 dB 4:1 k6, 5/100 ms               −16 LUFS / −1.5 dBTP
 //	warm       60 Hz      +2.5 dB low shelf 200 Hz, −2 dB HS 8k   −20 dB 2:1 k8, 15/200 ms              −18 LUFS / −1 dBTP
@@ -56,7 +57,11 @@ func comp(thr, ratio, knee, att, rel float64) *dynamics.CompressorParams {
 
 // Presets.
 var (
-	Raw       = Preset{ID: "raw"}
+	Raw = Preset{ID: "raw"}
+	// Level is transparent loudness leveling without EQ or dynamic
+	// compression: keeps TTS voices consistent at −18 LUFS / −1 dBTP
+	// without amplifying neural vocoder high-frequency grain or floor noise.
+	Level     = Preset{ID: "level", Loudness: -18, TruePeak: -1}
 	Broadcast = Preset{ID: "broadcast", HighPassHz: 80,
 		EQ:         []Band{{"peak", 3000, 1, 1.5}},
 		Compressor: comp(-20, 3, 6, 5, 120), Loudness: -18, TruePeak: -1}
@@ -75,7 +80,13 @@ var (
 )
 
 // Presets lists the presets in display order.
-var Presets = []Preset{Raw, Broadcast, Podcast, Warm, Bright, Cinematic}
+var Presets = []Preset{Raw, Level, Broadcast, Podcast, Warm, Bright, Cinematic}
+
+// HasTone reports whether p applies any filter, EQ, or dynamic compression
+// before final loudness leveling.
+func (p Preset) HasTone() bool {
+	return p.HighPassHz > 0 || len(p.EQ) > 0 || p.Compressor != nil
+}
 
 // Lookup returns the preset with id.
 func Lookup(id string) (Preset, error) {
