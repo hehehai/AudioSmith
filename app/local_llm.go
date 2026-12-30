@@ -188,7 +188,11 @@ func (a *app) localLLMSettings() {
 		cur := a.localLLMEntry()
 		var labels []string
 		for _, e := range opts {
-			labels = append(labels, i18n.T("%s (%s)", e.DisplayName(), mb(e.Size)))
+			name := e.DisplayName()
+			if len(opts) > 1 {
+				name = modelSelectLabel(e)
+			}
+			labels = append(labels, i18n.T("%s (%s)", name, mb(e.Size)))
 		}
 		i := slices.IndexFunc(opts, func(e catalog.Entry) bool { return e.ID == cur.ID })
 		if i < 0 {
@@ -215,10 +219,15 @@ func (a *app) localLLMSettings() {
 		}
 		settingRowNote("llm-engine", i18n.T("Language model"), desc, func() {
 			if len(opts) == 1 {
-				ui.Text(labels[0]).Tooltip(cur.TechnicalSummary()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+				ui.Column().Style(style.Gap(px(t, 1)), style.MinWidth(0), style.Shrink(1)).Children(func() {
+					ui.Text(labels[0]).Tooltip(cur.TechnicalSummary()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+					if short := modelShortLabel(cur); short != "" {
+						ui.Text(short).Tooltip(cur.TechnicalSummary()).Style(style.FontSize(px(t, fsMicro)), style.TextColor(tok(t).Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+					}
+				})
 			} else {
 				pickSig := usePtr(a, &f.localPick)
-				uiSelect(pickSig, labels).Key("llm-engine-select").Label(i18n.T("Language model")).Style(style.Width(px(t, 260))).OnChange(func() {
+				uiSelect(pickSig, labels).Key("llm-engine-select").Label(i18n.T("Language model")).Style(style.Width(px(t, 300))).OnChange(func() {
 					f.localPick = pickSig.Peek()
 					e := opts[max(slices.Index(labels, f.localPick), 0)]
 					id := e.ID

@@ -278,7 +278,7 @@ func (a *app) wfVoicePanel(n *workflow.Node) {
 	labels := make([]string, 0, len(models)+1)
 	repos := make([]string, 0, len(models)+1)
 	for _, e := range models {
-		labels, repos = append(labels, e.DisplayName()), append(repos, e.Repo)
+		labels, repos = append(labels, modelSelectLabel(e)), append(repos, e.Repo)
 	}
 	if n.P.Model != "" && !slices.Contains(repos, n.P.Model) {
 		labels, repos = append(labels, modelName(n.P.Model)), append(repos, n.P.Model)

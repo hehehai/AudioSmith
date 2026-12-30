@@ -223,7 +223,7 @@ func (a *app) batchVoiceFields(s *services.BatchSettings) {
 	mnames := []string{i18n.T("Automatic")}
 	mrepos := []string{""}
 	for _, e := range models {
-		mnames = append(mnames, e.DisplayName())
+		mnames = append(mnames, modelSelectLabel(e))
 		mrepos = append(mrepos, e.Repo)
 	}
 	mcur := mnames[max(slices.Index(mrepos, s.Model), 0)]

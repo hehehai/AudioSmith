@@ -366,10 +366,10 @@ func (a *app) editorTry(v *core.Voice) {
 				e.tryModel = p.Label
 			}
 		}
-		// The select shows friendly names; e.tryModel keeps the label.
+		// The select shows friendly + concise technical names; e.tryModel keeps the label.
 		names := make([]string, len(ms))
 		for i, m := range ms {
-			names[i] = m.DisplayName()
+			names[i] = modelSelectLabel(m)
 		}
 		pick := names[slices.Index(labels, e.tryModel)]
 		ui.Column().Style(s.Gap(px(t, 8))).Children(func() {

@@ -159,6 +159,9 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 					)
 				}
 			})
+			if short := modelShortLabel(cur); short != "" {
+				ui.Text(short).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			}
 			if desc := musicDescription(cur); desc != "" {
 				ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			}
@@ -202,6 +205,9 @@ func (a *app) musicModelPicker(cur catalog.Entry, entries []catalog.Entry) {
 								)
 							}
 						})
+						if short := modelShortLabel(e); short != "" {
+							ui.Text(short).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+						}
 						if desc != "" {
 							ui.Text(desc).Style(style.FontSize(px(t, fsMicro)), style.TextColor(k.Text2), style.MaxLines(2), style.Ellipsis("…"))
 						}

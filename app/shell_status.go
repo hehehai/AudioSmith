@@ -158,7 +158,14 @@ func (a *app) quickSwitchDialog() {
 		}
 		for _, repo := range eng.Loaded {
 			ui.Row().Key("loaded-"+repo).Style(s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-				ui.Text(catalog.Builtin().DisplayName(repo)).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+					ui.Text(catalog.Builtin().DisplayName(repo)).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+					if e, ok := catalog.Builtin().ByRepo(repo); ok {
+						if short := modelShortLabel(e); short != "" {
+							ui.Text(short).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+						}
+					}
+				})
 				ghostButton(i18n.T("Unload")).Disabled(eng.Busy).OnClick(func() {
 					defer a.bump()
 					a.unload()
@@ -180,12 +187,17 @@ func (a *app) quickSwitchDialog() {
 				}
 				row.Children(func() {
 					ui.Row().Style(s.Grow(1), s.Gap(px(t, 8)), s.Align(s.Center)).Children(func() {
-						ui.Text(e.DisplayName()).Style(s.Grow(1), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(px(t, 1))).Children(func() {
+							ui.Text(e.DisplayName()).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+							if short := modelShortLabel(e); short != "" {
+								ui.Text(short).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+							}
+						})
 						if m != nil && m.known && m.local.State == hub.Downloaded {
-							ui.Text(i18n.T("Downloaded")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3))
+							ui.Text(i18n.T("Downloaded")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.NoShrink(true))
 						}
 						if chosen {
-							ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.AccentInk))
+							ui.Icon(icons.Check.Linear).Style(s.Width(px(t, 14)), s.Height(px(t, 14)), s.TextColor(k.AccentInk), s.NoShrink(true))
 						}
 					})
 				})

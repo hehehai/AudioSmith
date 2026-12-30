@@ -89,7 +89,7 @@ func TestQuickSwitch(t *testing.T) {
 	a, _, tt := newTestApp(t)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyE)
-	if !a.switchOpen || !tt.HasText("Speech engine") || !tt.HasText("Standard voices") {
+	if !a.switchOpen || !tt.HasText("Speech engine") || !tt.HasText("Standard voices") || !tt.HasText("Qwen3-TTS 0.6B CustomVoice") {
 		t.Fatalf("⌘E: %q", tt.Texts())
 	}
 	if err := tt.Click("Standard voices"); err != nil {

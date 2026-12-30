@@ -134,6 +134,29 @@ func ratingDots(n int) string {
 // pickerTags are the tags a picker row shows: at most two, leaving out
 // Fast and High quality where the speed and quality dots say it.
 
+// modelShortLabel is a model's concise technical name for pickers and
+// selects ("" for custom entries or when it already matches DisplayName).
+func modelShortLabel(e catalog.Entry) string {
+	if e.ID == "custom" {
+		return ""
+	}
+	short := e.ShortLabel()
+	if short == "" || strings.EqualFold(short, e.DisplayName()) {
+		return ""
+	}
+	return short
+}
+
+// modelSelectLabel formats a model option for a single-line select:
+// "DisplayName · ShortLabel", or DisplayName alone when no distinct
+// short label applies.
+func modelSelectLabel(e catalog.Entry) string {
+	if short := modelShortLabel(e); short != "" {
+		return e.DisplayName() + " · " + short
+	}
+	return e.DisplayName()
+}
+
 // modelTip is a model's technical identity, for a tooltip: "Qwen3-TTS
 // 0.6B CustomVoice · 8bit · ≈ 2 GB · Apache 2.0".
 func modelTip(e catalog.Entry) string {
@@ -162,12 +185,12 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 	isRec := func(e catalog.Entry) bool {
 		return slices.ContainsFunc(recs, func(x catalog.Entry) bool { return x.ID == e.ID })
 	}
-	label, about, tip, rec := cur.DisplayName(), cur.Description(), modelTip(cur), isRec(cur)
+	label, short, about, tip, rec := cur.DisplayName(), modelShortLabel(cur), cur.Description(), modelTip(cur), isRec(cur)
 	if dl := o.Dialogue; dl != nil && dl.On {
 		// Whole dialogue: the dialogue model, then the story's own model,
 		// which reads the narration and the lines it does not say clearly.
 		restFor := dl.texts().restFor
-		label, about, rec = dl.Cur.DisplayName(), restFor(cur.DisplayName()), false
+		label, short, about, rec = dl.Cur.DisplayName(), modelShortLabel(dl.Cur), restFor(cur.DisplayName()), false
 		tip = modelTip(dl.Cur) + "\n" + restFor(modelTip(cur))
 	}
 	btn := ui.ButtonBase().Key(key).Style(s.Padding(px(t, 6), px(t, 10)), s.Gap(px(t, sp2)), s.Radius(px(t, radiusControl)), s.Background(s.Palette.
@@ -184,6 +207,9 @@ func (a *app) modelPicker(key string, w catalog.Workflow, cur catalog.Entry, set
 					ui.Text(i18n.T("Recommended")).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.AccentInk), s.Padding(px(t, 1), px(t, 5)), s.Radius(px(t, radiusTag)), s.Background(k.AccentSoft), s.SingleLine(true), s.NoShrink(true))
 				}
 			})
+			if short != "" {
+				ui.Text(short).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+			}
 			if about != "" {
 				ui.Text(about).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text2), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			}
@@ -410,6 +436,9 @@ func (a *app) pickerRowX(e catalog.Entry, chosen bool, about, note, facts string
 				ui.Text(name).Style(s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
 				pickerTags(e)
 			})
+			if short := modelShortLabel(e); short != "" && (facts == "" || !strings.Contains(facts, short)) {
+				ui.Text(short).Style(s.FontSize(px(t, fsMicro)), s.TextColor(k.Text3), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+			}
 			line, lineCol := about, k.Text2
 			if note != "" {
 				line = note
@@ -465,16 +494,15 @@ func tagChips(tags []catalog.Tag) {
 // (“Standard voices” is not downloaded yet).
 func modelRef(e catalog.Entry) string { return "“" + e.DisplayName() + "”" }
 
-// modelSelect is a select of models by their friendly names (its tooltip
-// names the chosen one technically): it returns the model chosen and
-// true when the user chose another. cur may be outside models (then the
-// select shows its name too).
+// modelSelect is a select of models by their friendly and concise
+// technical names (its tooltip names the chosen one technically): cur
+// may be outside models (then the select shows its label too).
 func modelSelect(key string, cur catalog.Entry, models []catalog.Entry, label string, w float32, onChange func(catalog.Entry)) {
 	names := make([]string, 0, len(models)+1)
 	for _, e := range models {
-		names = append(names, e.DisplayName())
+		names = append(names, modelSelectLabel(e))
 	}
-	sel := cur.DisplayName()
+	sel := modelSelectLabel(cur)
 	if cur.ID == "" && len(models) > 0 {
 		sel = names[0]
 	}

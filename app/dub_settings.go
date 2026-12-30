@@ -144,7 +144,7 @@ func (a *app) dubbingSettings() {
 		names := []string{i18n.T("Automatic")}
 		repos := []string{""}
 		for _, e := range models {
-			names = append(names, e.DisplayName())
+			names = append(names, modelSelectLabel(e))
 			repos = append(repos, e.Repo)
 		}
 		cur := names[max(slices.Index(repos, d.Model), 0)]

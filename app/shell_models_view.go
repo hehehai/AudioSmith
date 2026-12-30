@@ -189,7 +189,7 @@ func (a *app) modelCard(e catalog.Entry) {
 			ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Start)).Children(func() {
 				ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, sp2)), style.Align(style.Center), style.Wrap(true)).Children(func() {
 					ui.Text(e.DisplayName()).Style(style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
-					if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) {
+					if short := modelShortLabel(e); short != "" {
 						ui.Text(short).Style(style.FontSize(px(t, fsCaption)), style.TextColor(k.Text3), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Tooltip(e.TechnicalSummary())
 					}
 					modelTags(e, 0)

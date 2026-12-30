@@ -265,7 +265,7 @@ func (a *app) studioSettings() {
 	settingGroup("", func() {
 		settingRow("default-model", i18n.T("Default model"), i18n.T("The model the Studio starts with. Choosing another one in the Studio changes it too."), func() {
 			cur, _ := catalog.Builtin().ByLabel(a.defaultModel)
-			modelSelect("default-model-select", cur, catalog.Builtin().ForTask(catalog.TaskTTS), i18n.T("Default model"), px(t, 260), func(e catalog.Entry) {
+			modelSelect("default-model-select", cur, catalog.Builtin().ForTask(catalog.TaskTTS), i18n.T("Default model"), px(t, 300), func(e catalog.Entry) {
 				a.defaultModel = e.Label
 				id := e.ID
 				a.updateSettings(func(s *settings.Settings) { s.Studio.Model = id })

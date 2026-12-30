@@ -352,7 +352,7 @@ func (a *app) dictationSettings() {
 		}
 		settingRowNote("dict-model", i18n.T("Model"), desc, func() {
 			cur, _ := catalog.Builtin().ByLabel(f.model)
-			modelSelect("dict-model-select", cur, sttEntries(), i18n.T("Model"), px(t, 260), func(x catalog.Entry) {
+			modelSelect("dict-model-select", cur, sttEntries(), i18n.T("Model"), px(t, 300), func(x catalog.Entry) {
 				f.model = x.Label
 				id := x.ID
 				a.updateSettings(func(s *settings.Settings) { s.Dictation.Model = id })

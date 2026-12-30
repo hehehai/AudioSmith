@@ -50,9 +50,9 @@ func (a *app) dialogueModelCard(d *services.LongformDoc, key string, txt dialogu
 		fieldInfo(txt.pick, txt.pickAbout(choices[0], choices[1]), func() {
 			names := make([]string, len(choices))
 			for i, x := range choices {
-				names[i] = x.DisplayName()
+				names[i] = modelSelectLabel(x)
 			}
-			cur := e.DisplayName()
+			cur := modelSelectLabel(e)
 			uiSelect(localPtr(&cur), names).Key(key + "-dialogue-model").Label(txt.pick).Tooltip(modelTip(e)).Disabled(locked).OnChange(func() {
 				a.pullPtr(&cur)
 				defer a.bump()

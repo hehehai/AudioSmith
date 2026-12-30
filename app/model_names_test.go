@@ -108,10 +108,17 @@ func technicalWords() []string {
 	return words
 }
 
-// technicalIn lists the texts that name a model technically, leaving out
-// the ones allowed to (a model's ⓘ tells what it is: its technical
-// summary).
-func technicalIn(texts []string) []string {
+// rawTechnicalIn lists UI texts that leak raw repository slugs or
+// quantisation tokens outside a model's TechnicalSummary tooltip or
+// Details block.
+func rawTechnicalIn(texts []string) []string {
+	rawTokens := []string{"mlx-community/", "actnowai/", "bf16", "8bit", "4bit"}
+	var repos []string
+	for _, e := range catalog.Builtin().Entries {
+		if e.Repo != "" {
+			repos = append(repos, strings.ToLower(e.Repo))
+		}
+	}
 	var out []string
 	for _, s := range texts {
 		allowed := false
@@ -121,55 +128,75 @@ func technicalIn(texts []string) []string {
 		if allowed {
 			continue
 		}
-		for _, w := range technicalWords() {
-			if strings.Contains(s, w) {
-				out = append(out, s)
+		low := strings.ToLower(s)
+		bad := false
+		for _, tok := range rawTokens {
+			if strings.Contains(low, tok) {
+				bad = true
 				break
 			}
+		}
+		if !bad {
+			for _, repo := range repos {
+				if strings.Contains(low, repo) {
+					bad = true
+					break
+				}
+			}
+		}
+		if bad {
+			out = append(out, s)
 		}
 	}
 	return out
 }
 
-// TestModelNamesInUI: the Studio's picker (every model shown), ⌘E and
-// the settings that choose a model show friendly names only, in all four
-// locales; the Models page shows each model's friendly name alongside
-// its concise ShortLabel, with the full technical identity in the
-// tooltip and the card's Details.
+// TestModelNamesInUI: the Studio's picker (every model shown), ⌘E,
+// the settings that choose a model, and the Models page all show both
+// each model's friendly DisplayName and its concise ShortLabel across
+// all four locales, while keeping full repo slugs and raw quantisation
+// suffixes confined to tooltips and the Models card's Details block.
 func TestModelNamesInUI(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocale("en") })
 	for _, loc := range []string{"en", "zh-Hans", "ja", "es"} {
 		a, _, tt := newTestApp(t)
 		i18n.SetLocale(loc)
-		check := func(where string) {
+		checkNoRawLeak := func(where string) {
 			t.Helper()
 			tt.Frame()
 			tt.Frame()
-			if bad := technicalIn(tt.Texts()); len(bad) > 0 {
-				t.Errorf("%s %s names models technically: %q", loc, where, bad)
+			if bad := rawTechnicalIn(tt.Texts()); len(bad) > 0 {
+				t.Errorf("%s %s leaks raw repo/quantisation: %q", loc, where, bad)
 			}
 		}
+		checkEntryShown := func(where string, e catalog.Entry) {
+			t.Helper()
+			if !tt.HasText(e.DisplayName()) {
+				t.Errorf("%s %s lacks friendly name %q for %s", loc, where, e.DisplayName(), e.ID)
+			}
+			if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) && !tt.HasText(short) {
+				t.Errorf("%s %s lacks short label %q for %s", loc, where, short, e.ID)
+			}
+		}
+
+		// Studio model picker (all models expanded).
 		a.navigate("/studio")
 		a.pickerOpen = map[string]bool{"model": true}
 		a.pickerAll = map[string]bool{"model": true}
 		a.bump()
-		check("picker")
-		if !tt.HasText(entry(t, "omnivoice-bf16").DisplayName()) || !tt.HasText(entry(t, "chatterbox-turbo-8bit").DisplayName()) {
-			t.Errorf("%s picker: %q", loc, tt.Texts())
+		checkNoRawLeak("picker")
+		for _, e := range catalog.Builtin().ForTask(catalog.TaskTTS) {
+			checkEntryShown("picker", e)
 		}
+
+		// Models & network page.
 		a.pickerOpen = map[string]bool{}
 		openModels(a)
-		tt.Frame()
-		tt.Frame()
+		checkNoRawLeak("models")
 		for _, e := range catalog.Builtin().Entries {
-			if !tt.HasText(e.DisplayName()) {
-				t.Errorf("%s models page lacks %q", loc, e.DisplayName())
-			}
-			if short := e.ShortLabel(); short != "" && !strings.EqualFold(short, e.DisplayName()) && !tt.HasText(short) {
-				t.Errorf("%s models page lacks short label %q for %s", loc, short, e.ID)
-			}
+			checkEntryShown("models", e)
 		}
-		// Details tell what it is.
+		// Details tell what it is (full repo + quantisation).
 		a.modelsDetail = map[string]bool{"kokoro-82m-bf16": true}
 		a.bump()
 		tt.Frame()
@@ -177,18 +204,36 @@ func TestModelNamesInUI(t *testing.T) {
 			t.Errorf("%s details: %q", loc, tt.Texts())
 		}
 		a.modelsDetail = nil
+
+		// ⌘E quick switch dialog.
 		a.navigate("/studio")
 		a.switchOpen = true
 		a.bump()
-		check("⌘E")
+		checkNoRawLeak("⌘E")
+		for _, e := range catalog.Builtin().ForTask(catalog.TaskTTS) {
+			checkEntryShown("⌘E", e)
+		}
 		a.switchOpen = false
 		a.bump()
-		for _, page := range []string{"studio", "dictation", "writing"} {
-			a.navigate("/settings/" + page)
-			check("settings " + page)
+
+		// Settings model selectors (Studio, Dictation, Writing help).
+		for _, tc := range []struct {
+			page  string
+			entry func() catalog.Entry
+		}{
+			{"studio", a.preset},
+			{"dictation", a.dictModel},
+			{"writing", a.localLLMEntry},
+		} {
+			a.navigate("/settings/" + tc.page)
+			checkNoRawLeak("settings " + tc.page)
+			checkEntryShown("settings "+tc.page, tc.entry())
 		}
+
+		// Studio trigger button (picker closed).
 		a.navigate("/studio")
-		check("studio")
+		checkNoRawLeak("studio")
+		checkEntryShown("studio", a.preset())
 		i18n.SetLocale("en")
 	}
 }

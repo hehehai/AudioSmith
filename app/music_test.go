@@ -448,3 +448,37 @@ func TestMusicVariantAndControls(t *testing.T) {
 		t.Fatalf("hidden Flash settings: %+v", r)
 	}
 }
+
+func TestMusicModelPickerShowsShortLabels(t *testing.T) {
+	a, tt := newMusicTestApp(t, &fakeMusicRunner{})
+	a.navigate("/music")
+	a.musicPanelOpen, a.musicPanelSet = true, true
+	a.musicPanelTab = musicTabSettings
+	a.bump()
+	tt.Frame()
+
+	// Trigger button displays the active model's concise technical name.
+	if !tt.HasText("ACE-Step 1.5 Turbo") {
+		t.Fatalf("music model trigger lacks ACE-Step 1.5 Turbo: %q", tt.Texts())
+	}
+
+	// Open the music model list popover: every entry shows both friendly name and short label.
+	a.musicModelOpen = true
+	a.bump()
+	tt.Frame()
+	tt.Frame()
+	for _, want := range []string{"ACE-Step 1.5 Turbo", "ACE-Step 1.5 SFT Q8", "ACE-Music V1 Flash"} {
+		if !tt.HasText(want) {
+			t.Errorf("music model popover lacks %q: %q", want, tt.Texts())
+		}
+	}
+	// Clicking by DisplayName still selects the entry.
+	sft, _ := catalog.Builtin().ByID("ace-step-1.5-sft-gguf")
+	if err := tt.Click(sft.DisplayName()); err != nil {
+		t.Fatalf("click %q: %v", sft.DisplayName(), err)
+	}
+	tt.Frame()
+	if a.musicModel != sft.ID {
+		t.Errorf("musicModel = %q, want %q", a.musicModel, sft.ID)
+	}
+}
