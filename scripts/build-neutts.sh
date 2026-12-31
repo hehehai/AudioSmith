@@ -180,10 +180,14 @@ assert shut.get("id") == 2 and shut.get("result") == {}, f"bad shutdown reply: {
 print(f"build-neutts: smoke ok (version={res['version']}, sampleRate=24000, telemetryEnabled=false)")
 PY
 
-# Gate 3: Required data files, upstream notices, and no symlinks.
+# Gate 3: Required runtime data files, upstream notices, and no symlinks.
+# Note: Japanese MeCab/OpenJTalk dictionary files (japanese/sys.dic etc.) live
+# in the downloaded model repository (actnowai/NeuTTS-Mini-1), whereas
+# neutts-data/ ships the runtime front-end tables (acronyms + zh_g2p.bin).
 for req in \
   "$pkg/audiosmith-neutts" \
   "$pkg/neutts-data/base/acronyms.txt" \
+  "$pkg/neutts-data/english/acronyms.txt" \
   "$pkg/neutts-data/zh_g2p.bin" \
   "$pkg/LICENSE" \
   "$pkg/THIRD_PARTY_NOTICES.md" \
@@ -191,8 +195,6 @@ for req in \
   [[ -s "$req" && ! -L "$req" ]] || { echo "build-neutts: missing or empty $req" >&2; exit 1; }
 done
 [[ -d "$pkg/licenses" && ! -L "$pkg/licenses" ]] || { echo "build-neutts: missing licenses/" >&2; exit 1; }
-[[ -d "$pkg/neutts-data/japanese" && ! -L "$pkg/neutts-data/japanese" ]] || { echo "build-neutts: missing neutts-data/japanese/" >&2; exit 1; }
-[[ -n "$(find "$pkg/neutts-data/japanese" -type f -size +0c -print -quit)" ]] || { echo "build-neutts: missing Japanese dictionary files in neutts-data/japanese/" >&2; exit 1; }
 if [[ -n "$(find "$pkg" -type l -print -quit)" ]]; then
   echo "build-neutts: unexpected symlink in staged neutts package" >&2
   exit 1

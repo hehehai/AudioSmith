@@ -100,10 +100,8 @@ if $music || $release || [[ -e "$NEUTTS_BIN" || -d "$NEUTTS_DIR" ]]; then
   if [[ -n "$(find "$NEUTTS_DIR" -type l -print -quit)" ]]; then
     fail "$nname package contains unexpected symlink"
   fi
-  [[ -d "$NEUTTS_DIR/neutts-data" && -s "$NEUTTS_DIR/neutts-data/base/acronyms.txt" && -s "$NEUTTS_DIR/neutts-data/zh_g2p.bin" ]] || \
+  [[ -d "$NEUTTS_DIR/neutts-data" && -s "$NEUTTS_DIR/neutts-data/base/acronyms.txt" && -s "$NEUTTS_DIR/neutts-data/english/acronyms.txt" && -s "$NEUTTS_DIR/neutts-data/zh_g2p.bin" ]] || \
     fail "missing or incomplete Contents/Resources/neutts/neutts-data/"
-  [[ -d "$NEUTTS_DIR/neutts-data/japanese" && -n "$(find "$NEUTTS_DIR/neutts-data/japanese" -type f -size +0c -print -quit)" ]] || \
-    fail "missing Japanese dictionary in Contents/Resources/neutts/neutts-data/japanese/"
   [[ -s "$NEUTTS_DIR/LICENSE" ]] || fail "missing Contents/Resources/neutts/LICENSE"
   [[ -s "$NEUTTS_DIR/THIRD_PARTY_NOTICES.md" ]] || fail "missing Contents/Resources/neutts/THIRD_PARTY_NOTICES.md"
   [[ -d "$NEUTTS_DIR/licenses" ]] || fail "missing Contents/Resources/neutts/licenses/"

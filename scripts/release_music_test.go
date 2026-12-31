@@ -112,8 +112,8 @@ if [[ ! -e missingstamp || "$2" != *.dylib ]]; then echo Timestamp=now; fi
 	for _, name := range []string{
 		"neutts/audiosmith-neutts",
 		"neutts/neutts-data/base/acronyms.txt",
+		"neutts/neutts-data/english/acronyms.txt",
 		"neutts/neutts-data/zh_g2p.bin",
-		"neutts/neutts-data/japanese/sys.dic",
 		"neutts/LICENSE",
 		"neutts/THIRD_PARTY_NOTICES.md",
 		"neutts/licenses/upstream.txt",
@@ -180,9 +180,9 @@ if [[ ! -e missingstamp || "$2" != *.dylib ]]; then echo Timestamp=now; fi
 	verify("unexpected symlink", "--music")
 	remove(resources + "neutts/evil-link")
 
-	remove(resources + "neutts/neutts-data/japanese/sys.dic")
-	verify("Japanese dictionary", "--music")
-	if err := os.WriteFile(filepath.Join(root, resources+"neutts/neutts-data/japanese/sys.dic"), []byte("dic"), 0o644); err != nil {
+	remove(resources + "neutts/neutts-data/zh_g2p.bin")
+	verify("missing or incomplete Contents/Resources/neutts/neutts-data/", "--music")
+	if err := os.WriteFile(filepath.Join(root, resources+"neutts/neutts-data/zh_g2p.bin"), []byte("g2p"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
