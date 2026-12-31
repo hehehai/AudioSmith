@@ -2,6 +2,19 @@
 
 本文件是 CHANGELOG.md 的简体中文版，版本段一一对应（发布时官网会核对）。
 
+## 0.5.5 — 2026-12-31
+
+### 新增
+- **新增 NeuTTS Mini 1 轻量极速多语语音模型（可选）**：接入 Neuphonic 37M 参数 9 语种语音模型（`actnowai/NeuTTS-Mini-1`，约 343 MB，内置 20 个音色、5–8 秒语音克隆、低延迟流式输出与原生词级时间戳），由独立零遥测 C++ 辅助进程 `audiosmith-neutts` 在本机 CPU 与 Apple Neural Engine 上直接运行，不占 GPU 显存且不依赖 Swift MLX 引擎；支持自动语种识别、按界面语言匹配默认音色、跨语种克隆参考语言（`refLanguage`）、非 WAV 参考音频自动转码、原生词级时间戳缓存直出（免跑 0.6B ForcedAligner）及 NeuTTS Open License 1.1 许可确认与第三方许可声明。
+
+### 变更
+- **全应用模型列表与选择器直接显示简化模型名**：文字转语音（Studio）、故事、有声书、视频配音、音色设计、音乐生成、`⌘E` 快捷切换弹窗，以及设置/批量/工作流/音色试听/通话下拉选择器现在都会在友好名称旁展示简洁模型名（如 `Qwen3-TTS 0.6B CustomVoice`、`Qwen3-TTS 1.7B Base`、`Kokoro 82M`、`OmniVoice`、`NeuTTS Mini 1`、`VoxCPM2 2B`、`ACE-Step 1.5 Turbo`），一眼认清具体模型，同时继续隐藏冗长仓库路径与量化后缀。
+- **「音量均衡」默认升级为透明纯响度归一化**：将 Studio、Local API 与 MCP 语音生成的默认母带从 `broadcast`（3:1 动态压缩 + 3 kHz EQ 提亮，容易放大神经声码器高频颗粒与底噪电流感）切换为 `level`（纯 −18 LUFS 响度统一 + −1 dBTP 真峰值限幅，0 dB 频响染色、0 动态压缩），所有 TTS 模型默认听感更自然干净，原 `broadcast` 预设仍保留给显式调用方兼容使用。
+
+### 修复
+- **修复 Studio 与有声书编辑器粘贴卡顿及「生成」按钮不同步**：修复 macOS 上 `⌘V`/`⌘X`/`⌘Z` 粘贴延迟和粘贴后左下角停在 `0 个字符`、空态芯片不消失、「生成」按钮置灰的问题；编辑器改动现已通过轻量信号局部刷新（零整页重建、零重挂载 `editor.View`），缓存编辑器主题，对超长文稿（>20 KB）统计与草稿保存做防抖处理，并在退出阶段（`OnWillQuit`）完整刷盘。
+- **NeuTTS 稳定性与发布链路加固**：修正 `audiosmith-neutts` RTF 计算公式、`resolve_voice` 大小写回退安全与 `mkstemp` 原子写盘；修复 Go 子进程管道/等待与流式取消竞态、`Manager.Close()` 握手阻塞与错误码映射（HTTP 400/422/503）；统一 Studio/长篇/API 及 `⌘E` Preload 对 NeuTTS 的 MLX 门禁豁免；升级原生词级时间戳 `.words.json` 原子写与损坏自愈；加固发版脚本防 `SIGPIPE` 零遥测校验与本地发版构建。
+
 ## 0.5.4 — 2026-12-20
 
 ### 新增

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.5 — 2026-12-31
+
+### Added
+- **NeuTTS Mini 1 optional lightweight speech model**: added Neuphonic's 37M-parameter 9-language TTS (`actnowai/NeuTTS-Mini-1`, ~343 MB, 20 built-in voices, 5–8 s voice cloning, low-latency streaming, and native word-level timings) powered by a standalone, zero-telemetry C++ helper (`audiosmith-neutts`) running locally on CPU and Apple Neural Engine without occupying GPU memory or requiring the Swift MLX engine. Includes automatic language detection from script, locale-matched default voices, cross-language reference cloning (`refLanguage`), automatic transcoding for non-WAV reference clips, native word-timing caching (skipping ForcedAligner 0.6B), and NeuTTS Open License 1.1 acceptance UI and third-party notices.
+
+### Changed
+- **Concise model names shown across every model picker & selector**: Studio, Stories, Audiobook, Dubbing, Voice Design, Music, the `⌘E` quick switcher, and Settings / Batch / Workflow / Voice / Calls dropdowns now display each model's concise technical name (e.g. `Qwen3-TTS 0.6B CustomVoice`, `Qwen3-TTS 1.7B Base`, `Kokoro 82M`, `OmniVoice`, `NeuTTS Mini 1`, `VoxCPM2 2B`, `ACE-Step 1.5 Turbo`) alongside its friendly label, making models immediately recognizable at a glance while keeping repo paths and raw quantisation suffixes out of default lists.
+- **Transparent loudness leveling for “Even out volume”**: switched the default mastering preset for Studio, Local API, and MCP speech takes from `broadcast` (3:1 dynamic compression + 3 kHz EQ boost, which amplified neural vocoder high-frequency grain and floor noise) to `level` (pure −18 LUFS loudness normalization with −1 dBTP true-peak limiting, zero EQ coloration, and zero compression), preserving natural vocal detail across all TTS models while keeping `broadcast` available for explicit callers.
+
+### Fixed
+- **Instant Studio & Audiobook editing and macOS `⌘V` paste sync**: fixed macOS Edit-menu `⌘V`/`⌘X`/`⌘Z` paste lag and stuck `0 characters` / disabled **Generate** button by syncing editor edits reactively (updating empty-state chips and footer stats/Generate without rebuilding the Studio page or remounting `editor.View`), caching the editor theme, debouncing long-script stats (>20 KB) and draft autosaves, and flushing Studio drafts on `OnWillQuit`.
+- **NeuTTS & release pipeline hardening**: fixed `audiosmith-neutts` RTF calculation, `resolve_voice` case-fallback safety, `mkstemp` atomic WAV/cache writes, `os/exec` pipe/wait and streaming-cancel lifecycle races, `Manager.Close()` handshake cancellation, HTTP 400/422/503 error mapping, MLX engine gating exemptions across Studio/Longform/API and `⌘E` Preload, atomic `.words.json` cache recovery, and anti-SIGPIPE zero-telemetry verification gates in release scripts.
+
 ## 0.5.4 — 2026-12-20
 
 ### Added
