@@ -178,7 +178,7 @@ func TestAgentSkill(t *testing.T) {
 					"licence_required", "needs_reference", "/v1/audio/speech", "response_format=srt", "confirm: true", "wait_seconds: 30",
 					"confirm_required", "busy", "job_id", "longform:…", "dub:…", "workflow:…", "reference/tools.md", `format: "m4b"`,
 					`target_languages: ["en"]`, `loudness: "podcast"`, "/api/jobs/{id}?wait=30",
-					"93", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "[chuckle]", "[throat_clearing]", "non_verbal", "generate_music", "polish_music", "align_audio", "align: true", "md-plain",
+					"97", "SoulX-Podcast", "dialogue_tags: true", "[laughter]", "[chuckle]", "[throat_clearing]", "non_verbal", "generate_music", "polish_music", "align_audio", "align: true", "md-plain",
 					"skill_revision", health.SkillRevision, "update_available", "/api/agent-skill?agent=" + slug + "&file=SKILL.md"} {
 					if lang == "zh-Hans" && w == "port 4000" {
 						w = "端口 4000"
