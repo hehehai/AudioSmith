@@ -354,6 +354,116 @@
     "refGrade": "good"
   },
   {
+    "id": "podcast-host-f",
+    "kind": "designed",
+    "uses": [
+      "conversational",
+      "narration"
+    ],
+    "gender": "female",
+    "age": "young_adult",
+    "language": "zh",
+    "name": {
+      "en": "Breezy Host",
+      "zh": "轻快女主播",
+      "ja": "軽快な女性ホスト",
+      "es": "Presentadora ágil"
+    },
+    "description": {
+      "en": "A brisk, bright young woman with a natural smile for podcasts and lively chats.",
+      "zh": "语速轻快、自带笑意的年轻女声，适合播客主持和双人闲聊。",
+      "ja": "テンポが軽快で笑顔がにじむ若い女性。ポッドキャストの進行や雑談に。",
+      "es": "Una joven ágil y luminosa con sonrisa natural, ideal para pódcast y charlas."
+    },
+    "persona": "一位二十多岁的年轻女性播客主播，中音清亮干净，语速快、吐字利落连贯，语气自然带笑意，像录日常播客时跟搭档随口聊天。",
+    "sample": "哈喽大家好，欢迎回到今天的节目！趁热乎，咱们赶紧聊聊这周最离谱的那件事。",
+    "seed": 347891,
+    "ref": "昨晚我本来只想刷五分钟手机就睡，结果一抬头都快两点了，最离谱的是今早起来精神还挺好，咖啡都没喝就赶来录节目了。",
+    "refGrade": "good"
+  },
+  {
+    "id": "witty-guest-f",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "female",
+    "age": "middle_aged",
+    "language": "zh",
+    "name": {
+      "en": "Witty Guest",
+      "zh": "松弛女嘉宾",
+      "ja": "気さくな女性ゲスト",
+      "es": "Invitada ingeniosa"
+    },
+    "description": {
+      "en": "A relaxed, warm-toned woman with crisp delivery and dry humor for podcast banter.",
+      "zh": "嗓音微暖略带磁性、松弛幽默的女声，吐字利落，适合播客对谈和带笑吐槽。",
+      "ja": "温かみと少しハスキーさのある気さくな女性。歯切れがよくポッドキャストの掛け合いに。",
+      "es": "Una mujer relajada de voz cálida y humor agudo, perfecta para charlas de pódcast."
+    },
+    "persona": "一位成熟女性播客嘉宾，音色微暖带磁性，语速快、说话干脆利落，语气幽默随性带笑意，像跟闺蜜在咖啡馆聊天。",
+    "sample": "别听他们吹得那么玄乎，其实说白了，这事儿咱普通人换个思路一下子就通了。",
+    "seed": 149287,
+    "ref": "每次听别人夸我自律我就想笑，我那哪是自律啊，纯粹是拖到最后实在躲不过去了，不过说实在的，临时抱佛脚效率还真挺高。",
+    "refGrade": "good"
+  },
+  {
+    "id": "upbeat-host-m",
+    "kind": "designed",
+    "uses": [
+      "conversational"
+    ],
+    "gender": "male",
+    "age": "young_adult",
+    "language": "zh",
+    "name": {
+      "en": "Upbeat Host",
+      "zh": "爽朗男主播",
+      "ja": "爽やかな男性ホスト",
+      "es": "Presentador animado"
+    },
+    "description": {
+      "en": "A crisp, energetic young man with lively urban pacing for podcast hosting and banter.",
+      "zh": "清朗爽快、带都市聊天节奏的年轻男声，接话有活力，适合播客对谈。",
+      "ja": "爽やかでテンポの良い都会的な若い男性。掛け合いに勢いがありポッドキャスト向け。",
+      "es": "Un joven claro y enérgico con ritmo urbano ágil para pódcast y conversación."
+    },
+    "persona": "一位二十多岁的都市年轻男主播，嗓音清朗自然，语速快、说话利落连贯，语气轻松随和带笑意，像录科技生活播客时跟搭档自然聊天。",
+    "sample": "行了行了，别卖关子了！快跟大伙儿说说，你后来到底是怎么把这事给圆回来的？",
+    "seed": 661823,
+    "ref": "刚才我一出地铁口就碰见大学室友了，俩人愣了两秒才认出来，结果站在路边一聊就是半小时，差点把今天的正事全给忘了。",
+    "refGrade": "good"
+  },
+  {
+    "id": "genial-guest-m",
+    "kind": "designed",
+    "uses": [
+      "conversational",
+      "narration"
+    ],
+    "gender": "male",
+    "age": "middle_aged",
+    "language": "zh",
+    "name": {
+      "en": "Genial Guest",
+      "zh": "风趣男嘉宾",
+      "ja": "ユーモラスな男性ゲスト",
+      "es": "Invitado afable"
+    },
+    "description": {
+      "en": "A warm, full-voiced man in his forties with easygoing wit and an effortless laugh.",
+      "zh": "嗓音厚实圆润、风趣松弛的中年男声，笑起来自然不僵硬，适合播客深聊。",
+      "ja": "厚みがありつつ軽やかな四十代の男性。気さくでユーモラス、笑い声も自然。",
+      "es": "Un hombre de voz cálida y con cuerpo, ingenioso y relajado, con risa natural."
+    },
+    "persona": "一位四十多岁的中年男性播客嘉宾，嗓音厚实圆润又有活力，语速轻快松弛、抑扬顿挫自然，带着爱开玩笑的欢快笑意，像茶余饭后跟朋友聊新鲜事。",
+    "sample": "其实啊，这事儿看着挺复杂，真掰开了揉碎了讲，里面的门道还挺有意思的。",
+    "seed": 745289,
+    "ref": "我跟你讲，前两天我家猫把键盘踩出一串乱码，居然直接发到工作群里去了！同事们还以为我在发什么暗号，回了我一排问号，搞得我哭笑不得。",
+    "refGrade": "good"
+  },
+  {
     "id": "af_heart",
     "kind": "builtin",
     "model": "kokoro-82m-bf16",
