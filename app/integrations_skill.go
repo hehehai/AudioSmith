@@ -187,7 +187,7 @@ func skillModules() map[string]skillModule {
 	l := []skillModule{
 		m("/home", i18n.T("the start page: what the user types, drops or links there opens in the right tool; the latest work; sample projects to try."),
 			i18n.T("The routing only in the app: agents call the tools directly."), "list_samples", "open_sample"),
-		m("/voices", i18n.T("two tabs: Discover, 93 curated voices across Chinese, English, Japanese, Spanish, French, Korean, German and more, ready to speak, to search and filter; Mine, the saved voices (designed, cloned and gallery voices)."),
+		m("/voices", i18n.T("two tabs: Discover, 97 curated voices across Chinese, English, Japanese, Spanish, French, Korean, German and more, ready to speak, to search and filter; Mine, the saved voices (designed, cloned and gallery voices)."),
 			i18n.T("Locking a voice's sample and its portrait only in the app."), "search_voices", "preview_voice", "use_gallery_voice", "list_voices",
 			"update_voice", "duplicate_voice", "export_voice", "import_voice", "delete_item"),
 		m("/projects", i18n.T("everything made: stories, audiobooks, dubs, workflows, voices, transcripts, takes, exports."), "",
