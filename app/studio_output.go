@@ -134,41 +134,64 @@ func (a *app) dragHandle(t *core.Take) {
 	})
 }
 
+// noticeMaxHeight caps a notice list inside a vertical scroll view: tight
+// in Studio's footer card, and relaxed in History details only when very long.
+func noticeMaxHeight(th *ui.Theme, studio bool, count int) float32 {
+	if studio {
+		return px(th, 112)
+	}
+	if count > 8 {
+		return px(th, 220)
+	}
+	return 0
+}
+
 // noticeList shows notices; those with a place in the audio seek there.
-func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice) {
+func (a *app) noticeList(t *core.Take, key string, notices []core.TakeNotice, studio bool) {
 	c := ui.Current()
 	th := curTheme(c)
-	ui.Column().Key(key).Style(style.Gap(px(th, 2))).Children(func() {
-		for i, n := range notices {
-			color := style.Palette.Warning
-			if n.Severity == "error" {
-				color = style.Palette.Danger
-			} else if n.Severity == "info" {
-				color = style.Palette.TextMuted
-			}
-			row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, radiusTag))).Label(noticeText(n))
-			seek := n.Start > 0 || n.End > 0
-			if seek {
-				row.Style(style.Hover(style.Background(tok(th).Hover)))
-				row.OnClick(func() {
-					defer a.bump()
-					a.seekTake(t, n.Start)
-				})
-				row.Tooltip(i18n.T("Play from here"))
-			}
-			row.Children(func() {
-				ui.Box().Style(style.Width(px(th, 6)), style.Height(px(th, 6)), style.Radius(px(th, 3)), style.Background(color), style.NoShrink(true))
-				if seek {
-					ui.Text(tlClock(n.Start)).Style(style.Font(monoFont), style.FontSize(px(th, fsMicro)), style.TextColor(tok(th).Text3), style.Width(px(th, 52)), style.NoShrink(true))
+	build := func() {
+		ui.Column().Key(key).Style(style.Gap(px(th, 2))).Children(func() {
+			for i, n := range notices {
+				color := style.Palette.Warning
+				if n.Severity == "error" {
+					color = style.Palette.Danger
+				} else if n.Severity == "info" {
+					color = style.Palette.TextMuted
 				}
-				ui.Text(noticeText(n)).Style(style.FontSize(px(th, fsCaption)), style.Grow(1), style.MinWidth(0))
-			})
+				row := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", key, i)).Style(style.Padding(px(th, 3), px(th, 6)), style.Radius(px(th, radiusTag)), style.NoShrink(true)).Label(noticeText(n))
+				seek := n.Start > 0 || n.End > 0
+				if seek {
+					row.Style(style.Hover(style.Background(tok(th).Hover)))
+					row.OnClick(func() {
+						defer a.bump()
+						a.seekTake(t, n.Start)
+					})
+					row.Tooltip(i18n.T("Play from here"))
+				}
+				row.Children(func() {
+					ui.Box().Style(style.Width(px(th, 6)), style.Height(px(th, 6)), style.Radius(px(th, 3)), style.Background(color), style.NoShrink(true))
+					if seek {
+						ui.Text(tlClock(n.Start)).Style(style.Font(monoFont), style.FontSize(px(th, fsMicro)), style.TextColor(tok(th).Text3), style.Width(px(th, 52)), style.NoShrink(true))
+					}
+					ui.Text(noticeText(n)).Style(style.FontSize(px(th, fsCaption)), style.Grow(1), style.MinWidth(0))
+				})
+			}
+		})
+	}
+	if maxH := noticeMaxHeight(th, studio, len(notices)); maxH > 0 {
+		scope := "detail"
+		if studio {
+			scope = "studio"
 		}
-	})
+		scrollView(a, scope+"-"+key+"-scroll").Style(style.MinHeight(0), style.MaxHeight(maxH)).Children(build)
+		return
+	}
+	build()
 }
 
 // checkResults shows what Check audio found.
-func (a *app) checkResults(t *core.Take) {
+func (a *app) checkResults(t *core.Take, studio bool) {
 	c := ui.Current()
 	th := curTheme(c)
 	switch {
@@ -183,7 +206,7 @@ func (a *app) checkResults(t *core.Take) {
 	default:
 		ui.Text(i18n.N(len(t.Render.Issues), "Check audio found %d thing to look at:", "Check audio found %d things to look at:", len(t.Render.Issues))).
 			Style(style.FontSize(px(th, fsCaption)), style.FontWeight(600))
-		a.noticeList(t, "qc", t.Render.Issues)
+		a.noticeList(t, "qc", t.Render.Issues, studio)
 	}
 }
 
@@ -333,10 +356,10 @@ func (a *app) takePanel(t *core.Take, latest, studio bool) {
 			a.creditLine(t) // voicevox_view.go (thread #171)
 		}
 		if t.Render != nil && len(t.Render.Warnings) > 0 {
-			a.noticeList(t, "warn", t.Render.Warnings)
+			a.noticeList(t, "warn", t.Render.Warnings, studio)
 		}
 		if a.checkOpen[t.ID] {
-			a.checkResults(t)
+			a.checkResults(t, studio)
 		}
 	})
 }

@@ -66,7 +66,9 @@ func (a *app) scriptColumn(panelShown bool) {
 		ui.Column().Style(style.Padding(bodyTop(t), right, 0, gutterL(t)), style.NoShrink(true)).Children(func() {
 			a.composerToolbar()
 		})
-		sc := scrollView(a, "composer-scroll").Style(style.Grow(1), style.MinHeight(0))
+		sc := scrollView(a, "composer-scroll").Style(style.Grow(1), style.MinHeight(func() float32 {
+			return min(px(t, 120), max(c.Size().Get().Height*0.25, px(t, 72)))
+		}))
 		// The script fills what the scroll shows; the column scrolls when
 		// the chips leave it too little.
 		fillSig := ui.NewSignal(a.ttsUI.scriptFill)
@@ -84,20 +86,36 @@ func (a *app) scriptColumn(panelShown bool) {
 				fillSig.Set(h)
 			}
 		})
-		ui.Column().Key("script-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.Gap(px(t, sp3)), style.NoShrink(true)).Children(func() {
-			if cl := a.lastClip(); cl != nil {
-				a.takePanel(cl, true, true)
-			}
-			if a.job != nil {
-				a.jobStatus()
-			} else if a.jobError != "" {
-				a.jobProblem()
-			}
+		hasStaticFoot := a.lastClip() != nil || a.job != nil || a.jobError != ""
+		ui.Column().Key("script-foot").Style(style.Padding(0, right, px(t, sp4), gutterL(t)), style.MinHeight(0)).Children(func() {
+			scrollView(a, "script-foot-scroll").Style(
+				style.MinHeight(0),
+				style.MaxHeight(func() float32 {
+					return max(px(t, 120), c.Size().Get().Height*0.42)
+				}),
+			).Children(func() {
+				col := ui.Column().Style(style.Gap(px(t, sp3)))
+				if hasStaticFoot {
+					col.Style(style.Padding(0, 0, px(t, sp3), 0))
+				}
+				col.Children(func() {
+					if cl := a.lastClip(); cl != nil {
+						a.takePanel(cl, true, true)
+					}
+					if a.job != nil {
+						a.jobStatus()
+					} else if a.jobError != "" {
+						a.jobProblem()
+					}
+					ui.Dynamic(func() {
+						_ = a.scriptRevSig().Get()
+						a.readinessLine(a.scriptStats(), !hasStaticFoot)
+					})
+				})
+			})
 			ui.Dynamic(func() {
 				_ = a.scriptRevSig().Get()
-				st := a.scriptStats()
-				a.readinessLine(st)
-				a.generateBar(st, panelShown)
+				a.generateBar(a.scriptStats(), panelShown)
 			})
 		})
 	})
@@ -267,10 +285,16 @@ func (a *app) statsText(st scriptStats) (string, float64) {
 }
 
 // readinessLine says what keeps Generate back (with Download when the
-// model is missing), or warns of a long render.
-func (a *app) readinessLine(st scriptStats) {
+// model is missing), or warns of a long render. When padBottom is true,
+// any emitted line adds bottom padding so an empty state takes zero height.
+func (a *app) readinessLine(st scriptStats, padBottom bool) {
 	c := ui.Current()
 	t := curTheme(c)
+	pad := func(el ui.Element) {
+		if padBottom {
+			el.Style(style.Padding(0, 0, px(t, sp3), 0))
+		}
+	}
 	if msg, warn := a.readiness(st); msg != "" {
 		if st.chars == 0 && !warn {
 			return // the empty script's placeholder and chips say it
@@ -279,11 +303,13 @@ func (a *app) readinessLine(st scriptStats) {
 		if warn {
 			color = style.Palette.Warning
 		}
-		ui.Row().Key("readiness").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
-			ui.Text(msg).Style(style.FontSize(px(t, fsCaption)), style.TextColor(color), style.Grow(1), style.MinWidth(0))
+		row := ui.Row().Key("readiness").Style(style.Gap(px(t, sp2)), style.Align(style.Center))
+		pad(row)
+		row.Children(func() {
+			ui.Text(msg).Style(style.FontSize(px(t, fsCaption)), style.TextColor(color), style.Grow(1), style.MinWidth(0), style.MaxLines(3), style.Ellipsis("…"))
 			e := a.preset()
 			if m := a.model(e); e.ID != "custom" && m.known && m.local.State != hub.Downloaded && !m.downloading && a.needDownload == nil {
-				secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).OnClick(func() {
+				secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).Style(style.NoShrink(true)).OnClick(func() {
 					defer a.bump()
 					a.download(e)
 				})
@@ -293,9 +319,10 @@ func (a *app) readinessLine(st scriptStats) {
 	}
 	_, seconds := a.statsText(st)
 	if rtf := typicalRTF(a.preset().Family); seconds/rtf > 90 {
-		ui.Text(i18n.T("A long render: about %s of audio may take %s or more. It plays from the first chunk while the rest renders.",
+		txt := ui.Text(i18n.T("A long render: about %s of audio may take %s or more. It plays from the first chunk while the rest renders.",
 			formatDuration(seconds), formatDuration(seconds/rtf))).Key("slow").
-			Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
+			Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2), style.MaxLines(3), style.Ellipsis("…"))
+		pad(txt)
 	}
 }
 
@@ -340,7 +367,7 @@ func (a *app) generateBar(st scriptStats, panelShown bool) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
-	ui.Row().Key("generate-bar").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.BorderColor(k.Line), style.BorderWidth(1, 0, 0, 0), style.Padding(px(t, sp3), 0, 0)).
+	ui.Row().Key("generate-bar").Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.BorderColor(k.Line), style.BorderWidth(1, 0, 0, 0), style.Padding(px(t, sp3), 0, 0), style.NoShrink(true)).
 		Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(px(t, 2)), style.Align(style.Start)).Children(func() {
 				ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
@@ -383,36 +410,45 @@ func (a *app) generateBar(st scriptStats, panelShown bool) {
 func (a *app) jobProblem() {
 	c := ui.Current()
 	t := curTheme(c)
-	ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
+	ui.Row().Key("job-problem").Style(style.Gap(px(t, sp2)), style.Align(style.Center)).Children(func() {
 		ui.Icon(icons.DangerCircle.Linear).Style(style.Width(px(t, 14)), style.Height(px(t, 14)), style.TextColor(style.Palette.Danger), style.NoShrink(true))
-		ui.Text(a.jobError).Style(style.TextColor(style.Palette.Danger), style.FontSize(px(t, fsCaption)), style.Grow(1), style.MinWidth(0)).Selectable()
+		scrollView(a, "job-error-scroll").Style(style.Grow(1), style.MinWidth(0), style.MaxHeight(px(t, 96))).Children(func() {
+			ui.Text(a.jobError).Style(style.TextColor(style.Palette.Danger), style.FontSize(px(t, fsCaption)), style.MinWidth(0)).Selectable()
+		})
 		e := a.needDownload
-		if e == nil {
-			a.reportLink(failure{key: "studio", title: i18n.T("The take failed"), code: codeSpeech, kind: kindSpeech,
-				where: "Text to speech › Generate", message: a.jobError})
-			return
-		}
-		m := a.model(*e)
-		switch {
-		case m.downloading:
-			// Live (live.go): the percent follows the download.
-			ui.Text(func() string {
-				a.liveTick()
-				if m.progress.TotalBytes > 0 {
-					return i18n.T("Downloading %s · %d%%", modelRef(*e), int(100*m.progress.Bytes/m.progress.TotalBytes))
-				}
-				return i18n.T("Downloading %s", modelRef(*e))
-			}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
-			uiButton(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
-				defer a.bump()
-				a.cancelDownload(*e)
-			})
-		default:
-			secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).OnClick(func() {
-				defer a.bump()
-				a.download(*e)
-			})
-		}
+		downloading := e != nil && a.model(*e).downloading
+		ui.Row().Style(style.Gap(px(t, sp2)), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+			switch {
+			case e == nil:
+				a.reportLink(failure{key: "studio", title: i18n.T("The take failed"), code: codeSpeech, kind: kindSpeech,
+					where: "Text to speech › Generate", message: a.jobError})
+			case downloading:
+				m := a.model(*e)
+				// Live (live.go): the percent follows the download.
+				ui.Text(func() string {
+					a.liveTick()
+					if m.progress.TotalBytes > 0 {
+						return i18n.T("Downloading %s · %d%%", modelRef(*e), int(100*m.progress.Bytes/m.progress.TotalBytes))
+					}
+					return i18n.T("Downloading %s", modelRef(*e))
+				}).Style(style.FontSize(px(t, fsCaption)), style.TextColor(tok(t).Text2))
+				uiButton(i18n.T("Cancel")).Key("dl-cancel").OnClick(func() {
+					defer a.bump()
+					a.cancelDownload(*e)
+				})
+			default:
+				secondaryIconButton(icons.DownloadMinimalistic, i18n.T("Download")).Label(i18n.T("Download")).Tooltip(e.Repo).OnClick(func() {
+					defer a.bump()
+					a.download(*e)
+				})
+			}
+			if !downloading {
+				iconButton(icons.Close, i18n.T("Dismiss")).Key("job-error-dismiss").Tooltip(i18n.T("Dismiss")).OnClick(func() {
+					defer a.bump()
+					a.jobError, a.needDownload = "", nil
+				})
+			}
+		})
 	})
 }
 
