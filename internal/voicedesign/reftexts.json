@@ -134,5 +134,13 @@
   "style": {
     "zh": "说话随意自然，像日常聊天，不是在朗读。",
     "en": "Speaking casually and naturally, like in an everyday chat, not reading aloud."
+  },
+  "podcast": {
+    "zh": "你猜我昨天在巷口撞见什么了？一家超隐蔽的社区咖啡馆，老板特别能聊，冰美式也好喝到离谱，下周末咱们必须去打卡！",
+    "en": "Guess what I stumbled across yesterday? This tiny neighborhood coffee shop around the corner—the owner loves to chat, the iced coffee is ridiculously good, and we definitely have to go this weekend!"
+  },
+  "podcastStyle": {
+    "zh": "语速轻快松弛，带着自然笑意，像和老朋友录播客聊天一样，语调生动有起伏",
+    "en": "Lively, relaxed conversational podcast tone with a hint of a smile and natural pitch variation"
   }
 }

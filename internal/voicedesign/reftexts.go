@@ -16,8 +16,10 @@ import (
 var refTextsJSON []byte
 
 var (
-	refTexts map[string]map[string][]string
-	refStyle map[string]string
+	refTexts        map[string]map[string][]string
+	refStyle        map[string]string
+	podcastRefText  map[string]string
+	podcastRefStyle map[string]string
 )
 
 func init() {
@@ -29,8 +31,14 @@ func init() {
 	if err := json.Unmarshal(raw["style"], &refStyle); err != nil {
 		panic("voicedesign: reftexts.json: style: " + err.Error())
 	}
+	if err := json.Unmarshal(raw["podcast"], &podcastRefText); err != nil {
+		panic("voicedesign: reftexts.json: podcast: " + err.Error())
+	}
+	if err := json.Unmarshal(raw["podcastStyle"], &podcastRefStyle); err != nil {
+		panic("voicedesign: reftexts.json: podcastStyle: " + err.Error())
+	}
 	for lang, v := range raw {
-		if strings.HasPrefix(lang, "_") || lang == "style" {
+		if strings.HasPrefix(lang, "_") || lang == "style" || lang == "podcast" || lang == "podcastStyle" {
 			continue
 		}
 		var m map[string][]string
@@ -75,6 +83,11 @@ func ReferenceTexts(lang, register string) []string {
 // of them): what a reference made from it says, for the recognizer.
 func RefTextLang(s string) string {
 	s = strings.TrimSpace(s)
+	for lang, t := range podcastRefText {
+		if t == s {
+			return lang
+		}
+	}
 	for lang, m := range refTexts {
 		for _, ts := range m {
 			for _, t := range ts {
@@ -85,6 +98,28 @@ func RefTextLang(s string) string {
 		}
 	}
 	return ""
+}
+
+// PodcastRefLine is a lively ~10 s conversational podcast reference line
+// for SoulX-Podcast voice synthesis in lang (zh, en; other languages fall
+// back to en). It carries natural conversational energy without written
+// laughter words so non-laughter turns stay clean.
+func PodcastRefLine(lang string) string {
+	if s, ok := podcastRefText[RefLang(lang)]; ok {
+		return s
+	}
+	return podcastRefText["en"]
+}
+
+// PodcastRefStyle is the delivery instruction paired with PodcastRefLine
+// for instruct-capable models (e.g. Qwen3-TTS) when synthesising a dynamic
+// SoulX-Podcast reference clip: lively, relaxed and smiling so the dialogue
+// model voices natural laughter and paralinguistics.
+func PodcastRefStyle(lang string) string {
+	if s, ok := podcastRefStyle[RefLang(lang)]; ok {
+		return s
+	}
+	return podcastRefStyle["en"]
 }
 
 // ConversationalStyle is the delivery a voice's reference takes ask for,

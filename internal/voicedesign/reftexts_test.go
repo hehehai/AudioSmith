@@ -99,3 +99,34 @@ func TestReferenceTexts(t *testing.T) {
 		t.Error("registers")
 	}
 }
+
+func TestPodcastRefTextsAndStyles(t *testing.T) {
+	zhLine := PodcastRefLine("zh")
+	enLine := PodcastRefLine("en")
+	if zhLine == "" || enLine == "" || zhLine == enLine {
+		t.Fatalf("unexpected podcast lines: zh=%q en=%q", zhLine, enLine)
+	}
+	if PodcastRefLine("zh-Hans") != zhLine || PodcastRefLine("en-US") != enLine || PodcastRefLine("ja") != enLine || PodcastRefLine("") != enLine {
+		t.Errorf("podcast line fallback mismatch")
+	}
+	if strings.Contains(zhLine, "哈哈") || strings.Contains(strings.ToLower(enLine), "haha") {
+		t.Errorf("podcast ref line should not contain written laughter words")
+	}
+	if _, c := text.Count(zhLine); c < 40 || c > 65 {
+		t.Errorf("zh podcast ref length = %d chars", c)
+	}
+	if w, _ := text.Count(enLine); w < 25 || w > 45 {
+		t.Errorf("en podcast ref length = %d words", w)
+	}
+	if RefTextLang(zhLine) != "zh" || RefTextLang(enLine) != "en" {
+		t.Errorf("RefTextLang for podcast lines: zh=%q en=%q", RefTextLang(zhLine), RefTextLang(enLine))
+	}
+	zhStyle := PodcastRefStyle("zh")
+	enStyle := PodcastRefStyle("en")
+	if !strings.Contains(zhStyle, "笑意") || !strings.Contains(strings.ToLower(enStyle), "smile") {
+		t.Errorf("podcast styles: zh=%q en=%q", zhStyle, enStyle)
+	}
+	if PodcastRefStyle("zh_CN") != zhStyle || PodcastRefStyle("fr") != enStyle {
+		t.Errorf("podcast style fallback mismatch")
+	}
+}

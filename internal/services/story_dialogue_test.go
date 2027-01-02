@@ -166,7 +166,7 @@ func TestSoulXParalinguisticPassthrough(t *testing.T) {
 		"<|laughter|>真的吗？<|breathing|>慢慢说。",
 		"唉，<|sigh|>今天太累了，<|coughing|>嗓子干。",
 		"<|laughter|>别硬撑着，<|breathing|>先歇会儿，<|coughing|>喝口水。",
-		"<|laughter|>好嘞，听你的！",
+		"好嘞，<|laughter|>听你的！",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("SoulX turns:\n got %q\nwant %q", got, want)

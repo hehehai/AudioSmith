@@ -122,22 +122,45 @@ func TurnGap(g TurnGaps, prev, cur LineSpec) float64 {
 	return float64(ms) / 1000
 }
 
-// dialogueTurnGaps are tighter turn-to-turn silences (ms) for consecutive
-// SoulX-Podcast turns within the same dialogue segment: because each turn
-// already keeps ~65 ms of natural onset/release breath at its edges, the
-// inserted silence stays brisk like a real podcast conversation.
+// dialogueTurnGaps are podcast turn-to-turn silences (ms) for consecutive
+// SoulX-Podcast turns within the same dialogue segment: each turn already
+// keeps ~65 ms of natural onset/release breath at its edges, while normal
+// speaker switches breathe instead of crowding together.
 var dialogueTurnGaps = TurnGaps{
-	Same:      90,
-	Question:  80,
-	Statement: 140,
-	Trailing:  30,
+	Same:      140,
+	Question:  160,
+	Statement: 260,
+	Trailing:  40,
 	Narration: 450,
 	Paragraph: 700,
 }
 
 // shortInterjectionGapMs caps the gap before a quick speaker-change
 // reaction ("真的吗？", "对对对！", "Wait, really?") in SoulX dialogue.
-const shortInterjectionGapMs = 60
+const (
+	shortInterjectionGapMs    = 80
+	dialogueDigestBonusMs     = 120 // after a long point, punchline, laughter, or exclamation
+	dialogueTransitionBonusMs = 140 // before a sigh, cough, or throat clearing turn
+	dialogueContextBonusMaxMs = 200 // cap when both bonuses stack
+)
+
+func lineRawText(l LineSpec) string {
+	if len(l.Spans) == 0 {
+		return ""
+	}
+	if len(l.Spans) == 1 {
+		return l.Spans[0].Text
+	}
+	var b strings.Builder
+	for _, sp := range l.Spans {
+		b.WriteString(sp.Text)
+	}
+	return b.String()
+}
+
+func linePlainText(l LineSpec) string {
+	return stripAngleTags(stripTags(lineRawText(l)))
+}
 
 // shortInterjection reports whether l is a brief spoken reaction/backchannel
 // (at most 6 CJK chars or 3 spaced words, excluding markup tags).
@@ -145,13 +168,86 @@ func shortInterjection(l LineSpec) bool {
 	if len(l.Spans) == 0 {
 		return false
 	}
-	var b strings.Builder
-	for _, sp := range l.Spans {
-		b.WriteString(stripTags(sp.Text))
-	}
-	s := stripAngleTags(b.String())
-	w, c := text.Count(s)
+	w, c := text.Count(linePlainText(l))
 	return c+w > 0 && c+w*2 <= 6
+}
+
+func hasLineNonVerbalTag(l LineSpec) bool {
+	_, _, tags := extractSoulXTags(lineRawText(l))
+	return len(tags) > 0
+}
+
+func hasLineLaughterTag(l LineSpec) bool {
+	_, _, tags := extractSoulXTags(lineRawText(l))
+	for _, tok := range tags {
+		if tok == "<|laughter|>" || tok == "<|chuckling|>" {
+			return true
+		}
+	}
+	return false
+}
+
+func startsWithTransitionTag(l LineSpec) bool {
+	raw := strings.TrimSpace(lineRawText(l))
+	if raw == "" {
+		return false
+	}
+	for _, tok := range []string{"<|sigh|>", "<|sighing|>", "<|coughing|>", "<|throat_clearing|>"} {
+		if strings.HasPrefix(raw, tok) {
+			return true
+		}
+	}
+	var inner string
+	switch {
+	case strings.HasPrefix(raw, "["):
+		if end := strings.IndexByte(raw[1:], ']'); end >= 0 {
+			inner = raw[1 : 1+end]
+		}
+	case strings.HasPrefix(raw, "【"):
+		rest := raw[len("【"):]
+		if end := strings.Index(rest, "】"); end >= 0 {
+			inner = rest[:end]
+		}
+	}
+	if inner == "" {
+		return false
+	}
+	native, ok := soulxNativeTag(inner)
+	return ok && (native == "<|sigh|>" || native == "<|coughing|>" || native == "<|throat_clearing|>")
+}
+
+func lineEndsExclamation(l LineSpec) bool {
+	if len(l.Spans) == 0 {
+		return false
+	}
+	s := stripAngleTags(stripTags(l.Spans[len(l.Spans)-1].Text))
+	s = strings.TrimRightFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune("\"'”’」』）)]》>", r)
+	})
+	return strings.HasSuffix(s, "！") || strings.HasSuffix(s, "!")
+}
+
+// dialogueContextBonusMs adds natural breathing room on speaker switches
+// (not short interjections or trailing interruptions): digestion time after
+// long points, laughter or exclamations, and an inhale pause before sighs,
+// coughs or throat-clearing transitions.
+func dialogueContextBonusMs(prev, cur LineSpec) int {
+	bonus := 0
+	w, c := text.Count(linePlainText(prev))
+	if c >= 30 || w >= 18 || hasLineLaughterTag(prev) || lineEndsExclamation(prev) {
+		bonus += dialogueDigestBonusMs
+	}
+	if startsWithTransitionTag(cur) {
+		bonus += dialogueTransitionBonusMs
+	}
+	return min(bonus, dialogueContextBonusMaxMs)
+}
+
+// preserveDynamicsLine reports whether line l carries paralinguistic cues
+// or is a brief interjection whose natural quieter dynamics should not be
+// boosted flat to full speech loudness by levelGains.
+func preserveDynamicsLine(l LineSpec) bool {
+	return shortInterjection(l) || hasLineNonVerbalTag(l)
 }
 
 // stripAngleTags drops <|...|> native tags from text.
@@ -201,6 +297,8 @@ func dialogueTurnGap(pacing string, prev, cur LineSpec, useEmotion bool) float64
 	}
 	if !sameSpeaker(prev, cur) && shortInterjection(cur) && ms > shortInterjectionGapMs {
 		ms = shortInterjectionGapMs
+	} else if !sameSpeaker(prev, cur) && !shortInterjection(cur) && kind != TurnTrailing {
+		ms += dialogueContextBonusMs(prev, cur)
 	}
 	scale := 1.0
 	switch pacing {
@@ -295,10 +393,11 @@ func sentenceEnd(s string) bool {
 // line (measured: 4–7 LU within one character on Qwen3-TTS) while a
 // direction's louder or softer line keeps some of its difference.
 const (
-	levelShare = 0.75
-	levelMaxDB = 5.0
-	levelMinS  = 0.4 // shorter lines are not measured
-	levelRamp  = 0.01
+	levelShare     = 0.75
+	levelMaxDB     = 5.0
+	levelSoftMaxDB = 1.5 // cap upward boost on paralinguistic / interjection turns to preserve loudness dynamics
+	levelMinS      = 0.4 // shorter lines are not measured
+	levelRamp      = 0.01
 )
 
 // lineGain is a gain (dB) over a line's place in the chapter (seconds).
@@ -311,6 +410,15 @@ type lineGain struct {
 // (their characters' keys who), from their measured loudness (LUFS;
 // −Inf: not measured).
 func levelGains(places []LinePlace, who []string, lufs []float64) []lineGain {
+	return levelGainsCapped(places, who, lufs, nil)
+}
+
+// levelGainsCapped is levelGains with an optional per-line soft mask:
+// marked lines (paralinguistic tags or short interjections) still attenuate
+// down to −levelMaxDB when overly loud, but cap upward boost at
+// +levelSoftMaxDB so gentle laughs and sighs stay naturally softer than
+// full spoken lines.
+func levelGainsCapped(places []LinePlace, who []string, lufs []float64, soft []bool) []lineGain {
 	by := map[string][]float64{}
 	for i, l := range lufs {
 		if !math.IsInf(l, 0) && !math.IsNaN(l) {
@@ -336,7 +444,11 @@ func levelGains(places []LinePlace, who []string, lufs []float64) []lineGain {
 		if !ok || math.IsInf(l, 0) || math.IsNaN(l) {
 			continue
 		}
-		db := min(max(levelShare*(m-l), -levelMaxDB), levelMaxDB)
+		upMax := levelMaxDB
+		if i < len(soft) && soft[i] {
+			upMax = levelSoftMaxDB
+		}
+		db := min(max(levelShare*(m-l), -levelMaxDB), upMax)
 		if math.Abs(db) >= 0.1 {
 			out = append(out, lineGain{places[i].Start, places[i].End, math.Round(db*100) / 100})
 		}

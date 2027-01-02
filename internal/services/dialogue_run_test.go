@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -390,4 +391,143 @@ func TestPruneDialogueSidecars(t *testing.T) {
 	if got := strings.Join(left, " "); got != "b-dlg2-0.wav.codes notes.txt" {
 		t.Errorf("left %s", got)
 	}
+}
+
+func TestHasRunawayLaughter(t *testing.T) {
+	for _, c := range []struct {
+		clean, heard string
+		want         bool
+	}{
+		{"天哪，这也太真实了吧，每次我都这样。", "天哪，哈哈哈这也太真实了吧，每次我都这样。", true},
+		{"别提了，上周我也这样。", "别提了，哈，哈，哈，上周我也这样。", true},
+		{"太好笑了。", "呵呵呵太好笑了。", true},
+		{"说得对。", "嘿嘿嘿说得对。", true},
+		{"真有趣。", "嘻嘻嘻真有趣。", true},
+		{"Oh really, I had no idea!", "Oh really, hahaha, I had no idea!", true},
+		{"Oh really, I had no idea!", "Oh really, ha, ha, ha! I had no idea!", true},
+		{"Wait, that is wild.", "Wait, hehehe, that is wild.", true},
+		// Two laugh syllables or non-laugh words must not trigger.
+		{"天哪，这也太真实了。", "天哪，哈哈，这也太真实了。", false},
+		{"Oh really, I had no idea!", "Oh really, haha, I had no idea!", false},
+		{"Haha, happy birthday!", "Haha, happy birthday!", false},
+		// Clean text already containing triple laughter must not trigger.
+		{"哈哈哈，太逗了。", "哈哈哈，太逗了。", false},
+		{"Hahaha, that's hilarious!", "Hahaha, that's hilarious!", false},
+	} {
+		if got := hasRunawayLaughter(c.clean, c.heard); got != c.want {
+			t.Errorf("hasRunawayLaughter(%q, %q) = %v, want %v", c.clean, c.heard, got, c.want)
+		}
+	}
+}
+
+// A <|laughter|> turn whose ASR hears 3+ mechanical laugh syllables triggers
+// a single soft retry with a warmer temperature (0.64): when the retry passes
+// it replaces the original; when the retry fails (garbled or still runaway)
+// the original valid take is kept and never falls back to plain TTS.
+func TestDialogueRunSoftRetryRunawayLaughter(t *testing.T) {
+	makeJob := func(e *runnerEnv, name string) *dialogueJob {
+		j := e.job(t, "m/soulx-podcast", name,
+			"你好，欢迎来到今天的播客节目。",
+			"天哪，这也太真实了吧，每次在地铁上我都忍不住笑出声。")
+		j.tagged = []string{
+			"你好，欢迎来到今天的播客节目。",
+			"天哪，<|laughter|>这也太真实了吧，每次在地铁上我都忍不住笑出声。",
+		}
+		return j
+	}
+
+	// Case 1: soft retry succeeds → adopts retried take & codes, warmer temperature used.
+	t.Run("retry_succeeds", func(t *testing.T) {
+		e := newRunnerEnv(t)
+		j := makeJob(e, "soft-ok")
+		turn1Checks := 0
+		var firstCodes, retryCodes []int
+		origCall := e.dr.call
+		e.dr.call = func(ctx context.Context, method, model string, params, out any, report func(jobs.Progress)) error {
+			err := origCall(ctx, method, model, params, out, report)
+			if err == nil && method == proto.MethodTTSDialogue {
+				dr := out.(*proto.DialogueResult)
+				if len(dr.Turns) == 2 {
+					firstCodes = slices.Clone(dr.Turns[1].Codes)
+				} else if len(dr.Turns) == 1 {
+					retryCodes = slices.Clone(dr.Turns[0].Codes)
+				}
+			}
+			if err == nil && method == proto.MethodSTTTranscribe {
+				tr := out.(*proto.TranscribeResult)
+				if strings.Contains(tr.Text, "地铁") {
+					turn1Checks++
+					if turn1Checks == 1 {
+						tr.Text = "天哪，哈哈哈，这也太真实了吧，每次在地铁上我都忍不住笑出声。"
+					}
+				}
+			}
+			return err
+		}
+		out, err := e.dr.Run(ctx, j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.redone != 1 || len(out.failed) != 0 {
+			t.Fatalf("outcome = %+v", out)
+		}
+		d := e.dialogues()
+		if len(d) != 2 {
+			t.Fatalf("expected 2 dialogue calls, got %d", len(d))
+		}
+		if d[1].Temperature == nil || math.Abs(*d[1].Temperature-runawayLaughTemp) > 1e-9 {
+			t.Errorf("soft retry temperature = %v, want %.2f", d[1].Temperature, runawayLaughTemp)
+		}
+		if *d[1].Seed == *d[0].Seed {
+			t.Errorf("soft retry reused seed %d", *d[1].Seed)
+		}
+		if got := dialogueCodes(j.paths[1]); !slices.Equal(got, retryCodes) || slices.Equal(firstCodes, retryCodes) {
+			t.Errorf("expected retried codes %v, got %v (first %v)", retryCodes, got, firstCodes)
+		}
+	})
+
+	// Case 2: soft retry garbles (errCutHeard) → keeps original valid take, no fallback!
+	t.Run("retry_fails_keeps_original", func(t *testing.T) {
+		e := newRunnerEnv(t)
+		j := makeJob(e, "soft-keep")
+		turn1Checks := 0
+		var firstCodes, retryCodes []int
+		origCall := e.dr.call
+		e.dr.call = func(ctx context.Context, method, model string, params, out any, report func(jobs.Progress)) error {
+			err := origCall(ctx, method, model, params, out, report)
+			if err == nil && method == proto.MethodTTSDialogue {
+				dr := out.(*proto.DialogueResult)
+				if len(dr.Turns) == 2 {
+					firstCodes = slices.Clone(dr.Turns[1].Codes)
+				} else if len(dr.Turns) == 1 {
+					retryCodes = slices.Clone(dr.Turns[0].Codes)
+				}
+			}
+			if err == nil && method == proto.MethodSTTTranscribe {
+				tr := out.(*proto.TranscribeResult)
+				if strings.Contains(tr.Text, "地铁") {
+					turn1Checks++
+					if turn1Checks == 1 {
+						tr.Text = "天哪，哈哈哈，这也太真实了吧，每次在地铁上我都忍不住笑出声。"
+					} else {
+						tr.Text = "完全胡言乱语"
+					}
+				}
+			}
+			return err
+		}
+		out, err := e.dr.Run(ctx, j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.redone != 1 || len(out.failed) != 0 {
+			t.Fatalf("soft retry failure must keep original take, got outcome = %+v", out)
+		}
+		if got := dialogueCodes(j.paths[1]); !slices.Equal(got, firstCodes) || slices.Equal(firstCodes, retryCodes) {
+			t.Errorf("expected original codes %v, got %v (retry %v)", firstCodes, got, retryCodes)
+		}
+		if _, err := os.Stat(j.paths[1] + ".fail"); err == nil {
+			t.Errorf("unexpected .fail file when original take was kept")
+		}
+	})
 }

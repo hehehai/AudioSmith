@@ -87,7 +87,7 @@ func (dr dialogueRunner) mixed(ctx context.Context, j *dialogueJob, out *dialogu
 			dr.log("dialogue line %d: %v; making it again after the lines before it", k+1, err)
 			out.redone++
 			var again string
-			again, codes, err = dr.continueLine(ctx, j, params.Speakers, k, before[:k], dialogueRedoSeed(j.seed, k, 0),
+			again, codes, err = dr.continueLine(ctx, j, params.Speakers, k, before[:k], dialogueRedoSeed(j.seed, k, 0), nil,
 				fmt.Sprintf("%s/line-%d", params.OutputDir, k))
 			if err == nil {
 				files[k] = again

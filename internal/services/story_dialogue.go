@@ -44,13 +44,12 @@ import (
 	"github.com/hehehai/AudioSmith/internal/dialogue"
 	"github.com/hehehai/AudioSmith/internal/jobs"
 	"github.com/hehehai/AudioSmith/internal/text"
-	"github.com/hehehai/AudioSmith/internal/text/markup"
 	"github.com/hehehai/AudioSmith/internal/text/plan"
 	vd "github.com/hehehai/AudioSmith/internal/voicedesign"
 )
 
 // dialogueVersion names a story segment's files and starts its key.
-const dialogueVersion = "dlg2"
+const dialogueVersion = "dlg3"
 
 // PortableLine is what a voice says to become a reference clip when there
 // is no time to pick among takes (about 12 s), in its language: the first
@@ -116,180 +115,6 @@ func dialogueGroups(lines []LineSpec, lim dialogue.Limits) [][]int {
 	return dialogue.Group(dialogueItems(lines), lim, dialogue.StoryRules)
 }
 
-// dialogueTag is the non-verbal tag a line's emotion becomes when
-// Production.DialogueTags puts it into the dialogue model's text (an
-// experiment; the words never change): laughter for clear joy, a sigh for
-// clear sadness.
-func dialogueTag(l LineSpec) string {
-	if l.Intensity < IntensityMedium {
-		return ""
-	}
-	switch l.Emotion {
-	case EmotionHappy, EmotionExcited:
-		return "<|laughter|>"
-	case EmotionSad, EmotionHurt, EmotionApologetic:
-		return "<|sigh|>"
-	}
-	return ""
-}
-
-// soulxCanonicalTags maps canonical non-verbal tag names
-// (markup.CanonicalNonVerbal) to SoulX-Podcast's native special tokens.
-// Empirical evaluation on SoulX-Podcast 1.7B (#290) showed <|chuckling|>
-// frequently hallucinates at turn start whereas <|laughter|> reliably
-// voices natural laughter, so chuckle maps to <|laughter|> here (hand-written
-// <|chuckling|> still passes through via soulxNativeTags).
-var soulxCanonicalTags = map[string]string{
-	"laughter":        "<|laughter|>",
-	"chuckle":         "<|laughter|>",
-	"sigh":            "<|sigh|>",
-	"breath":          "<|breathing|>",
-	"cough":           "<|coughing|>",
-	"throat_clearing": "<|throat_clearing|>",
-}
-
-// soulxNativeTags are SoulX-Podcast's native paralinguistic special tokens
-// accepted directly in script text.
-var soulxNativeTags = map[string]bool{
-	"<|laughter|>":        true,
-	"<|sigh|>":            true,
-	"<|breathing|>":       true,
-	"<|coughing|>":        true,
-	"<|chuckling|>":       true,
-	"<|sighing|>":         true,
-	"<|throat_clearing|>": true,
-}
-
-// soulxNativeTag resolves an English or multilingual non-verbal tag name
-// (without brackets) via markup.CanonicalNonVerbal to SoulX-Podcast's
-// native token.
-func soulxNativeTag(inner string) (string, bool) {
-	canon, ok := markup.CanonicalNonVerbal(inner)
-	if !ok {
-		return "", false
-	}
-	native, ok := soulxCanonicalTags[canon]
-	return native, ok
-}
-
-// isSoulXBracketTag reports whether a bracketed tag (e.g. "[laughter]",
-// "[轻笑]", "【轻笑】") is supported by SoulX-Podcast.
-func isSoulXBracketTag(tag string) bool {
-	var inner string
-	switch {
-	case strings.HasPrefix(tag, "[") && strings.HasSuffix(tag, "]"):
-		inner = tag[1 : len(tag)-1]
-	case strings.HasPrefix(tag, "【") && strings.HasSuffix(tag, "】"):
-		inner = strings.TrimSuffix(strings.TrimPrefix(tag, "【"), "】")
-	default:
-		return false
-	}
-	_, ok := soulxNativeTag(inner)
-	return ok
-}
-
-// extractSoulXTags finds SoulX-Podcast paralinguistic tags ([laughter],
-// [chuckle], [sigh], [breath], [cough], [throat_clearing], their common
-// multilingual aliases in […] or 【…】, and native <|...|> tokens) in raw,
-// returning a stripped version for clean spoken text / ASR checks, a
-// placeholder-protected version for normalisation and lexicon lowering,
-// and the list of canonical native tags. Inline [[word|say]] overrides
-// are left untouched.
-func extractSoulXTags(raw string) (stripped, protected string, tags []string) {
-	var st, pr strings.Builder
-	for i := 0; i < len(raw); {
-		if strings.HasPrefix(raw[i:], "[[") {
-			if end := strings.Index(raw[i+2:], "]]"); end >= 0 {
-				seg := raw[i : i+2+end+2]
-				st.WriteString(seg)
-				pr.WriteString(seg)
-				i += len(seg)
-				continue
-			}
-		}
-		if raw[i] == '[' {
-			if end := strings.IndexByte(raw[i+1:], ']'); end >= 0 {
-				inner := raw[i+1 : i+1+end]
-				if !strings.ContainsAny(inner, "[\n\r") {
-					if native, ok := soulxNativeTag(inner); ok {
-						st.WriteByte(' ')
-						fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
-						tags = append(tags, native)
-						i += end + 2
-						continue
-					}
-				}
-			}
-		}
-		if strings.HasPrefix(raw[i:], "【") {
-			bodyStart := i + len("【")
-			if end := strings.Index(raw[bodyStart:], "】"); end >= 0 {
-				inner := raw[bodyStart : bodyStart+end]
-				if !strings.ContainsAny(inner, "【\n\r") {
-					if native, ok := soulxNativeTag(inner); ok {
-						st.WriteByte(' ')
-						fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
-						tags = append(tags, native)
-						i = bodyStart + end + len("】")
-						continue
-					}
-				}
-			}
-		}
-		if strings.HasPrefix(raw[i:], "<|") {
-			if end := strings.Index(raw[i+2:], "|>"); end >= 0 && end <= 32 {
-				tok := raw[i : i+2+end+2]
-				if soulxNativeTags[tok] {
-					st.WriteByte(' ')
-					fmt.Fprintf(&pr, "[[sx|\uE000%d\uE001]]", len(tags))
-					tags = append(tags, tok)
-					i += len(tok)
-					continue
-				}
-			}
-		}
-		st.WriteByte(raw[i])
-		pr.WriteByte(raw[i])
-		i++
-	}
-	if len(tags) == 0 {
-		return raw, raw, nil
-	}
-	return st.String(), pr.String(), tags
-}
-
-// restoreSoulXTags substitutes extractSoulXTags placeholders back to
-// SoulX-Podcast's native <|...|> tokens.
-func restoreSoulXTags(s string, tags []string) string {
-	for idx, tok := range tags {
-		s = strings.ReplaceAll(s, fmt.Sprintf("\uE000%d\uE001", idx), tok)
-	}
-	return s
-}
-
-// countSoulXTags returns how many native SoulX paralinguistic tokens s has.
-func countSoulXTags(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		j := strings.Index(s[i:], "<|")
-		if j < 0 {
-			break
-		}
-		i += j
-		end := strings.Index(s[i+2:], "|>")
-		if end >= 0 && end <= 32 && soulxNativeTags[s[i:i+2+end+2]] {
-			n++
-			i += end + 4
-			continue
-		}
-		i += 2
-	}
-	return n
-}
-
-// hasSoulXTag reports whether s already contains a SoulX native tag.
-func hasSoulXTag(s string) bool { return countSoulXTags(s) > 0 }
-
 // dialogues plans the chapter's segments: by line, its step. lineSteps
 // gives each line's own steps (its fallback) unless fallback has a step
 // for it (its character track).
@@ -301,6 +126,7 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 	out := map[int]*dialogueStep{}
 	r := cr.r
 	refs := map[string]int{} // voice key → index in a segment's refs
+	lastLaugh := map[int]int{}
 	oneTrack := OneTrackDialogue(dialogueInfo.Family)
 	lim := dialogue.LimitsFor(dialogueInfo.Family)
 	groups, seeds := dialogueGroups(p.Lines, lim), []int64(nil)
@@ -316,6 +142,7 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 		}
 		j.model, j.oneTrack, j.seed, j.lang = p.Production.DialogueModel, oneTrack, p.Seed+off, p.Lang
 		clear(refs)
+		clear(lastLaugh)
 		h := sha256.New()
 		fmt.Fprintf(h, "%s\x00%s\x00%s\x00%d\x00%v\x00", dialogueVersion, p.Production.DialogueModel, dialogueInfo.Revision, j.seed, p.Production.DialogueTags)
 		for _, li := range g {
@@ -323,7 +150,7 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 			sp := l.Spans[0]
 			k, ok := refs[sp.Voice]
 			if !ok {
-				ref, chunk, err := cr.dialogueRef(p, li, take, planOf, info, modelPath)
+				ref, chunk, err := cr.dialogueRef(p, li, take, planOf, info, modelPath, dialogueInfo)
 				if err != nil {
 					return nil, err
 				}
@@ -353,14 +180,31 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 				}
 				tagged = say
 			}
+			if !oneTrack {
+				tagged, say = cleanSoulXLaughter(tagged, say)
+			}
 			if j.lang == "" {
 				j.lang = "en"
 				if cjkShare(say) >= 0.3 {
 					j.lang = "zh"
 				}
 			}
+			turnIdx := len(j.speakers)
 			if p.Production.DialogueTags && !oneTrack && !hasSoulXTag(tagged) { // SoulX-Podcast's tags
-				tagged = dialogueTag(l) + tagged
+				tag := dialogueTag(l)
+				if tag == "<|laughter|>" {
+					if prev, had := lastLaugh[k]; had && turnIdx-prev < dialogueLaughCooldown {
+						tag = ""
+					}
+				}
+				if tag != "" {
+					if next, ok := insertDialogueTag(tagged, tag); ok {
+						tagged = next
+					}
+				}
+			}
+			if !oneTrack && (strings.Contains(tagged, "<|laughter|>") || strings.Contains(tagged, "<|chuckling|>")) {
+				lastLaugh[k] = turnIdx
 			}
 			j.speakers = append(j.speakers, k)
 			j.texts = append(j.texts, say)
@@ -400,11 +244,13 @@ func spokenText(pl plan.Plan) string {
 }
 
 // dialogueRef is the reference of line li's voice: a cloned voice's clip
-// and transcript, a designed voice's reference, else the portable line on
-// the story's model (its chunk, made when the segment is: dialogueRun).
+// and transcript, a designed voice's reference, else a synthesized
+// reference clip on the story's model (for SoulX-Podcast stories: the
+// lively podcast reference text + smiling delivery instruction; for books
+// or other dialogue models: PortableLine in plain delivery).
 func (cr chapterRenderer) dialogueRef(p *ChapterParams, li int,
 	take func(int, SpanSpec, string) (core.Take, *int64, map[string]string, error), planOf func(core.Take, string) plan.Plan,
-	info ModelInfo, modelPath string) (dialogueRef, *renderChunk, error) {
+	info ModelInfo, modelPath string, dialogueInfo ModelInfo) (dialogueRef, *renderChunk, error) {
 	sp := p.Lines[li].Spans[0]
 	v := p.Voices[sp.Voice]
 	audio, text := v.RefAudio, strings.TrimSpace(v.RefText)
@@ -425,7 +271,14 @@ func (cr chapterRenderer) dialogueRef(p *ChapterParams, li int,
 		lang = info.Lang(v.Language, v.Voice)
 	}
 	line := PortableLine(lang)
-	// The voice in its plain delivery: no emotion, scene or instruction.
+	podcastStyle := ""
+	if !p.book() && dialogueInfo.Family == "soulx_podcast" {
+		line = vd.PodcastRefLine(lang)
+		podcastStyle = vd.PodcastRefStyle(lang)
+	}
+	// Clear line-specific delivery/scene/speed/repeat so the reference clip
+	// stays clean; for SoulX-Podcast stories, attach the lively podcast style
+	// directly to instruct-capable models via withDelivery.
 	saved, scene := p.Lines[li], p.Scene
 	p.Lines[li].Emotion, p.Lines[li].Intensity, p.Lines[li].Direction, p.Lines[li].Persona, p.Lines[li].Speed = "", 0, "", "", 0
 	p.Lines[li].Repeat, p.Scene = 0, ""
@@ -433,6 +286,9 @@ func (cr chapterRenderer) dialogueRef(p *ChapterParams, li int,
 	p.Lines[li], p.Scene = saved, scene
 	if err != nil {
 		return dialogueRef{}, nil, err
+	}
+	if podcastStyle != "" {
+		withDelivery(&t, info, podcastStyle)
 	}
 	pl := planOf(t, line)
 	chunks, err := cr.r.chunks(&RenderParams{Take: t, Workflow: p.Workflow}, &pl, info, modelPath, seed, cr.r.longformChunkDir(), nil)

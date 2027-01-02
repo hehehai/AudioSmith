@@ -551,16 +551,56 @@ func TestDialogueTurnGapsAndInterjections(t *testing.T) {
 		prev, cur LineSpec
 		want      float64
 	}{
-		{"trailing", PacingDialogue, line(a, "a", "我本来以为……"), line(b, "b", "结果完全不是这样！"), 0.03},
-		{"interjection", PacingDialogue, line(a, "a", "我昨天居然碰见他了。"), line(b, "b", "[laughter]真的吗？"), 0.06},
-		{"question", PacingDialogue, line(a, "a", "你觉得这个方案怎么样？"), line(b, "b", "我觉得整体思路挺清晰的。"), 0.08},
-		{"same", PacingDialogue, line(a, "a", "先说第一点。"), line(a, "a", "再说第二点。"), 0.09},
-		{"statement", PacingDialogue, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.14},
-		{"reading_scale", PacingReading, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.196},
-		{"explicit_pause", PacingDialogue, LineSpec{Character: a, PauseAfter: 600, Spans: []SpanSpec{{Voice: "a", Text: "停一下。"}}}, line(b, "b", "好。"), 0.6},
+		{"trailing", PacingDialogue, line(a, "a", "我本来以为……"), line(b, "b", "结果完全不是这样！"), 0.04},
+		{"interjection", PacingDialogue, line(a, "a", "我昨天居然碰见他了。"), line(b, "b", "[laughter]真的吗？"), 0.08},
+		{"interjection_no_bonus_after_long", PacingDialogue, line(a, "a", "我觉得这件事的核心其实在于大家对时间的感知完全不一样，每次复盘都能看出新的问题！"), line(b, "b", "真的假的？"), 0.08},
+		{"question", PacingDialogue, line(a, "a", "你觉得这个方案怎么样？"), line(b, "b", "我觉得整体思路挺清晰的。"), 0.16},
+		{"same", PacingDialogue, line(a, "a", "先说第一点。"), line(a, "a", "再说第二点。"), 0.14},
+		{"same_no_bonus", PacingDialogue, line(a, "a", "天哪，[laughter] 这也太真实了！"), line(a, "a", "[sigh] 我真服了。"), 0.14},
+		{"statement", PacingDialogue, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.26},
+		{"reading_scale", PacingReading, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.364},
+		{"relaxed_scale", PacingRelaxed, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "同意，不过细节上还要再打磨一下。"), 0.494},
+		{"bonus_after_long_point", PacingDialogue, line(a, "a", "我觉得这件事的核心其实在于大家对时间的感知完全不一样，每次复盘都能看出完全不同的细节和节奏问题。"), line(b, "b", "同意，这个角度确实很有启发。"), 0.38},
+		{"bonus_after_laughter", PacingDialogue, line(a, "a", "别提了，[laughter] 上周我也撞见他了。"), line(b, "b", "那你们后来聊了些什么呀。"), 0.38},
+		{"bonus_after_exclamation", PacingDialogue, line(a, "a", "这也太离谱了吧！"), line(b, "b", "确实，我当时直接愣住了。"), 0.38},
+		{"bonus_before_sigh", PacingDialogue, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "[sigh] 可是排期真的太紧了。"), 0.40},
+		{"bonus_before_throat_clear", PacingDialogue, line(a, "a", "这个方案我觉得整体上可行。"), line(b, "b", "[清嗓] 那咱们正式进入下一话题。"), 0.40},
+		{"bonus_stacked_capped_at_200ms", PacingDialogue, line(a, "a", "天哪，[laughter] 这也太离谱了吧！"), line(b, "b", "[sigh] 说实话我也有点无奈。"), 0.46},
+		{"bonus_reading_scaled", PacingReading, line(a, "a", "这也太离谱了吧！"), line(b, "b", "确实，我当时直接愣住了。"), 0.532},
+		{"trailing_no_bonus", PacingDialogue, line(a, "a", "天哪，[laughter] 我本来以为……"), line(b, "b", "[sigh] 结果完全不是这样。"), 0.04},
+		{"explicit_pause", PacingDialogue, LineSpec{Character: a, PauseAfter: 600, Spans: []SpanSpec{{Voice: "a", Text: "停一下！"}}}, line(b, "b", "[sigh] 好吧，我们休息一下。"), 0.6},
 	} {
 		if got := dialogueTurnGap(c.pacing, c.prev, c.cur, false); math.Abs(got-c.want) > 0.001 {
 			t.Errorf("%s: got %.3f, want %.3f", c.name, got, c.want)
 		}
+	}
+}
+
+func TestLevelGainsPreservesParalinguisticDynamics(t *testing.T) {
+	places := []LinePlace{{Start: 0, End: 2}, {Start: 2.2, End: 4}, {Start: 4.2, End: 6}, {Start: 6.2, End: 8}}
+	who := []string{"a", "a", "a", "a"}
+	// Median of {-28, -20, -20, -12} is -20.
+	// Line 0 (-28 LUFS): quiet paralinguistic line → upward boost capped at +1.5 dB (instead of +5.0 dB).
+	// Line 3 (-12 LUFS): loud paralinguistic line → downward attenuation still allowed down to -5.0 dB.
+	lufs := []float64{-28, -20, -20, -12}
+	soft := []bool{true, false, false, true}
+	got := levelGainsCapped(places, who, lufs, soft)
+	want := "[{0 2 1.5} {6.2 8 -5}]"
+	if fmt.Sprint(got) != want {
+		t.Errorf("levelGainsCapped = %v, want %s", got, want)
+	}
+	// Normal non-soft quiet line still receives full +5.0 dB cap.
+	gotNormal := levelGainsCapped(places, who, lufs, []bool{false, false, false, false})
+	if gotNormal[0].db != levelMaxDB {
+		t.Errorf("normal boost = %v, want %v", gotNormal[0].db, levelMaxDB)
+	}
+	// Verify preserveDynamicsLine recognises tags and short interjections.
+	if !preserveDynamicsLine(LineSpec{Spans: []SpanSpec{{Text: "天哪，[laughter] 太好笑了。"}}}) ||
+		!preserveDynamicsLine(LineSpec{Spans: []SpanSpec{{Text: "<|sigh|>好累啊，今天不想动了。"}}}) ||
+		!preserveDynamicsLine(LineSpec{Spans: []SpanSpec{{Text: "真的假的？"}}}) {
+		t.Error("expected paralinguistic/interjection lines to preserve dynamics")
+	}
+	if preserveDynamicsLine(LineSpec{Spans: []SpanSpec{{Text: "这个方案我觉得整体上可行，细节再打磨一下。"}}}) {
+		t.Error("normal spoken line should not be marked soft")
 	}
 }

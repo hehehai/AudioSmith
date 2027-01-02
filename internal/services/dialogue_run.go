@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -61,6 +62,32 @@ const (
 
 // errDialogueLength: a line far shorter or longer than its text.
 var errDialogueLength = errors.New("the line is far shorter or longer than its text")
+
+// errRunawayLaugh: the recognizer heard 3+ consecutive mechanical laugh
+// syllables on a <|laughter|> turn whose clean text does not contain them.
+// Triggers a single soft retry with a slightly warmer temperature; never
+// falls back to single-line TTS.
+var errRunawayLaugh = errors.New("runaway repetitive laughter")
+
+// runawayLaughTemp slightly warms SoulX-Podcast sampling on the soft retry
+// for errRunawayLaugh so the retried laughter breaks out of repetitive bursts.
+const runawayLaughTemp = 0.64
+
+var (
+	reTripleCJKLaugh   = regexp.MustCompile(`哈(?:[\s,，、!！~～-]*哈){2,}|呵(?:[\s,，、!！~～-]*呵){2,}|嘿(?:[\s,，、!！~～-]*嘿){2,}|嘻(?:[\s,，、!！~～-]*嘻){2,}`)
+	reTripleLatinLaugh = regexp.MustCompile(`(?i)(?:^|[^a-z])(?:ha(?:[\s,，、!！~～-]*ha){2,}h?|he(?:[\s,，、!！~～-]*he){2,}h?)(?:$|[^a-z])`)
+)
+
+func hasTripleLaughter(s string) bool {
+	return reTripleCJKLaugh.MatchString(s) || reTripleLatinLaugh.MatchString(s)
+}
+
+// hasRunawayLaughter reports whether heardText contains 3+ consecutive
+// mechanical laugh syllables ("哈哈哈", "呵呵呵", "嘿嘿嘿", "嘻嘻嘻",
+// "hahaha", "hehehe", ignoring commas/spaces) not present in cleanText.
+func hasRunawayLaughter(cleanText, heardText string) bool {
+	return !hasTripleLaughter(cleanText) && hasTripleLaughter(heardText)
+}
 
 // Why a line was not made by the dialogue model (dialogueReason), as a
 // dub's Render.FallbackReason will say it.
@@ -209,11 +236,28 @@ func (dr dialogueRunner) Run(ctx context.Context, j *dialogueJob) (dialogueOutco
 			return out, &jobs.Error{Code: CodeRenderFailed, Message: fmt.Sprintf("the dialogue model returned no line %d", k+1)}
 		}
 		err := dr.checkLine(ctx, j, k, files[k])
-		if err != nil && ctx.Err() == nil {
+		if errors.Is(err, errRunawayLaugh) && ctx.Err() == nil {
+			// Soft retry once with a new seed and slightly warmer temperature;
+			// keep the original valid take if the retry still fails.
+			dr.log("dialogue line %d: %v; soft-retrying with warmer temperature", k+1, err)
+			out.redone++
+			temp := runawayLaughTemp
+			f, c, err2 := dr.continueLine(ctx, j, speakers, k, codes[:k], dialogueRedoSeed(j.seed, k, 0), &temp, fmt.Sprintf("%s/line-%d", dir, k))
+			if err2 == nil && ctx.Err() == nil {
+				if err3 := dr.checkLine(ctx, j, k, f); err3 == nil {
+					files[k], codes[k] = f, c
+				} else if ctx.Err() == nil {
+					dr.log("dialogue line %d: soft retry %v; keeping original take", k+1, err3)
+				}
+			} else if err2 != nil && ctx.Err() == nil {
+				dr.log("dialogue line %d: soft retry %v; keeping original take", k+1, err2)
+			}
+			err = nil
+		} else if err != nil && ctx.Err() == nil {
 			// Once more with the same context and another seed.
 			dr.log("dialogue line %d: %v; making it again", k+1, err)
 			out.redone++
-			f, c, err2 := dr.continueLine(ctx, j, speakers, k, codes[:k], dialogueRedoSeed(j.seed, k, 0), fmt.Sprintf("%s/line-%d", dir, k))
+			f, c, err2 := dr.continueLine(ctx, j, speakers, k, codes[:k], dialogueRedoSeed(j.seed, k, 0), nil, fmt.Sprintf("%s/line-%d", dir, k))
 			if err2 == nil {
 				files[k], codes[k] = f, c
 				err = dr.checkLine(ctx, j, k, f)
@@ -271,9 +315,10 @@ func dialogueRedoSeed(seed int64, k, attempt int) int64 {
 var errNoLine = errors.New("the dialogue model returned no line")
 
 // continueLine makes line k after the lines before it (ctxCodes: their
-// codes, the context) with seed in dir; returns its file and codes.
+// codes, the context) with seed and optional sampling temperature in dir;
+// returns its file and codes.
 func (dr dialogueRunner) continueLine(ctx context.Context, j *dialogueJob, speakers []proto.DialogueSpeaker, k int, ctxCodes [][]int,
-	seed int64, dir string) (string, []int, error) {
+	seed int64, temp *float64, dir string) (string, []int, error) {
 	turns := make([]proto.DialogueTurn, k+1)
 	for i := range turns {
 		turns[i] = proto.DialogueTurn{Speaker: speakers[j.speakers[i]].ID, Text: j.turnText(i)}
@@ -284,7 +329,7 @@ func (dr dialogueRunner) continueLine(ctx context.Context, j *dialogueJob, speak
 			turns[i].Codes = ctxCodes[i]
 		}
 	}
-	params := proto.DialogueParams{Model: j.model, ModelPath: j.modelPath, Speakers: speakers, Turns: turns, OutputDir: dir, Bits: 32, Seed: &seed}
+	params := proto.DialogueParams{Model: j.model, ModelPath: j.modelPath, Speakers: speakers, Turns: turns, OutputDir: dir, Bits: 32, Seed: &seed, Temperature: temp}
 	var res proto.DialogueResult
 	if err := dr.call(ctx, proto.MethodTTSDialogue, j.model, &params, &res, nil); err != nil {
 		return "", nil, err
@@ -315,12 +360,23 @@ func (dr dialogueRunner) Redo(ctx context.Context, j *dialogueJob, k int, ctxCod
 	dir := fmt.Sprintf("%s-%s-redo-%d", dr.tmp, j.key, k)
 	defer os.RemoveAll(dir)
 	var failed error
+	var softFile string
+	var softCodes []int
 	for attempt := range 2 {
-		f, codes, err := dr.continueLine(ctx, j, speakers, k, ctxCodes, dialogueRedoSeed(j.seed, k, attempt), fmt.Sprintf("%s/%d", dir, attempt))
+		var temp *float64
+		if attempt > 0 && errors.Is(failed, errRunawayLaugh) {
+			t := runawayLaughTemp
+			temp = &t
+		}
+		f, codes, err := dr.continueLine(ctx, j, speakers, k, ctxCodes, dialogueRedoSeed(j.seed, k, attempt), temp, fmt.Sprintf("%s/%d", dir, attempt))
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err != nil {
+			if softFile != "" {
+				out := dialogueOutcome{failed: map[int]error{}}
+				return dr.keep(j, k, softFile, softCodes, nil, &out)
+			}
 			return err
 		}
 		if failed = dr.checkLine(ctx, j, k, f); failed == nil {
@@ -330,7 +386,14 @@ func (dr dialogueRunner) Redo(ctx context.Context, j *dialogueJob, k int, ctxCod
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if errors.Is(failed, errRunawayLaugh) && softFile == "" {
+			softFile, softCodes = f, codes
+		}
 		dr.log("dialogue line %d: %v", k+1, failed)
+	}
+	if softFile != "" {
+		out := dialogueOutcome{failed: map[int]error{}}
+		return dr.keep(j, k, softFile, softCodes, nil, &out)
 	}
 	out := dialogueOutcome{failed: map[int]error{}}
 	dr.keep(j, k, "", nil, failed, &out)
@@ -401,6 +464,9 @@ func (dr dialogueRunner) check(ctx context.Context, j *dialogueJob, k int, path 
 	}
 	if d := dub.Drift(foldPronouns(j.texts[k]), foldPronouns(tr.Text)); d > cutMaxCER {
 		return fmt.Errorf("heard %q (error rate %.2f): %w", tr.Text, d, errCutHeard)
+	}
+	if strings.Contains(j.turnText(k), "<|laughter|>") && hasRunawayLaughter(j.texts[k], tr.Text) {
+		return fmt.Errorf("heard %q: %w", tr.Text, errRunawayLaugh)
 	}
 	return nil
 }

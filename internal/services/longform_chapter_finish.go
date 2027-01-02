@@ -93,13 +93,15 @@ func (cx *chapterRun) levelGains() func() []lineGain {
 			return g
 		}
 		who := make([]string, len(p.Lines))
+		soft := make([]bool, len(p.Lines))
 		for i, l := range p.Lines {
 			who[i] = l.Character
 			if len(l.Spans) > 0 {
 				who[i] += "\x00" + l.Spans[0].Voice
 			}
+			soft[i] = preserveDynamicsLine(l) || (cx.made[i] && p.Production.DialogueTags && dialogueTag(l) != "")
 		}
-		g := levelGains(res.Lines, who, lufs)
+		g := levelGainsCapped(res.Lines, who, lufs, soft)
 		res.Levelled = len(g)
 		return g
 	}

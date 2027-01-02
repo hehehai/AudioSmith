@@ -92,8 +92,8 @@ const Instructions = "AudioSmith is a local voice & music app on this Mac (MLX, 
 	"- generate_speech: text to WAV; voice = saved (list_voices), built-in (list_models) or empty; " +
 	"output \"file\" (+ filename) or \"inline\"; instructions = delivery; " +
 	"align: true / subtitle_format for word timestamps. Single-turn dialogue models need cloned voice (ref_text for SoulX/MOSS).\n" +
-	"- Non-verbal tags: prefer English [laughter]/[chuckle]/[sigh]/[breath]/[cough]/[throat_clearing] (zh/ja/es aliases auto-normalize); " +
-	"only list_models non_verbal models voice them (others strip cleanly; use instructions on Qwen3-TTS/VoxCPM2).\n" +
+	"- Non-verbal tags: prefer [laughter]/[chuckle]/[sigh]/[breath]/[cough]/[throat_clearing] (zh/ja/es auto-normalize); " +
+	"place [laughter] mid-clause without haha/哈哈 (1–3/scene); only list_models non_verbal models voice them (others strip cleanly).\n" +
 	"- Music: list_music_models, list_music_styles, assist_music_writing (write_lyrics, next_section, find_rhymes, refine_prompt, suggest_instruments), " +
 	"generate_music (prompt, lyrics, instrumental, duration, bpm, key, model, align, subtitle_format; honour credit), polish_music (take_id/path, preset, normalize).\n" +
 	"- Japanese (voicevox): credit \"VOICEVOX:<character>\" when published.\n" +

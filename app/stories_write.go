@@ -40,7 +40,7 @@ Rules:
 - Write in the language of the description.
 - Conversational back-and-forth: short, speakable turns that pick up on the previous speaker's words, with natural questions, quick interjections and follow-ups instead of stiff written monologues.
 - Clean speech with no filler words (um, uh, er, 嗯, 啊, 呃, 那个, 就是说) and no mindless repetition.
-- Where a moment genuinely calls for it (at most 2 to 4 times in the scene), sprinkle inline tags [laughter], [sigh] or [breath] naturally inside a character's line.
+- Where a moment genuinely calls for it (at most 1 to 3 times in the scene), sprinkle inline tags [laughter], [sigh] or [breath] naturally: place [laughter] right after a short lead-in clause punctuation (e.g. "天哪，[laughter] 这也太真实了" or "Oh really, [laughter] I had no idea"), never at the very start of a line, never alongside written laugh words (哈哈/呵呵/haha), and never on consecutive turns by the same character.
 - No stage directions, sound effects, emojis or Markdown other than the title line.
 - Short names, the same spelling every time.`
 
