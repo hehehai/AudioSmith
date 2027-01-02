@@ -305,7 +305,9 @@ func TestSoftwareUpdateSettings(t *testing.T) {
 
 	e = newUpdatesApp(t, "0.4.0", true)
 	e.tt.Resize(1100, 2400)
-	e.a.updateSettings(func(s *settings.Settings) { s.Updates.LastCheck = time.Date(2026, 10, 16, 9, 30, 0, 0, time.Local) })
+	e.a.updateSettings(func(s *settings.Settings) {
+		s.Updates.LastCheck = time.Date(time.Now().Year(), 10, 16, 9, 30, 0, 0, time.Local)
+	})
 	e.a.navigate("/settings/about")
 	e.tt.Frame()
 	e.tt.Frame()
