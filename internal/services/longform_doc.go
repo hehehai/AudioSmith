@@ -123,6 +123,10 @@ type StoryLine struct {
 	// EmotionByUser: the user set the emotion, intensity, turn or
 	// direction; the director keeps them when it directs again.
 	EmotionByUser bool `json:"emotionByUser,omitempty"`
+	// Reroll is the take index of this line (0 = default take; incremented
+	// each time the user clicks "Try another take" to re-synthesise only
+	// this line with a new seed/temperature).
+	Reroll int `json:"reroll,omitempty"`
 }
 
 // Direction intensities (StoryLine.Intensity).

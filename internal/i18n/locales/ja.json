@@ -3774,6 +3774,8 @@
   "True speaks the characters' lines (a story's, or an audiobook's dialogue blocks: on by default once it has some) with a dialogue model (Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the project's model, and a block is read line by line without it. dialogue_model picks it: soulx (%s, the default; 16 GB of memory, up to 64 turns / 3,200 CJK chars per continuous segment, keeps [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing]—common zh/ja/es aliases auto-normalize—and native %s, %s, %s, %s, %s, %s), moss (%s; 24 GB, up to five voices, a scene as one recording) or vibevoice (%s; 16 GB, up to four voices, a scene as one recording).": "true にするとキャラクターのセリフ（ストーリーのセリフ、またはオーディオブックの会話ブロック：ブロックがあると既定でオン）を対話モデル（中国語・英語）でシーン単位に連続生成し、直前の発話を踏まえた掛け合いになります（ナレーションはプロジェクトのモデル、オフ時は1行ずつ生成）。dialogue_model で選択：soulx（%s、既定；16 GB メモリ、1セグメント最大64ターン／3,200文字の連続文脈、[laughter]・[chuckle]・[sigh]・[breath]・[cough]・[throat_clearing]（中・日・西語の別名は自動正規化）およびネイティブ %s・%s・%s・%s・%s・%s をそのまま保持）、moss（%s；24 GB、最大5ボイス、1シーン一括収録）、vibevoice（%s；16 GB、最大4ボイス、1シーン一括収録）。",
   "Try a line": "試しに読む",
   "Try again": "再試行",
+  "Try another take": "別テイクを生成",
+  "Try another take (take %d)": "別テイクを生成（テイク %d）",
   "Try it": "試す",
   "Try the error sound": "エラー音を試聴",
   "Try the start sound": "開始音を試聴",

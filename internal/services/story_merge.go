@@ -35,7 +35,7 @@ func mergeGroups(lines []LineSpec, info ModelInfo, varyRepeats bool) [][]int {
 	maxCJK := min(mergeMaxCJK, max(info.MaxCharsCJK*8/10, 1))
 	maxChars := min(mergeMaxChars, max(info.MaxChars*8/10, 1))
 	mergeable := func(l LineSpec) bool {
-		if len(l.Spans) != 1 || strings.Contains(strings.ToLower(l.Spans[0].Text), "[pause") || (varyRepeats && l.Repeat > 0) {
+		if len(l.Spans) != 1 || strings.Contains(strings.ToLower(l.Spans[0].Text), "[pause") || (varyRepeats && l.Repeat > 0) || l.Reroll > 0 {
 			return false
 		}
 		return hasSpeech(l.Spans[0].Text)

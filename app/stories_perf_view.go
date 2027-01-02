@@ -301,9 +301,13 @@ func (a *app) lineEmotion(l *services.StoryLine, locked bool) {
 		uiSelect(localPtr(&cur), labels).Key("line-emotion").Label(i18n.T("Emotion")).Style(s.Width(px(t, 120)), s.Shrink(1), s.MinWidth(px(t, 80))).Disabled(locked).OnChange(func() {
 			a.pullPtr(&cur)
 			defer a.bump()
+			prev := l.Emotion
 			l.Emotion, l.EmotionByUser = "", true
 			if i := slices.Index(labels, cur); i > 0 {
 				l.Emotion = services.Emotions[i-1]
+			}
+			if l.Emotion != prev {
+				l.Reroll = 0
 			}
 		})
 		il := emotionIntensityLabels()

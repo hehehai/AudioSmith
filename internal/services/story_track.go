@@ -138,7 +138,7 @@ func trackGroups(lines []LineSpec, info ModelInfo) [][]int {
 	}
 	var order []string
 	for i, l := range lines {
-		if len(l.Spans) != 1 || l.Character == "" || l.Emotion == "" || strings.Contains(strings.ToLower(l.Spans[0].Text), "[pause") ||
+		if len(l.Spans) != 1 || l.Character == "" || l.Emotion == "" || l.Reroll > 0 || strings.Contains(strings.ToLower(l.Spans[0].Text), "[pause") ||
 			!hasSpeech(l.Spans[0].Text) {
 			continue
 		}

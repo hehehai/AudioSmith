@@ -101,7 +101,11 @@ func (cr chapterRenderer) program(ctx context.Context, p *ChapterParams, info Mo
 		}
 		if ds, ok := dialogued[li]; ok {
 			steps = append(steps, chapterStep{chunk: ds.chunk, line: li, dialogue: ds})
-			fmt.Fprintf(h, "dialogue %s %d\x00", ds.seg.job.key, ds.k)
+			if rr := p.Lines[li].Reroll; rr > 0 {
+				fmt.Fprintf(h, "dialogue %s %d r%d\x00", ds.seg.job.key, ds.k, rr)
+			} else {
+				fmt.Fprintf(h, "dialogue %s %d\x00", ds.seg.job.key, ds.k)
+			}
 			continue
 		}
 		if ts, ok := tracked[li]; ok {
@@ -167,6 +171,13 @@ func (pg *chapterProgram) take(li int, sp SpanSpec, say string) (core.Take, *int
 	if p.Production.VaryRepeats && l.Repeat > 0 {
 		seed += int64(l.Repeat)
 		extra = map[string]string{"repeat": strconv.Itoa(l.Repeat)}
+	}
+	if l.Reroll > 0 {
+		seed += int64(l.Reroll) * 7919
+		if extra == nil {
+			extra = map[string]string{}
+		}
+		extra["reroll"] = strconv.Itoa(l.Reroll)
 	}
 	return t, &seed, extra, nil
 }

@@ -168,7 +168,7 @@ func (c *compiler) story() {
 			return key, who, true
 		})
 		for _, ls := range lines {
-			ls.ID, ls.Speed, ls.PauseAfter = l.ID, speed, l.PauseAfter
+			ls.ID, ls.Speed, ls.PauseAfter, ls.Reroll = l.ID, speed, l.PauseAfter, l.Reroll
 			ls.Direction, ls.Persona = strings.TrimSpace(l.Direction), persona
 			if ls.Direction != "" {
 				ls.Intensity = min(max(l.Intensity, 0), IntensityStrong)

@@ -304,7 +304,9 @@ func (a *app) startLf(p *lfPage, what string) {
 		if n < 0 || n >= len(spec.Chapters) {
 			return
 		}
-		spec.Chapters = spec.Chapters[n : n+1]
+		ch := spec.Chapters[n]
+		ch.Index = n
+		spec.Chapters = []services.ChapterSpec{ch}
 		spec.Audition = true
 	case strings.HasPrefix(what, "line:"):
 		ch, ok := lineSpec(&spec, strings.TrimPrefix(what, "line:"))
@@ -352,6 +354,48 @@ func (a *app) startLf(p *lfPage, what string) {
 			a.sortRecent()
 		})
 	})
+}
+
+// rerollStoryLine increments line i's take counter, saves the document and
+// triggers a re-render: when the story already has a full render (p.render),
+// it refreshes the full render (unchanged chapters/turns hit cache while the
+// main player and exports seamlessly pick up the new take); otherwise it
+// re-renders just the chapter audition containing line i.
+func (a *app) rerollStoryLine(p *lfPage, i int) {
+	if i < 0 || i >= len(p.doc.Lines) || p.doc.Lines[i].Chapter {
+		return
+	}
+	l := &p.doc.Lines[i]
+	if strings.TrimSpace(l.Text) == "" {
+		return
+	}
+	l.Reroll++
+	delete(p.auditions, "line:"+l.ID)
+	a.compileLf(p)
+	a.saveLfDraft(p)
+	p.fp = a.lfFingerprint(p)
+	chIdx := -1
+	for ci, ch := range p.spec.Chapters {
+		for _, cl := range ch.Lines {
+			if cl.ID == l.ID {
+				chIdx = ci
+				break
+			}
+		}
+		if chIdx >= 0 {
+			break
+		}
+	}
+	if chIdx < 0 {
+		return
+	}
+	chKey := "chapter:" + strconv.Itoa(chIdx)
+	if p.render != "" && a.lfRenders[p.render] != nil {
+		delete(p.auditions, chKey)
+		a.startLf(p, "")
+		return
+	}
+	a.startLf(p, chKey)
 }
 
 // lineID is the id of story line i ("" for an audiobook).

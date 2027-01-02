@@ -3774,6 +3774,8 @@
   "True speaks the characters' lines (a story's, or an audiobook's dialogue blocks: on by default once it has some) with a dialogue model (Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the project's model, and a block is read line by line without it. dialogue_model picks it: soulx (%s, the default; 16 GB of memory, up to 64 turns / 3,200 CJK chars per continuous segment, keeps [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing]—common zh/ja/es aliases auto-normalize—and native %s, %s, %s, %s, %s, %s), moss (%s; 24 GB, up to five voices, a scene as one recording) or vibevoice (%s; 16 GB, up to four voices, a scene as one recording).": "true hace que un modelo de diálogo (chino e inglés) locute las líneas de los personajes (de una historia, o los bloques de diálogo de un audiolibro: activo por defecto si hay bloques) escena a escena, oyendo cada línea las anteriores; la narración sigue con el modelo del proyecto y, desactivado, se lee línea a línea. dialogue_model lo elige: soulx (%s, predeterminado; 16 GB de memoria, hasta 64 turnos / 3200 caracteres CJK por segmento continuo, conserva [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing] —alias comunes zh/ja/es se normalizan solos— y nativas %s, %s, %s, %s, %s, %s), moss (%s; 24 GB, hasta cinco voces, una escena en una toma) o vibevoice (%s; 16 GB, hasta cuatro voces, una escena en una toma).",
   "Try a line": "Probar una línea",
   "Try again": "Reintentar",
+  "Try another take": "Probar otra toma",
+  "Try another take (take %d)": "Probar otra toma (toma %d)",
   "Try it": "Probar",
   "Try the error sound": "Probar sonido de error",
   "Try the start sound": "Probar sonido de inicio",

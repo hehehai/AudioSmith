@@ -137,6 +137,8 @@ type dialogueJob struct {
 	seed             int64
 	key              string   // names the temporary files
 	paths            []string // per line: its file in the cache
+	basePaths        []string // per line: default (reroll == 0) cache path
+	rerolls          []int    // per line: user reroll count (0 = default)
 	// report follows the segment's call (nil: none).
 	report func(jobs.Progress)
 	// check checks line k's file (nil: dialogueRunner.check).
@@ -198,6 +200,9 @@ func (dr dialogueRunner) Run(ctx context.Context, j *dialogueJob) (dialogueOutco
 	}
 	out.cached = false
 	clear(out.failed)
+	if handled, err := dr.tryIncremental(ctx, j, &out); handled {
+		return out, err
+	}
 	speakers, err := dr.references(ctx, j)
 	if err != nil {
 		return out, err
@@ -234,6 +239,12 @@ func (dr dialogueRunner) Run(ctx context.Context, j *dialogueJob) (dialogueOutco
 	for k := range j.texts {
 		if files[k] == "" {
 			return out, &jobs.Error{Code: CodeRenderFailed, Message: fmt.Sprintf("the dialogue model returned no line %d", k+1)}
+		}
+		if rr := j.rerollAt(k); rr > 0 && ctx.Err() == nil {
+			seed, temp := dialogueRerollParams(j.seed, k, rr)
+			if f, c, err2 := dr.continueLine(ctx, j, speakers, k, codes[:k], seed, temp, fmt.Sprintf("%s/reroll-%d", dir, k)); err2 == nil {
+				files[k], codes[k] = f, c
+			}
 		}
 		err := dr.checkLine(ctx, j, k, files[k])
 		if errors.Is(err, errRunawayLaugh) && ctx.Err() == nil {
@@ -319,6 +330,11 @@ var errNoLine = errors.New("the dialogue model returned no line")
 // returns its file and codes.
 func (dr dialogueRunner) continueLine(ctx context.Context, j *dialogueJob, speakers []proto.DialogueSpeaker, k int, ctxCodes [][]int,
 	seed int64, temp *float64, dir string) (string, []int, error) {
+	return dr.continueLineReport(ctx, j, speakers, k, ctxCodes, seed, temp, dir, nil)
+}
+
+func (dr dialogueRunner) continueLineReport(ctx context.Context, j *dialogueJob, speakers []proto.DialogueSpeaker, k int, ctxCodes [][]int,
+	seed int64, temp *float64, dir string, report func(jobs.Progress)) (string, []int, error) {
 	turns := make([]proto.DialogueTurn, k+1)
 	for i := range turns {
 		turns[i] = proto.DialogueTurn{Speaker: speakers[j.speakers[i]].ID, Text: j.turnText(i)}
@@ -331,7 +347,7 @@ func (dr dialogueRunner) continueLine(ctx context.Context, j *dialogueJob, speak
 	}
 	params := proto.DialogueParams{Model: j.model, ModelPath: j.modelPath, Speakers: speakers, Turns: turns, OutputDir: dir, Bits: 32, Seed: &seed, Temperature: temp}
 	var res proto.DialogueResult
-	if err := dr.call(ctx, proto.MethodTTSDialogue, j.model, &params, &res, nil); err != nil {
+	if err := dr.call(ctx, proto.MethodTTSDialogue, j.model, &params, &res, report); err != nil {
 		return "", nil, err
 	}
 	if res.Mixed != nil {

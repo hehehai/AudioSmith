@@ -187,6 +187,7 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 	var after func() // a change to the lines, made once they are built
 	spokenNum := storySpokenNumbers(lines)
 	castLabels, castIDs := storyCastOptions(p.doc.Cast)
+	lineChapters := storyLineChapters(&p.spec)
 	indices := make([]int, len(lines))
 	for i := range indices {
 		indices[i] = i
@@ -205,13 +206,53 @@ func (a *app) storyLines(p *lfPage, locked bool) {
 		if i < len(spokenNum) {
 			num = spokenNum[i]
 		}
-		if f := a.storyLine(p, i, l, num, castLabels, castIDs, locked, heard); f != nil {
+		chIdx, ok := lineChapters[l.ID]
+		if !ok {
+			chIdx = -1
+		}
+		if f := a.storyLine(p, i, l, num, chIdx, castLabels, castIDs, locked, heard); f != nil {
 			after = f
 		}
 	}).Key("st-lines").Style(s.Grow(1), s.MinHeight(px(t, 160)), s.Gap(px(t, 2)))
 	if after != nil {
 		after()
 	}
+}
+
+// storyLineChapters maps each compiled line ID to its 0-based chapter index.
+func storyLineChapters(spec *services.LongformSpec) map[string]int {
+	m := make(map[string]int)
+	for ci, ch := range spec.Chapters {
+		for _, l := range ch.Lines {
+			if l.ID != "" {
+				m[l.ID] = ci
+			}
+		}
+	}
+	return m
+}
+
+// storyLineCanReroll reports whether the chapter containing lineID (or the
+// line itself) has already been rendered or is currently re-rendering.
+func (a *app) storyLineCanReroll(p *lfPage, chIdx int, lineID string) bool {
+	if chIdx < 0 {
+		return false
+	}
+	if r := a.lfRenders[p.render]; r != nil {
+		if r.rec.State == core.RenderDone || r.rec.State == core.RenderRunning {
+			return true
+		}
+		if chIdx < len(r.body.Chapters) && (r.body.Chapters[chIdx].State == services.ChapterDone || r.body.Chapters[chIdx].State == services.ChapterCached) {
+			return true
+		}
+	}
+	if st, _ := a.auditionState(p, "chapter:"+strconv.Itoa(chIdx)); st == "done" || st == "running" {
+		return true
+	}
+	if st, _ := a.auditionState(p, "line:"+lineID); st == "done" || st == "running" {
+		return true
+	}
+	return false
 }
 
 // storySpokenNumbers precomputes each line's 1-based spoken number in O(N)
@@ -249,7 +290,7 @@ func storyCastOptions(cast []services.CastMember) (labels, ids []string) {
 // storyLine is one line's row; it returns a change to make after the
 // list. A flat row: number, character, what the line overrides, then
 // preview, options and ⋯ (moving and removing; icons when there is room).
-func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, num int, castLabels, castIDs []string, locked, heard bool) (after func()) {
+func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, num, chIdx int, castLabels, castIDs []string, locked, heard bool) (after func()) {
 	c := ui.Current()
 	t := curTheme(c)
 	k := tok(t)
@@ -308,6 +349,18 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, num int, castLa
 					}
 				})
 				a.auditionButton(p, "line:"+l.ID, i18n.T("Preview this line"))
+				if strings.TrimSpace(l.Text) != "" && a.storyLineCanReroll(p, chIdx, l.ID) {
+					tip := i18n.T("Try another take")
+					if l.Reroll > 0 {
+						tip = i18n.T("Try another take (take %d)", l.Reroll+1)
+					}
+					chState, _ := a.auditionState(p, "chapter:"+strconv.Itoa(chIdx))
+					iconButton(icons.Refresh, i18n.T("Try another take")).Key("line-reroll-" + strconv.Itoa(i)).Tooltip(tip).
+						Disabled(locked || chState == "running").OnClick(func() {
+						defer a.bump()
+						a.rerollStoryLine(p, i)
+					})
+				}
 				iconToggle(icons.Tuning2, sel, i18n.T("Line options")).OnClick(func() {
 					defer a.bump()
 					if sel {
@@ -339,7 +392,9 @@ func (a *app) storyLine(p *lfPage, i int, l *services.StoryLine, num int, castLa
 		}
 		uiTextArea(usePtr(a, &l.Text)).Placeholder(i18n.T("Dialogue or narration… [pause 500ms] for a silent break")).
 			Lines(1, 10).Key("text").
-			Label(i18n.T("Line %d", num)).Style(s.MinHeight(0)).Disabled(locked)
+			Label(i18n.T("Line %d", num)).Style(s.MinHeight(0)).Disabled(locked).OnChange(func() {
+			l.Reroll = 0
+		})
 		if sel {
 			a.lineOptions(p, l, locked)
 		}
@@ -358,8 +413,9 @@ func (a *app) characterSelect(l *services.StoryLine, labels, ids []string, locke
 	uiSelect(localPtr(&cur), labels).Key("who").Label(i18n.T("Character")).Style(s.Width(px(t, 150)), s.Shrink(1), s.MinWidth(px(t, 90))).Disabled(locked).OnChange(func() {
 		a.pullPtr(&cur)
 		defer a.bump()
-		if i := slices.Index(labels, cur); i >= 0 {
+		if i := slices.Index(labels, cur); i >= 0 && l.Character != ids[i] {
 			l.Character = ids[i]
+			l.Reroll = 0
 		}
 	})
 }

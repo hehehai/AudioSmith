@@ -3774,6 +3774,8 @@
   "True speaks the characters' lines (a story's, or an audiobook's dialogue blocks: on by default once it has some) with a dialogue model (Chinese and English) a scene at a time, each line hearing the lines before it; narration stays on the project's model, and a block is read line by line without it. dialogue_model picks it: soulx (%s, the default; 16 GB of memory, up to 64 turns / 3,200 CJK chars per continuous segment, keeps [laughter], [chuckle], [sigh], [breath], [cough], [throat_clearing]—common zh/ja/es aliases auto-normalize—and native %s, %s, %s, %s, %s, %s), moss (%s; 24 GB, up to five voices, a scene as one recording) or vibevoice (%s; 16 GB, up to four voices, a scene as one recording).": "true 时用对话模型（中/英）整场朗读角色台词（故事角色台词，或有声书对话块——有对话块时默认开启），每句承接前文语气；旁白仍用项目模型，关闭时逐句朗读。dialogue_model 选择模型：soulx（%s，默认；16 GB 内存，单段支持长达 64 轮 / 3,200 汉字连续上下文，支持 [laughter]、[chuckle]、[sigh]、[breath]、[cough]、[throat_clearing]——常见中/日/西语别名自动归一化——及原生 %s、%s、%s、%s、%s、%s）、moss（%s；24 GB，最多五角色，整场一次成轨）或 vibevoice（%s；16 GB，最多四角色，整场一次成轨）。",
   "Try a line": "试一句",
   "Try again": "重试",
+  "Try another take": "换一版",
+  "Try another take (take %d)": "换一版（第 %d 版）",
   "Try it": "试一试",
   "Try the error sound": "试听出错提示音",
   "Try the start sound": "试听开始提示音",

@@ -45,6 +45,10 @@ type LongformSpec struct {
 type ChapterSpec struct {
 	Title string     `json:"title,omitempty"`
 	Lines []LineSpec `json:"lines"`
+	// Index overrides the chapter's 0-based index in the document when a
+	// single chapter is rendered on its own so dialogue seeds match the
+	// full render's cache (0 = use slice position).
+	Index int `json:"index,omitempty"`
 }
 
 // LineSpec is one line (a story line, a paragraph of a manuscript).
@@ -74,6 +78,8 @@ type LineSpec struct {
 	Turn    bool   `json:"turn,omitempty"`
 	// Baseline is the character's baseline emotion (tracks are said in it).
 	Baseline string `json:"baseline,omitempty"`
+	// Reroll is the user-requested take index for this line (0 = default).
+	Reroll int `json:"reroll,omitempty"`
 }
 
 // SpanSpec is a part of a line in one voice.

@@ -209,11 +209,26 @@ func (cr chapterRenderer) dialogues(p *ChapterParams,
 			j.speakers = append(j.speakers, k)
 			j.texts = append(j.texts, say)
 			j.tagged = append(j.tagged, tagged)
+			j.rerolls = append(j.rerolls, l.Reroll)
 			fmt.Fprintf(h, "turn %d\x00%s\x00", k, tagged)
+		}
+		if oneTrack {
+			for k, rr := range j.rerolls {
+				if rr > 0 {
+					fmt.Fprintf(h, "reroll %d %d\x00", k, rr)
+					j.seed += int64(rr) * 7919 * int64(k+1)
+				}
+			}
 		}
 		j.key = hex.EncodeToString(h.Sum(nil))[:32]
 		for k, li := range g {
-			j.paths = append(j.paths, filepath.Join(r.longformChunkDir(), fmt.Sprintf("%s-%s-%d.wav", j.key, dialogueVersion, k)))
+			base := filepath.Join(r.longformChunkDir(), fmt.Sprintf("%s-%s-%d.wav", j.key, dialogueVersion, k))
+			j.basePaths = append(j.basePaths, base)
+			p := base
+			if !oneTrack && j.rerolls[k] > 0 {
+				p = filepath.Join(r.longformChunkDir(), fmt.Sprintf("%s-%s-%d-r%d.wav", j.key, dialogueVersion, k, j.rerolls[k]))
+			}
+			j.paths = append(j.paths, p)
 			var fb []chapterStep
 			if ts := fallback[li]; ts != nil {
 				fb = []chapterStep{{chunk: ts.chunk, brk: ts.seg.brk, line: li, track: ts}}
@@ -281,7 +296,7 @@ func (cr chapterRenderer) dialogueRef(p *ChapterParams, li int,
 	// directly to instruct-capable models via withDelivery.
 	saved, scene := p.Lines[li], p.Scene
 	p.Lines[li].Emotion, p.Lines[li].Intensity, p.Lines[li].Direction, p.Lines[li].Persona, p.Lines[li].Speed = "", 0, "", "", 0
-	p.Lines[li].Repeat, p.Scene = 0, ""
+	p.Lines[li].Repeat, p.Lines[li].Reroll, p.Scene = 0, 0, ""
 	t, seed, _, err := take(li, sp, line)
 	p.Lines[li], p.Scene = saved, scene
 	if err != nil {

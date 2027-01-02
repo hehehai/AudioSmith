@@ -265,7 +265,11 @@ func (s *Longform) submitGraph(ctx context.Context, id string, spec LongformSpec
 	var nodes []jobs.Node
 	var keys []string
 	for i, ch := range spec.Chapters {
-		p := ChapterParams{Render: id, Run: run, Index: i, Title: ch.Title, Model: spec.Model, Lang: spec.Lang, Seed: spec.Seed,
+		chIdx := i
+		if ch.Index > 0 {
+			chIdx = ch.Index
+		}
+		p := ChapterParams{Render: id, Run: run, Index: chIdx, Title: ch.Title, Model: spec.Model, Lang: spec.Lang, Seed: spec.Seed,
 			Voices: map[string]core.Take{}, Lines: ch.Lines, Production: spec.Production, Lexicon: spec.Lexicon,
 			Loudness: loud, Output: chapterPath(dir, i), Scene: spec.Scene, Workflow: string(spec.Kind)}
 		for _, l := range ch.Lines {

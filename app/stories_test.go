@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/hehehai/AudioSmith/internal/core"
 	"github.com/hehehai/AudioSmith/internal/services"
 )
@@ -247,5 +248,159 @@ func TestStoriesClearWithUndo(t *testing.T) {
 	tt.Frame()
 	if len(p.doc.Lines) != lines {
 		t.Fatalf("after Undo: %d lines, want %d", len(p.doc.Lines), lines)
+	}
+}
+
+func TestStoryLineRerollButton(t *testing.T) {
+	a, eng, tt := newTestApp(t)
+	synth := useLfSynth(a)
+	tt.Resize(1200, 1800)
+	a.navigate("/stories")
+	p := a.lfStories
+	p.doc.ImportText = "# Chapter One\n\nINES: Good morning.\n\nTOMAS: Morning!\n\n# Chapter Two\n\nINES: Ready to go?\n\nTOMAS: Always ready."
+	a.bump()
+	tt.Frame()
+	if err := tt.Click("Auto-cast"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	// Line layout: [0] Chapter One, [1] Ines, [2] Tomas, [3] Chapter Two, [4] Ines, [5] Tomas.
+	if len(p.doc.Lines) != 6 || !p.doc.Lines[0].Chapter || !p.doc.Lines[3].Chapter {
+		t.Fatalf("unexpected lines: %+v", p.doc.Lines)
+	}
+
+	rerollButtons := func() []ui.AccessInfo {
+		var out []ui.AccessInfo
+		for _, info := range tt.AccessAll() {
+			if info.Name == "Try another take" {
+				out = append(out, info)
+			}
+		}
+		return out
+	}
+
+	// Before any render, the reroll button stays hidden.
+	if btns := rerollButtons(); len(btns) != 0 {
+		t.Fatalf("before render: got %d reroll buttons, want 0", len(btns))
+	}
+
+	// Render the full 2-chapter story.
+	if err := tt.Click("Generate"); err != nil {
+		t.Fatalf("Generate: %v (blocker: %q)", err, a.lfBlocker(p))
+	}
+	tt.Frame()
+	playLongform(t, a, eng)
+	tt.Frame()
+	if len(synth.texts) != 4 {
+		t.Fatalf("initial synth = %d, want 4", len(synth.texts))
+	}
+
+	// After render, all 4 spoken lines show an enabled reroll button.
+	btns := rerollButtons()
+	if len(btns) != 4 {
+		t.Fatalf("after render: got %d reroll buttons, want 4", len(btns))
+	}
+	for i, b := range btns {
+		if b.Disabled {
+			t.Errorf("reroll button %d unexpectedly disabled", i)
+		}
+	}
+
+	// Click the reroll button for line 5 (last spoken line, in Chapter Two).
+	// Because a full render already exists, this refreshes p.render (not an audition)
+	// so the main player and exports pick up the new take while unchanged lines hit cache.
+	oldRender := p.render
+	p.auditions["chapter:1"] = "stale-audition"
+	synth.texts = nil
+	target := btns[3].Bounds
+	tt.ClickAt(ui.Point{X: target.X + target.W/2, Y: target.Y + target.H/2})
+	tt.Frame()
+	if p.doc.Lines[5].Reroll != 1 {
+		t.Fatalf("line 5 Reroll = %d, want 1", p.doc.Lines[5].Reroll)
+	}
+	if p.render == "" || p.render == oldRender {
+		t.Fatalf("p.render = %q, want a new full render (old %q)", p.render, oldRender)
+	}
+	if _, ok := p.auditions["chapter:1"]; ok {
+		t.Fatalf("stale chapter:1 audition was not cleared: %+v", p.auditions)
+	}
+	jl := lfJobs(eng)
+	if len(jl) != 3 || jl[0].Spec.Kind != services.KindChapter || jl[1].Spec.Kind != services.KindChapter || jl[2].Spec.Kind != services.KindAssemble {
+		t.Fatalf("reroll full render jobs = %+v, want 2 chapters + assemble", jl)
+	}
+	cp := chapterParams(t, jl[1])
+	if cp.Index != 1 || len(cp.Lines) != 2 || cp.Lines[0].Reroll != 0 || cp.Lines[1].Reroll != 1 {
+		t.Fatalf("chapter 1 params = %+v", cp)
+	}
+	// While the full render is running (locked), all reroll buttons are disabled.
+	btns = rerollButtons()
+	if len(btns) != 4 || !btns[3].Disabled {
+		t.Errorf("expected reroll button disabled while full render runs: %+v", btns)
+	}
+
+	// Finish the full render: only line 5 re-synthesises; chapters 0 and line 4 hit cache.
+	playLongform(t, a, eng)
+	tt.Frame()
+	if len(synth.texts) != 1 || !strings.Contains(synth.texts[0], "Always ready") {
+		t.Fatalf("reroll synth = %q, want only line 5", synth.texts)
+	}
+	if r := a.lfRenders[p.render]; r == nil || r.rec.State != core.RenderDone || r.body.Output == nil {
+		t.Fatalf("updated full render = %+v", r)
+	}
+
+	// Tooltip reflects the take number after reroll and button is enabled again.
+	btns = rerollButtons()
+	if len(btns) != 4 || btns[3].Disabled {
+		t.Fatalf("after reroll done: btns = %+v", btns)
+	}
+	if !strings.Contains(btns[3].Description, "take 2") {
+		t.Errorf("reroll tooltip = %q, want take 2", btns[3].Description)
+	}
+
+	// When locked (importing), all reroll buttons are disabled and clicks are ignored.
+	p.importing = true
+	a.bump()
+	tt.Frame()
+	btns = rerollButtons()
+	if len(btns) != 4 || !btns[3].Disabled {
+		t.Fatalf("when locked: btns = %+v, want disabled", btns)
+	}
+	tt.ClickAt(ui.Point{X: btns[3].Bounds.X + btns[3].Bounds.W/2, Y: btns[3].Bounds.Y + btns[3].Bounds.H/2})
+	tt.Frame()
+	if p.doc.Lines[5].Reroll != 1 {
+		t.Fatalf("locked click incremented Reroll to %d", p.doc.Lines[5].Reroll)
+	}
+	p.importing = false
+	a.bump()
+	tt.Frame()
+
+	// Without a full render (only a chapter audition exists), reroll triggers
+	// a single-chapter audition preserving ChapterSpec.Index.
+	p.render = ""
+	a.startLf(p, "chapter:1")
+	tt.Frame()
+	playLongform(t, a, eng)
+	tt.Frame()
+	synth.texts = nil
+	btns = rerollButtons()
+	if len(btns) != 2 {
+		t.Fatalf("audition-only reroll buttons = %d, want 2 (Chapter Two lines)", len(btns))
+	}
+	tt.ClickAt(ui.Point{X: btns[1].Bounds.X + btns[1].Bounds.W/2, Y: btns[1].Bounds.Y + btns[1].Bounds.H/2})
+	tt.Frame()
+	if p.doc.Lines[5].Reroll != 2 {
+		t.Fatalf("audition reroll = %d, want 2", p.doc.Lines[5].Reroll)
+	}
+	jl = lfJobs(eng)
+	if len(jl) != 1 || jl[0].Spec.Kind != services.KindChapter {
+		t.Fatalf("audition reroll jobs = %+v, want single KindChapter", jl)
+	}
+	if cp := chapterParams(t, jl[0]); cp.Index != 1 || cp.Lines[1].Reroll != 2 {
+		t.Fatalf("audition chapter params = %+v", cp)
+	}
+	playLongform(t, a, eng)
+	tt.Frame()
+	if len(synth.texts) != 1 || !strings.Contains(synth.texts[0], "Always ready") {
+		t.Fatalf("audition reroll synth = %q, want only line 5", synth.texts)
 	}
 }
